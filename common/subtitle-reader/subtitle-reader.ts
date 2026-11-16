@@ -58,6 +58,41 @@ const maximumBitmapDimension = 8192;
 const isValidBitmapDimension = (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= maximumBitmapDimension;
 const assNewLineRegex = RegExp(/\\[nN]/, 'ig');
+
+// Override tags that ordinary dialogue also uses: emphasis, and placement that doesn't restyle the text.
+const assDialogueTags = new Set([
+    'b',
+    'i',
+    'u',
+    's',
+    'an',
+    'a',
+    'pos',
+    'move',
+    'org',
+    'fad',
+    'fade',
+    'q',
+    'clip',
+    'iclip',
+]);
+
+type AssDialogue = ParsedASS['events']['dialogue'][number];
+
+// Typeset signs (translations of on-screen text, credits) are placed at a fixed point with \pos or \move and
+// restyled with font, size, color, rotation or scale overrides, or drawn as vector shapes. asbplayer can't place
+// them where the script puts them, so shown as text they pile up on top of the dialogue. Dialogue that is only
+// repositioned, e.g. `{\pos(460,247)}Look up!`, has no such overrides and is kept.
+const isTypesetAssSign = (dialogue: AssDialogue) => {
+    const segments = dialogue.Text.parsed;
+    const tags = segments.flatMap((segment) => segment.tags.flatMap((tag) => Object.keys(tag)));
+    const positioned = tags.some((tag) => tag === 'pos' || tag === 'move');
+    return (
+        positioned &&
+        (segments.some((segment) => segment.drawing.length > 0) || tags.some((tag) => !assDialogueTags.has(tag)))
+    );
+};
+
 // Character classes shared by the Netflix ruby regexes below so they cannot drift apart.
 const netflixRubyKanaClass = '\\p{sc=Hira}\\p{sc=Kana}';
 const netflixRubyBaseClass = `${netflixRubyKanaClass}\\p{sc=Han}々〆〤ヶA-Za-z0-9`;
@@ -338,7 +373,7 @@ export default class SubtitleReader {
 
     private _assSubtitles(dialogues: ParsedASS['events']['dialogue'], track: number): SubtitleNode[] {
         return dialogues
-            .filter((dialogue) => dialogue.Start < dialogue.End)
+            .filter((dialogue) => dialogue.Start < dialogue.End && !isTypesetAssSign(dialogue))
             .sort((a, b) => a.Start - b.Start || a.End - b.End)
             .map((dialogue) => ({
                 start: Math.round(dialogue.Start * 1000),
