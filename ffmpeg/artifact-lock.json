@@ -1,12 +1,12 @@
 {
     "schemaVersion": 1,
-    "runtimeVersion": "0.1.0",
-    "ffmpegVersion": "9.0.2",
-    "releaseUrl": "https://github.com/asbplayer/asbplayer/releases/tag/ffmpeg-v0.1.0",
-    "releaseBaseDownloadUrl": "https://github.com/asbplayer/asbplayer/releases/download/ffmpeg-v0.1.0",
+    "runtimeVersion": "0.2.0",
+    "ffmpegVersion": "9.1",
+    "releaseUrl": "https://github.com/asbplayer/asbplayer/releases/tag/ffmpeg-v0.2.0",
+    "releaseBaseDownloadUrl": "https://github.com/asbplayer/asbplayer/releases/download/ffmpeg-v0.2.0",
     "runtimeArchive": {
-        "filename": "asbplayer-ffmpeg-0.1.0-runtime.tar.gz",
-        "bytes": 671901,
-        "sha256": "6c80f7962c5cce153c49287ee2fa9354df043ef74d9dcf49f8ba579798dd72f1"
+        "filename": "asbplayer-ffmpeg-0.2.0-runtime.tar.gz",
+        "bytes": 932180,
+        "sha256": "c8786d4db1de4858faad4de0ef5fb6b0224e93f3355e396aceafe23853ac948b"
     }
 }
