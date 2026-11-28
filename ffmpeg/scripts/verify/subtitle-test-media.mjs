@@ -493,12 +493,13 @@ export const generateSubtitleMedia = async (root) => {
         resolve(root, 'repeated-pgs.mkv'),
         matroskaSubtitles('S_HDMV/PGS', [
             pgsBlock(2, undefined, 0),
-            pgsBlock(3),
-            pgsBlock(4, { alpha: 64 }),
-            pgsBlock(5, resized),
-            pgsBlock(7, resized),
-            pgsBlock(8, { clear: true }),
-            pgsBlock(8, resized),
+            pgsBlock(3, undefined, 0),
+            pgsBlock(4, { alpha: 64 }, 0),
+            pgsBlock(5, resized, 0),
+            pgsBlock(6, { clear: true }, 0),
+            pgsBlock(7, resized, 0),
+            pgsBlock(8, { clear: true }, 0),
+            pgsBlock(8, resized, 0),
             pgsBlock(9, resized, 0),
         ])
     );
@@ -513,7 +514,8 @@ export const generateSubtitleMedia = async (root) => {
             pgsBlock(3, undefined, 0),
             truncatedPgs,
             dependentPgs,
-            pgsBlock(5),
+            pgsBlock(5, undefined, 0),
+            pgsBlock(6, { clear: true }, 0),
         ])
     );
     await writeFile(resolve(root, 'undecodable-pgs.mkv'), matroskaSubtitles('S_HDMV/PGS', [truncatedPgs]));
@@ -595,5 +597,37 @@ export const generateSubtitleMedia = async (root) => {
             subtitleBlock(12000, 'Buffered cue'),
             subtitleBlock(5000, 'Too late')
         )
+    );
+    const pgsSimpleBlock = (ms, segment) => {
+        const header = Buffer.from([0x81, 0, 0, 0]);
+        header.writeInt16BE(ms, 1);
+        return element('a3', Buffer.concat([header, segment]));
+    };
+    await writeFile(
+        resolve(root, 'pgs-default-duration.mkv'),
+        Buffer.concat([
+            ebml,
+            master(
+                '18538067',
+                master('1549a966', uint('2ad7b1', 1000000)),
+                master(
+                    '1654ae6b',
+                    master(
+                        'ae',
+                        uint('d7', 1),
+                        uint('73c5', 1),
+                        uint('83', 17),
+                        uint('23e383', 41666667), // 24fps DefaultDuration must not truncate PGS display sets.
+                        text('86', 'S_HDMV/PGS')
+                    )
+                ),
+                master(
+                    '1f43b675',
+                    uint('e7', 0),
+                    ...displaySegments(2).map((segment) => pgsSimpleBlock(2000, segment)),
+                    ...displaySegments(5, { clear: true }).map((segment) => pgsSimpleBlock(5000, segment))
+                )
+            ),
+        ])
     );
 };

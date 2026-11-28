@@ -1859,7 +1859,7 @@ function App({
                                     videoFullscreen={videoFullscreen}
                                     hideSubtitlePlayer={hideSubtitlePlayer || videoFullscreen}
                                     videoPopOut={videoPopOut}
-                                    disableKeyEvents={disableKeyEvents}
+                                    disableKeyEvents={disableKeyEvents || subtitlePicker.open}
                                     miningContext={miningContext}
                                     keyBinder={keyBinder}
                                     externalCommands={externalCommands}

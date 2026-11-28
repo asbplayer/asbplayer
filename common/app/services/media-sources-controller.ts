@@ -624,25 +624,6 @@ export class MediaSourcesController {
                 if (sourceSignal.aborted || this.state.embeddedSelection !== selection) return;
                 if (this.settledSelection.has(selection)) return;
                 this.settledSelection.set(selection, { tracks: completed, pendingDescriptors: [] });
-                // Persisted output must not replace the active selection or restart its producer.
-                const previous = this.state.sources;
-                if (previous.videoFile?.file === video.file) {
-                    this.setState({
-                        ...this.state,
-                        sources: new MediaSources(
-                            {
-                                kind: 'files',
-                                pendingEmbedded: false,
-                                tracks: completed.map(({ fileParts }, track) => ({
-                                    fileParts: fileParts.map((file) => ({ ...file, track })),
-                                })),
-                            },
-                            previous.videoFile,
-                            previous.videoFileUrl,
-                            previous.audioTrackIndex
-                        ),
-                    });
-                }
                 const pendingIds = new Set(
                     selection.pendingDescriptors.map((descriptor) =>
                         embeddedSubtitleId(descriptor.videoId, descriptor.trackIndex)
@@ -658,6 +639,26 @@ export class MediaSourcesController {
                     for (const file of failedEmbedded) failedEmbeddedIds.add(file.id);
                     return { fileParts: failedEmbedded };
                 });
+                // Persisted output must not replace the active selection or restart its producer,
+                // while retaining failed embedded placeholders so reopening the picker allows one-click retry.
+                const previous = this.state.sources;
+                if (previous.videoFile?.file === video.file) {
+                    this.setState({
+                        ...this.state,
+                        sources: new MediaSources(
+                            {
+                                kind: 'files',
+                                pendingEmbedded: false,
+                                tracks: persistedTracks.map(({ fileParts }, track) => ({
+                                    fileParts: fileParts.map((file) => ({ ...file, track })),
+                                })),
+                            },
+                            previous.videoFile,
+                            previous.videoFileUrl,
+                            previous.audioTrackIndex
+                        ),
+                    });
+                }
                 await this.session.saveCompletedSelection(persistedTracks, {
                     videoId: video.id,
                     selectedTracks: selection.tracks,

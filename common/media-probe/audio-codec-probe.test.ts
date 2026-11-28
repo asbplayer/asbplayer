@@ -506,4 +506,37 @@ describe('audio track discovery', () => {
             { trackIndex: 1, codec: 'aac', language: 'jpn', title: '日本語' },
         ]);
     });
+
+    it('prefers MP4 udta name over generic SoundHandler and tolerates trailing 4-byte zero padding', async () => {
+        const titledTrak = box(
+            'trak',
+            concat(
+                trak('soun', box('mp4a', new Uint8Array(28)), ascii('SoundHandler\0')).subarray(8),
+                box('udta', box('name', ascii('Director Commentary'))),
+                new Uint8Array(4) // 4-byte zero terminator / trailing padding
+            )
+        );
+        const untitledTrak = trak('soun', box('sowt', new Uint8Array(28)), ascii('SoundHandler\0'));
+        const bytes = concat(
+            box('ftyp', ascii('isom')),
+            box('moov', concat(titledTrak, untitledTrak, new Uint8Array(4)))
+        );
+        expect(await probeAudioTracks(blobOf(bytes))).toEqual([
+            { trackIndex: 0, codec: 'aac', title: 'Director Commentary' },
+            { trackIndex: 1, codec: 'pcm' },
+        ]);
+    });
+
+    it('identifies MP3/Opus in mp4a descriptors, sac3/DTS MP4 FourCCs, and A_ALAC in Matroska', async () => {
+        expect(await probeAudioTracks(blobOf(mp4aFile(0x6b, 0)))).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
+        expect(await probeAudioTracks(blobOf(mp4aFile(0x69, 0)))).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
+        expect(await probeAudioTracks(blobOf(mp4aFile(0xad, 0)))).toEqual([{ trackIndex: 0, codec: 'opus' }]);
+        expect(await probeAudioTracks(blobOf(isoBmffFile({ audioSampleFormats: ['sac3', 'DTS '] })))).toEqual([
+            { trackIndex: 0, codec: 'ac3' },
+            { trackIndex: 1, codec: 'dts' },
+        ]);
+        expect(await probeAudioTracks(blobOf(matroskaFile({ audioCodecIds: ['A_ALAC'] })))).toEqual([
+            { trackIndex: 0, codec: 'alac', language: 'eng' },
+        ]);
+    });
 });

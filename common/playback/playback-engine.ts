@@ -383,6 +383,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             currentTimeMs: () => this.timingDriver.currentTimeMs(),
             lastSubtitleEndMs: () => this.lastSubtitleEndMs,
             subtitlesReadyAt: (timestampMs) => this.subtitlesReadyAt(timestampMs),
+            subtitlesFailed: () => this.playbackPositionSubtitleStatus() === 'failed',
             callbacks: {
                 saveSettings: (settings) => {
                     this.settings = { ...this.settings, ...settings };

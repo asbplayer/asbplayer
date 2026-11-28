@@ -134,6 +134,9 @@ export async function restoreSessionFiles(
             }
         }
     }
+    const preparedMissing = missing.filter((descriptor) =>
+        filesById.has(embeddedSubtitleId(descriptor.videoId, descriptor.trackIndex))
+    );
     if (!record.subtitleTrackIds) {
         // Sessions without a saved arrangement treat each subtitle file as its own track.
         let track = 0;
@@ -141,29 +144,23 @@ export async function restoreSessionFiles(
             files: [...filesById.values()].map((source) =>
                 source.id === record.videoHandle?.id ? source : { ...source, track: track++ }
             ),
-            missingEmbeddedSubtitles: missing.filter((descriptor) =>
-                filesById.has(embeddedSubtitleId(descriptor.videoId, descriptor.trackIndex))
-            ),
+            missingEmbeddedSubtitles: preparedMissing,
         };
     }
     return {
         files: [
             ...(video ? [video] : []),
             ...record.subtitleTrackIds.flatMap((ids, track) =>
-                (ids.length ? ids : [emptySubtitleSlotId]).map((id) => {
-                    const pending = pendingById.get(id);
-                    return {
-                        ...((id === emptySubtitleSlotId ? undefined : filesById.get(id)) ?? {
-                            id: pending ? id : emptySubtitleSlotId,
-                            embedded: pending,
-                            file: new File([''], `.${pending?.format ?? 'srt'}`),
-                        }),
-                        track,
-                    };
-                })
+                (ids.length ? ids : [emptySubtitleSlotId]).map((id) => ({
+                    ...((id === emptySubtitleSlotId ? undefined : filesById.get(id)) ?? {
+                        id: emptySubtitleSlotId,
+                        file: new File([''], '.srt'),
+                    }),
+                    track,
+                }))
             ),
         ],
-        missingEmbeddedSubtitles: missing,
+        missingEmbeddedSubtitles: preparedMissing,
     };
 }
 

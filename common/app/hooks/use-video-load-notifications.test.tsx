@@ -291,3 +291,11 @@ it('shows a fresh 5s conversion notice when switching audio tracks later on the 
     await advance(5_000);
     expect(notices()).toEqual({ loading: false, conversion: false });
 });
+
+it('does not show a conversion notice when mounting with audio that is already ready', async () => {
+    await render({ conversionState: 'ready', conversionId: 1 });
+    await ready();
+    expect(notices()).toEqual({ loading: false, conversion: false });
+    await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});

@@ -37,7 +37,7 @@ const makeController = ({
     const playbackPositionChanges: (number | undefined)[] = [];
     const seekCalls: number[] = [];
     const playCalls: number[] = [];
-    const state = { currentTimeMs, lastSubtitleEndMs, subtitlesReady: true };
+    const state = { currentTimeMs, lastSubtitleEndMs, subtitlesReady: true, subtitlesFailed: false };
     const resumeReadiness: boolean[] = [];
     let providerPositions = [...(settings.lastPlaybackPositions ?? defaultSettings.lastPlaybackPositions)];
     let providerReadPromise: Promise<AsbplayerSettings['lastPlaybackPositions']> | undefined;
@@ -54,6 +54,7 @@ const makeController = ({
         currentTimeMs: () => state.currentTimeMs,
         lastSubtitleEndMs: () => state.lastSubtitleEndMs,
         subtitlesReadyAt: () => state.subtitlesReady,
+        subtitlesFailed: () => state.subtitlesFailed,
         settingsProvider,
         callbacks: {
             saveSettings: (updatedSettings) => {
@@ -568,6 +569,27 @@ describe('PlaybackPositionController', () => {
             { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 66_000 }] },
             { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 67_000 }] },
         ]);
+        harness.controller.unbind({ preservePendingResume: false });
+    });
+
+    it('does not offer a stuck resume prompt when binding after subtitles already failed, and offers once recovered', () => {
+        const harness = makeController({
+            settings: {
+                lastPlaybackPositions: [{ fileName: 'video.mp4', position: 61_000 }],
+            },
+        });
+        harness.state.subtitlesReady = false;
+        harness.state.subtitlesFailed = true;
+
+        harness.controller.bind();
+        expect(harness.playbackPositionChanges).toEqual([]);
+        expect(harness.savedSettings).toEqual([]);
+
+        harness.state.subtitlesFailed = false;
+        harness.state.subtitlesReady = true;
+        harness.controller.subtitlesChanged();
+        expect(harness.playbackPositionChanges).toEqual([61_000]);
+        expect(harness.resumeReadiness).toEqual([true]);
         harness.controller.unbind({ preservePendingResume: false });
     });
 });

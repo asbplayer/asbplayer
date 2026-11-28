@@ -816,6 +816,11 @@ function PlayerComponent(
 
     useEffect(() => {
         if (!videoFile && (tabId === undefined || tabSrc === undefined)) {
+            if (videoChannelRef) videoChannelRef.current = null;
+            videoDurationRef.current = 0;
+            setChannel(undefined);
+            setAudioTracks(undefined);
+            setSelectedAudioTrack(undefined);
             return;
         }
 

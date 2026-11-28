@@ -922,6 +922,8 @@ export default class VideoChannel {
 
     close() {
         this._isReady = false;
+        this.audioSeekableRange = undefined;
+        this.duration = 0;
         this.protocol.postMessage({ command: 'close' });
         this.protocol.close();
         this.readyCallbacks = [];

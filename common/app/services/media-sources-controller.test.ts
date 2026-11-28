@@ -1083,3 +1083,25 @@ it.each([true, false])('restores cached=%s embedded subtitles and extracts only 
     }
     expect(onError).not.toHaveBeenCalled();
 });
+
+it('keeps failed embedded tracks selected in sources so reopening the picker retries on OK', async () => {
+    attachTracksController();
+    extract.mockRejectedValueOnce(new Error('FFmpeg failure'));
+    const signal = controller.fileRequestSignal({ forDraft: false });
+    await controller.acceptFileRequest([video], [], { forDraft: false, signal });
+    await flush();
+    controller.setPickerSelectedTrackIds([choice.id]);
+    controller.confirm([choice]);
+    await flush();
+    expect(extract).toHaveBeenCalledTimes(1);
+    expect(controller.getState().sources.subtitleSourceFiles.map(({ id }) => id)).toEqual([choice.id]);
+
+    controller.openPicker();
+    await flush();
+    expect(controller.getState().picker.selectedTrackIds[0]).toBe(choice.id);
+
+    const emptySlot: ConfirmedVideoDataSubtitleTrack = { id: '-', name: '-', label: '-', extension: 'srt' };
+    controller.confirm([choice, emptySlot, emptySlot]);
+    await flush();
+    expect(extract).toHaveBeenCalledTimes(2);
+});

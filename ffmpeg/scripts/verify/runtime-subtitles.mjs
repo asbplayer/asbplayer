@@ -216,6 +216,12 @@ try {
         cropped.every(({ textImage }) => textImage.screen.width >= 320 && textImage.screen.height >= 184),
         'Cropped DVD subtitle screen dimensions must expand to fit rectangles'
     );
+    await load('pgs-default-duration.mkv');
+    assert.deepEqual(
+        imageRecords(0).map(({ start, end }) => [start, end]),
+        [[2000, 5000]],
+        'PGS cues must last until their clear display set even when the track specifies DefaultDuration'
+    );
     await load('uncleared.mkv');
     const uncleared = imageRecords(0);
     assert.equal(uncleared.length, 2);

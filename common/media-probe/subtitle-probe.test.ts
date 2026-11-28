@@ -266,3 +266,23 @@ it.each([0xe0, 0xff])('identifies VobSub inside generic MPEG-4 subtitle descript
         },
     ]);
 });
+
+it('prefers MP4 udta name over SubtitleHandler and ignores trailing padding bytes', async () => {
+    const tkhd = Buffer.alloc(16);
+    tkhd.writeUInt32BE(5, 12);
+    const track = box(
+        'trak',
+        box('tkhd', tkhd),
+        box(
+            'mdia',
+            box('hdlr', Buffer.alloc(8), utf8('sbtl'), Buffer.alloc(12), utf8('SubtitleHandler\0')),
+            box('minf', box('stbl', box('stsd', Buffer.from([0, 0, 0, 0, 0, 0, 0, 1]), box('tx3g'))))
+        ),
+        box('udta', box('name', utf8('Signs & Songs'))),
+        Buffer.alloc(4)
+    );
+    const bytes = concat(box('ftyp'), box('moov', track, Buffer.alloc(4)));
+    expect(await probeSubtitleTracks(new Blob([bytes]), new AbortController().signal)).toEqual([
+        { trackIndex: 0, trackKey: 5, codec: 'mov_text', title: 'Signs & Songs', outputFormat: 'srt' },
+    ]);
+});

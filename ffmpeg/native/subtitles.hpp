@@ -568,11 +568,14 @@ struct SubtitleOutput {
 
         if (this->bitmap) {
             int64_t end = AV_NOPTS_VALUE;
-            bool invalid_end = subtitle.end_display_time != UINT32_MAX &&
-                __builtin_add_overflow(base_ms, static_cast<int64_t>(subtitle.end_display_time), &end);
-            if (!invalid_end && end <= start && packet->duration > 0) {
-                const int64_t duration_ms = av_rescale_q(packet->duration, this->source->time_base, milliseconds);
-                invalid_end = duration_ms == AV_NOPTS_VALUE || __builtin_add_overflow(start, duration_ms, &end);
+            bool invalid_end = false;
+            // UINT32_MAX means open-ended until the next display/clear (PGS), so ignore container DefaultDuration.
+            if (subtitle.end_display_time != UINT32_MAX) {
+                invalid_end = __builtin_add_overflow(base_ms, static_cast<int64_t>(subtitle.end_display_time), &end);
+                if (!invalid_end && end <= start && packet->duration > 0) {
+                    const int64_t duration_ms = av_rescale_q(packet->duration, this->source->time_base, milliseconds);
+                    invalid_end = duration_ms == AV_NOPTS_VALUE || __builtin_add_overflow(start, duration_ms, &end);
+                }
             }
             error = invalid_end ? AVERROR_INVALIDDATA
                 : this->bitmap->display(subtitle, start, end > start ? end : AV_NOPTS_VALUE, this->decoder);

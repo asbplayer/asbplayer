@@ -322,6 +322,11 @@ struct AudioTranscoder {
         return result < 0 ? fail("Could not open input", result) : 0;
     }
 
+    static bool is_playback_video(const AVStream* stream) {
+        return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
+            !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC);
+    }
+
     int select_track(uint32_t track_index) {
         this->track_index = track_index;
         uint32_t audio_count = 0;
@@ -332,7 +337,7 @@ struct AudioTranscoder {
             } else {
                 // Video timestamps must contribute to the media origin during probing;
                 // discarding them here shifts delayed Matroska audio back to zero.
-                if (stream->codecpar->codec_type != AVMEDIA_TYPE_VIDEO) stream->discard = AVDISCARD_ALL;
+                if (!is_playback_video(stream)) stream->discard = AVDISCARD_ALL;
                 // Stream probing copies codec data into temporary decoder contexts.
                 // In particular, font attachments can exhaust WASM memory this way.
                 av_freep(&stream->codecpar->extradata);
@@ -341,7 +346,12 @@ struct AudioTranscoder {
         }
         if (this->input_stream == nullptr) return fail("The requested audio track does not exist", AVERROR(EINVAL));
         const int result = avformat_find_stream_info(this->input, nullptr);
-        return result < 0 ? fail("Could not read input stream information", result) : 0;
+        if (result < 0) return fail("Could not read input stream information", result);
+        for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
+            auto* stream = this->input->streams[index];
+            if (stream != this->input_stream) stream->discard = AVDISCARD_ALL;
+        }
+        return 0;
     }
 
     int open_decoder() {
@@ -398,7 +408,7 @@ struct AudioTranscoder {
         // Browser video keeps positive presentation timestamps and clips negative
         // preroll. FFmpeg's container/stream start may instead be inferred from audio.
         const bool has_video = std::any_of(this->input->streams, this->input->streams + this->input->nb_streams,
-            [](const AVStream* stream) { return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO; });
+            is_playback_video);
         // Audio-only inputs retain their existing normalization.
         if (!has_video && this->input->start_time != AV_NOPTS_VALUE) {
             this->origin = std::min<int64_t>(0,
@@ -430,10 +440,6 @@ struct AudioTranscoder {
                               this->encoder->time_base.num, this->encoder->time_base.den,
                               has_video ? "browser_video_zero" : "nonpositive_container_start_or_zero");
                 runtime_diagnostic(DiagnosticLevel::trace, message);
-                for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
-                    auto* stream = this->input->streams[index];
-                    if (stream != this->input_stream) stream->discard = AVDISCARD_ALL;
-                }
                 return 0;
             }
             av_packet_unref(this->packet);
@@ -455,10 +461,13 @@ struct AudioTranscoder {
     }
 
     int write_header() {
-        // Reserve a Duration element even when the input has no duration metadata.
+        // Reserve a Duration element even when the input has no or invalid duration metadata.
         // The caller patches this header with the exact sample duration for the completed Blob.
-        this->output->duration = this->total_seconds > 0
-            ? static_cast<int64_t>(std::llround(this->total_seconds * AV_TIME_BASE)) : AV_TIME_BASE;
+        constexpr double maximum_duration_seconds = 1e9;
+        const double clamped_seconds = std::isfinite(this->total_seconds) && this->total_seconds > 0
+            ? std::min(this->total_seconds, maximum_duration_seconds) : 1.0;
+        this->output->duration = std::max<int64_t>(
+            1, static_cast<int64_t>(std::llround(clamped_seconds * AV_TIME_BASE)));
         AVDictionary* options = nullptr;
         av_dict_set(&options, "cluster_time_limit", cluster_time_limit_ms, 0);
         const int result = avformat_write_header(this->output, &options);

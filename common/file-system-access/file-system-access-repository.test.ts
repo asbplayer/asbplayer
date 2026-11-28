@@ -845,14 +845,14 @@ describe('embedded subtitle sessions', () => {
             },
             new AbortController().signal
         );
-        expect(files.map(({ id }) => id)).toEqual(['video', id, '-', 'external', id, ...missingIds]);
+        expect(files.map(({ id }) => id)).toEqual(['video', id, '-', 'external', id, ...missing.map(() => '-')]);
         expect(files[0].file).toBe(video.file);
         expect(files[3].file).toBe(external.file);
         expect(files[1].embedded).toEqual(descriptor);
         expect(files[1].file).toBe(embedded.file);
         expect(files[4].file).toBe(embedded.file);
-        expect(files.slice(5).map(({ file }) => file.size)).toEqual(missing.map(() => 0));
-        expect(missingEmbeddedSubtitles).toEqual(missing);
+        expect(files.slice(5).every(({ embedded }) => !embedded)).toBe(true);
+        expect(missingEmbeddedSubtitles).toEqual([]);
     });
     it.each([true, false])(
         'prefers current disk contents over cached local subtitles (slot metadata: %s)',
