@@ -152,6 +152,7 @@ interface PlayerProps {
     subtitleProducer?: SubtitleSourceProducer;
     audioTranscodeHost?: AudioTranscodeHost;
     subtitlePickerOpen: boolean;
+    resumePlaybackBlocked: boolean;
     sources?: MediaSources;
     subtitles: DisplaySubtitleModel[];
     mediaId?: string;
@@ -215,6 +216,7 @@ function toTranscodedAudioPayload(conversion: ReturnType<typeof useTranscodedAud
     const { required, codecName } = conversion;
     switch (conversion.state) {
         case 'idle':
+        case 'pending':
         case 'failed':
             return { state: conversion.state, required, codecName };
         case 'transcoding':
@@ -256,6 +258,7 @@ function PlayerComponent(
         audioTranscodeHost,
         subtitleProducer,
         subtitlePickerOpen,
+        resumePlaybackBlocked,
         subtitles,
         mediaId,
         subtitleReader,
@@ -1046,11 +1049,14 @@ function PlayerComponent(
                     hasVideoFileName: videoFile?.file?.name !== undefined,
                 });
                 videoDurationRef.current = channel.duration;
-                return channel?.ready(calculateLengthMs(videoDurationRef, subtitles), videoFile?.file?.name);
+                channel.ready({
+                    duration: calculateLengthMs(videoDurationRef, subtitles),
+                    videoFileName: videoFile?.file.name,
+                    resumeBlocked: resumePlaybackBlocked,
+                });
             }),
-        [channel, subtitles, videoFile]
+        [channel, subtitles, videoFile, resumePlaybackBlocked]
     );
-    useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
         () =>
             channel?.onReady(() => {
@@ -1071,8 +1077,12 @@ function PlayerComponent(
         // The channel caches this state so a newly subscribed frame can request it before video readiness.
         channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio));
     }, [channel, transcodedAudio]);
+    useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
-        () => channel?.onAudioConversionFailed(() => failAudioConversion(new Error('Opus playback failed'))),
+        () =>
+            channel?.onAudioConversionFailed((conversionId) =>
+                failAudioConversion(conversionId, new Error('Opus playback failed'))
+            ),
         [channel, failAudioConversion]
     );
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);

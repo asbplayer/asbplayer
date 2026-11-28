@@ -441,22 +441,21 @@ export default function VideoPlayer({
             setAudioSeekableRange(range);
             playerChannel.audioBuffered(range);
         },
-        onError: () => playerChannel.audioConversionFailed(),
+        onError: (conversionId) => playerChannel.audioConversionFailed(conversionId),
     });
-    const externalAudioStateRef = useRef({
+    const externalAudioState = {
         element: externalAudio,
         source: audioFile,
         active: convertedAudioInUse,
-        streaming: convertedAudio.state === 'transcoding',
-        onError: () => playerChannel.audioConversionFailed(),
-    });
-    externalAudioStateRef.current = {
-        element: externalAudio,
-        source: audioFile,
-        active: convertedAudioInUse,
-        streaming: convertedAudio.state === 'transcoding',
-        onError: () => playerChannel.audioConversionFailed(),
+        streaming: convertedAudio.state === 'transcoding' || convertedAudio.state === 'pending',
+        onError: () => {
+            if (convertedAudio.conversionId !== undefined) {
+                playerChannel.audioConversionFailed(convertedAudio.conversionId);
+            }
+        },
     };
+    const externalAudioStateRef = useRef(externalAudioState);
+    externalAudioStateRef.current = externalAudioState;
     useEffect(() => {
         if (!video) return;
         asbTrace('playback/video-player', 'Playback environment', {
@@ -542,11 +541,13 @@ export default function VideoPlayer({
     const [alertDisableAutoHide, setAlertDisableAutoHide] = useState<boolean>(false);
     const [pendingPlaybackPosition, setPendingPlaybackPosition] = useState<number>();
     const [resumeSubtitlesReady, setResumeSubtitlesReady] = useState(true);
+    const [resumeBlocked, setResumeBlocked] = useState(false);
     const resumePlaybackSnackbar = useResumePlaybackSnackbar({
         position: pendingPlaybackPosition,
         source: videoFile,
         conversion: convertedAudio,
         subtitlesReady: resumeSubtitlesReady,
+        blocked: resumeBlocked,
         onDismiss: () => playbackEngineRef.current?.dismissPlaybackPosition(),
     });
     const [lastMinedRecord, setLastMinedRecord] = useState<MinedRecord>();
@@ -965,7 +966,7 @@ export default function VideoPlayer({
 
     useEffect(() => {
         if (video) playbackEngineRef.current?.externalAudioChanged(externalAudioStateRef.current);
-    }, [audioFile, convertedAudio.state, externalAudio, playerChannel, video]);
+    }, [audioFile, convertedAudio.state, convertedAudio.conversionId, externalAudio, playerChannel, video]);
 
     useEffect(() => {
         if (profileRef.current === profile) return;
@@ -1011,17 +1012,21 @@ export default function VideoPlayer({
 
     useEffect(() => {
         asbTrace('playback/video-player', 'Subscribing to player channel');
-        playerChannel.onReady((duration, videoFileName) => {
+        playerChannel.onReady(({ duration, videoFileName, resumeBlocked }) => {
             asbTrace('playback/video-player', 'Received player-channel ready event', {
                 durationMs: duration,
                 hasVideoFileName: videoFileName !== undefined,
             });
             setLengthMs(duration);
             setVideoFileName(videoFileName);
+            setResumeBlocked(resumeBlocked);
+            const isNewSource = videoFileNameRef.current !== videoFileName;
             videoFileNameRef.current = videoFileName;
-            playbackEngineRef.current?.playbackPositionKeysChanged(videoFileName ? [videoFileName] : [], {
-                isNewSource: true,
-            });
+            if (isNewSource) {
+                playbackEngineRef.current?.playbackPositionKeysChanged(videoFileName ? [videoFileName] : [], {
+                    isNewSource: true,
+                });
+            }
         });
 
         playerChannel.onCurrentTime((currentTime) => {
@@ -1055,6 +1060,15 @@ export default function VideoPlayer({
             }
             // A mining command can arrive before React renders the latest encoded prefix.
             convertedAudioRef.current = audio;
+            if (audio.state === 'pending') {
+                // The play command that closes the picker can arrive before React commits the new source.
+                playbackEngineRef.current?.externalAudioChanged({
+                    ...externalAudioStateRef.current,
+                    source: undefined,
+                    active: true,
+                    streaming: true,
+                });
+            }
             setConvertedAudio(audio);
         });
 

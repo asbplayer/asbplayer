@@ -580,6 +580,10 @@ struct SubtitleOutput {
             error = invalid_end ? AVERROR_INVALIDDATA
                 : this->bitmap->display(subtitle, start, end > start ? end : AV_NOPTS_VALUE, this->decoder);
             avsubtitle_free(&subtitle);
+            if (error == AVERROR_INVALIDDATA) {
+                ++this->decode_errors;
+                return 0;
+            }
             return error;
         }
 

@@ -292,9 +292,16 @@ export class MediaSourcesController {
 
     unloadVideo(videoFileUrl: string): boolean {
         if (videoFileUrl !== this.state.sources.videoFileUrl) return false;
-        const video = this.state.sources.videoFile;
+        const { videoFile: video, subtitleSource } = this.state.sources;
         const pendingTrackIndexes = new Set(
-            this.state.embeddedSelection?.pendingDescriptors.map(({ trackIndex }) => trackIndex)
+            this.state.embeddedSelection?.pendingDescriptors
+                .filter(
+                    ({ trackIndex }) =>
+                        (subtitleSource.kind === 'files' && subtitleSource.pendingEmbedded) ||
+                        !video ||
+                        !this.embeddedSubtitles.completedFile(video, trackIndex)
+                )
+                .map(({ trackIndex }) => trackIndex)
         );
         this.sourceLifetime.abort();
         this.sourceLifetime = new AbortController();

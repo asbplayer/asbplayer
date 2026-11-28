@@ -259,6 +259,15 @@ try {
     assert.deepEqual(recovered[1].textImage, original);
     await load('undecodable-pgs.mkv');
     assert.throws(() => imageRecords(0), /Could not finish subtitle output/);
+    await load('oversized-pgs.mkv');
+    assert.deepEqual(
+        imageRecords(0).map(({ start, end }) => [start, end]),
+        [
+            [2000, 3000],
+            [4000, 5000],
+        ],
+        'An oversized bitmap closes the previous cue and leaves the next display intact'
+    );
     process.stdout.write(
         'WASM subtitle regressions passed: track identity, presentation timing, reordered cues, text normalization, slow reads, zlib, PGS/DVD/DVB bitmaps\n'
     );

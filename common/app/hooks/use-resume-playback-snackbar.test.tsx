@@ -23,15 +23,17 @@ interface Props {
     source: string;
     onDismiss: () => void;
     subtitlesReady: boolean;
+    blocked: boolean;
 }
 
-const Harness = ({ conversion, source, onDismiss, subtitlesReady }: Props) => {
+const Harness = ({ conversion, source, onDismiss, subtitlesReady, blocked }: Props) => {
     const [position, setPosition] = useState<number | undefined>(600_000);
     const snackbar = useResumePlaybackSnackbar({
         position,
         source,
         conversion,
         subtitlesReady,
+        blocked,
         onDismiss: () => {
             setPosition(undefined);
             onDismiss();
@@ -57,10 +59,21 @@ const transcoding = (audio?: Blob, conversionId = 1): TranscodedAudioPayload => 
     required: true,
     ...(audio ? { audio } : {}),
 });
-const render = async (conversion: TranscodedAudioPayload = transcoding(), source = 'video', subtitlesReady = true) => {
+const render = async (
+    conversion: TranscodedAudioPayload = transcoding(),
+    source = 'video',
+    subtitlesReady = true,
+    blocked = false
+) => {
     await act(async () =>
         root.render(
-            <Harness conversion={conversion} source={source} onDismiss={onDismiss} subtitlesReady={subtitlesReady} />
+            <Harness
+                conversion={conversion}
+                source={source}
+                onDismiss={onDismiss}
+                subtitlesReady={subtitlesReady}
+                blocked={blocked}
+            />
         )
     );
 };
@@ -154,6 +167,20 @@ it('keeps the original timeout for playback that does not need conversion', asyn
     await render({ state: 'idle', required: false });
     await advance(6_000);
     expect(button().dataset.open).toBe('false');
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+});
+
+it('gives the full resume timeout after the picker closes', async () => {
+    const nativeAudio = { state: 'idle', required: false } as const;
+    await render(nativeAudio, 'video', true, true);
+    await advance(11_000);
+    expect(button().dataset.open).toBe('false');
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    await render(nativeAudio);
+    await advance(5_999);
+    expect(button().dataset.open).toBe('true');
+    await advance(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 

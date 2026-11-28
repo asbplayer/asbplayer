@@ -4211,6 +4211,22 @@ describe('external audio playback', () => {
         expect(audioPaused).toBe(true);
     });
 
+    it('allows retrying converted audio when the browser blocks autoplay', async () => {
+        const onError = jest.fn();
+        await render({ onError });
+        jest.mocked(audio.play).mockRejectedValueOnce(new DOMException('Gesture required', 'NotAllowedError'));
+        await available(10);
+        expect(videoPaused).toBe(true);
+        expect(audioPaused).toBe(true);
+        expect(video.muted).toBe(true);
+        expect(onError).not.toHaveBeenCalled();
+
+        await settle(() => requestPlayback!(false));
+        expect(videoPaused).toBe(false);
+        expect(audioPaused).toBe(false);
+        expect(onError).not.toHaveBeenCalled();
+    });
+
     it('resumes after an internal audio hold without reporting the interrupted video play as an error', async () => {
         await render();
         onPlaybackError.mockImplementation(() => {});

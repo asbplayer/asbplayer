@@ -151,13 +151,25 @@ export const embeddedSubtitleProducer =
                 }
             } catch (error) {
                 if (signal.aborted) throw error;
-                for (const stream of streamsByTrackIndex.values()) stream.publisher.flush();
-                asbError('app/subtitles', 'Failed to produce embedded subtitles', publicationError ?? error);
+                const publishWhileFailing = (publish: () => void) => {
+                    try {
+                        signal.throwIfAborted();
+                        publish();
+                    } catch (error) {
+                        if (signal.aborted) throw error;
+                        publicationError ??= error instanceof Error ? error : new Error(String(error));
+                    }
+                };
+                for (const stream of streamsByTrackIndex.values()) {
+                    publishWhileFailing(() => stream.publisher.flush());
+                }
                 const resolvedErrorMessage = errorMessage();
                 for (const { slotIndex, loadId } of pendingSlots) {
-                    signal.throwIfAborted();
-                    publishUpdate({ type: 'failed', track: slotIndex, loadId, error: resolvedErrorMessage });
+                    publishWhileFailing(() =>
+                        publishUpdate({ type: 'failed', track: slotIndex, loadId, error: resolvedErrorMessage })
+                    );
                 }
+                asbError('app/subtitles', 'Failed to produce embedded subtitles', publicationError ?? error);
                 return;
             }
             for (const { slotIndex, loadId } of pendingSlots) {

@@ -11,8 +11,21 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const Harness = ({ file, host, audioTrackIndex }: { file?: FileWithId; host: TestHost; audioTrackIndex?: number }) => {
+const Harness = ({
+    file,
+    host,
+    audioTrackIndex,
+    previousConversionId,
+}: {
+    file?: FileWithId;
+    host: TestHost;
+    audioTrackIndex?: number;
+    previousConversionId?: number;
+}) => {
     const conversion = useTranscodedAudio(file, host, audioTrackIndex);
+    const reportFailure = (conversionId: number | undefined) => {
+        if (conversionId !== undefined) conversion.fail(conversionId, new Error('Playback failed'));
+    };
     return (
         <>
             <output
@@ -34,8 +47,11 @@ const Harness = ({ file, host, audioTrackIndex }: { file?: FileWithId; host: Tes
             >
                 Conversion failed
             </Alert>
-            <button data-fail onClick={() => conversion.fail(new Error('Playback failed'))}>
+            <button data-fail onClick={() => reportFailure(conversion.conversionId)}>
                 Fail
+            </button>
+            <button data-fail-stale onClick={() => reportFailure(previousConversionId)}>
+                Fail previous conversion
             </button>
         </>
     );
@@ -75,8 +91,22 @@ const file = (id: string): FileWithId => ({
     file: new File([audioHeader], `${id}.mp4`),
 });
 const state = () => container.querySelector('output')!.getAttribute('data-state');
-const render = async (file: FileWithId | undefined, host: TestHost, audioTrackIndex?: number) => {
-    await act(async () => root.render(<Harness file={file} host={host} audioTrackIndex={audioTrackIndex} />));
+const render = async (
+    file: FileWithId | undefined,
+    host: TestHost,
+    audioTrackIndex?: number,
+    previousConversionId?: number
+) => {
+    await act(async () =>
+        root.render(
+            <Harness
+                file={file}
+                host={host}
+                audioTrackIndex={audioTrackIndex}
+                previousConversionId={previousConversionId}
+            />
+        )
+    );
 };
 const click = async (selector: string) => {
     await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
@@ -293,13 +323,16 @@ it('always transcodes an explicit supported track and cancels it when switching 
     expect(host.workers[0].pending).toMatchObject({ operation: 'transcodeAudio', trackIndex: 0 });
     const firstConversionId = container.querySelector('output')!.getAttribute('data-conversion-id');
     expect(firstConversionId).toBeTruthy();
-    await render(source, host, 1);
+    await render(source, host, 1, Number(firstConversionId));
     await waitForWorker(host, 1);
     expect(host.workers[0].active).toBe(false);
     expect(host.workers[1].pending).toMatchObject({ operation: 'transcodeAudio', trackIndex: 1 });
     const secondConversionId = container.querySelector('output')!.getAttribute('data-conversion-id');
     expect(secondConversionId).toBeTruthy();
     expect(secondConversionId).not.toBe(firstConversionId);
+    await click('[data-fail-stale]');
+    expect(state()).toBe('transcoding');
+    expect(host.workers[1].active).toBe(true);
     await render(source, host);
     expect(host.workers[1].active).toBe(false);
     await waitForState('idle');
@@ -311,6 +344,16 @@ it('requires selected audio while metadata is still loading so mining cannot use
     const source = file('pending');
     source.file.slice = () => ({ arrayBuffer: () => new Promise<ArrayBuffer>(() => {}) }) as Blob;
     await render(source, new TestHost(), 0);
+    expect(state()).toBe('pending');
     expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
     expect(container.querySelector('output')!.getAttribute('data-bytes')).toBeNull();
+});
+
+it('falls back to browser audio when the saved track is missing and the remaining track is playable', async () => {
+    jest.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+    const host = new TestHost();
+    await render(file('replacement'), host, 1);
+    await waitForState('idle');
+    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('false');
+    expect(host.workers).toHaveLength(0);
 });

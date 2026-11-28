@@ -10,12 +10,14 @@ export const useResumePlaybackSnackbar = ({
     source,
     conversion,
     subtitlesReady,
+    blocked,
     onDismiss,
 }: {
     position: number | undefined;
     source: string;
     conversion: TranscodedAudioPayload;
     subtitlesReady: boolean;
+    blocked: boolean;
     onDismiss: () => void;
 }) => {
     const [available, setAvailable] = useState<{
@@ -29,17 +31,17 @@ export const useResumePlaybackSnackbar = ({
     // Only ongoing conversion restricts resuming. Failure/unavailability permits video-only playback;
     // completion also permits resuming into the video's silent tail after audio EOF.
     const audioReady =
-        conversion.state !== 'transcoding' ||
+        (conversion.state !== 'pending' && conversion.state !== 'transcoding') ||
         (available?.source === source &&
             available.position === position &&
             available.conversionId === conversion.conversionId);
     const ready = audioReady && subtitlesReady;
     const snackbar = useSnackbar({
-        open: position !== undefined,
+        open: position !== undefined && !blocked,
         refreshKey: ready,
         onClose: onDismiss,
         onTimeout: () => {
-            if (ready) onDismiss();
+            if (ready && !blocked) onDismiss();
         },
     });
 
@@ -78,5 +80,5 @@ export const useResumePlaybackSnackbar = ({
         };
     }, [position, source, hasAudio, conversion.state, conversion.conversionId, audioReady]);
 
-    return snackbar;
+    return blocked ? { ...snackbar, open: false } : snackbar;
 };

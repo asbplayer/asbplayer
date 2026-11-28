@@ -1802,6 +1802,7 @@ function App({
                                     supportsDictionaryPlayback={supportsDictionaryPlayback}
                                     audioTranscodeHost={audioTranscodeHost}
                                     subtitlePickerOpen={subtitlePicker.open}
+                                    resumePlaybackBlocked={subtitlePicker.open || subtitlePicker.discovering}
                                     ref={playerRef}
                                     origin={origin}
                                     subtitleReader={subtitleReader}

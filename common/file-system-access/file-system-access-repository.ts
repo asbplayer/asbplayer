@@ -29,6 +29,8 @@ export interface FileSessionRecord {
     embeddedSubtitles?: Record<string, EmbeddedSubtitleDescriptor>;
     /** Explicit choice among audio tracks. Absent means browser-default playback. */
     audioTrackIndex?: number;
+    /** Identifies the selected video's audio even when its file handle has not arrived yet. */
+    audioTrackVideoId?: string;
     timestamp: number;
 }
 
@@ -165,15 +167,15 @@ export class IndexedDBFileSessionRepository implements FileSessionRepository {
 
         try {
             const existing = await this.fetch();
+            const selectedVideoId = existing?.audioTrackVideoId ?? existing?.videoHandle?.id;
+            const videoChanged = incoming.videoHandle && incoming.videoHandle.id !== selectedVideoId;
             // Keep previous handles when user picks only one side (e.g. subtitles without re-selecting video),
             // so the saved session still represents the latest complete set.
             const merged: Omit<FileSessionRecord, 'id' | 'timestamp'> = {
                 ...existing,
                 videoHandle: incoming.videoHandle ?? existing?.videoHandle,
-                audioTrackIndex:
-                    incoming.videoHandle && incoming.videoHandle.id !== existing?.videoHandle?.id
-                        ? undefined
-                        : existing?.audioTrackIndex,
+                audioTrackIndex: videoChanged ? undefined : existing?.audioTrackIndex,
+                audioTrackVideoId: videoChanged ? undefined : existing?.audioTrackVideoId,
                 subtitleHandles:
                     incoming.subtitleHandles.length > 0 ? incoming.subtitleHandles : (existing?.subtitleHandles ?? []),
                 bufferedSubtitleHandles: [
@@ -197,7 +199,7 @@ export class IndexedDBFileSessionRepository implements FileSessionRepository {
         try {
             const existing = await this.fetch();
 
-            if (!existing && !subtitleTrackIds.length) {
+            if (!existing && !subtitleTrackIds.length && audioTrackIndex === undefined) {
                 return;
             }
 
@@ -211,6 +213,7 @@ export class IndexedDBFileSessionRepository implements FileSessionRepository {
                 cachedSubtitleFiles: cachedSubtitleFiles?.filter((f) => retainedSubtitleIds.has(f.id)),
                 subtitleTrackIds,
                 audioTrackIndex,
+                audioTrackVideoId: audioTrackIndex === undefined ? undefined : videoId,
                 embeddedSubtitles:
                     existing?.embeddedSubtitles &&
                     Object.fromEntries(
@@ -268,11 +271,14 @@ export class IndexedDBFileSessionRepository implements FileSessionRepository {
             const existing = await this.fetch();
             const videoHandle = existing?.bufferedSubtitleHandles?.find((handle) => handle.id === videoId);
             if (!existing || !videoHandle) return false;
+            const keepAudioTrack = (existing.audioTrackVideoId ?? existing.videoHandle?.id) === videoId;
 
             await this._replace(
                 this._clearDiscardedSubtitleSlots(existing, {
                     ...existing,
                     videoHandle,
+                    audioTrackIndex: keepAudioTrack ? existing.audioTrackIndex : undefined,
+                    audioTrackVideoId: keepAudioTrack ? existing.audioTrackVideoId : undefined,
                     id: 1,
                     timestamp: Date.now(),
                 })

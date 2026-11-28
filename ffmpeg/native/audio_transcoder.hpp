@@ -37,6 +37,7 @@ struct AudioTranscoder {
     static constexpr int opus_compression_level = 4;
     static constexpr int output_channels = 2;
     static constexpr char cluster_time_limit_ms[] = "2000";
+    static constexpr int64_t maximum_silence_samples = 120LL * opus_sample_rate;
 
     AVFormatContext* input = nullptr;
     AVIOContext* input_io = nullptr;
@@ -152,6 +153,8 @@ struct AudioTranscoder {
     }
 
     int append_silence(int64_t samples) {
+        // Bound the total inserted audio so a corrupt timestamp cannot generate hours of output.
+        if (samples > maximum_silence_samples - this->silence_samples) return AVERROR_INVALIDDATA;
         while (samples > 0) {
             const int count = static_cast<int>(std::min<int64_t>(samples, this->encoder->frame_size));
             int result = prepare_frame(this->encoded, this->encoder, count);

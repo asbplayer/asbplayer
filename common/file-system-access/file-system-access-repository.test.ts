@@ -1017,6 +1017,16 @@ describe('embedded subtitle sessions', () => {
     });
 });
 
+it('keeps the selected audio track when the matching video handle arrives later', async () => {
+    const repository = new IndexedDBFileSessionRepository();
+    const videoHandle = { id: 'video', handle: { name: 'video.mp4' } as FileSystemFileHandle };
+    await repository.retain({ videoId: videoHandle.id, subtitleTrackIds: [], audioTrackIndex: 1 });
+    await repository.merge({ videoHandle, subtitleHandles: [] });
+    expect(await repository.fetch()).toMatchObject({ videoHandle, audioTrackIndex: 1 });
+    await repository.merge({ videoHandle: { ...videoHandle, id: 'replacement' }, subtitleHandles: [] });
+    expect((await repository.fetch())?.audioTrackIndex).toBeUndefined();
+});
+
 it.each([undefined, 0, 1])(
     'persists audio choice %s across subtitle saves and clears it for a replacement video',
     async (audioTrackIndex) => {

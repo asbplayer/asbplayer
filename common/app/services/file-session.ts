@@ -25,6 +25,7 @@ import {
     supportsFileSystemAccess,
 } from '@project/common/file-system-access';
 import { asbError, asbWarn } from '@project/common/util/log';
+import { probeAudioTracks } from '@project/common/media-probe';
 
 export type FileSessionStore = Pick<
     IndexedDBFileSessionRepository,
@@ -249,10 +250,20 @@ export class FileSession {
         let sources: MediaSources;
         try {
             sources = MediaSources.fromFiles(files, { pendingEmbedded: missingEmbeddedSubtitles.length > 0 });
-            if (sources.videoFile) sources = sources.withAudioTrackIndex(record.audioTrackIndex);
         } catch (error) {
             await this.clearSession();
             throw error;
+        }
+        if (sources.videoFile && record.audioTrackIndex !== undefined) {
+            try {
+                const tracks = await probeAudioTracks(sources.videoFile.file, signal);
+                if (tracks.length > 1 && tracks.some(({ trackIndex }) => trackIndex === record.audioTrackIndex)) {
+                    sources = sources.withAudioTrackIndex(record.audioTrackIndex);
+                }
+            } catch (error) {
+                if (!signal.aborted) asbWarn('app/session', 'Could not restore the selected audio track', { error });
+            }
+            if (signal.aborted) return;
         }
         return { sources, missingEmbeddedSubtitles };
     }

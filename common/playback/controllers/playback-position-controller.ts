@@ -184,6 +184,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         }
 
         if (timestampMs < minimumPlaybackPositionMs) {
+            if (this.pendingTimestampMs !== undefined) return Promise.resolve();
             this.lastSavedTimestampMs = timestampMs;
             return this.removeRememberedPlaybackPositions();
         }

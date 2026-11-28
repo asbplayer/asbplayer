@@ -10,7 +10,7 @@ type TranscodedAudio = AudioConversion & {
     readonly required: boolean;
     /** Display name of the source codec being converted, e.g. "E-AC-3". */
     readonly codecName?: string;
-    readonly fail: (error: unknown) => void;
+    readonly fail: (conversionId: number, error: unknown) => void;
 };
 
 /**
@@ -21,113 +21,111 @@ export const useTranscodedAudio = (
     host: AudioTranscodeHost | undefined,
     audioTrackIndex?: number
 ): TranscodedAudio => {
-    const [conversion, setConversion] = useState<AudioConversion>({ state: 'idle' });
-    const [track, setTrack] = useState<ProbedAudioTrack>();
-    const abortControllerRef = useRef<AbortController>(undefined);
-    const nextConversionIdRef = useRef(0);
-
-    /** Never rejects: failures become the 'failed' state unless the conversion was superseded. */
-    const convert = useCallback(async (videoFile: FileWithId, trackIndex: number, host: AudioTranscodeHost) => {
-        const abortController = new AbortController();
-        abortControllerRef.current?.abort();
-        abortControllerRef.current = abortController;
-        const { signal } = abortController;
-        const conversionId = ++nextConversionIdRef.current;
-        setConversion({ state: 'transcoding', conversionId });
-
-        try {
-            const blob = await host.transcodeAudio({
-                file: videoFile.file,
-                fileId: videoFile.id,
-                trackIndex,
-                onAudio: (audio) => {
-                    if (signal.aborted) return;
-                    setConversion({ state: 'transcoding', conversionId, blob: audio });
-                },
-                signal,
-            });
-            if (signal.aborted) return;
-
-            setConversion({ state: 'ready', conversionId, blob });
-            asbTrace('audio/transcode', 'Converted audio is ready for playback', {
-                fileId: videoFile.id,
-                outputBytes: blob.size,
-            });
-        } catch (error) {
-            if (signal.aborted) return;
-            asbError('audio/transcode', 'Failed to transcode audio', {
-                fileId: videoFile.id,
-                trackIndex,
-                errorCode: error instanceof Error && 'code' in error ? error.code : undefined,
-                error,
-            });
-            setConversion({ state: 'failed', error });
-        }
-    }, []);
+    const request = useMemo(() => ({ videoFile, host, audioTrackIndex }), [videoFile, host, audioTrackIndex]);
+    const [result, setResult] = useState<{
+        request: typeof request;
+        conversion: AudioConversion;
+        track?: ProbedAudioTrack;
+        required: boolean;
+    }>();
+    const active = useRef<{ conversionId: number; controller: AbortController }>(undefined);
+    const nextConversionId = useRef(0);
 
     useEffect(() => {
-        abortControllerRef.current?.abort();
-        abortControllerRef.current = undefined;
-        setConversion({ state: 'idle' });
-        setTrack(undefined);
-        if (videoFile === undefined || host === undefined) return;
+        const { videoFile, host, audioTrackIndex } = request;
+        if (!videoFile || !host) return;
 
-        let cancelled = false;
-        const detectAndConvert = async () => {
-            let selectedTrack: ProbedAudioTrack | undefined;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const conversionId = ++nextConversionId.current;
+        let track: ProbedAudioTrack | undefined;
+        let required = audioTrackIndex !== undefined;
+        const update = (conversion: AudioConversion) => setResult({ request, conversion, track, required });
+
+        void (async () => {
             try {
-                selectedTrack =
-                    audioTrackIndex === undefined
-                        ? await audioTrackRequiringTranscode(videoFile.file)
-                        : (await probeAudioTracks(videoFile.file)).find(
-                              (candidate) => candidate.trackIndex === audioTrackIndex
-                          );
-                if (cancelled || !selectedTrack) return;
-                setTrack(selectedTrack); // Mining must avoid the original track even when conversion cannot start.
-                if (!host.supportsAudioPlayback()) {
-                    asbWarn('audio/transcode', 'Skipping audio conversion: converted audio playback is unsupported', {
-                        fileId: videoFile.id,
-                        codec: selectedTrack.codec,
-                    });
+                if (audioTrackIndex !== undefined) {
+                    track = (await probeAudioTracks(videoFile.file, signal)).find(
+                        (candidate) => candidate.trackIndex === audioTrackIndex
+                    );
+                }
+                if (signal.aborted) return;
+                if (!track) track = await audioTrackRequiringTranscode(videoFile.file);
+                if (signal.aborted) return;
+                required = track !== undefined;
+                if (!track || !host.supportsAudioPlayback()) {
+                    update({ state: 'idle' });
                     return;
                 }
+
+                active.current = { conversionId, controller };
+                update({ state: 'transcoding', conversionId });
+                asbTrace('audio/transcode', 'Starting audio conversion', {
+                    fileId: videoFile.id,
+                    trackIndex: track.trackIndex,
+                    codec: track.codec,
+                });
+                const blob = await host.transcodeAudio({
+                    file: videoFile.file,
+                    fileId: videoFile.id,
+                    trackIndex: track.trackIndex,
+                    onAudio: (audio) => {
+                        if (!signal.aborted) update({ state: 'transcoding', conversionId, blob: audio });
+                    },
+                    signal,
+                });
+                if (signal.aborted) return;
+                update({ state: 'ready', conversionId, blob });
+                asbTrace('audio/transcode', 'Converted audio is ready for playback', {
+                    fileId: videoFile.id,
+                    outputBytes: blob.size,
+                });
             } catch (error) {
-                if (!cancelled) {
-                    asbWarn('audio/transcode', 'Could not determine whether audio needs conversion', {
+                if (signal.aborted) return;
+                if (active.current?.controller === controller) active.current = undefined;
+                if (required) {
+                    asbError('audio/transcode', 'Failed to transcode audio', {
                         fileId: videoFile.id,
+                        trackIndex: track?.trackIndex ?? audioTrackIndex,
+                        errorCode: error instanceof Error && 'code' in error ? error.code : undefined,
                         error,
                     });
+                    update({ state: 'failed', error });
+                } else {
+                    asbWarn('audio/transcode', 'Could not determine whether audio needs conversion', { error });
+                    update({ state: 'idle' });
                 }
-                return;
             }
-            asbTrace('audio/transcode', 'Starting audio conversion', {
-                fileId: videoFile.id,
-                trackIndex: selectedTrack.trackIndex,
-                codec: selectedTrack.codec,
-            });
-            await convert(videoFile, selectedTrack.trackIndex, host);
-        };
-        void detectAndConvert();
+        })();
 
         return () => {
-            cancelled = true;
-            abortControllerRef.current?.abort();
+            controller.abort();
+            if (active.current?.controller === controller) active.current = undefined;
         };
-    }, [videoFile, host, audioTrackIndex, convert]);
+    }, [request]);
 
-    const fail = useCallback((error: unknown) => {
-        abortControllerRef.current?.abort();
-        abortControllerRef.current = undefined;
-        setConversion({ state: 'failed', error });
-    }, []);
-
-    return useMemo(
-        () => ({
-            ...conversion,
-            required: audioTrackIndex !== undefined || track !== undefined,
-            codecName: track ? audioCodecDisplayName(track.codec) : undefined,
-            fail,
-        }),
-        [conversion, track, audioTrackIndex, fail]
+    const fail = useCallback(
+        (conversionId: number, error: unknown) => {
+            if (active.current?.conversionId !== conversionId) return;
+            active.current.controller.abort();
+            active.current = undefined;
+            setResult((current) =>
+                current?.request === request ? { ...current, conversion: { state: 'failed', error } } : current
+            );
+        },
+        [request]
     );
+
+    return useMemo(() => {
+        if (result?.request !== request) {
+            const required = audioTrackIndex !== undefined;
+            return { state: required && videoFile && host ? 'pending' : 'idle', required, fail };
+        }
+        return {
+            ...result.conversion,
+            required: result.required,
+            codecName: result.track ? audioCodecDisplayName(result.track.codec) : undefined,
+            fail,
+        };
+    }, [request, result, audioTrackIndex, videoFile, host, fail]);
 };

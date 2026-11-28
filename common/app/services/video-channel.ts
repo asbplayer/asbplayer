@@ -1,4 +1,5 @@
 import type {
+    AudioConversionFailedFromVideoMessage,
     SubtitleSourceMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
@@ -107,7 +108,7 @@ export default class VideoChannel {
     oncanplay: ((ev: Event) => void) | null = null;
     onTokenSelectionFocus: (() => void) | null = null;
     audioTracks?: AudioTrackModel[];
-    private audioConversionFailedCallbacks: (() => void)[] = [];
+    private audioConversionFailedCallbacks: ((conversionId: number) => void)[] = [];
     audioSeekableRange?: { readonly start: number; readonly end: number };
     private latestTranscodedAudio?: TranscodedAudioToVideoMessage;
     selectedAudioTrack?: string;
@@ -169,7 +170,8 @@ export default class VideoChannel {
                     break;
                 }
                 case 'audioConversionFailed': {
-                    for (const callback of this.audioConversionFailedCallbacks) callback();
+                    const { conversionId } = event.data as AudioConversionFailedFromVideoMessage;
+                    for (const callback of this.audioConversionFailedCallbacks) callback(conversionId);
                     break;
                 }
                 case 'requestTranscodedAudio': {
@@ -554,8 +556,8 @@ export default class VideoChannel {
         return () => this._remove(callback, this.cardExportedDialogCallbacks);
     }
 
-    ready(duration: number, videoFileName?: string) {
-        const message: ReadyToVideoMessage = { command: 'ready', duration, videoFileName };
+    ready({ duration, videoFileName, resumeBlocked }: Omit<ReadyToVideoMessage, 'command'>) {
+        const message: ReadyToVideoMessage = { command: 'ready', duration, videoFileName, resumeBlocked };
         this.protocol.postMessage(message);
     }
 
@@ -578,7 +580,7 @@ export default class VideoChannel {
         this.protocol.postMessage(message);
     }
 
-    onAudioConversionFailed(callback: () => void) {
+    onAudioConversionFailed(callback: (conversionId: number) => void) {
         this.audioConversionFailedCallbacks.push(callback);
         return () => this._remove(callback, this.audioConversionFailedCallbacks);
     }

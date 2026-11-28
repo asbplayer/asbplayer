@@ -407,6 +407,7 @@ export interface ReadyToVideoMessage extends Message {
     readonly command: 'ready';
     readonly duration: number;
     readonly videoFileName?: string;
+    readonly resumeBlocked: boolean;
 }
 
 export interface PlayFromVideoMessage extends Message {
@@ -461,10 +462,15 @@ export type TranscodedAudioPayload = {
     readonly required: boolean;
     readonly codecName?: string;
 } & (
-    | { readonly state: 'idle' | 'failed'; readonly conversionId?: never; readonly audio?: never }
+    | { readonly state: 'idle' | 'pending' | 'failed'; readonly conversionId?: never; readonly audio?: never }
     | { readonly state: 'transcoding'; readonly conversionId: number; readonly audio?: Blob }
     | { readonly state: 'ready'; readonly conversionId: number; readonly audio: Blob }
 );
+
+export interface AudioConversionFailedFromVideoMessage extends Message {
+    readonly command: 'audioConversionFailed';
+    readonly conversionId: number;
+}
 
 export type TranscodedAudioToVideoMessage = Message &
     TranscodedAudioPayload & {

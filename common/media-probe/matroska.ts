@@ -3,6 +3,10 @@ import type { EbmlElement } from '@project/common/media-probe/ebml';
 import type ByteReader from '@project/common/media-probe/byte-reader';
 
 const idSegment = 0x18538067;
+const idSeekHead = 0x114d9b74;
+const idSeek = 0x4dbb;
+const idSeekId = 0x53ab;
+const idSeekPosition = 0x53ac;
 const idTracks = 0x1654ae6b;
 const idTrackEntry = 0xae;
 const idTrackType = 0x83;
@@ -28,12 +32,15 @@ interface MatroskaTrack {
     title?: string;
 }
 
-const children = async (reader: ByteReader, parent: EbmlElement) => {
+const children = async (reader: ByteReader, parent: EbmlElement, { allowTruncated = false } = {}) => {
     const elements: EbmlElement[] = [];
     let offset = parent.dataOffset;
     while (offset < parent.end) {
         const element = await readEbmlElement(reader, offset, parent.end);
-        if (!element) throw new Error('Invalid Matroska track metadata');
+        if (!element) {
+            if (allowTruncated) break;
+            throw new Error('Invalid Matroska track metadata');
+        }
         elements.push(element);
         offset = element.end;
     }
@@ -90,19 +97,45 @@ const readTrack = async (
     return { codecId, isDefault, language: tag && tag !== 'und' ? tag : undefined, title: title || undefined };
 };
 
+const indexedTracks = async (reader: ByteReader, seekHead: EbmlElement, segment: EbmlElement) => {
+    for (const seek of await children(reader, seekHead, { allowTruncated: true })) {
+        if (seek.id !== idSeek) continue;
+        const fields = await children(reader, seek, { allowTruncated: true });
+        const id = fields.find(({ id }) => id === idSeekId);
+        const position = fields.find(({ id }) => id === idSeekPosition);
+        if (!id || !position || (await reader.unsignedInt(id.dataOffset, id.dataSize)) !== idTracks) continue;
+        const relativeOffset = await reader.unsignedInt(position.dataOffset, position.dataSize);
+        if (
+            relativeOffset === undefined ||
+            !Number.isSafeInteger(relativeOffset) ||
+            relativeOffset >= segment.dataSize
+        ) {
+            continue;
+        }
+        const target = await readEbmlElement(reader, segment.dataOffset + relativeOffset, segment.end);
+        if (target?.id === idTracks) return target;
+    }
+};
+
 const trackEntries = async (reader: ByteReader): Promise<EbmlElement[] | undefined> => {
     let offset = 0;
-    let limit = reader.size;
-    while (offset < limit) {
-        const element = await readEbmlElement(reader, offset, limit);
+    let segment: EbmlElement | undefined;
+    while (offset < (segment?.end ?? reader.size)) {
+        const element = segment
+            ? await readEbmlElement(reader, offset, segment.end)
+            : await readEbmlElement(reader, offset, reader.size, { truncateElementId: idSegment });
         if (!element) return;
         if (element.id === idTracks) return (await children(reader, element)).filter(({ id }) => id === idTrackEntry);
-        if (element.id === idSegment) {
+        if (element.id === idSegment && !segment) {
+            segment = element;
             offset = element.dataOffset;
-            limit = element.end;
-        } else {
-            offset = element.end;
+            continue;
         }
+        if (element.id === idSeekHead && segment) {
+            const tracks = await indexedTracks(reader, element, segment);
+            if (tracks) return (await children(reader, tracks)).filter(({ id }) => id === idTrackEntry);
+        }
+        offset = element.end;
     }
 };
 

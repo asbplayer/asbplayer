@@ -124,6 +124,8 @@ export const canMineWithAudio = async (source: TranscodedAudioPayload, subtitleE
         case 'idle':
         case 'failed':
             return true; // Keep the required marker on the card: text-only mining must not record the original track.
+        case 'pending':
+            return false;
         case 'transcoding': {
             if (source.audio === undefined) return false;
             const snapshot = await snapshotWebmAudio(source.audio);

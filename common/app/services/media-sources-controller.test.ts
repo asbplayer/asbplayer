@@ -105,8 +105,10 @@ const deferredVideo = (
     return { id, file };
 };
 
-const immediateVideo = (id = 'video'): FileWithId => {
-    const bytes = Uint8Array.from(mkv(mkvTrack(1, 'V_VP8'), mkvTrack(17, 'S_TEXT/UTF8'))).buffer;
+const immediateVideo = (id = 'video', audioCodecs: string[] = []): FileWithId => {
+    const bytes = Uint8Array.from(
+        mkv(mkvTrack(1, 'V_VP8'), mkvTrack(17, 'S_TEXT/UTF8'), ...audioCodecs.map((codec) => mkvTrack(2, codec)))
+    ).buffer;
     const file = new File([], `${id}.mkv`, { lastModified: 1 });
     Object.defineProperty(file, 'size', { value: bytes.byteLength });
     file.slice = () => ({ arrayBuffer: async () => bytes }) as Blob;
@@ -729,6 +731,20 @@ it('reselects a completed embedded subtitle as a standalone file and saves it af
     expect(onError).not.toHaveBeenCalled();
 });
 
+it('drops failed embedded placeholders when the video is unloaded with the picker open', async () => {
+    controller.loadSourceFiles([video]);
+    attachTracksController();
+    await openAndConfirm([choice]);
+    finishExtraction([]);
+    await flush();
+    expect(controller.getState().sources.subtitleSourceFiles).toHaveLength(1);
+    controller.openPicker();
+
+    expect(controller.unloadVideo(controller.getState().sources.videoFileUrl!)).toBe(true);
+    expect(controller.getState().sources.subtitleSourceFiles).toEqual([]);
+    expect(controller.getState().picker.externalTracks).toEqual([]);
+});
+
 it('starts extraction while session storage is busy and saves completed bytes last', async () => {
     controller.loadSourceFiles([video]);
     attachTracksController();
@@ -1040,6 +1056,8 @@ it('accepts a standalone file request after the subtitle picker changes', async 
 });
 
 it.each([true, false])('restores cached=%s embedded subtitles and extracts only missing contents', async (cached) => {
+    video = immediateVideo(video.id, ['A_AAC', 'A_OPUS']);
+    choice = embeddedChoice(video);
     attachTracksController();
     const file = new File([srt], 'video.track1.en.srt', { type: 'application/x-subrip' });
     Object.defineProperty(file, 'text', { value: async () => srt });
@@ -1082,6 +1100,27 @@ it.each([true, false])('restores cached=%s embedded subtitles and extracts only 
         });
     }
     expect(onError).not.toHaveBeenCalled();
+});
+
+it('restores default audio when a replaced video has fewer tracks than the saved selection', async () => {
+    const replacement = immediateVideo(video.id, ['A_AAC']);
+    record = {
+        id: 1,
+        timestamp: 1,
+        videoHandle: {
+            id: replacement.id,
+            handle: {
+                getFile: async () => replacement.file,
+                queryPermission: async () => 'granted',
+            } as unknown as FileSystemFileHandle,
+        },
+        subtitleHandles: [],
+        audioTrackIndex: 1,
+    };
+
+    await controller.restoreSession();
+    expect(controller.getState().sources.videoFile).toEqual(replacement);
+    expect(controller.getState().sources.audioTrackIndex).toBeUndefined();
 });
 
 it('keeps failed embedded tracks selected in sources so reopening the picker retries on OK', async () => {

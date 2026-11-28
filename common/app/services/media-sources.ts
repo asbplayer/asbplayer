@@ -169,7 +169,7 @@ export class MediaSources {
             fileParts: fileParts.flatMap((filePart) => {
                 const { embedded, ...file } = filePart;
                 if (!embedded) return [filePart];
-                if (source.pendingEmbedded && pendingTrackIndexes.has(embedded.trackIndex)) return [];
+                if (pendingTrackIndexes.has(embedded.trackIndex)) return [];
                 return [file];
             }),
         }));

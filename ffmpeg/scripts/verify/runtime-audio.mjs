@@ -588,6 +588,23 @@ try {
     assert.match(module.UTF8ToString(module._asb_last_error()), /Invalid data/, 'invalid clock reports a native error');
     checkSampleCount(await transcode(intact), undamaged.audio.length / channels, 'recovery after invalid timestamps');
 
+    const largeGap = join(root, 'large-gap.mkv');
+    ffmpeg('-i', intact, '-map', '0:a', '-c', 'copy', '-output_ts_offset', '600', largeGap);
+    const largeGapBytes = await readFile(largeGap);
+    module.asbReadInput = (offset, pointer, length) => {
+        const bytes = largeGapBytes.subarray(offset, offset + length);
+        module.HEAPU8.set(bytes, pointer);
+        return bytes.length;
+    };
+    let outputBytes = 0;
+    module.asbWriteOutput = (_trackIndex, _pointer, length) => {
+        outputBytes += length;
+        return length;
+    };
+    assert.equal(module._asb_transcode_audio(largeGapBytes.length, 0), -1, 'reject a ten-minute audio gap');
+    assert.ok(outputBytes < 4_096, 'reject the gap before encoding silence');
+    assert.match(module.UTF8ToString(module._asb_last_error()), /Invalid data/);
+
     // This short 44.1 kHz stream requires both resampler draining and a partial
     // final Opus frame. Millisecond tolerances would hide the lost resampler tail.
     const tailRaw = join(root, 'resampler-tail.ac3');

@@ -78,16 +78,23 @@ const createReader = () =>
 async function loading({
     externalFile = new File(['WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nExternal\n'], 'external.vtt'),
     format = ffmpegSubtitleFormats.text.extension,
+    distinctEmbeddedTracks = false,
 }: {
     externalFile?: File;
     format?: SubtitleOutputFormat;
+    distinctEmbeddedTracks?: boolean;
 } = {}) {
     const source = {
         id: 'video',
         file: new File(
             [
                 Uint8Array.from(
-                    mkv(mkvTrack(1, 'V_VP8'), mkvTrack(17, format === 'srt' ? 'S_TEXT/UTF8' : 'S_HDMV/PGS'))
+                    mkv(
+                        mkvTrack(1, 'V_VP8'),
+                        ...Array.from({ length: distinctEmbeddedTracks ? 2 : 1 }, () =>
+                            mkvTrack(17, format === 'srt' ? 'S_TEXT/UTF8' : 'S_HDMV/PGS')
+                        )
+                    )
                 ).buffer,
             ],
             'video.mkv'
@@ -116,12 +123,15 @@ async function loading({
         codec: format === 'srt' ? 'subrip' : 'hdmv_pgs_subtitle',
         outputFormat: format,
     });
-    const file = [...(await service.prepare(source, [descriptor], new AbortController().signal)).values()][0];
+    const descriptors = distinctEmbeddedTracks ? [descriptor, { ...descriptor, trackIndex: 1 }] : [descriptor];
+    const [file, secondFile = file] = [
+        ...(await service.prepare(source, descriptors, new AbortController().signal)).values(),
+    ];
     const external = {
         id: 'external',
         file: externalFile,
     };
-    const tracks = [{ fileParts: [file] }, { fileParts: [external] }, { fileParts: [file] }];
+    const tracks = [{ fileParts: [file] }, { fileParts: [external] }, { fileParts: [secondFile] }];
     const reader = createReader();
     const onFinished = jest.fn<(tracks: LoadableSubtitleTrack<FileWithId>[], signal: AbortSignal) => Promise<void>>(
         async () => {}
@@ -139,7 +149,7 @@ async function loading({
     const produce = embeddedSubtitleProducer({
         source,
         tracks,
-        pendingDescriptors: [descriptor],
+        pendingDescriptors: descriptors,
         reader,
         service,
         errorMessage: () => 'Failed to load embedded subtitles',
@@ -154,10 +164,10 @@ async function loading({
     }, abort.signal);
     await Promise.all([ready, fileRead]);
     const bytes: ArrayBuffer[] = [];
-    const emit = (chunk: Uint8Array) => {
+    const emit = (chunk: Uint8Array, trackIndex = 0) => {
         const buffer = Uint8Array.from(chunk).buffer;
-        bytes.push(buffer);
-        options.onChunk(0, buffer);
+        if (trackIndex === 0) bytes.push(buffer);
+        options.onChunk(trackIndex, buffer);
     };
     const finish = () =>
         complete([
@@ -435,6 +445,27 @@ it('stops extraction when a timed publication fails while waiting for more worke
         ['external.vtt'],
         [],
     ]);
+    expect(jest.getTimerCount()).toBe(0);
+});
+
+it('settles both embedded tracks when flushing buffered cues fails during recovery', async () => {
+    const job = await loading({ distinctEmbeddedTracks: true });
+    jest.useFakeTimers();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    for (const track of [0, 1]) {
+        job.emit(encoder.encode('1\n00:00:01,000 --> 00:00:02,000\nPartial\n\n'), track);
+        job.emit(encoder.encode('2\n00:00:03,000 --> 00:00:04,000\nBuffered\n\n'), track);
+    }
+    const update = job.stream.update.bind(job.stream);
+    jest.spyOn(job.stream, 'update').mockImplementation((message) => {
+        if (message.type === 'cues') throw new Error('Consumer failed');
+        return update(message);
+    });
+
+    job.fail(new Error('Native failure'));
+    await job.run;
+    expect(job.stream.sourceStates().map(({ status }) => status)).toEqual(['failed', 'complete', 'failed']);
+    expect(job.onFinished.mock.calls[0][0].map(({ fileParts }) => fileParts.length)).toEqual([0, 1, 0]);
     expect(jest.getTimerCount()).toBe(0);
 });
 

@@ -520,6 +520,15 @@ export const generateSubtitleMedia = async (root) => {
     );
     await writeFile(resolve(root, 'undecodable-pgs.mkv'), matroskaSubtitles('S_HDMV/PGS', [truncatedPgs]));
     await writeFile(
+        resolve(root, 'oversized-pgs.mkv'),
+        matroskaSubtitles('S_HDMV/PGS', [
+            pgsBlock(2, undefined, 0),
+            pgsBlock(3, { screenWidth: 10_000 }, 0),
+            pgsBlock(4, undefined, 0),
+            pgsBlock(5, { clear: true }, 0),
+        ])
+    );
+    await writeFile(
         resolve(root, 'reordered.mkv'),
         subtitleMedia(subtitleBlock(3000, 'Later cue'), subtitleBlock(2000, 'Earlier cue'))
     );
