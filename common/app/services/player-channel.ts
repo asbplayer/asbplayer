@@ -1,4 +1,5 @@
 import type {
+    AudioConversionFailedFromVideoMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
     AnkiSettingsToVideoMessage,
@@ -54,7 +55,7 @@ import type {
 
 export default class PlayerChannel {
     private channel?: BroadcastChannel;
-    private readyCallbacks: ((duration: number, videoFileName?: string) => void)[];
+    private readyCallbacks: ((message: ReadyToVideoMessage) => void)[];
     private playCallbacks: (() => void)[];
     private pauseCallbacks: (() => void)[];
     private playbackStateCallbacks: ((state: PlaybackStateFromVideoMessage) => void)[];
@@ -125,7 +126,7 @@ export default class PlayerChannel {
                     const readyMessage = event.data as ReadyToVideoMessage;
 
                     for (const callback of this.readyCallbacks) {
-                        callback(readyMessage.duration, readyMessage.videoFileName);
+                        callback(readyMessage);
                     }
                     break;
                 }
@@ -340,8 +341,9 @@ export default class PlayerChannel {
         return () => this._remove(callback, this.audioTrackSelectedCallbacks);
     }
 
-    audioConversionFailed() {
-        this.channel?.postMessage({ command: 'audioConversionFailed' });
+    audioConversionFailed(conversionId: number) {
+        const message: AudioConversionFailedFromVideoMessage = { command: 'audioConversionFailed', conversionId };
+        this.channel?.postMessage(message);
     }
 
     requestTranscodedAudio() {
@@ -362,7 +364,7 @@ export default class PlayerChannel {
         return () => this._remove(callback, this.closeCallbacks);
     }
 
-    onReady(callback: (duration: number, videoFileName?: string) => void) {
+    onReady(callback: (message: ReadyToVideoMessage) => void) {
         this.readyCallbacks.push(callback);
         return () => this._remove(callback, this.readyCallbacks);
     }

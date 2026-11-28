@@ -25,6 +25,7 @@ import {
     supportsFileSystemAccess,
 } from '@project/common/file-system-access';
 import { asbError, asbWarn } from '@project/common/util/log';
+import { probeAudioTracks } from '@project/common/media-probe';
 
 export type FileSessionStore = Pick<
     IndexedDBFileSessionRepository,
@@ -49,6 +50,7 @@ export const defaultFileSessionStore = (): FileSessionStore | undefined => {
 export class FileSession {
     private initController: AbortController | undefined;
     private selectionWrite = Promise.resolve();
+    private failedSelectionWrite = false;
     private canRestore = false;
     private disposed = false;
 
@@ -86,12 +88,17 @@ export class FileSession {
         this.initController = undefined;
     }
 
+    get selectionSaveFailed(): boolean {
+        return this.failedSelectionWrite;
+    }
+
     retainSources(sources: MediaSources): void {
         if (!this.store) return;
         void this.store
             .retain({
                 subtitleTrackIds: sources.subtitleTracks.map(({ fileParts }) => fileParts.map(({ id }) => id)),
                 videoId: sources.videoFile?.id,
+                audioTrackIndex: sources.audioTrackIndex,
             })
             .then(() => this.store?.fetch())
             .then((record) => this.setCanRestore(canRestoreSession(record)))
@@ -175,9 +182,13 @@ export class FileSession {
             .then(async () => {
                 if (!signal.aborted && this.selectionWrite === write) {
                     await this.saveSubtitleSelection(selectedTracks, pendingIds);
+                    if (this.selectionWrite === write) this.failedSelectionWrite = false;
                 }
             })
-            .catch((error) => this.reportError(error));
+            .catch((error) => {
+                if (this.selectionWrite === write) this.failedSelectionWrite = true;
+                this.reportError(error);
+            });
         this.selectionWrite = write;
     }
 
@@ -242,6 +253,17 @@ export class FileSession {
         } catch (error) {
             await this.clearSession();
             throw error;
+        }
+        if (sources.videoFile && record.audioTrackIndex !== undefined) {
+            try {
+                const tracks = await probeAudioTracks(sources.videoFile.file, signal);
+                if (tracks.length > 1 && tracks.some(({ trackIndex }) => trackIndex === record.audioTrackIndex)) {
+                    sources = sources.withAudioTrackIndex(record.audioTrackIndex);
+                }
+            } catch (error) {
+                if (!signal.aborted) asbWarn('app/session', 'Could not restore the selected audio track', { error });
+            }
+            if (signal.aborted) return;
         }
         return { sources, missingEmbeddedSubtitles };
     }

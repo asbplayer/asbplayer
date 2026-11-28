@@ -55,15 +55,30 @@ const esOcrStreamFlag = 0x20;
 const esUrlLengthBytes = 1;
 // Object type (1), stream type (1), buffer size (3), and maximum/average bitrates (4 each).
 const decoderConfigHeaderBytes = 13;
+const objectTypeMpeg2Audio = 0x69;
+const objectTypeMpeg1Audio = 0x6b;
 const objectTypeAc3 = 0xa5;
 const objectTypeEac3 = 0xa6;
 const objectTypeDts = 0xa9;
+const objectTypeOpus = 0xad;
+const objectTypeVorbis = 0xdd;
 const objectTypeDvdSubtitle = 0xe0;
 const audioFormatsByObjectType: Record<number, string> = {
+    [objectTypeMpeg2Audio]: '.mp3',
+    [objectTypeMpeg1Audio]: '.mp3',
     [objectTypeAc3]: 'ac-3',
     [objectTypeEac3]: 'ec-3',
     [objectTypeDts]: 'dtsc',
+    [objectTypeOpus]: 'Opus',
+    [objectTypeVorbis]: 'vorbis',
 };
+const genericHandlerNames = new Set([
+    'SoundHandler',
+    'SubtitleHandler',
+    'VideoHandler',
+    'GPAC ISO Audio Handler',
+    'GPAC ISO Subtitle Handler',
+]);
 
 interface Box {
     type: string;
@@ -105,7 +120,7 @@ const forEachBox = async <T>(
     limit: number,
     visit: (box: Box) => Promise<T | undefined>
 ): Promise<T | undefined> => {
-    while (offset < limit) {
+    while (limit - offset >= boxHeaderBytes) {
         const box = await readBox(reader, offset, limit);
         if (!box) throw new Error('Invalid MP4 metadata');
         const result = await visit(box);
@@ -159,10 +174,11 @@ const mpeg4ObjectType = async (reader: ByteReader, children: number, limit: numb
 };
 
 /** mp4a is a generic MPEG-4 audio entry. Its descriptor can identify DTS or Dolby audio. */
-const mp4aFormat = async (reader: ByteReader, entry: Box) => {
+const mp4aFormat = async (reader: ByteReader, entry: Box, stsdVersion: number) => {
     if (entry.dataOffset + audioSampleEntryHeaderBytes > entry.end) return;
     const version = (await reader.unsignedInt(entry.dataOffset + soundVersionOffset, soundVersionBytes))!;
-    const extensionBytes = soundVersionExtensionBytes[version];
+    // ISO BMFF AudioSampleEntryV1 (stsd version 1, entry_version 1) omits QuickTime's 16-byte extension.
+    const extensionBytes = stsdVersion === 1 && version === 1 ? 0 : soundVersionExtensionBytes[version];
     if (extensionBytes === undefined) return;
     const objectType = await mpeg4ObjectType(
         reader,
@@ -178,25 +194,71 @@ const sampleEntryFormat = async (reader: ByteReader, mdia: Box) => {
     const stsd = stbl && (await findBox(reader, 'stsd', stbl.dataOffset, stbl.end));
     if (!stsd) return;
 
+    const stsdVersion = await reader.unsignedInt(stsd.dataOffset, versionBytes);
     const entry = await readBox(
         reader,
         stsd.dataOffset + fullBoxVersionAndFlagsBytes + sampleEntryCountBytes,
         stsd.end
     ); // FullBox version/flags, then entry_count, then the first sample entry.
-    if (!entry) return;
+    if (stsdVersion === undefined || !entry) return;
     if (entry.type === 'mp4s' && entry.dataOffset + genericSampleEntryHeaderBytes <= entry.end) {
         const objectType = await mpeg4ObjectType(reader, entry.dataOffset + genericSampleEntryHeaderBytes, entry.end);
         if (objectType === objectTypeDvdSubtitle) return 'dvd_subtitle';
     }
-    return entry.type === 'mp4a' ? ((await mp4aFormat(reader, entry)) ?? entry.type) : entry.type;
+    return entry.type === 'mp4a' ? ((await mp4aFormat(reader, entry, stsdVersion)) ?? entry.type) : entry.type;
 };
 
-interface IsoBmffSubtitleTrack {
-    id?: number;
+interface IsoBmffTrackMetadata {
     format?: string;
     language?: string;
     title?: string;
 }
+
+type IsoBmffSubtitleTrack = IsoBmffTrackMetadata & { id?: number };
+
+const readUserDataTitle = async (reader: ByteReader, track: Box): Promise<string | undefined> => {
+    const udta = await findBox(reader, 'udta', track.dataOffset, track.end);
+    const name = udta && (await findBox(reader, 'name', udta.dataOffset, udta.end));
+    if (!name || name.end <= name.dataOffset) return;
+    const decoded = await reader.utf8(name.dataOffset, name.end - name.dataOffset);
+    const nul = decoded.indexOf('\0');
+    return (nul === -1 ? decoded : decoded.slice(0, nul)) || undefined;
+};
+
+const readTrackMetadata = async (
+    reader: ByteReader,
+    track: Box,
+    mdia: Box,
+    hdlr: Box
+): Promise<IsoBmffTrackMetadata> => {
+    const mdhd = await findBox(reader, 'mdhd', mdia.dataOffset, mdia.end);
+    let language: string | undefined;
+    if (mdhd) {
+        const version = await reader.unsignedInt(mdhd.dataOffset, versionBytes);
+        if (version !== 0 && version !== 1) throw new Error('Unsupported MP4 media header');
+        const languageOffset =
+            mdhd.dataOffset + (version === 1 ? mediaLanguageOffsetVersion1 : mediaLanguageOffsetVersion0);
+        if (languageOffset + mediaLanguageBytes > mdhd.end) throw new Error('Truncated MP4 language');
+        const packed = await reader.unsignedInt(languageOffset, mediaLanguageBytes);
+        if (packed && packed >= minimumPackedLanguage && packed < packedLanguageLimit) {
+            const characters = [
+                (packed >> (languageBitsPerCharacter * 2)) & languageCharacterMask,
+                (packed >> languageBitsPerCharacter) & languageCharacterMask,
+                packed & languageCharacterMask,
+            ];
+            if (characters.every((code) => code >= 1 && code <= languageAlphabetSize)) {
+                const decoded = String.fromCharCode(...characters.map((code) => code + languageCharacterCodeOffset));
+                if (decoded !== 'und') language = decoded;
+            }
+        }
+    }
+    let title = await readUserDataTitle(reader, track);
+    if (!title) {
+        const handlerName = await readHandlerName(reader, hdlr);
+        if (handlerName && !genericHandlerNames.has(handlerName)) title = handlerName;
+    }
+    return { format: await sampleEntryFormat(reader, mdia), language, title };
+};
 
 /**
  * Walk track headers by box size, including a moov after a large media payload.
@@ -236,7 +298,7 @@ const readHandlerName = async (reader: ByteReader, hdlr: Box): Promise<string | 
 };
 
 export const isoBmffSubtitleTracks = async (reader: ByteReader): Promise<IsoBmffSubtitleTrack[] | undefined> => {
-    const candidates: { id: number | undefined; mdia: Box; hdlr: Box }[] = [];
+    const candidates: { id: number | undefined; track: Box; mdia: Box; hdlr: Box }[] = [];
     const chapterIds = new Set<number>();
     const found = await forEachTrack(reader, async (track) => {
         const tref = await findBox(reader, 'tref', track.dataOffset, track.end);
@@ -262,49 +324,23 @@ export const isoBmffSubtitleTracks = async (reader: ByteReader): Promise<IsoBmff
             }
             id = await reader.unsignedInt(idOffset, trackIdBytes);
         }
-        candidates.push({ id, mdia: media.mdia, hdlr: media.hdlr });
+        candidates.push({ id, track, mdia: media.mdia, hdlr: media.hdlr });
     });
     if (!found) return;
 
     const tracks: IsoBmffSubtitleTrack[] = [];
-    for (const { id, mdia, hdlr } of candidates) {
+    for (const { id, track, mdia, hdlr } of candidates) {
         if (id !== undefined && chapterIds.has(id)) continue; // Another track can identify a text track as chapters even if it comes later in the file
-        const mdhd = await findBox(reader, 'mdhd', mdia.dataOffset, mdia.end);
-        let language: string | undefined;
-        if (mdhd) {
-            const version = await reader.unsignedInt(mdhd.dataOffset, versionBytes);
-            if (version !== 0 && version !== 1) throw new Error('Unsupported MP4 media header');
-            const languageOffset =
-                mdhd.dataOffset + (version === 1 ? mediaLanguageOffsetVersion1 : mediaLanguageOffsetVersion0);
-            if (languageOffset + mediaLanguageBytes > mdhd.end) throw new Error('Truncated MP4 language');
-            const packed = await reader.unsignedInt(languageOffset, mediaLanguageBytes);
-            if (packed && packed >= minimumPackedLanguage && packed < packedLanguageLimit) {
-                const characters = [
-                    (packed >> (languageBitsPerCharacter * 2)) & languageCharacterMask,
-                    (packed >> languageBitsPerCharacter) & languageCharacterMask,
-                    packed & languageCharacterMask,
-                ];
-                if (characters.every((code) => code >= 1 && code <= languageAlphabetSize)) {
-                    const decoded = String.fromCharCode(
-                        ...characters.map((code) => code + languageCharacterCodeOffset)
-                    );
-                    if (decoded !== 'und') language = decoded;
-                }
-            }
-        }
-        const title = await readHandlerName(reader, hdlr);
-        tracks.push({ id, format: await sampleEntryFormat(reader, mdia), language, title });
+        tracks.push({ id, ...(await readTrackMetadata(reader, track, mdia, hdlr)) });
     }
     return tracks;
 };
 
-export const isoBmffAudioSampleFormats = async (reader: ByteReader): Promise<string[] | undefined> => {
-    const formats: string[] = [];
+export const isoBmffAudioTracks = async (reader: ByteReader): Promise<IsoBmffTrackMetadata[] | undefined> => {
+    const tracks: IsoBmffTrackMetadata[] = [];
     const found = await forEachTrack(reader, async (track) => {
         const media = await readTrackMedia(reader, track);
-        if (media?.handler !== 'soun') return;
-        const format = await sampleEntryFormat(reader, media.mdia);
-        if (format) formats.push(format);
+        if (media?.handler === 'soun') tracks.push(await readTrackMetadata(reader, track, media.mdia, media.hdlr));
     });
-    if (found) return formats;
+    if (found) return tracks;
 };

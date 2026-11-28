@@ -53,6 +53,7 @@ export interface PlaybackPositionControllerOptions<T extends IndexedSubtitleMode
     readonly currentTimeMs: () => number;
     readonly lastSubtitleEndMs: () => number | undefined;
     readonly subtitlesReadyAt: (timestampMs: number) => boolean;
+    readonly subtitlesFailed: () => boolean;
     readonly settingsProvider: SettingsProvider;
     readonly callbacks: PlaybackPositionControllerCallbacks<T>;
 }
@@ -63,6 +64,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
     private readonly currentTimeMs: () => number;
     private readonly lastSubtitleEndMs: () => number | undefined;
     private readonly subtitlesReadyAt: (timestampMs: number) => boolean;
+    private readonly subtitlesFailed: () => boolean;
     private readonly settingsProvider: SettingsProvider;
     private readonly callbacks: PlaybackPositionControllerCallbacks<T>;
     private restoreKeys: readonly string[];
@@ -82,6 +84,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         currentTimeMs,
         lastSubtitleEndMs,
         subtitlesReadyAt,
+        subtitlesFailed,
         settingsProvider,
         callbacks,
     }: PlaybackPositionControllerOptions<T>) {
@@ -89,6 +92,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         this.currentTimeMs = currentTimeMs;
         this.lastSubtitleEndMs = lastSubtitleEndMs;
         this.subtitlesReadyAt = subtitlesReadyAt;
+        this.subtitlesFailed = subtitlesFailed;
         this.settingsProvider = settingsProvider;
         this.callbacks = callbacks;
     }
@@ -180,6 +184,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         }
 
         if (timestampMs < minimumPlaybackPositionMs) {
+            if (this.pendingTimestampMs !== undefined) return Promise.resolve();
             this.lastSavedTimestampMs = timestampMs;
             return this.removeRememberedPlaybackPositions();
         }
@@ -216,7 +221,10 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
 
     subtitlesChanged(): void {
         const position = this.pendingTimestampMs;
-        if (position === undefined) return;
+        if (position === undefined) {
+            this.restorePlaybackPosition();
+            return;
+        }
         if (this.isAtOrBeyondLastSubtitleEnd(position)) {
             this.dismissPlaybackPosition();
             return;
@@ -320,7 +328,8 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         if (
             !this.restoreKeys.length ||
             this.playbackPositionSaveTimer === undefined ||
-            this.hasOfferedRestorePosition
+            this.hasOfferedRestorePosition ||
+            this.subtitlesFailed()
         ) {
             return;
         }

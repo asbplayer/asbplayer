@@ -1,10 +1,40 @@
 /** @jest-environment node */
 import { expect, it } from '@jest/globals';
 import { probeSubtitleTracks } from '@project/common/media-probe/subtitle-probe';
+import { probeAudioTracks } from '@project/common/media-probe/audio-codec-probe';
 import { box, concat, element, mkv, mkvTrack, mp4Track, utf8 } from '@project/common/media-probe/test-media';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 
 const oversizedTitle = 'x'.repeat(64 * 1024 + 1);
+
+const tracksForDiscovery = () => element('1654ae6b', mkvTrack(2, 'A_AAC'), mkvTrack(17, 'S_TEXT/UTF8'));
+
+it('discovers both audio and subtitles when only the end of the Matroska Segment is missing', async () => {
+    const bytes = concat(element('1a45dfa3'), element('18538067', tracksForDiscovery(), element('ec', utf8('tail'))));
+    const truncated = new Blob([bytes.subarray(0, -1)]);
+    expect(await probeAudioTracks(truncated)).toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
+    expect(await probeSubtitleTracks(truncated, new AbortController().signal)).toMatchObject([
+        { trackIndex: 0, codec: 'subrip' },
+    ]);
+});
+
+it('follows the Matroska SeekHead to tracks after an unknown-length Cluster', async () => {
+    const cluster = concat(Buffer.from('1f43b675ff', 'hex'), element('e7', Buffer.from([0])));
+    const seekHead = (position: number) =>
+        element(
+            '114d9b74',
+            element('4dbb', element('53ab', Buffer.from('1654ae6b', 'hex')), element('53ac', Buffer.from([position])))
+        );
+    const bytes = concat(
+        element('1a45dfa3'),
+        element('18538067', seekHead(seekHead(0).length + cluster.length), cluster, tracksForDiscovery())
+    );
+    const file = new Blob([bytes]);
+    expect(await probeAudioTracks(file)).toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
+    expect(await probeSubtitleTracks(file, new AbortController().signal)).toMatchObject([
+        { trackIndex: 0, codec: 'subrip' },
+    ]);
+});
 
 it('reads mixed Matroska track order, UTF-8 metadata and unsupported subtitles', async () => {
     const bytes = mkv(
@@ -200,16 +230,16 @@ it('honors cancellation after an outstanding file read', async () => {
     await expect(discovery).rejects.toThrow('cancelled');
 });
 
-it('recognizes S_TEXT/WEBVTT and counts non-S/D Matroska subtitle codecs in FFmpeg stream order', async () => {
+it('skips non-S/D Matroska TrackType=17 entries and marks S_TEXT/WEBVTT unsupported in FFmpeg stream order', async () => {
     const bytes = mkv(
         mkvTrack(17, 'B_VOBBTN'),
         mkvTrack(17, 'S_TEXT/WEBVTT', element('536e', utf8(''))),
-        mkvTrack(33, 'S_TEXT/WEBVTT')
+        mkvTrack(33, 'S_TEXT/WEBVTT'),
+        mkvTrack(17, 'S_TEXT/UTF8')
     );
     expect(await probeSubtitleTracks(new Blob([bytes]), new AbortController().signal)).toEqual([
-        { trackIndex: 0, trackKey: 0, codec: 'B_VOBBTN', language: 'eng' },
-        { trackIndex: 1, trackKey: 1, codec: 'webvtt', language: 'eng', outputFormat: 'srt' },
-        { trackIndex: 2, trackKey: 2, codec: 'webvtt', language: 'eng', outputFormat: 'srt' },
+        { trackIndex: 0, trackKey: 0, codec: 'S_TEXT/WEBVTT', language: 'eng' },
+        { trackIndex: 1, trackKey: 1, codec: 'subrip', language: 'eng', outputFormat: 'srt' },
     ]);
 });
 
@@ -246,14 +276,20 @@ it('decodes QuickTime Pascal-string handler names, omits und MP4 languages, and 
     ]);
 });
 
-it.each([0xe0, 0xff])('identifies VobSub inside generic MPEG-4 subtitle descriptors (%i)', async (objectType) => {
+it.each([
+    ['subp', 0xe0],
+    ['sbtl', 0xe0],
+    ['subt', 0xe0],
+    ['text', 0xe0],
+    ['subp', 0xff],
+])('identifies VobSub inside generic MPEG-4 %s subtitle descriptors (%i)', async (handler, objectType) => {
     const descriptor = box(
         'esds',
         Buffer.concat([Buffer.alloc(4), Buffer.from([3, 18, 0, 1, 0, 4, 13, objectType]), Buffer.alloc(12)])
     );
     const sample = box('mp4s', Buffer.alloc(8), descriptor);
     const stsd = box('stsd', Buffer.from([0, 0, 0, 0, 0, 0, 0, 1]), sample);
-    const mdia = box('mdia', box('hdlr', Buffer.alloc(8), utf8('subp')), box('minf', box('stbl', stsd)));
+    const mdia = box('mdia', box('hdlr', Buffer.alloc(8), utf8(handler)), box('minf', box('stbl', stsd)));
     const tkhd = Buffer.alloc(16);
     tkhd.writeUInt32BE(9, 12);
     const bytes = concat(box('ftyp'), box('moov', box('trak', box('tkhd', tkhd), mdia)));
@@ -264,5 +300,25 @@ it.each([0xe0, 0xff])('identifies VobSub inside generic MPEG-4 subtitle descript
             codec: objectType === 0xe0 ? 'dvd_subtitle' : 'mp4s',
             outputFormat: objectType === 0xe0 ? ffmpegSubtitleFormats.image.extension : undefined,
         },
+    ]);
+});
+
+it('prefers MP4 udta name over SubtitleHandler and ignores trailing padding bytes', async () => {
+    const tkhd = Buffer.alloc(16);
+    tkhd.writeUInt32BE(5, 12);
+    const track = box(
+        'trak',
+        box('tkhd', tkhd),
+        box(
+            'mdia',
+            box('hdlr', Buffer.alloc(8), utf8('sbtl'), Buffer.alloc(12), utf8('SubtitleHandler\0')),
+            box('minf', box('stbl', box('stsd', Buffer.from([0, 0, 0, 0, 0, 0, 0, 1]), box('tx3g'))))
+        ),
+        box('udta', box('name', utf8('Signs & Songs'))),
+        Buffer.alloc(4)
+    );
+    const bytes = concat(box('ftyp'), box('moov', track, Buffer.alloc(4)));
+    expect(await probeSubtitleTracks(new Blob([bytes]), new AbortController().signal)).toEqual([
+        { trackIndex: 0, trackKey: 5, codec: 'mov_text', title: 'Signs & Songs', outputFormat: 'srt' },
     ]);
 });

@@ -805,7 +805,6 @@ describe('Binding playback mode integration', () => {
                 name: 'Local',
                 label: 'Local',
                 extension: 'vtt',
-                url: 'blob:picker',
                 file: new File(['WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nspeaker: Companion\n'], 'local.vtt'),
             };
             stream.fetcher.mockImplementation(async (input) => {
@@ -822,15 +821,16 @@ describe('Binding playback mode integration', () => {
                 'First',
                 'speaker: Companion',
             ]);
-            expect(revoked).toContain('blob:picker');
+            expect(stream.fetcher).toHaveBeenCalledWith('blob:recreated-1', expect.anything());
+            expect(revoked).toContain('blob:recreated-1');
 
             await storage.set({ subtitleRegexFilter: 'speaker: ' });
             sendSettingsUpdated(binding);
             await flushPlaybackTiming();
             await stream.append(assHeader + assDialogue('First', 1));
             expect(binding.subtitleController.subtitles.map((cue) => cue.text)).toEqual(['First', 'Companion']);
-            expect(stream.fetcher).toHaveBeenCalledWith('blob:recreated-1', expect.anything());
-            expect(revoked).toContain('blob:recreated-1');
+            expect(stream.fetcher).toHaveBeenCalledWith('blob:recreated-2', expect.anything());
+            expect(revoked).toContain('blob:recreated-2');
         } finally {
             binding.unbind();
             delete (URL as Partial<typeof URL>).createObjectURL;

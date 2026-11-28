@@ -1,4 +1,5 @@
 import type {
+    AudioConversionFailedFromVideoMessage,
     SubtitleSourceMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
@@ -61,7 +62,7 @@ export default class VideoChannel {
     private time: number;
     private paused: boolean;
     private latestPlaybackState?: PlaybackStateFromVideoMessage;
-    private isReady: boolean;
+    private _isReady: boolean;
     private readyCallbacks: ((paused: boolean) => void)[];
     private playCallbacks: ((echo: boolean) => void)[];
     private pauseCallbacks: ((echo: boolean) => void)[];
@@ -107,7 +108,7 @@ export default class VideoChannel {
     oncanplay: ((ev: Event) => void) | null = null;
     onTokenSelectionFocus: (() => void) | null = null;
     audioTracks?: AudioTrackModel[];
-    private audioConversionFailedCallbacks: (() => void)[] = [];
+    private audioConversionFailedCallbacks: ((conversionId: number) => void)[] = [];
     audioSeekableRange?: { readonly start: number; readonly end: number };
     private latestTranscodedAudio?: TranscodedAudioToVideoMessage;
     selectedAudioTrack?: string;
@@ -120,7 +121,7 @@ export default class VideoChannel {
         this.time = 0;
         this.paused = true;
         this.duration = 0;
-        this.isReady = false;
+        this._isReady = false;
         this.readyState = HTMLMediaElement.HAVE_NOTHING;
         this._playbackRate = 1;
         this.playModes = new Set([PlayMode.normal]);
@@ -156,7 +157,7 @@ export default class VideoChannel {
                     const readyMessage = event.data as ReadyFromVideoMessage;
                     this.duration = readyMessage.duration;
                     this.paused = readyMessage.paused;
-                    this.isReady = true;
+                    this._isReady = true;
                     this.audioTracks = readyMessage.audioTracks;
                     this.selectedAudioTrack = readyMessage.selectedAudioTrack;
                     this.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
@@ -169,7 +170,8 @@ export default class VideoChannel {
                     break;
                 }
                 case 'audioConversionFailed': {
-                    for (const callback of this.audioConversionFailedCallbacks) callback();
+                    const { conversionId } = event.data as AudioConversionFailedFromVideoMessage;
+                    for (const callback of this.audioConversionFailedCallbacks) callback(conversionId);
                     break;
                 }
                 case 'requestTranscodedAudio': {
@@ -396,6 +398,11 @@ export default class VideoChannel {
         this.protocol.postMessage(message);
     }
 
+    /** Whether this channel has received its initial ready message and is still open. */
+    get isReady(): boolean {
+        return this._isReady;
+    }
+
     onReady(callback: (paused: boolean) => void) {
         if (this.isReady) {
             callback(this.paused);
@@ -549,8 +556,8 @@ export default class VideoChannel {
         return () => this._remove(callback, this.cardExportedDialogCallbacks);
     }
 
-    ready(duration: number, videoFileName?: string) {
-        const message: ReadyToVideoMessage = { command: 'ready', duration, videoFileName };
+    ready({ duration, videoFileName, resumeBlocked }: Omit<ReadyToVideoMessage, 'command'>) {
+        const message: ReadyToVideoMessage = { command: 'ready', duration, videoFileName, resumeBlocked };
         this.protocol.postMessage(message);
     }
 
@@ -573,7 +580,7 @@ export default class VideoChannel {
         this.protocol.postMessage(message);
     }
 
-    onAudioConversionFailed(callback: () => void) {
+    onAudioConversionFailed(callback: (conversionId: number) => void) {
         this.audioConversionFailedCallbacks.push(callback);
         return () => this._remove(callback, this.audioConversionFailedCallbacks);
     }
@@ -916,6 +923,9 @@ export default class VideoChannel {
     }
 
     close() {
+        this._isReady = false;
+        this.audioSeekableRange = undefined;
+        this.duration = 0;
         this.protocol.postMessage({ command: 'close' });
         this.protocol.close();
         this.readyCallbacks = [];

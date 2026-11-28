@@ -63,6 +63,7 @@ import type ChromeExtension from '@project/common/app/services/chrome-extension'
 import type PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 import { useWindowSize } from '@project/common/app/hooks/use-window-size';
 import { useSubtitleTracks } from '@project/common/app/hooks/use-subtitle-tracks';
+import { useSubtitlePickerPlayback } from '@project/common/app/hooks/use-subtitle-picker-playback';
 import { useAppBarHeight } from '@project/common/hooks/use-app-bar-height';
 import { createBlobUrl } from '@project/common/blob-url';
 import type { MiningContext } from '@project/common/app/services/mining-context';
@@ -150,7 +151,8 @@ function pause(clock: Clock, mediaAdapter: MediaAdapter, forwardToMedia: boolean
 interface PlayerProps {
     subtitleProducer?: SubtitleSourceProducer;
     audioTranscodeHost?: AudioTranscodeHost;
-    onMediaReady?: () => void;
+    subtitlePickerOpen: boolean;
+    resumePlaybackBlocked: boolean;
     sources?: MediaSources;
     subtitles: DisplaySubtitleModel[];
     mediaId?: string;
@@ -214,12 +216,25 @@ function toTranscodedAudioPayload(conversion: ReturnType<typeof useTranscodedAud
     const { required, codecName } = conversion;
     switch (conversion.state) {
         case 'idle':
+        case 'pending':
         case 'failed':
             return { state: conversion.state, required, codecName };
         case 'transcoding':
-            return { state: 'transcoding', audio: conversion.blob, required, codecName };
+            return {
+                state: 'transcoding',
+                conversionId: conversion.conversionId,
+                audio: conversion.blob,
+                required,
+                codecName,
+            };
         case 'ready':
-            return { state: 'ready', audio: conversion.blob, required, codecName };
+            return {
+                state: 'ready',
+                conversionId: conversion.conversionId,
+                audio: conversion.blob,
+                required,
+                codecName,
+            };
     }
 }
 
@@ -242,7 +257,8 @@ function PlayerComponent(
         sources,
         audioTranscodeHost,
         subtitleProducer,
-        onMediaReady,
+        subtitlePickerOpen,
+        resumePlaybackBlocked,
         subtitles,
         mediaId,
         subtitleReader,
@@ -317,7 +333,7 @@ function PlayerComponent(
     const tabId = tab?.id;
     const tabSrc = tab?.src;
     const playbackPositionKey = videoFile?.file.name;
-    const transcodedAudio = useTranscodedAudio(videoFile, audioTranscodeHost);
+    const transcodedAudio = useTranscodedAudio(videoFile, audioTranscodeHost, sources?.audioTrackIndex);
     const failAudioConversion = transcodedAudio.fail;
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
@@ -745,12 +761,15 @@ function PlayerComponent(
                         producer: subtitleProducer,
                         supportsProgressiveSubtitles: !tab || extension.supportsProgressiveSubtitles,
                         onInitialized: handleSubtitleSourceInitialized,
+                        onSourcesChanged: onSubtitleSourcesChanged,
                     }
                   : {
                         kind: 'local',
                         tracks: subtitleTracks,
                         reader: subtitleReader,
                         onInitialized: handleSubtitleSourceInitialized,
+                        onSourcesChanged:
+                            sources?.subtitleSource.kind === 'files' ? onSubtitleSourcesChanged : undefined,
                     },
         subtitles,
         channel,
@@ -800,6 +819,11 @@ function PlayerComponent(
 
     useEffect(() => {
         if (!videoFile && (tabId === undefined || tabSrc === undefined)) {
+            if (videoChannelRef) videoChannelRef.current = null;
+            videoDurationRef.current = 0;
+            setChannel(undefined);
+            setAudioTracks(undefined);
+            setSelectedAudioTrack(undefined);
             return;
         }
 
@@ -1025,11 +1049,14 @@ function PlayerComponent(
                     hasVideoFileName: videoFile?.file?.name !== undefined,
                 });
                 videoDurationRef.current = channel.duration;
-                return channel?.ready(calculateLengthMs(videoDurationRef, subtitles), videoFile?.file?.name);
+                channel.ready({
+                    duration: calculateLengthMs(videoDurationRef, subtitles),
+                    videoFileName: videoFile?.file.name,
+                    resumeBlocked: resumePlaybackBlocked,
+                });
             }),
-        [channel, subtitles, videoFile]
+        [channel, subtitles, videoFile, resumePlaybackBlocked]
     );
-    useEffect(() => channel?.onReady(() => onMediaReady?.()), [channel, onMediaReady]);
     useEffect(
         () =>
             channel?.onReady(() => {
@@ -1050,8 +1077,12 @@ function PlayerComponent(
         // The channel caches this state so a newly subscribed frame can request it before video readiness.
         channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio));
     }, [channel, transcodedAudio]);
+    useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
-        () => channel?.onAudioConversionFailed(() => failAudioConversion(new Error('Opus playback failed'))),
+        () =>
+            channel?.onAudioConversionFailed((conversionId) =>
+                failAudioConversion(conversionId, new Error('Opus playback failed'))
+            ),
         [channel, failAudioConversion]
     );
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
@@ -1747,7 +1778,7 @@ function PlayerComponent(
                                     ? (channel?.audioSeekableRange?.end ?? 0)
                                     : undefined
                             }
-                            audioTracks={audioTracks}
+                            audioTracks={transcodedAudio.required ? undefined : audioTracks}
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}
                             selectedTab={tab}

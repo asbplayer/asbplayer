@@ -520,8 +520,11 @@ struct SubtitleOutput {
         if (produced) *produced = got_subtitle != 0;
         if (error < 0) {
             if (this->bitmap) {
-                // The PGS and DVB decoders also return -1 for truncated packets.
-                if (packet->size == 0 || (error != AVERROR_INVALIDDATA && error != -1)) return error;
+                // The PGS and DVB decoders also return -1 for truncated packets; DVB returns PATCHWELCOME on unsupported objects.
+                if (packet->size == 0 ||
+                    (error != AVERROR_INVALIDDATA && error != AVERROR_PATCHWELCOME && error != -1)) {
+                    return error;
+                }
 
                 const int64_t boundary = packet->pts == AV_NOPTS_VALUE
                     ? AV_NOPTS_VALUE
@@ -565,15 +568,22 @@ struct SubtitleOutput {
 
         if (this->bitmap) {
             int64_t end = AV_NOPTS_VALUE;
-            bool invalid_end = subtitle.end_display_time != UINT32_MAX &&
-                __builtin_add_overflow(base_ms, static_cast<int64_t>(subtitle.end_display_time), &end);
-            if (!invalid_end && end <= start && packet->duration > 0) {
-                const int64_t duration_ms = av_rescale_q(packet->duration, this->source->time_base, milliseconds);
-                invalid_end = duration_ms == AV_NOPTS_VALUE || __builtin_add_overflow(start, duration_ms, &end);
+            bool invalid_end = false;
+            // UINT32_MAX means open-ended until the next display/clear (PGS), so ignore container DefaultDuration.
+            if (subtitle.end_display_time != UINT32_MAX) {
+                invalid_end = __builtin_add_overflow(base_ms, static_cast<int64_t>(subtitle.end_display_time), &end);
+                if (!invalid_end && end <= start && packet->duration > 0) {
+                    const int64_t duration_ms = av_rescale_q(packet->duration, this->source->time_base, milliseconds);
+                    invalid_end = duration_ms == AV_NOPTS_VALUE || __builtin_add_overflow(start, duration_ms, &end);
+                }
             }
             error = invalid_end ? AVERROR_INVALIDDATA
                 : this->bitmap->display(subtitle, start, end > start ? end : AV_NOPTS_VALUE, this->decoder);
             avsubtitle_free(&subtitle);
+            if (error == AVERROR_INVALIDDATA) {
+                ++this->decode_errors;
+                return 0;
+            }
             return error;
         }
 
@@ -671,7 +681,7 @@ struct SubtitleOutput {
 
     int finish(int64_t duration) {
         if (this->decode_errors > 0 && this->decoded_cues == 0) return AVERROR_INVALIDDATA;
-        if (this->bitmap) return this->bitmap->finish(duration);
+        if (this->bitmap) return this->bitmap->finish_at_eof(duration);
         const int error = flush_cues(INT64_MAX);
         return error < 0 ? error : av_write_trailer(this->format);
     }

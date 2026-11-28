@@ -209,6 +209,19 @@ try {
     }
     await load('dvd-cover.mkv');
     assert.equal(imageRecords(0).length, 2, 'Attached cover art must not delay the subtitle timeline');
+    await load('dvd-cropped.mp4');
+    const cropped = imageRecords(2);
+    assert.equal(cropped.length, 2, 'Cropped DVD rips with rectangles past video bounds must still extract');
+    assert.ok(
+        cropped.every(({ textImage }) => textImage.screen.width >= 320 && textImage.screen.height >= 184),
+        'Cropped DVD subtitle screen dimensions must expand to fit rectangles'
+    );
+    await load('pgs-default-duration.mkv');
+    assert.deepEqual(
+        imageRecords(0).map(({ start, end }) => [start, end]),
+        [[2000, 5000]],
+        'PGS cues must last until their clear display set even when the track specifies DefaultDuration'
+    );
     await load('uncleared.mkv');
     const uncleared = imageRecords(0);
     assert.equal(uncleared.length, 2);
@@ -246,6 +259,15 @@ try {
     assert.deepEqual(recovered[1].textImage, original);
     await load('undecodable-pgs.mkv');
     assert.throws(() => imageRecords(0), /Could not finish subtitle output/);
+    await load('oversized-pgs.mkv');
+    assert.deepEqual(
+        imageRecords(0).map(({ start, end }) => [start, end]),
+        [
+            [2000, 3000],
+            [4000, 5000],
+        ],
+        'An oversized bitmap closes the previous cue and leaves the next display intact'
+    );
     process.stdout.write(
         'WASM subtitle regressions passed: track identity, presentation timing, reordered cues, text normalization, slow reads, zlib, PGS/DVD/DVB bitmaps\n'
     );

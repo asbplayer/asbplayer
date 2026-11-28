@@ -359,6 +359,31 @@ export const generateSubtitleMedia = async (root) => {
         'uncleared.mkv',
     ]);
     run(['-i', 'dvd.mkv', '-map', '0', '-c', 'copy', 'dvd.mp4']);
+    // Cropped DVD rip: VOBSUB rectangles at y=180..184 extend past the 320x120 video with unset subtitle tkhd dims.
+    run([
+        '-copyts',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=size=320x120:rate=1:duration=10',
+        '-i',
+        'dvd.mkv',
+        '-map',
+        '0:v',
+        '-map',
+        '1:s',
+        '-c:v',
+        'libx264',
+        '-c:s',
+        'copy',
+        'dvd-cropped.mp4',
+    ]);
+    const croppedMp4Path = resolve(root, 'dvd-cropped.mp4');
+    const croppedMp4 = await readFile(croppedMp4Path);
+    const subtitleTkhd = croppedMp4.indexOf('tkhd', croppedMp4.indexOf('tkhd') + 4);
+    const tkhdSize = croppedMp4.readUInt32BE(subtitleTkhd - 4);
+    croppedMp4.fill(0, subtitleTkhd - 4 + tkhdSize - 8, subtitleTkhd - 4 + tkhdSize);
+    await writeFile(croppedMp4Path, croppedMp4);
     // Minimal Matroska elements exercise compressed subtitle packets.
     const vint = (value) => {
         for (let length = 1; length <= 8; length++) {
@@ -468,12 +493,13 @@ export const generateSubtitleMedia = async (root) => {
         resolve(root, 'repeated-pgs.mkv'),
         matroskaSubtitles('S_HDMV/PGS', [
             pgsBlock(2, undefined, 0),
-            pgsBlock(3),
-            pgsBlock(4, { alpha: 64 }),
-            pgsBlock(5, resized),
-            pgsBlock(7, resized),
-            pgsBlock(8, { clear: true }),
-            pgsBlock(8, resized),
+            pgsBlock(3, undefined, 0),
+            pgsBlock(4, { alpha: 64 }, 0),
+            pgsBlock(5, resized, 0),
+            pgsBlock(6, { clear: true }, 0),
+            pgsBlock(7, resized, 0),
+            pgsBlock(8, { clear: true }, 0),
+            pgsBlock(8, resized, 0),
             pgsBlock(9, resized, 0),
         ])
     );
@@ -488,10 +514,20 @@ export const generateSubtitleMedia = async (root) => {
             pgsBlock(3, undefined, 0),
             truncatedPgs,
             dependentPgs,
-            pgsBlock(5),
+            pgsBlock(5, undefined, 0),
+            pgsBlock(6, { clear: true }, 0),
         ])
     );
     await writeFile(resolve(root, 'undecodable-pgs.mkv'), matroskaSubtitles('S_HDMV/PGS', [truncatedPgs]));
+    await writeFile(
+        resolve(root, 'oversized-pgs.mkv'),
+        matroskaSubtitles('S_HDMV/PGS', [
+            pgsBlock(2, undefined, 0),
+            pgsBlock(3, { screenWidth: 10_000 }, 0),
+            pgsBlock(4, undefined, 0),
+            pgsBlock(5, { clear: true }, 0),
+        ])
+    );
     await writeFile(
         resolve(root, 'reordered.mkv'),
         subtitleMedia(subtitleBlock(3000, 'Later cue'), subtitleBlock(2000, 'Earlier cue'))
@@ -570,5 +606,37 @@ export const generateSubtitleMedia = async (root) => {
             subtitleBlock(12000, 'Buffered cue'),
             subtitleBlock(5000, 'Too late')
         )
+    );
+    const pgsSimpleBlock = (ms, segment) => {
+        const header = Buffer.from([0x81, 0, 0, 0]);
+        header.writeInt16BE(ms, 1);
+        return element('a3', Buffer.concat([header, segment]));
+    };
+    await writeFile(
+        resolve(root, 'pgs-default-duration.mkv'),
+        Buffer.concat([
+            ebml,
+            master(
+                '18538067',
+                master('1549a966', uint('2ad7b1', 1000000)),
+                master(
+                    '1654ae6b',
+                    master(
+                        'ae',
+                        uint('d7', 1),
+                        uint('73c5', 1),
+                        uint('83', 17),
+                        uint('23e383', 41666667), // 24fps DefaultDuration must not truncate PGS display sets.
+                        text('86', 'S_HDMV/PGS')
+                    )
+                ),
+                master(
+                    '1f43b675',
+                    uint('e7', 0),
+                    ...displaySegments(2).map((segment) => pgsSimpleBlock(2000, segment)),
+                    ...displaySegments(5, { clear: true }).map((segment) => pgsSimpleBlock(5000, segment))
+                )
+            ),
+        ])
     );
 };
