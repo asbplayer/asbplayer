@@ -9,7 +9,7 @@ import {
     openVideoInApp,
     waitForCopySnackbarToClear,
 } from '../scenarios/mine-file-in-app';
-import { DOCS_IMAGE_DIR, FIRST_SUBTITLE } from '../fixtures/paths';
+import { DOCS_IMAGE_DIR, DOCS_SPOTLIGHT_FILE, FIRST_SUBTITLE } from '../fixtures/paths';
 
 const image = (name: string) => path.join(DOCS_IMAGE_DIR, name);
 const CARD_URL = 'http://localhost:8931/anki-card.html';
@@ -26,16 +26,40 @@ test('generates images for docs/getting-started/mining-subtitles', async ({ ext 
     await app.page.emulateMedia({ colorScheme: 'dark' });
 
     // 1. The app in theater mode with the mine button on the first subtitle row hovered
-    //    (docs step 2).
+    //    (docs step 2). The docs page dims the rest of the shot around a circle measured from
+    //    this button, so the spotlight can't drift from the image.
     await app.mineButton.hover();
+    const mineBox = await app.mineButton.boundingBox();
+    const viewport = app.page.viewportSize();
+    if (mineBox === null || viewport === null) throw new Error('Mine button has no bounding box');
+    fs.mkdirSync(path.dirname(DOCS_SPOTLIGHT_FILE), { recursive: true });
+    fs.writeFileSync(
+        DOCS_SPOTLIGHT_FILE,
+        `${JSON.stringify(
+            {
+                width: viewport.width,
+                height: viewport.height,
+                x: Math.round(mineBox.x + mineBox.width / 2),
+                y: Math.round(mineBox.y + mineBox.height / 2),
+                radius: Math.round(Math.max(mineBox.width, mineBox.height) * 3),
+            },
+            null,
+            4
+        )}\n`
+    );
     await app.page.screenshot({ path: image('mining-player.png'), animations: 'disabled' });
 
     // 2. The Anki export dialog with the mined sentence, image thumbnail, and audio field
-    //    (docs step 3). The copy notification is dismissed first so it doesn't cover it.
+    //    (docs step 3). The copy notification is dismissed first so it doesn't cover it. The
+    //    quick-select shortcut re-targets the last-used Export action, so the shot shows its
+    //    focus ripple as a keyboard user would see before confirming.
     const dialog = await mineFirstSubtitleInApp(app);
     await waitForCopySnackbarToClear(app.page);
     await dialog.getByRole('textbox', { name: 'Definition' }).fill(CARD_DEFINITION);
-    await dialog.getByRole('textbox', { name: 'Word' }).fill(CARD_WORD);
+    const word = dialog.getByRole('textbox', { name: 'Word' });
+    await word.fill(CARD_WORD);
+    await word.press('Meta+Shift+Enter');
+    await expect(dialog.getByRole('button', { name: 'Export' })).toBeFocused();
     await expect(dialog.getByRole('textbox', { name: 'Sentence' })).toHaveValue(FIRST_SUBTITLE);
     await dialog.screenshot({ path: image('mining-dialog.png'), animations: 'disabled' });
 

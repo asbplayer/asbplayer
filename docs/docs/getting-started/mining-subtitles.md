@@ -7,6 +7,8 @@ import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
 import Screenshot from '@site/src/components/Screenshot';
+import SpotlightScreenshot from '@site/src/components/SpotlightScreenshot';
+import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.json';
 
 # Mining subtitles {#mining-subtitles}
 
@@ -81,10 +83,11 @@ asbplayer does not have a built-in dictionary. We recommend installing a diction
 2. Click the **Mine Subtitle** <NoteAddIcon /> button.
 
 <div style={{ marginBottom: 24 }}>
-    <Screenshot
+    <SpotlightScreenshot
         src="/img/generated/mining-player.png"
-        alt="The asbplayer player in theater mode with a subtitle row's Mine button hovered"
+        alt="The asbplayer player in theater mode with a subtitle row's Mine button highlighted"
         width={640}
+        spotlight={miningPlayerSpotlight}
     />
 </div>
 

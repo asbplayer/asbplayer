@@ -4,7 +4,7 @@ import { APP_URL, DOCS_VIDEO_URL } from './fixtures/paths';
 
 export default defineConfig<PlaywrightTestOptions & TestOptions>({
     testDir: '.',
-    testMatch: /(tests|shots)\/.*\.spec\.ts/,
+    testMatch: /(tests|shots|demo)\/.*\.spec\.ts/,
     timeout: 60_000,
     // Every worker launches its own Chromium with the extension loaded; keep this low.
     workers: 2,
@@ -31,8 +31,9 @@ export default defineConfig<PlaywrightTestOptions & TestOptions>({
         },
     ],
     projects: [
-        // Fast, headless, assertion-driven; wired into `pnpm verify`.
-        { name: 'test', testIgnore: /shots\//, use: { demoMode: false } },
+        // Fast, headless, assertion-driven; part of `pnpm verify`. Demo-only specs never run
+        // here because they can depend on external sites.
+        { name: 'test', testIgnore: [/shots\//, /demo\//], use: { demoMode: false } },
         // Same specs, headless, with an injected cursor and pacing; recordings land in demo-videos/.
         { name: 'demo', testIgnore: /shots\//, use: { demoMode: true } },
         // Generates committed images and image-map data for the docs.

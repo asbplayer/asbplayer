@@ -9,6 +9,7 @@ export const EXTENSION_DIR = path.join(REPO_DIR, 'extension/.output/chrome-mv3')
 export const CLIENT_BUILD_DIR = path.join(REPO_DIR, 'client/dist');
 export const DOCS_IMAGE_DIR = path.join(REPO_DIR, 'docs/static/img/generated');
 export const DOCS_MAP_FILE = path.join(REPO_DIR, 'docs/src/generated/anki-dialog-map.json');
+export const DOCS_SPOTLIGHT_FILE = path.join(REPO_DIR, 'docs/src/generated/mining-player-spotlight.json');
 export const PUBLIC_DIR = path.join(E2E_DIR, 'pages/public');
 
 // "The Engineering of the Drinking Bird" excerpt; see docs-video.LICENSE.txt.

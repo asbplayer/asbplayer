@@ -9,7 +9,8 @@ images or videos.
 Modes are Playwright projects. The same specs can run under different modes.
 
 - **test**: headless, assertions on, no artifacts. Part of `pnpm verify`.
-- **demo**: headless, records video, injects a visible cursor, paces interactions.
+- **demo**: headless, records video, injects a visible cursor, paces interactions. Runs the
+  specs in `tests/` and `demo/`.
 - **shots**: headless, produces stills and data for the docs.
 
 Scenarios are mode-agnostic. The mode is a project-level option that fixtures read.
@@ -18,12 +19,14 @@ Scenarios are mode-agnostic. The mode is a project-level option that fixtures re
 
 A scenario is a function that performs a flow and makes no assertions. Specs combine a
 scenario with assertions (tests) or with capture (shots). The demo mode runs the test
-specs.
+specs. A spec in `demo/` runs only in demo mode, for recordings that depend on an external
+site or nondeterministic timing.
 
 ## Determinism
 
 - Extension language, first-run state, and settings are seeded before pages open.
-- Media and pages are local. Nothing depends on external sites.
+- Media and pages are local; only demo-only specs use external sites, and they never run in
+  `pnpm verify`.
 - Video is paused at a cue before asserting or capturing, and animations are disabled
   for screenshots.
 - Transient UI, such as notifications, is waited out rather than hidden with CSS.
@@ -44,7 +47,7 @@ Do not depend on MUI class names, icon internals, element order, or frame scanni
 
 - Tests produce no files.
 - Shots write documentation images and data under the docs site's generated folders.
-- Demo specs may save recordings or derived videos under the docs site's generated folders.
+- Demo specs may save recordings or derived videos under the docs site's asset folders.
 
 ## Requirements
 
@@ -64,3 +67,5 @@ Do not depend on MUI class names, icon internals, element order, or frame scanni
 - Toolbar buttons, native menus, and command shortcuts are browser UI. They cannot be
   clicked or captured.
 - Headed runs do not render the extension's Anki dialog UI. Record demos headless.
+- YouTube's timedtext URLs can return empty bodies to automated sessions. Demo specs that
+  need those captions fetch them through YouTube's Android client and route the requests.
