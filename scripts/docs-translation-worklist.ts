@@ -163,7 +163,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
         console.log(locales.join(' '));
     } else {
         const worklist = computeWorklist(root, locales);
-        if (worklistIsEmpty(worklist)) {
+        const empty = worklistIsEmpty(worklist);
+        if (empty) {
             console.log('Docs translations are up to date.');
         } else {
             for (const { locale, files } of worklist.translate) {
@@ -178,14 +179,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
             if (worklist.sidebar.length > 0) {
                 console.log(`sidebar labels: ${worklist.sidebar.join(', ')}`);
             }
-            const outPath = join(root, 'translation-worklist.json');
-            writeFileSync(outPath, `${JSON.stringify(worklist, null, 4)}\n`);
-            console.log(`wrote ${outPath}`);
-            // --check is a manual drift gate.
-            if (process.argv.includes('--check')) {
-                console.error('Docs translations are stale; run the docs-translate workflow.');
-                process.exitCode = 1;
-            }
+        }
+        const outPath = join(root, 'translation-worklist.json');
+        writeFileSync(outPath, `${JSON.stringify(worklist, null, 4)}\n`);
+        console.log(`wrote ${outPath}`);
+        // --check is a manual drift gate.
+        if (!empty && process.argv.includes('--check')) {
+            console.error('Docs translations are stale; run the docs-translate workflow.');
+            process.exitCode = 1;
         }
     }
 }
