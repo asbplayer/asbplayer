@@ -47,7 +47,6 @@ import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio
 import type { ExportParams } from '@project/common/anki';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
-import clsx from 'clsx';
 import Alert from '@project/common/app/components/Alert';
 import AnkiDialog from '@project/common/components/AnkiDialog';
 import Paper from '@mui/material/Paper';
@@ -216,11 +215,7 @@ function Content(props: ContentProps) {
     const classes = useContentStyles(props);
 
     return (
-        <main
-            className={clsx(classes.content, {
-                [classes.contentShift]: props.drawerOpen,
-            })}
-        >
+        <main className={props.drawerOpen ? `${classes.content} ${classes.contentShift}` : classes.content}>
             {props.children}
         </main>
     );
