@@ -145,6 +145,16 @@
     color: var(--ifm-color-emphasis-700);
 }
 
+@media screen and (max-width: 996px) {
+    .featureText {
+        order: 1;
+    }
+
+    .featureVideo {
+        order: 2;
+    }
+}
+
 [data-theme='dark'] .featureSection p {
     color: var(--ifm-color-emphasis-500);
 }
