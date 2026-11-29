@@ -54,14 +54,16 @@ Pour toujours utiliser le texte des sous-titres d’asbplayer dans le champ Sent
 
 Consultez la [documentation technique](../reference/external-api.md#commands) pour obtenir la description des commandes qui peuvent être envoyées à asbplayer par la connexion WebSocket.
 
-## API HTTP {#http-based-api}
+## API basée sur HTTP {#http-based-api}
 
-Le serveur WebSocket fournit une API HTTP qui déclenche les commandes décrites ci-dessus.
+Le serveur WebSocket implémente une API basée sur HTTP qui déclenche les [commandes](../reference/external-api#external-api) documentées.
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
+- `POST asbplayer/load-subtitles` (`mediaId` facultatif dans le corps de la requête) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
+- `POST asbplayer/mine-subtitle` (arguments spécifiés au format JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>script</a>)
+- `POST asbplayer/seek` (`mediaId` facultatif dans le corps de la requête) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
 - `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` facultatif) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>script</a>)
 
 ## Proxy AnkiConnect {#ankiconnect-proxy}
 

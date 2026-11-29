@@ -56,12 +56,14 @@ Consulta il [riferimento tecnico](../reference/external-api.md#commands) per la 
 
 ## API basata su HTTP {#http-based-api}
 
-Il server WebSocket implementa un'API basata su HTTP che attiva i comandi descritti sopra.
+Il server WebSocket implementa un’API basata su HTTP che attiva i [comandi](../reference/external-api#external-api) documentati.
 
 - `POST asbplayer/load-subtitles` (`mediaId` facoltativo nel corpo della richiesta) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
+- `POST asbplayer/mine-subtitle` (argomenti specificati come JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>script</a>)
 - `POST asbplayer/seek` (`mediaId` facoltativo nel corpo della richiesta) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
 - `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
 - `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` facoltativo) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>script</a>)
 
 ## Proxy AnkiConnect {#ankiconnect-proxy}
 

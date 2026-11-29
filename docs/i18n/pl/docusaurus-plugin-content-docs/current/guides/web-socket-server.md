@@ -54,14 +54,16 @@ Aby zawsze używać tekstu napisów asbplayera w polu Zdanie, włącz w ustawien
 
 Opis poleceń, które można wysyłać do asbplayera przez połączenie WebSocket, znajdziesz w [dokumentacji technicznej](../reference/external-api.md#commands).
 
-## API oparte na HTTP {#http-based-api}
+## Interfejs HTTP {#http-based-api}
 
-Serwer WebSocket udostępnia API oparte na HTTP, które uruchamia opisane powyżej polecenia.
+Serwer WebSocket implementuje interfejs oparty na HTTP, który wykonuje opisane [polecenia](../reference/external-api#external-api).
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `POST asbplayer/load-subtitles` (opcjonalne `mediaId` w treści żądania) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>skrypt</a>)
+- `POST asbplayer/mine-subtitle` (argumenty w formacie JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>skrypt</a>)
+- `POST asbplayer/seek` (opcjonalne `mediaId` w treści żądania) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>skrypt</a>)
+- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>skrypt</a>)
+- `GET asbplayer/subtitles` (opcjonalne `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>skrypt</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>skrypt</a>)
 
 ## Serwer proxy AnkiConnect {#ankiconnect-proxy}
 

@@ -56,12 +56,14 @@ Katso [teknisestä viitteestä](../reference/external-api.md#commands) kuvaus ko
 
 ## HTTP-pohjainen API {#http-based-api}
 
-WebSocket-palvelin toteuttaa HTTP-pohjaisen API:n, jolla voi suorittaa yllä kuvattuja komentoja.
+WebSocket-palvelin toteuttaa HTTP-pohjaisen rajapinnan, joka suorittaa dokumentoidut [komennot](../reference/external-api#external-api).
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `POST asbplayer/load-subtitles` (`mediaId` on valinnainen pyyntörungossa) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>komentosarja</a>)
+- `POST asbplayer/mine-subtitle` (argumentit annetaan JSON-muodossa `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>komentosarja</a>)
+- `POST asbplayer/seek` (`mediaId` on valinnainen pyyntörungossa) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>komentosarja</a>)
+- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>komentosarja</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` on valinnainen) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>komentosarja</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>komentosarja</a>)
 
 ## AnkiConnect-välityspalvelin {#ankiconnect-proxy}
 

@@ -56,12 +56,14 @@ WebSocket 连接支持发送给 asbplayer 的命令说明，请参阅[技术参�
 
 ## 基于 HTTP 的 API {#http-based-api}
 
-WebSocket 服务器实现了一个基于 HTTP 的 API，用于触发上文所述的命令。
+WebSocket 服务器实现了一个基于 HTTP 的 API，用于触发文档中所述的[命令](../reference/external-api#external-api)。
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `POST asbplayer/load-subtitles` (请求正文中的 `mediaId` 可选) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>脚本</a>)
+- `POST asbplayer/mine-subtitle` (参数以 JSON 指定 `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>脚本</a>)
+- `POST asbplayer/seek` (请求正文中的 `mediaId` 可选) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>脚本</a>)
+- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>脚本</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` 可选) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>脚本</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>脚本</a>)
 
 ## AnkiConnect 代理 {#ankiconnect-proxy}
 
