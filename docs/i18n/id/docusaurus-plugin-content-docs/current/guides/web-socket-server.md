@@ -56,12 +56,14 @@ Lihat [referensi teknis](../reference/external-api.md#commands) untuk deskripsi 
 
 ## API berbasis HTTP {#http-based-api}
 
-Server WebSocket menyediakan API berbasis HTTP yang menjalankan perintah-perintah yang didokumentasikan di atas.
+Server WebSocket menerapkan API berbasis HTTP yang menjalankan [perintah](../reference/external-api#external-api) yang didokumentasikan.
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `POST asbplayer/load-subtitles` (`mediaId` bersifat opsional di isi permintaan) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>skrip</a>)
+- `POST asbplayer/mine-subtitle` (argumen ditentukan sebagai JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>skrip</a>)
+- `POST asbplayer/seek` (`mediaId` bersifat opsional di isi permintaan) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>skrip</a>)
+- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>skrip</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` bersifat opsional) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>skrip</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>skrip</a>)
 
 ## Proxy AnkiConnect {#ankiconnect-proxy}
 

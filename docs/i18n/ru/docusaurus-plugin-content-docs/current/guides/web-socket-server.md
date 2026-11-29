@@ -56,12 +56,14 @@ Then configure Yomitan:
 
 ## API на основе HTTP {#http-based-api}
 
-Сервер WebSocket реализует API на основе HTTP, которое запускает описанные выше команды.
+Сервер WebSocket реализует API на основе HTTP, который запускает документированные [команды](../reference/external-api#external-api).
 
-- `POST asbplayer/load-subtitles` (необязательный `mediaId` в теле запроса) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>скрипт</a>)
-- `POST asbplayer/seek` (необязательный `mediaId` в теле запроса) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>скрипт</a>)
+- `POST asbplayer/load-subtitles` (`mediaId` в теле запроса можно не указывать) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>скрипт</a>)
+- `POST asbplayer/mine-subtitle` (аргументы передаются в формате JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>скрипт</a>)
+- `POST asbplayer/seek` (`mediaId` в теле запроса можно не указывать) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>скрипт</a>)
 - `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>скрипт</a>)
-- `GET asbplayer/subtitles` (необязательный `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>скрипт</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1` можно не указывать) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>скрипт</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>скрипт</a>)
 
 ## Прокси AnkiConnect {#ankiconnect-proxy}
 

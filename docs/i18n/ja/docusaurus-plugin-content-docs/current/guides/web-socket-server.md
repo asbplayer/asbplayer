@@ -56,12 +56,14 @@ WebSocket接続を通じてasbplayerに送信できるコマンドについて�
 
 ## HTTPベースのAPI {#http-based-api}
 
-WebSocketサーバーには、上記のコマンドを実行するHTTPベースのAPIが実装されています。
+WebSocketサーバーは、ドキュメントに記載された[コマンド](../reference/external-api#external-api)を実行するHTTPベースのAPIを実装しています。
 
-- `POST asbplayer/load-subtitles`（リクエスト本文の任意の`mediaId`）(<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>スクリプト</a>)
-- `POST asbplayer/seek`（リクエスト本文の任意の`mediaId`）(<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>スクリプト</a>)
+- `POST asbplayer/load-subtitles` (リクエスト本文の`mediaId`は省略可能) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>スクリプト</a>)
+- `POST asbplayer/mine-subtitle` (引数はJSONで指定 `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>スクリプト</a>)
+- `POST asbplayer/seek` (リクエスト本文の`mediaId`は省略可能) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>スクリプト</a>)
 - `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>スクリプト</a>)
-- `GET asbplayer/subtitles`（任意の`?mediaId=...&trackNumbers=0,1`）(<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>スクリプト</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1`は省略可能) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>スクリプト</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>スクリプト</a>)
 
 ## AnkiConnectプロキシ {#ankiconnect-proxy}
 

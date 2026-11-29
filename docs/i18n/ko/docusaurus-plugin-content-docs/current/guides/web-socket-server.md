@@ -56,12 +56,14 @@ WebSocket 연결을 통해 asbplayer에 보낼 수 있는 명령은 [기술 참�
 
 ## HTTP 기반 API {#http-based-api}
 
-WebSocket 서버는 위에 설명된 명령을 실행하는 HTTP 기반 API를 구현합니다.
+WebSocket 서버는 문서화된 [명령](../reference/external-api#external-api)을 실행하는 HTTP 기반 API를 구현합니다.
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
+- `POST asbplayer/load-subtitles` (요청 본문의 `mediaId`는 선택 사항) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>스크립트</a>)
+- `POST asbplayer/mine-subtitle` (인수는 JSON으로 지정 `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>스크립트</a>)
+- `POST asbplayer/seek` (요청 본문의 `mediaId`는 선택 사항) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>스크립트</a>)
+- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>스크립트</a>)
+- `GET asbplayer/subtitles` (`?mediaId=...&trackNumbers=0,1`은 선택 사항) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>스크립트</a>)
+- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>스크립트</a>)
 
 ## AnkiConnect 프록시 {#ankiconnect-proxy}
 

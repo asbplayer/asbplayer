@@ -27,7 +27,11 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
 
 `postMineAction`が`2`の場合、`noteId`で更新するAnkiノートを選択します。省略すると、最後に追加されたノートが更新されます。`noteId`はストリーミングメディアにのみ適用され、ローカルメディアでは無視されます。
 
+`forceCapture`に`audio`または`image`を指定すると、記録設定がオフでもそのメディアを保存したカードにキャプチャします。キャプチャに失敗してもカードは保存され、エラーコードは`audio.error`または`image.error`に記録されます（[`get-mining-history`](#get-mining-history)を参照）。
+
 > `mediaId`と`noteId`には拡張機能v1.20.0以降が必要です。
+
+> `asbplayerCardId`と`forceCapture`には拡張機能v1.24.0以降が必要です。
 
 ### リクエスト {#mine-subtitle-request}
 
@@ -47,7 +51,12 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
             // Optional media id from `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
             // Optional Anki note id to update when postMineAction is 2 (streaming media only)
-            "noteId": 1752856898044
+            "noteId": 1752856898044,
+            // Optional card UUID for card that is saved into asbplayer's mining history.
+            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
+            // Media to capture onto the saved card even when the recording settings are off.
+            "forceCapture": ["audio", "image"]
         }
     }
     ```
@@ -180,6 +189,81 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
             // Whether the media's tab is the active tab of its window
             "active": true
         }]
+    }
+}
+```
+
+## `get-mining-history` {#get-mining-history}
+
+> 拡張機能v1.23.0以降が必要です。
+
+asbplayerのマイニング履歴を取得します。
+
+### リクエスト {#get-mining-history-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
+    "method": "get-mining-history",
+    "params": {
+        // Optional filter to apply to mining history query.
+        "filter": {
+            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
+        },
+        // Required limit
+        "limit": 10
+    }
+}
+```
+
+### レスポンス {#get-mining-history-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Same id received in request
+    "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
+    "result": {
+        // Fetched cards
+        "cards": [
+            {
+                // Card ID in asbplayer's mining history
+                "id": "18347f58-9be0-49ef-8177-97e957754f4e",
+                // Subtitle model
+                "subtitle": {
+                    "start": 1920,
+                    "end": 4390,
+                    "text": "LLMについてよく耳にする否定的な意見としては...",
+                    "track": 0
+                },
+                // URL field if present
+                "url": "https://www.youtube.com/...",
+                // Image if present
+                "image": {
+                    // Base64-encoded image
+                    "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
+                    // Image extension
+                    "extension": "webp",
+                    // Optional flag indicating the image is animated
+                    "animated": true
+                },
+                // Audio if present
+                "audio": {
+                    // Base64-encoded audio
+                    "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
+                    // Audio extension
+                    "extension": "mp3",
+                    // Audio padding start
+                    "paddingStart": 0,
+                    // Audio padding end
+                    "paddingEnd": 500,
+                    // Playback rate
+                    "playbackRate": 1
+                }
+            }
+        ]
     }
 }
 ```
