@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 非公開で寄付してくださった方々にも感謝します。
+
+## メディアクレジット {#media-credits}
+
+ドキュメント全体で使用しているデモ動画は、Bill Hammack（engineerguy）による [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) の一部で、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) ライセンスで提供されています。
+
+マイニングガイドのAnkiロゴは [apps.ankiweb.net](https://apps.ankiweb.net/) のもので、© Ankitects Pty Ltd です。

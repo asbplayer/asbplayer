@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # 자막 타이밍 {#subtitle-timing}
 
 자막 파일의 타이밍이 불러온 동영상과 맞지 않는 경우가 많습니다. 이 문제를 해결할 수 있도록 asbplayer에서는 자막 타이밍을 직접 조정하는 기능을 제공합니다.
@@ -26,3 +28,5 @@ sidebar_position: 2
 1. 가장 오른쪽 영역을 스크롤해 **가운데** 컨트롤로 이동합니다.
 2. 왼쪽 또는 오른쪽 버튼을 클릭해 해당 방향의 자막을 현재 타임스탬프에 맞춥니다.
 3. 왼쪽 또는 오른쪽 버튼을 **길게 누르면** 현재 타임스탬프를 해당 방향으로 `100ms` 이동합니다.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

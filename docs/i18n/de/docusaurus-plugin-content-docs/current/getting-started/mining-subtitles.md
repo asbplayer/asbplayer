@@ -6,6 +6,9 @@ import project, { appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import SpotlightScreenshot from '@site/src/components/SpotlightScreenshot';
+import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.json';
 
 # Untertitel auswerten {#mining-subtitles}
 
@@ -78,4 +81,42 @@ asbplayer enthält kein integriertes Wörterbuch. Wir empfehlen, eine Wörterbuc
 
 1. [Laden Sie Untertitel](./loading-subtitles.md) für eine beliebige Videoquelle.
 2. Klicken Sie auf die Schaltfläche **Untertitel auswerten** <NoteAddIcon />.
+
+<div style={{ marginBottom: 24 }}>
+    <SpotlightScreenshot
+        src="/img/generated/mining-player.png"
+        alt="The asbplayer player in theater mode with a subtitle row's Mine button highlighted"
+        width={640}
+        spotlight={miningPlayerSpotlight}
+    />
+</div>
 3. Füllen Sie den angezeigten Dialog aus und klicken Sie auf **Exportieren**.
+
+<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32 }}>
+    <Screenshot
+        src="/img/generated/mining-dialog.png"
+        alt="The Anki export dialog with the mined sentence, definition, image thumbnail, and audio"
+        width={400}
+    />
+    <div style={{ position: 'relative', display: 'inline-block' }}>
+        <Screenshot
+            src="/img/generated/anki-card.png"
+            alt="The resulting Anki card showing the sentence, definition, image, audio, source, and URL"
+            width={400}
+        />
+        <img
+            src="/img/anki-logo.svg"
+            alt="Anki"
+            height={28}
+            style={{
+                position: 'absolute',
+                top: -10,
+                left: -10,
+                padding: 3,
+                background: '#ffffff',
+                borderRadius: 8,
+                boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)',
+            }}
+        />
+    </div>
+</div>

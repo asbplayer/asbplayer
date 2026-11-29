@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Minado en profundidad {#mining-in-depth}
@@ -14,9 +16,33 @@ Con asbplayer puedes minar oraciones de varias formas, según tus necesidades y 
 Hay varias formas de abrir el **cuadro de diálogo de exportación a Anki**:
 
 1. El botón **Minar subtítulo** <NoteAddIcon /> de la **lista de subtítulos** del **panel lateral** o del sitio web.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. El botón **Minar subtítulo** <NoteAddIcon /> de la **interfaz superpuesta** en vídeos en streaming o en el sitio web para móviles.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. El [atajo de teclado para minar](../reference/settings.md#mining-keyboard-shortcuts) **Minar subtítulo actual y abrir el cuadro de diálogo de Anki** (de forma predeterminada, `Ctrl + Shift + X`).
 4. En un vídeo en streaming, haz clic con el botón derecho → asbplayer → **Minar subtítulo**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Los métodos 1 y 2 solo abren el cuadro de diálogo si la [acción predeterminada del botón de minado](../reference/settings#mining-button-default-action) está configurada como «Mostrar el cuadro de diálogo de Anki».  
@@ -29,6 +55,10 @@ Cuando se carga una pista de subtítulos _vacía_ y la grabación de audio está
 ## Ajustar tarjetas {#adjusting-cards}
 
 Antes de exportarlas, puedes ajustar las tarjetas desde el cuadro de diálogo.
+
+Selecciona una parte del cuadro de diálogo para ir a su descripción.
+
+<AnkiDialogMap />
 
 ### Intervalo de tiempo seleccionado {#selected-time-range}
 

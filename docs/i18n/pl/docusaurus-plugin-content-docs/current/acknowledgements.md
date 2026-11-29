@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 oraz wszystkim, którzy przekazali prywatne darowizny.
+
+## Źródła mediów {#media-credits}
+
+Film demonstracyjny używany w dokumentacji to fragment filmu [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) autorstwa Billa Hammacka (engineerguy), udostępniony na licencji [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Logo Anki w przewodniku po tworzeniu fiszek pochodzi ze strony [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

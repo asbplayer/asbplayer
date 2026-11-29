@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Sincronização de legendas {#subtitle-timing}
 
 Muitas vezes, os arquivos de legenda não ficam sincronizados com a fonte de vídeo em que são carregados. Para corrigir isso, o asbplayer oferece maneiras de ajustar manualmente a sincronização das legendas.
@@ -26,3 +28,5 @@ A interface sobreposta oferece botões com as mesmas funções dos atalhos de te
 1. Role até o controle **do meio** na seção mais à direita.
 2. Clique no botão esquerdo ou direito para alinhar a legenda anterior ou seguinte ao horário atual.
 3. Clique e **segure** o botão esquerdo ou direito para mover o horário atual `100ms` para trás ou para frente.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

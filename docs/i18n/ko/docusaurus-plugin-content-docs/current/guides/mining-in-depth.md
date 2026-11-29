@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # 마이닝 자세히 알아보기 {#mining-in-depth}
@@ -14,9 +16,33 @@ asbplayer를 사용하면 필요와 선호에 따라 여러 방법으로 문장 
 **Anki 내보내기 대화상자**를 여는 방법은 여러 가지입니다.
 
 1. **사이드 패널**의 **자막 목록** 또는 웹사이트에 있는 **자막 마이닝** <NoteAddIcon /> 버튼을 클릭합니다.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. 스트리밍 동영상 또는 모바일 웹사이트의 **오버레이 UI**에서 **자막 마이닝** <NoteAddIcon /> 버튼을 클릭합니다.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. 기본값이 `Ctrl + Shift + X`인 **현재 자막을 마이닝하고 Anki 대화상자 열기** [마이닝 키보드 단축키](../reference/settings.md#mining-keyboard-shortcuts)를 사용합니다.
 4. 스트리밍 동영상에서 마우스 오른쪽 버튼을 클릭하고 asbplayer → **자막 마이닝**을 선택합니다.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 1번과 2번 방법은 [마이닝 버튼 기본 동작](../reference/settings#mining-button-default-action)이 "Anki 대화상자 표시"로 설정된 경우에만 대화상자를 엽니다.
@@ -29,6 +55,10 @@ _빈_ 자막 트랙이 불러와져 있고 오디오 녹음이 사용 설정된 
 ## 카드 조정하기 {#adjusting-cards}
 
 내보내기 전에 대화상자에서 카드를 조정할 수 있습니다.
+
+대화상자의 항목을 선택하면 해당 설명으로 이동합니다.
+
+<AnkiDialogMap />
 
 ### 선택한 시간 범위 {#selected-time-range}
 

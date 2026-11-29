@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # マイニングの詳細 {#mining-in-depth}
@@ -14,9 +16,33 @@ asbplayerでは、ニーズや好みに応じてさまざまな方法でセン�
 **Anki のエクスポートウィンドウ**を開く方法はいくつかあります。
 
 1. **サイドパネル**の**字幕リスト**またはウェブサイトにある**字幕をマイニングする** <NoteAddIcon /> ボタン。
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. ストリーミング動画またはモバイル版ウェブサイトの**オーバーレイUI**にある**字幕をマイニングする** <NoteAddIcon /> ボタン。
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. **現在の字幕をマイニングしてAnki のエクスポートウィンドウを開く**[マイニングのキーボードショートカット](../reference/settings.md#mining-keyboard-shortcuts)（デフォルトは`Ctrl + Shift + X`）。
 4. ストリーミング動画で右クリック → asbplayer → **字幕をマイニングする**。
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 方法1と2では、ダイアログが開くのは、[マイニングボタンのデフォルト動作](../reference/settings#mining-button-default-action)が「Anki のエクスポートウィンドウを開く」に設定されている場合のみです。
@@ -29,6 +55,10 @@ _空の_字幕トラックが読み込まれ、音声録音が有効な場合、
 ## カードの調整 {#adjusting-cards}
 
 エクスポートする前に、ダイアログでカードを調整できます。
+
+ダイアログの各部分を選択すると、その説明に移動できます。
+
+<AnkiDialogMap />
 
 ### 選択した時間範囲 {#selected-time-range}
 

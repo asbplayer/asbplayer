@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 а также тех, кто сделал пожертвование анонимно.
+
+## Источники медиаматериалов {#media-credits}
+
+Демонстрационное видео, используемое в документации, — это фрагмент [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) Билла Хэммака (engineerguy), опубликованный по лицензии [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Логотип Anki в руководстве по созданию карточек взят с сайта [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

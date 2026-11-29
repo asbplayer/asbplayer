@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Synchronizacja napisów {#subtitle-timing}
 
 Pliki napisów często nie są zsynchronizowane ze źródłem wideo, do którego je wczytujesz. asbplayer umożliwia ręczne dostosowanie czasu wyświetlania napisów.
@@ -26,3 +28,5 @@ Nakładka sterowania zawiera przyciski działające tak samo jak powyższe skró
 1. Przewiń skrajną prawą sekcję do środkowego elementu sterującego.
 2. Kliknij lewy lub prawy przycisk, aby dopasować poprzedni lub następny napis do bieżącego znacznika czasu.
 3. Kliknij i **przytrzymaj** lewy lub prawy przycisk, aby przesunąć bieżący znacznik czasu o `100ms` w lewo lub w prawo.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 y a quienes han hecho donaciones privadas.
+
+## Créditos multimedia {#media-credits}
+
+El vídeo de demostración que se usa en toda la documentación es un fragmento de [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm), de Bill Hammack (engineerguy), con licencia [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+El logotipo de Anki de la guía de minado es de [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

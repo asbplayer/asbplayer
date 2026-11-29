@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 sekä kaikki yksityisesti lahjoittaneet.
+
+## Mediatiedot {#media-credits}
+
+Dokumentaatiossa käytetty esittelyvideo on katkelma Bill Hammackin (engineerguy) videosta [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm), lisensoitu [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) -lisenssillä.
+
+Korttien luontioppaan Anki-logo on peräisin osoitteesta [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # 深入了解字幕挖掘 {#mining-in-depth}
@@ -14,9 +16,33 @@ import ImageIcon from '@site/src/components/ImageIcon';
 有多种方式可以打开 **Anki 导出对话框**：
 
 1. **侧边栏**的**字幕列表**或网站上的**挖掘字幕** <NoteAddIcon /> 按钮。
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. 流媒体视频或移动版网站**悬浮界面**中的**挖掘字幕** <NoteAddIcon /> 按钮。
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. **挖掘当前字幕并打开 Anki 对话框**[挖掘键盘快捷键](../reference/settings.md#mining-keyboard-shortcuts)，默认为 `Ctrl + Shift + X`。
 4. 在流媒体视频上右键 → asbplayer → **挖掘字幕**。
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 只有将[挖掘按钮默认操作](../reference/settings#mining-button-default-action)设为“显示 Anki 对话框”，方法 1 和 2 才会打开对话框。  
@@ -29,6 +55,10 @@ import ImageIcon from '@site/src/components/ImageIcon';
 ## 调整卡片 {#adjusting-cards}
 
 导出前，可以在对话框中调整卡片。
+
+选择对话框中的某个部分可跳转到相应说明。
+
+<AnkiDialogMap />
 
 ### 选定时间范围 {#selected-time-range}
 

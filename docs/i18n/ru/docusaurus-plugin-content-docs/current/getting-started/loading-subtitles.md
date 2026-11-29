@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # Загрузка субтитров {#loading-subtitles}
 
@@ -10,21 +12,35 @@ import project from '@site/src/project';
 
 ## Потоковое видео {#streaming-video}
 
-### Chrome (и другие браузеры на базе Chromium) {#chromium}
+1. Установите расширение из <a href={project.extension.chrome.storeUrl}>интернет-магазина Google</a> для браузеров на основе Chromium, из <a href={project.extension.firefox.storeUrl}>магазина дополнений Mozilla</a> для Firefox или из <a href={`${project.urls.repo}/releases/latest`}>релиза на GitHub</a>.
 
-1. Установите расширение Chrome из <a href={project.extension.chrome.storeUrl}>интернет-магазина Google</a> или со <a href={`${project.urls.repo}/releases/latest`}>страницы релизов GitHub</a>.
-2. Нажмите значок 🧩 на панели инструментов браузера → asbplayer → **Открыть боковую панель**.
-3. Нажмите **Загрузить субтитры**, чтобы добавить субтитры к любому видео на текущей странице.
+    :::warning
+    В Firefox asbplayer доступен не со всеми функциями. См. раздел [Совместимость](../compatibility.md#extension).
+    :::
 
-### Firefox {#firefox}
+2. Нажмите значок 🧩 на панели инструментов браузера → asbplayer → **Открыть боковую панель**
 
-:::warning
-В Firefox доступны не все функции asbplayer. См. раздел [совместимости](../compatibility.md#extension).
-:::
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-1. Установите дополнение Firefox из <a href={project.extension.firefox.storeUrl}>магазина дополнений Mozilla</a> или со <a href={`${project.urls.repo}/releases/latest`}>страницы релизов GitHub</a>.
-2. Нажмите значок 🧩 на панели инструментов браузера → asbplayer → **Открыть боковую панель**.
-3. Нажмите **Загрузить субтитры**, чтобы добавить субтитры к любому видео на текущей странице.
+3. Нажмите **Загрузить субтитры**, чтобы загрузить субтитры для любого видео на текущей странице.
+
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 

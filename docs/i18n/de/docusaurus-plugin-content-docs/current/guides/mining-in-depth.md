@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Sentence Mining im Detail {#mining-in-depth}
@@ -14,9 +16,33 @@ Mit asbplayer können Sie Sentence Mining auf verschiedene Weise an Ihre Bedürf
 Es gibt mehrere Möglichkeiten, den **Anki-Exportdialog** zu öffnen:
 
 1. Über die Schaltfläche **Untertitel auswerten** <NoteAddIcon /> in der **Untertitelliste** der **Seitenleiste** oder auf der Website.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Über die Schaltfläche **Untertitel auswerten** <NoteAddIcon /> in der **Overlay-Oberfläche** bei Streaming-Videos oder auf der mobilen Website.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. Mit dem [Mining-Tastaturkürzel](../reference/settings.md#mining-keyboard-shortcuts) **Aktuellen Untertitel auswerten und Anki-Dialog öffnen** – standardmäßig `Ctrl + Shift + X`.
 4. Bei einem Streaming-Video mit der rechten Maustaste klicken → asbplayer → **Untertitel auswerten**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Mit den Methoden 1 und 2 wird der Dialog nur geöffnet, wenn die [Standardaktion der Mining-Schaltfläche](../reference/settings#mining-button-default-action) auf „Anki-Dialog anzeigen“ gesetzt ist.
@@ -29,6 +55,10 @@ Wenn eine _leere_ Untertitelspur geladen und die Audioaufnahme aktiviert ist, st
 ## Karten anpassen {#adjusting-cards}
 
 Vor dem Export können Karten im Dialog angepasst werden.
+
+Wähle einen Bereich des Dialogs aus, um zu seiner Beschreibung zu springen.
+
+<AnkiDialogMap />
 
 ### Ausgewählter Zeitbereich {#selected-time-range}
 

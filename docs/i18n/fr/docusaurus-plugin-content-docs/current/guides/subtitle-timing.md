@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Synchronisation des sous-titres {#subtitle-timing}
 
 Les fichiers de sous-titres ne sont souvent pas synchronisés avec la vidéo dans laquelle vous les chargez. asbplayer permet d’ajuster manuellement leur synchronisation.
@@ -26,3 +28,5 @@ L’interface superposée propose des boutons qui remplissent les mêmes fonctio
 1. Faites défiler la section la plus à droite jusqu’aux commandes du **milieu**.
 2. Cliquez sur le bouton gauche ou droit pour aligner le sous-titre précédent ou suivant sur l’horodatage actuel.
 3. Cliquez sur le bouton gauche ou droit et **maintenez-le enfoncé** pour déplacer l’horodatage actuel de `100ms` vers la gauche ou la droite.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

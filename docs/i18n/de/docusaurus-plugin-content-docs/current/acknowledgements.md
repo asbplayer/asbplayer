@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 und allen, die anonym gespendet haben.
+
+## Mediennachweise {#media-credits}
+
+Das in der Dokumentation verwendete Demo-Video ist ein Ausschnitt aus [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) von Bill Hammack (engineerguy), lizenziert unter [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Das Anki-Logo im Mining-Leitfaden stammt von [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

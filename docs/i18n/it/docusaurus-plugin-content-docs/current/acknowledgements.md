@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 e chi ha fatto donazioni in privato.
+
+## Crediti dei contenuti multimediali {#media-credits}
+
+Il video dimostrativo utilizzato nella documentazione è un estratto di [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) di Bill Hammack (engineerguy), con licenza [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Il logo di Anki nella guida alla creazione di flashcard proviene da [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

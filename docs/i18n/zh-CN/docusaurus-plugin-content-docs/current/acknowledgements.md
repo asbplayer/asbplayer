@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 以及私下捐赠的各位。
+
+## 媒体来源 {#media-credits}
+
+文档中使用的演示视频片段取自 Bill Hammack（engineerguy）的 [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm)，依据 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 许可协议授权。
+
+字幕挖掘指南中的 Anki 徽标来自 [apps.ankiweb.net](https://apps.ankiweb.net/)，© Ankitects Pty Ltd。

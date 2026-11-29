@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Tekstityksen ajoitus {#subtitle-timing}
 
 Tekstitystiedostot eivät useinkaan ole ajoitettu lataamaasi videolähteeseen. asbplayer tarjoaa tapoja säätää tekstityksen ajoitusta manuaalisesti.
@@ -26,3 +28,5 @@ Päällekkäiskäyttöliittymän painikkeet suorittavat samat toiminnot kuin yll
 1. Selaa oikeanpuoleisessa osiossa **keskimmäisen** säätimen kohdalle.
 2. Kohdista vasen tai oikea tekstitys nykyiseen aikaleimaan napsauttamalla vasenta tai oikeaa painiketta.
 3. Siirrä nykyistä aikaleimaa `100ms` vasemmalle tai oikealle napsauttamalla vasenta tai oikeaa painiketta ja **pitämällä sitä painettuna**.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

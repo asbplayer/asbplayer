@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # 字幕のタイミング調整 {#subtitle-timing}
 
 字幕ファイルは、読み込んだ動画ソースとタイミングが合わないことがよくあります。asbplayerでは字幕のタイミングを手動で調整できます。
@@ -26,3 +28,5 @@ sidebar_position: 2
 1. 右端のセクションをスクロールし、**中央**のコントロールを表示します。
 2. 左または右のボタンをクリックして、前後の字幕を現在のタイムスタンプに合わせます。
 3. 左または右のボタンをクリックして**長押し**すると、現在のタイムスタンプを`100ms`移動できます。
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

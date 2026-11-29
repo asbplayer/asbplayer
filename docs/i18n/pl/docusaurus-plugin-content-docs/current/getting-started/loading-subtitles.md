@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # Wczytywanie napisów {#loading-subtitles}
 
@@ -10,21 +12,35 @@ Pierwszym krokiem w korzystaniu z asbplayera jest wczytanie napisów do źródł
 
 ## Wideo strumieniowe {#streaming-video}
 
-### Chrome (i inne przeglądarki oparte na Chromium) {#chromium}
+1. Zainstaluj rozszerzenie z <a href={project.extension.chrome.storeUrl}>sklepu Google</a> dla przeglądarek opartych na Chromium, ze <a href={project.extension.firefox.storeUrl}>sklepu dodatków Mozilla</a> dla Firefoksa lub z <a href={`${project.urls.repo}/releases/latest`}>wydania w serwisie GitHub</a>.
 
-1. Zainstaluj rozszerzenie Chrome z <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> lub z <a href={`${project.urls.repo}/releases/latest`}>wydania na GitHubie</a>.
+    :::warning
+    W Firefoksie asbplayer nie ma niektórych funkcji. Zobacz sekcję [Kompatybilność](../compatibility.md#extension).
+    :::
+
 2. Kliknij ikonę 🧩 na pasku narzędzi przeglądarki → asbplayer → **Otwórz panel boczny**
-3. Kliknij **Wczytaj napisy**, aby wczytać je do dowolnego filmu na bieżącej stronie.
 
-### Firefox {#firefox}
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-:::warning
-W Firefoxie asbplayer nie obsługuje niektórych funkcji. Zobacz sekcję [Zgodność](../compatibility.md#extension).
-:::
+3. Kliknij **Wczytaj napisy**, aby wczytać napisy do dowolnego filmu na bieżącej stronie.
 
-1. Zainstaluj dodatek Firefoksa ze <a href={project.extension.firefox.storeUrl}>sklepu dodatków Mozilli</a> lub z <a href={`${project.urls.repo}/releases/latest`}>wydania na GitHubie</a>.
-2. Kliknij ikonę 🧩 na pasku narzędzi przeglądarki → asbplayer → **Otwórz panel boczny**
-3. Kliknij **Wczytaj napisy**, aby wczytać je do dowolnego filmu na bieżącej stronie.
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 
