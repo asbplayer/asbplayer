@@ -1044,6 +1044,7 @@ export default class Binding {
                 sender: 'asbplayer-video',
                 message: {
                     command: 'heartbeat',
+                    realSrc: this.video.currentSrc || this.video.src,
                     subscribed: this.subscribed,
                     synced: this._synced,
                     syncedTimestamp: this._syncedTimestamp,

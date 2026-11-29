@@ -37,6 +37,8 @@ export interface Asbplayer {
 
 export interface VideoElement {
     src: string;
+    /** Video element's real src string, different from the registered one. */
+    realSrc: string;
     tab: SlimTab;
     timestamp: number;
     subscribed: boolean;
@@ -226,7 +228,7 @@ export default class TabRegistry {
                 sender: 'asbplayer-extension-to-player',
                 message: {
                     command: 'tabs',
-                    tabs: await this.activeVideoElements(),
+                    tabs: await this.activeVideoTabModels(),
                     asbplayers: await this.asbplayerInstances(),
                     ackRequested: false,
                 },
@@ -315,7 +317,11 @@ export default class TabRegistry {
         });
     }
 
-    async activeVideoElements() {
+    async videoElements() {
+        return Object.values(await this._videoElements());
+    }
+
+    async activeVideoTabModels() {
         const videoElements = await this._videoElements();
         const activeVideoElements: VideoTabModel[] = [];
 
@@ -364,7 +370,7 @@ export default class TabRegistry {
     async onVideoElementHeartbeat(
         tab: Browser.tabs.Tab,
         src: string,
-        { subscribed, synced, syncedTimestamp, loadedSubtitles, subtitleTracks }: VideoHeartbeatMessage
+        { subscribed, synced, syncedTimestamp, loadedSubtitles, subtitleTracks, realSrc }: VideoHeartbeatMessage
     ) {
         if (tab.id === undefined) {
             return;
@@ -381,6 +387,7 @@ export default class TabRegistry {
                     faviconUrl: tab.favIconUrl,
                 },
                 src,
+                realSrc,
                 subscribed,
                 timestamp: Date.now(),
                 synced,
@@ -418,7 +425,7 @@ export default class TabRegistry {
             sender: 'asbplayer-extension-to-player',
             message: {
                 command: 'tabs',
-                tabs: await this.activeVideoElements(),
+                tabs: await this.activeVideoTabModels(),
                 asbplayers: await this.asbplayerInstances(),
                 ackRequested: true,
             },
@@ -663,7 +670,7 @@ export default class TabRegistry {
             return;
         }
         try {
-            const videoElements = await this.activeVideoElements();
+            const videoElements = await this.activeVideoTabModels();
             let tabId = videoElements.find((videoElement) => videoElement.src === mediaId)?.id;
             if (tabId === undefined) {
                 tabId = (await this.findAsbplayerTab({ filter: (asbplayer) => asbplayer.id === mediaId }))?.id;

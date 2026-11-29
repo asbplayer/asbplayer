@@ -144,7 +144,7 @@ class Harness {
         };
         this.coordinator = new ExternalConnectionCoordinator({
             globalStateProvider: this.globalStateProvider,
-            tabRegistry: { activeVideoElements: async () => this.videoElements } as unknown as TabRegistry,
+            tabRegistry: { activeVideoTabModels: async () => this.videoElements } as unknown as TabRegistry,
             copyHistoryRepository: new IndexedDBCopyHistoryRepository(
                 new SettingsProvider(new ExtensionSettingsStorage(this.storage))
             ),

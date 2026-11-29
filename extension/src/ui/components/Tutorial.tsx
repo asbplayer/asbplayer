@@ -42,7 +42,7 @@ const useExtensionState = () => {
                 })
                 .then((asbplayer) => setSidePanelOpen(asbplayer !== undefined));
 
-            void tabRegistry.activeVideoElements().then(async (elems) => {
+            void tabRegistry.activeVideoTabModels().then(async (elems) => {
                 const currentElem = elems.find((elem) => elem.id === currentTabId && elem.synced);
 
                 if (currentElem !== undefined) {

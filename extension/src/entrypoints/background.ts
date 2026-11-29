@@ -273,7 +273,7 @@ export default defineBackground(() => {
         browser.runtime.onStartup.addListener(() => recreateContextMenuItems());
     }
 
-    browser.contextMenus?.onClicked.addListener((info) => {
+    browser.contextMenus?.onClicked.addListener((info, sendingTab) => {
         if (info.menuItemId === 'load-subtitles') {
             const toggleVideoSelectCommand: ExtensionToVideoCommand<ToggleVideoSelectMessage> = {
                 sender: 'asbplayer-extension-to-video',
@@ -282,34 +282,34 @@ export default defineBackground(() => {
                 },
             };
             void tabRegistry.publishCommandToVideoElementTabs((tab): ExtensionToVideoCommand<Message> | undefined => {
-                if (info.pageUrl !== tab.url) {
+                if (sendingTab?.id !== tab.id) {
                     return undefined;
                 }
 
                 return toggleVideoSelectCommand;
             });
         } else if (info.menuItemId === 'mine-subtitle') {
-            void tabRegistry.publishCommandToVideoElements(
-                (videoElement): ExtensionToVideoCommand<Message> | undefined => {
-                    if (info.srcUrl !== undefined && videoElement.src !== info.srcUrl) {
-                        return undefined;
-                    }
+            void tabRegistry.videoElements().then((videoElements) => {
+                const videoElementsInTab = videoElements.filter((v) => v.tab.id === sendingTab?.id && v.synced);
 
-                    if (info.srcUrl === undefined && info.pageUrl !== videoElement.tab.url) {
-                        return undefined;
-                    }
-
-                    const copySubtitleCommand: ExtensionToVideoCommand<CopySubtitleMessage> = {
-                        sender: 'asbplayer-extension-to-video',
-                        message: {
-                            command: 'copy-subtitle',
-                            postMineAction: PostMineAction.showAnkiDialog,
-                        },
-                        src: videoElement.src,
-                    };
-                    return copySubtitleCommand;
+                if (videoElementsInTab.length === 0) {
+                    return;
                 }
-            );
+
+                // Unreliable targeting, not all videos have a real src string and not all right clicks
+                // actually hit the video element the user aimed at.
+                const targetVideoElement =
+                    videoElementsInTab.find((v) => !info.srcUrl || info.srcUrl === v.realSrc) ?? videoElementsInTab[0];
+
+                void browser.tabs.sendMessage(targetVideoElement.tab.id, {
+                    sender: 'asbplayer-extension-to-video',
+                    message: {
+                        command: 'copy-subtitle',
+                        postMineAction: PostMineAction.showAnkiDialog,
+                    },
+                    src: targetVideoElement.src,
+                } satisfies ExtensionToVideoCommand<CopySubtitleMessage>);
+            });
         }
     });
 
