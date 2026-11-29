@@ -195,7 +195,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 
 ## `get-mining-history` {#get-mining-history}
 
-> 需要扩展程序 v1.23.0 或更高版本。
+> 需要扩展程序 v1.24.0 或更高版本。
 
 查询 asbplayer 的挖掘历史记录。
 

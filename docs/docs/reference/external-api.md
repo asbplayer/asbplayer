@@ -195,7 +195,7 @@ Returns the media asbplayer is currently tracking, including both `streaming` an
 
 ## `get-mining-history` {#get-mining-history}
 
-> Requires extension v1.23.0+
+> Requires extension v1.24.0+
 
 Queries asbplayer mining history.
 

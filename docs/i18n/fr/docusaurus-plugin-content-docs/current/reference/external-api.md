@@ -195,7 +195,7 @@ Renvoie les médias actuellement suivis par asbplayer, qu’ils soient `streamin
 
 ## `get-mining-history` {#get-mining-history}
 
-> Nécessite la version 1.23.0 ou ultérieure de l’extension.
+> Nécessite la version 1.24.0 ou ultérieure de l’extension.
 
 Interroge l’historique de mining d’asbplayer.
 

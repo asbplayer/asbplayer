@@ -194,7 +194,7 @@ Devuelve los elementos multimedia que asbplayer está siguiendo actualmente, tan
 
 ## `get-mining-history` {#get-mining-history}
 
-> Requiere la versión 1.23.0 o posterior de la extensión.
+> Requiere la versión 1.24.0 o posterior de la extensión.
 
 Consulta el historial de minado de asbplayer.
 

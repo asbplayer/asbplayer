@@ -195,7 +195,7 @@ Restituisce i contenuti che asbplayer sta monitorando, sia `streaming` sia `loca
 
 ## `get-mining-history` {#get-mining-history}
 
-> Richiede la versione 1.23.0 o successiva dell’estensione.
+> Richiede la versione 1.24.0 o successiva dell’estensione.
 
 Interroga la cronologia del mining di asbplayer.
 

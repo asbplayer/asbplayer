@@ -195,7 +195,7 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
 
 ## `get-mining-history` {#get-mining-history}
 
-> 확장 프로그램 v1.23.0 이상이 필요합니다.
+> 확장 프로그램 v1.24.0 이상이 필요합니다.
 
 asbplayer 마이닝 기록을 조회합니다.
 

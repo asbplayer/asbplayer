@@ -195,7 +195,7 @@ Gibt die Medien zurück, die asbplayer derzeit verfolgt, einschließlich `stream
 
 ## `get-mining-history` {#get-mining-history}
 
-> Erfordert Erweiterungsversion 1.23.0 oder höher.
+> Erfordert Erweiterungsversion 1.24.0 oder höher.
 
 Ruft den Mining-Verlauf von asbplayer ab.
 
