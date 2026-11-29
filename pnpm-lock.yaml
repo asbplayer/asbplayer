@@ -405,8 +405,8 @@ importers:
         specifier: ^7.0.1
         version: 7.0.2
       i18next-resources-to-backend:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^1.3.0
+        version: 1.3.0
       lamejs:
         specifier: 1.2.0
         version: 1.2.0(patch_hash=fefa3255ad0ee7360366074e02b2ac9285256e003fdbb1f5481a251a08ecf66c)
@@ -584,8 +584,8 @@ importers:
         specifier: ^26.3.4
         version: 26.7.2(typescript@5.8.3)
       i18next-resources-to-backend:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^1.3.0
+        version: 1.3.0
       m3u8-parser:
         specifier: ^7.2.0
         version: 7.2.0
@@ -6161,8 +6161,8 @@ packages:
   i18next-browser-languagedetector@7.0.2:
     resolution: {integrity: sha512-5ViaK+gikxfqZ9M3jJ7gJkUzzu/p3HwiqfLoL1bdiL7CUb0IylcTyVLdPaTU3pH5VFWFCiGFuJDg3VkLUikWgg==}
 
-  i18next-resources-to-backend@1.2.1:
-    resolution: {integrity: sha512-okHbVA+HZ7n1/76MsfhPqDou0fptl2dAlhRDu2ideXloRRduzHsqDOznJBef+R3DFZnbvWoBW+KxJ7fnFjd6Yw==}
+  i18next-resources-to-backend@1.3.0:
+    resolution: {integrity: sha512-tpSsuGjgK146b9XkCZuaZCDHRc2UMudpNpFFD8grJLUq7vIz1AkXrSlZhaWCtjvgMnGmAXNBuzcUFm0i71O/pA==}
 
   i18next@26.7.2:
     resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
@@ -17237,7 +17237,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.28.2
 
-  i18next-resources-to-backend@1.2.1:
+  i18next-resources-to-backend@1.3.0:
     dependencies:
       '@babel/runtime': 7.28.2
 
