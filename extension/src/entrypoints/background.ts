@@ -86,6 +86,7 @@ import OpenStatisticsHandler from '@/handlers/video/open-statistics-handler';
 import StatisticsOverlayForwarderHandler from '@/handlers/statistics-overlay/statistics-overlay-forwarder-handler';
 import OpenStatisticsOverlayHandler from '@/handlers/open-statistics-overlay-handler';
 import { ExtensionCopyHistoryRepository } from '@/services/copy-history-repository';
+import { recreateContextMenuItems } from '@/services/context-menus';
 
 export default defineBackground(() => {
     const logStore = new SessionLogStorage();
@@ -263,19 +264,14 @@ export default defineBackground(() => {
         }
     });
 
-    browser.runtime.onInstalled.addListener(() => {
-        browser.contextMenus?.create({
-            id: 'load-subtitles',
-            title: browser.i18n.getMessage('contextMenuLoadSubtitles'),
-            contexts: ['page', 'video'],
-        });
-
-        browser.contextMenus?.create({
-            id: 'mine-subtitle',
-            title: browser.i18n.getMessage('contextMenuMineSubtitle'),
-            contexts: ['page', 'video'],
-        });
-    });
+    if (isFirefoxBuild) {
+        // MV2 Firefox builds with persistent background page don't persist context menu items across
+        // browser sessions, so recreate every time this script runs.
+        recreateContextMenuItems();
+    } else {
+        browser.runtime.onInstalled.addListener(() => recreateContextMenuItems());
+        browser.runtime.onStartup.addListener(() => recreateContextMenuItems());
+    }
 
     browser.contextMenus?.onClicked.addListener((info) => {
         if (info.menuItemId === 'load-subtitles') {
