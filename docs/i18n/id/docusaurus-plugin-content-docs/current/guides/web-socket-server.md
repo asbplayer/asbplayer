@@ -76,16 +76,16 @@ Proxy meneruskan semua permintaan AnkiConnect apa adanya, kecuali `addNote`. Per
 Server dikonfigurasikan melalui berkas `.env` di direktori yang sama. Berikut contoh berkas beserta keterangannya.
 
 ```
-# Port that the proxy will listen on
+# Port yang akan didengarkan oleh proxy
 PORT=8766
 
-# AnkiConnect URL
+# URL AnkiConnect
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# Tindakan yang harus diambil asbplayer saat proxy menerima permintaan addNote
+# 0 = 'Tidak Ada'
+# 1 = 'Buka Dialog Anki'
+# 2 = 'Perbarui Kartu Terakhir' (memperbarui kartu terakhir dengan media asbplayer SETELAH meneruskan permintaan addNote asli)
+# 3 = 'Ekspor Kartu'
 POST_MINE_ACTION=2
 ```

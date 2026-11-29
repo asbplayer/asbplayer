@@ -28,8 +28,60 @@ function frontmatter(source: string): Record<string, string> | undefined {
 
 function fencedCodeBlocks(source: string): string[] {
     // Group 2 captures the bare fence marker; the closing fence must repeat the
-    // marker, not the opening line's info string (```text title="…").
-    return [...source.matchAll(/(^|\n)(```|~~~)[^\n]*\n([\s\S]*?)\n\2/g)].map((match) => match[3]);
+    // marker, not the opening line's info string (```text title="…"). Fences can
+    // be indented when the block is nested under a list item.
+    return [...source.matchAll(/(^|\n)[ \t]*(```|~~~)[^\n]*\n([\s\S]*?)\n[ \t]*\2/g)].map((match) => match[3]);
+}
+
+/**
+ * Index where a line's comment starts, or -1. Handles `//` and `#` line
+ * comments, full-line and trailing. String literals are skipped so `https://`
+ * and base64 payloads are not mistaken for comments, and a marker only counts
+ * after whitespace so bare URLs such as `KEY=http://host` stay code. Block
+ * comments (`/* … *\/`) are not masked: no fenced block in these docs uses
+ * them, and their text can span lines, which would change the line structure
+ * this comparison relies on.
+ */
+function commentStart(line: string): number {
+    let quote: string | undefined;
+    for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (quote !== undefined) {
+            if (char === '\\') i += 1;
+            else if (char === quote) quote = undefined;
+            continue;
+        }
+        if (char === '"' || char === "'" || char === '`') {
+            quote = char;
+            continue;
+        }
+        const isMarker = (char === '/' && line[i + 1] === '/') || char === '#';
+        if (!isMarker) continue;
+        if (i > 0 && !/\s/.test(line[i - 1])) continue;
+        if (char === '#' && line[i + 1] === '!') continue;
+        return i;
+    }
+    return -1;
+}
+
+/**
+ * Comment text is translatable prose; code is not. Masking the text instead of
+ * dropping the line keeps line count, indentation and comment placement
+ * comparable, so a translated comment passes while moved or removed comments
+ * and edited code fail.
+ */
+function codeBlockShape(block: string): string {
+    return block
+        .split('\n')
+        .map((line) => {
+            const start = commentStart(line);
+            if (start === -1) return line;
+            const prefix = line.slice(0, start);
+            const marker = line[start] === '#' ? '#' : '//';
+            // A full-line comment's prefix is pure indentation, which must survive.
+            return `${prefix.trim() === '' ? prefix : prefix.trimEnd()}${marker}`;
+        })
+        .join('\n');
 }
 
 /** MDX import/export statements load components and data; translating them breaks the build. */
@@ -44,7 +96,9 @@ function headingAnchors(source: string): string[] {
 function withoutCode(source: string): string {
     // Fenced code and inline code hold regex examples and MDX expressions whose
     // brackets mimic markdown links; only prose carries translatable links.
-    return source.replace(/(^|\n)(?:~~~|```)[^\n]*\n[\s\S]*?\n(?:~~~|```)/g, '$1').replace(/`[^`\n]*`/g, '');
+    return source
+        .replace(/(^|\n)[ \t]*(?:~~~|```)[^\n]*\n[\s\S]*?\n[ \t]*(?:~~~|```)/g, '$1')
+        .replace(/`[^`\n]*`/g, '');
 }
 
 /** Markdown link targets, excluding absolute URLs, mailto and hash-only links. */
@@ -56,7 +110,7 @@ function linkTargets(source: string): string[] {
         );
 }
 
-function checkStructure(prefix: string, english: string, translated: string): Violation[] {
+export function checkStructure(prefix: string, english: string, translated: string): Violation[] {
     const violations: Violation[] = [];
 
     const englishFrontmatter = frontmatter(english);
@@ -80,10 +134,12 @@ function checkStructure(prefix: string, english: string, translated: string): Vi
         }
     }
 
-    const translatedBlocks = fencedCodeBlocks(translated);
+    const translatedBlocks = fencedCodeBlocks(translated).map(codeBlockShape);
     for (const block of fencedCodeBlocks(english)) {
-        if (!translatedBlocks.includes(block)) {
-            violations.push(`${prefix}: fenced code block differs (\`${block.split('\n')[0].slice(0, 40)}…\`)`);
+        if (!translatedBlocks.includes(codeBlockShape(block))) {
+            violations.push(
+                `${prefix}: fenced code block differs outside its comments (\`${block.split('\n')[0].slice(0, 40)}…\`)`
+            );
         }
     }
 

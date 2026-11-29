@@ -76,16 +76,16 @@ Välityspalvelin välittää kaikki AnkiConnect-pyynnöt sellaisinaan `addNote`-
 Palvelin määritetään samaan hakemistoon sijoitettavalla `.env`-tiedostolla. Alla on esimerkkitiedosto selityksineen.
 
 ```
-# Port that the proxy will listen on
+# Portti, jota välityspalvelin kuuntelee
 PORT=8766
 
-# AnkiConnect URL
+# AnkiConnect-URL
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# Toiminto, jonka asbplayer suorittaa, kun välityspalvelin vastaanottaa addNote-pyynnön
+# 0 = 'Tyhjä'
+# 1 = 'Näytä Anki-valintaikkuna'
+# 2 = 'Päivitä edellinen kortti' (päivittää edellisen kortin asbplayerin medialla alkuperäisen addNote-pyynnön välittämisen JÄLKEEN)
+# 3 = 'Vie kortti'
 POST_MINE_ACTION=2
 ```

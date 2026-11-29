@@ -41,7 +41,7 @@ When `forceCapture` lists `audio` or `image`, that media is captured onto the sa
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Select cards to update"
             "postMineAction": 1,
             // Key-value pairs corresponding to an Anki note type
             "fields": {

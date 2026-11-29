@@ -41,21 +41,21 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "无", 1 = "显示 Anki 对话框", 2 = "更新上一张卡片", 3 = "导出卡片", 4 = "选择要更新的卡片"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // 与 Anki 笔记类型对应的键值对
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // 来自 `get-bound-media` 的可选媒体 ID
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // postMineAction 为 2 时要更新的可选 Anki 笔记 ID（仅限流媒体）
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // 保存到 asbplayer 挖掘历史记录中的卡片可选 UUID。
+            // 如果指定的卡片 ID 已存在于挖掘历史记录中，则替换已保存的卡片。
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // 即使录制设置已关闭也要捕获到已保存卡片中的媒体。
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // 与请求中收到的 id 相同
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // 命令是否已成功发布到 asbplayer 客户端
             "published": true
         }
     }
@@ -90,12 +90,12 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // 文件名，包含扩展名
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Base64 编码的文件内容
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // 来自 `get-bound-media` 的可选媒体 ID
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //要定位的时间戳（秒）
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // 来自 `get-bound-media` 的可选媒体 ID
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // 媒体的标识符
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // 媒体类型："streaming" 或 "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // 媒体的显示标题（如果有）
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // 包含该媒体的标签页的网站图标（如果有）
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // 当前为此媒体加载的字幕轨道。未加载任何轨道时为空。
             "loadedSubtitles": [{
-                // Track number
+                // 轨道编号
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // 字幕轨道的文件名
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // 媒体的标签页是否为其窗口的活动标签页
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // 应用于挖掘历史记录查询的可选筛选条件。
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // 用于筛选的可选卡片 ID。未指定时（没有 cardIds 键）表示“任意卡片 ID”。
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // 必需的条数上限
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // 获取的卡片
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // asbplayer 挖掘历史记录中的卡片 ID
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // 字幕模型
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // URL 字段（如果有）
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // 图像（如果有）
                 "image": {
-                    // Base64-encoded image
+                    // Base64 编码的图像
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // 图像扩展名
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // 表示图像是否为动画的可选标志
                     "animated": true
                 },
-                // Audio if present
+                // 音频（如果有）
                 "audio": {
-                    // Base64-encoded audio
+                    // Base64 编码的音频
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // 音频扩展名
                     "extension": "mp3",
-                    // Audio padding start
+                    // 音频填充起点
                     "paddingStart": 0,
-                    // Audio padding end
+                    // 音频填充终点
                     "paddingEnd": 500,
-                    // Playback rate
+                    // 播放速度
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // 来自 `get-bound-media` 的可选媒体 ID。省略时默认为活动标签页。
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // 来自 `get-bound-media` 的可选轨道编号。省略时返回所有已加载的轨道。
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // 已加载的字幕。`start`/`end` 以毫秒为单位；`track` 为已加载的轨道编号。
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // 用于关联探测响应的请求 id
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 与请求中收到的 id 相同
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // 与请求中收到的 id 相同；请求 id 不可用时为 null
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // 可选的附加详情
         "data": []
     }
 }

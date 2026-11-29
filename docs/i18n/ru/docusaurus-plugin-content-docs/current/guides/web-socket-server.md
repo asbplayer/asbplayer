@@ -76,16 +76,16 @@ Then configure Yomitan:
 Настройки сервера задаются в файле `.env` в той же папке. Ниже приведён пример с пояснениями.
 
 ```
-# Port that the proxy will listen on
+# Порт, на котором будет слушать прокси
 PORT=8766
 
-# AnkiConnect URL
+# URL AnkiConnect
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# Действие asbplayer при получении прокси запроса addNote
+# 0 = 'Не делать ничего'
+# 1 = 'Показать диалоговое окно Anki'
+# 2 = 'Обновить последнюю карточку' (обновляет последнюю карточку медиа от asbplayer ПОСЛЕ передачи исходного запроса addNote)
+# 3 = 'Экспортировать карточку'
 POST_MINE_ACTION=2
 ```

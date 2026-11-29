@@ -41,21 +41,21 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "아무것도 하지 않기", 1 = "Anki 익스포트 윈도우 열기", 2 = "이전 카드 업데이트", 3 = "Anki로 카드 보내기", 4 = "업데이트할 카드 선택"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Anki 노트 유형에 대응하는 키-값 쌍
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // `get-bound-media`에서 가져온 미디어 ID(선택 사항)
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // postMineAction이 2일 때 업데이트할 Anki 노트 ID(선택 사항) (스트리밍 미디어만 해당)
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // asbplayer 마이닝 기록에 저장되는 카드의 카드 UUID(선택 사항).
+            // 지정한 카드 ID가 마이닝 기록에 이미 있으면 저장된 카드가 교체됩니다.
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // 녹화 설정이 꺼져 있어도 저장된 카드에 캡처할 미디어.
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // 요청에서 받은 것과 같은 ID
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // 명령이 asbplayer 클라이언트에 성공적으로 게시되었는지 여부
             "published": true
         }
     }
@@ -90,12 +90,12 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // 확장자를 포함한 파일 이름
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Base64로 인코딩된 파일 내용
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // `get-bound-media`에서 가져온 미디어 ID(선택 사항)
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //탐색할 타임스탬프(초)
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // `get-bound-media`에서 가져온 미디어 ID(선택 사항)
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ asbplayer 확장 프로그램 v1.22 이하에서는 `{ method, id, params }` 대
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // 미디어 식별자
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // 미디어 유형: "streaming" 또는 "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // 사용 가능한 경우 미디어의 표시 제목
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // 사용 가능한 경우 미디어가 있는 탭의 파비콘
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // 이 미디어에 현재 불러온 자막 트랙. 불러온 트랙이 없으면 비어 있습니다.
             "loadedSubtitles": [{
-                // Track number
+                // 트랙 번호
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // 자막 트랙의 파일 이름
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // 미디어의 탭이 해당 창의 활성 탭인지 여부
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ asbplayer 마이닝 기록을 조회합니다.
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // 마이닝 기록 쿼리에 적용할 필터(선택 사항).
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // 필터링에 사용할 카드 ID(선택 사항). 지정하지 않으면(cardIds 키 없음) "모든 카드 ID"를 의미합니다.
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // 필수 제한
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ asbplayer 마이닝 기록을 조회합니다.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // 가져온 카드
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // asbplayer 마이닝 기록의 카드 ID
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // 자막 모델
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // 있으면 URL 필드
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // 있으면 이미지
                 "image": {
-                    // Base64-encoded image
+                    // Base64로 인코딩된 이미지
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // 이미지 확장자
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // 이미지가 애니메이션인지 나타내는 플래그(선택 사항)
                     "animated": true
                 },
-                // Audio if present
+                // 있으면 오디오
                 "audio": {
-                    // Base64-encoded audio
+                    // Base64로 인코딩된 오디오
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // 오디오 확장자
                     "extension": "mp3",
-                    // Audio padding start
+                    // 오디오 패딩 시작
                     "paddingStart": 0,
-                    // Audio padding end
+                    // 오디오 패딩 끝
                     "paddingEnd": 500,
-                    // Playback rate
+                    // 재생 속도
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ asbplayer 마이닝 기록을 조회합니다.
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // `get-bound-media`에서 가져온 미디어 ID(선택 사항). 생략하면 활성 탭이 대상이 됩니다.
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // `get-bound-media`에서 가져온 트랙 번호(선택 사항). 생략하면 불러온 모든 트랙을 반환합니다.
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ asbplayer 마이닝 기록을 조회합니다.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // 불러온 자막. `start`/`end`는 밀리초 단위이고 `track`은 불러온 트랙 번호입니다.
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ asbplayer 마이닝 기록을 조회합니다.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // 프로브 응답을 연결하는 데 사용하는 요청 ID
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ asbplayer 마이닝 기록을 조회합니다.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 요청에서 받은 것과 같은 ID
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ asbplayer 마이닝 기록을 조회합니다.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // 요청에서 받은 것과 같은 ID. 요청 id를 사용할 수 없으면 null
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // 추가 세부 정보(선택 사항)
         "data": []
     }
 }

@@ -76,16 +76,16 @@ WebSocket 服务器也充当 AnkiConnect 代理，可以为 `addNote` 请求添�
 服务器通过放在同一目录下的 `.env` 文件进行配置。以下是带说明的示例文件。
 
 ```
-# Port that the proxy will listen on
+# 代理监听的端口
 PORT=8766
 
-# AnkiConnect URL
+# AnkiConnect 地址
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# 代理收到 addNote 请求时 asbplayer 要执行的操作
+# 0 = '无'
+# 1 = '显示 Anki 对话框'
+# 2 = '更新上一张卡片'（在转发原始 addNote 请求后，用 asbplayer 媒体更新上一张卡片）
+# 3 = '导出卡片'
 POST_MINE_ACTION=2
 ```

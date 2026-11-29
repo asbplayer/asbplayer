@@ -41,21 +41,21 @@ asbplayer отвечает на следующие команды, переда�
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "Не делать ничего", 1 = "Показать диалоговое окно Anki", 2 = "Обновить последнюю карточку", 3 = "Экспортировать карточку", 4 = "Выбрать карточки для обновления"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Пары ключ-значение, соответствующие типу заметки Anki
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // Необязательный идентификатор медиафайла из `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // Необязательный идентификатор заметки Anki для обновления, когда postMineAction равен 2 (только потоковое медиа)
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // Необязательный UUID карточки, сохраняемой в истории майнинга asbplayer.
+            // Если указанный идентификатор карточки уже есть в истории майнинга, сохранённая карточка заменяется.
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // Материал для сохранения на карточке даже при выключенных настройках записи.
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ asbplayer отвечает на следующие команды, переда�
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // Тот же идентификатор, что был получен в запросе
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // Успешно ли команда опубликована клиенту asbplayer
             "published": true
         }
     }
@@ -90,12 +90,12 @@ asbplayer отвечает на следующие команды, переда�
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // Имя файла, включая расширение
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Содержимое файла в кодировке Base64
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // Необязательный идентификатор медиафайла из `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ asbplayer отвечает на следующие команды, переда�
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //Время перемотки в секундах
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // Необязательный идентификатор медиафайла из `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // Идентификатор медиафайла
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // Тип медиа: "streaming" или "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // Отображаемое название медиафайла, если доступно
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // Favicon вкладки с медиафайлом, если доступен
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // Дорожки субтитров, загруженные сейчас для этого медиафайла. Пусто, если ничего не загружено.
             "loadedSubtitles": [{
-                // Track number
+                // Номер дорожки
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // Имя файла дорожки субтитров
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // Является ли вкладка медиафайла активной вкладкой своего окна
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ asbplayer отвечает на следующие команды, переда�
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // Необязательный фильтр для запроса истории майнинга.
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // Необязательные идентификаторы карточек для фильтрации. Если не указаны (нет ключа cardIds), значит "любой идентификатор карточки".
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // Обязательный лимит
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // Полученные карточки
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // Идентификатор карточки в истории майнинга asbplayer
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // Модель субтитров
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // Поле URL, если есть
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // Изображение, если есть
                 "image": {
-                    // Base64-encoded image
+                    // Изображение в кодировке Base64
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // Расширение изображения
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // Необязательный флаг, указывающий, что изображение анимировано
                     "animated": true
                 },
-                // Audio if present
+                // Аудио, если есть
                 "audio": {
-                    // Base64-encoded audio
+                    // Аудио в кодировке Base64
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // Расширение аудио
                     "extension": "mp3",
-                    // Audio padding start
+                    // Начало отступа аудио
                     "paddingStart": 0,
-                    // Audio padding end
+                    // Конец отступа аудио
                     "paddingEnd": 500,
-                    // Playback rate
+                    // Скорость воспроизведения
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ asbplayer отвечает на следующие команды, переда�
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // Необязательный идентификатор медиафайла из `get-bound-media`. По умолчанию активная вкладка, если не указан.
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // Необязательные номера дорожек из `get-bound-media`. Если не указаны, возвращаются все загруженные дорожки.
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // Загруженные субтитры. `start`/`end` указаны в миллисекундах; `track` — номер загруженной дорожки.
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // Идентификатор запроса для сопоставления ответа-пробы
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Тот же идентификатор, что был получен в запросе
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ asbplayer отвечает на следующие команды, переда�
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // Тот же идентификатор, что был получен в запросе, или null, если идентификатор запроса непригоден
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // Необязательные дополнительные сведения
         "data": []
     }
 }
