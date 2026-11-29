@@ -195,7 +195,7 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
 
 ## `get-mining-history` {#get-mining-history}
 
-> 拡張機能v1.23.0以降が必要です。
+> 拡張機能v1.24.0以降が必要です。
 
 asbplayerのマイニング履歴を取得します。
 

@@ -195,7 +195,7 @@ Retorna a mídia que o asbplayer está acompanhando no momento, incluindo mídia
 
 ## `get-mining-history` {#get-mining-history}
 
-> Requer a versão 1.23.0 ou posterior da extensão.
+> Requer a versão 1.24.0 ou posterior da extensão.
 
 Consulta o histórico de mineração do asbplayer.
 

@@ -195,7 +195,7 @@ Palauttaa median, jota asbplayer parhaillaan seuraa, mukaan lukien sekä `stream
 
 ## `get-mining-history` {#get-mining-history}
 
-> Edellyttää laajennuksen versiota 1.23.0 tai uudempaa.
+> Edellyttää laajennuksen versiota 1.24.0 tai uudempaa.
 
 Hakee asbplayerin louhintahistorian.
 

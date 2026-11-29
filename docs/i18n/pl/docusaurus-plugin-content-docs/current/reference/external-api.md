@@ -195,7 +195,7 @@ Zwraca multimedia śledzone obecnie przez asbplayera, zarówno `streaming`, jak 
 
 ## `get-mining-history` {#get-mining-history}
 
-> Wymaga rozszerzenia w wersji 1.23.0 lub nowszej.
+> Wymaga rozszerzenia w wersji 1.24.0 lub nowszej.
 
 Pobiera historię wydobywania asbplayera.
 

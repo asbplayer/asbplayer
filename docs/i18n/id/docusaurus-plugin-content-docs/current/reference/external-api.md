@@ -195,7 +195,7 @@ Mengembalikan media yang sedang dilacak asbplayer, termasuk media `streaming` da
 
 ## `get-mining-history` {#get-mining-history}
 
-> Memerlukan ekstensi versi 1.23.0 atau lebih baru.
+> Memerlukan ekstensi versi 1.24.0 atau lebih baru.
 
 Meminta riwayat penambangan asbplayer.
 
