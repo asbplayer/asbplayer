@@ -100,7 +100,7 @@ export default function Home(): ReactNode {
             <HomepageHeader />
             <main className="container">
                 <div className={clsx('row', styles.featureSection)}>
-                    <div className="col col--7">
+                    <div className={clsx('col', 'col--7', styles.featureText)}>
                         <h1>
                             {/* The chip is an interpolation token, so
                                 translators place {selectable} wherever it
@@ -129,15 +129,29 @@ export default function Home(): ReactNode {
                             </Translate>
                         </p>
                     </div>
-                    <div className="col col--5">
-                        <video autoPlay loop muted playsInline className={styles.video} src="/video/asbplayer-1.mp4" />
+                    <div className={clsx('col', 'col--5', styles.featureVideo)}>
+                        <video
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className={styles.video}
+                            src="/video/generated/asbplayer-1.mp4"
+                        />
                     </div>
                 </div>
                 <div className={clsx('row', styles.featureSection)}>
-                    <div className="col col--5">
-                        <video autoPlay loop muted playsInline className={styles.video} src="/video/asbplayer-2.mp4" />
+                    <div className={clsx('col', 'col--5', styles.featureVideo)}>
+                        <video
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className={styles.video}
+                            src="/video/generated/asbplayer-2.mp4"
+                        />
                     </div>
-                    <div className="col col--7">
+                    <div className={clsx('col', 'col--7', styles.featureText)}>
                         <h1>
                             <Translate id="homepage.features.anki.heading">
                                 Create multimedia Anki flashcards
@@ -152,7 +166,7 @@ export default function Home(): ReactNode {
                     </div>
                 </div>
                 <div className={clsx('row', styles.featureSection)}>
-                    <div className="col col--7">
+                    <div className={clsx('col', 'col--7', styles.featureText)}>
                         <h1>
                             <Translate id="homepage.features.progress.heading">
                                 Analyze and track your language-learning progress
@@ -174,8 +188,15 @@ export default function Home(): ReactNode {
                             </Translate>
                         </p>
                     </div>
-                    <div className="col col--5">
-                        <video autoPlay loop muted playsInline className={styles.video} src="/video/asbplayer-3.mp4" />
+                    <div className={clsx('col', 'col--5', styles.featureVideo)}>
+                        <video
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className={styles.video}
+                            src="/video/generated/asbplayer-3.mp4"
+                        />
                     </div>
                 </div>
                 <div className={clsx('row', styles.ctaSection)}>

@@ -1,0 +1,74 @@
+/*
+ * A cropped browser window: the toolbar is a drawing, and the popup below it is a real
+ * screenshot. The flat bottom edge is the crop, not the end of the popup.
+ */
+
+.window {
+    /* The open action's highlight circle; Chrome and Firefox use a wider circle than the
+       icon itself. */
+    --action-size: 42px;
+    --action-gap: 4px;
+    --toolbar-padding: 8px;
+    /* Space right of the selected action: the puzzle action, its gap, and the toolbar padding.
+       The popup offsets by this so its right corner sits under the selected action. */
+    --chrome-width: calc(var(--action-size) + var(--action-gap) + var(--toolbar-padding));
+
+    overflow: hidden;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
+    background: #202124;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--action-gap);
+    height: 52px;
+    padding: 0 var(--toolbar-padding);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: #35363a;
+}
+
+.action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--action-size);
+    height: var(--action-size);
+    border-radius: 50%;
+    color: #e8eaed;
+}
+
+/* Both Chrome and Firefox keep the action highlighted while its popup is open. */
+.selected {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.action svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
+.logo {
+    background: linear-gradient(150deg, #ff1f62, #49007a 160%);
+    border-radius: 3px;
+}
+
+.popup {
+    position: relative;
+    z-index: 1;
+    display: block;
+    box-sizing: border-box;
+    /* The popup hangs from the toolbar rather than starting below it. */
+    margin-top: -6px;
+    margin-right: var(--chrome-width);
+    max-width: calc(100% - var(--chrome-width));
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0 8px 0 0;
+}
