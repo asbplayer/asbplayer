@@ -3,7 +3,6 @@ import { docsUrl } from '@project/common/util/project';
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
-import clsx from 'clsx';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import BugReportIcon from '@mui/icons-material/BugReport';
@@ -196,10 +195,7 @@ export default function Bar({
         <>
             <AppBar
                 position="static"
-                className={clsx(classes.appBar, {
-                    [classes.appBarShift]: drawerOpen,
-                    [classes.hide]: hidden,
-                })}
+                className={`${classes.appBar}${drawerOpen ? ` ${classes.appBarShift}` : ''}${hidden ? ` ${classes.hide}` : ''}`}
             >
                 <Toolbar>
                     {canDownloadSubtitles && (
@@ -230,9 +226,7 @@ export default function Bar({
                             <IconButton
                                 edge="end"
                                 color="inherit"
-                                className={clsx(classes.drawerButton, {
-                                    [classes.drawerButtonShift]: drawerOpen,
-                                })}
+                                className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
                                 onClick={onOpenCopyHistory}
                             >
                                 <HistoryIcon />
@@ -244,9 +238,7 @@ export default function Bar({
                                     edge="end"
                                     color="inherit"
                                     onClick={onOpenStatistics}
-                                    className={clsx(classes.drawerButton, {
-                                        [classes.drawerButtonShift]: drawerOpen,
-                                    })}
+                                    className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
                                 >
                                     <BarChartIcon />
                                 </IconButton>
