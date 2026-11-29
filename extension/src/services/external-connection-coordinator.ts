@@ -118,7 +118,7 @@ export class ExternalConnectionCoordinator {
     async updateBadge(): Promise<void> {
         const [{ externalConnections }, videoElements] = await Promise.all([
             this._globalStateProvider.get(['externalConnections']),
-            this._tabRegistry.activeVideoElements(),
+            this._tabRegistry.activeVideoTabModels(),
         ]);
 
         const pendingCount = Object.entries(

@@ -107,6 +107,8 @@ export interface VideoHeartbeatMessage extends Message {
     readonly syncedTimestamp?: number;
     readonly loadedSubtitles: boolean;
     readonly subtitleTracks?: SubtitleTrack[];
+    /* Video element's real src string, as opposed to the registered one in binding.ts */
+    readonly realSrc: string;
 }
 
 export interface VideoDisappearedMessage extends Message {

@@ -172,7 +172,7 @@ const seekTimestamp = async (tabRegistry: TabRegistry, command: SeekTimestampCom
 };
 
 const getBoundMedia = async (tabRegistry: TabRegistry): Promise<BoundMedia[]> => {
-    const videoElements = await tabRegistry.activeVideoElements();
+    const videoElements = await tabRegistry.activeVideoTabModels();
     const asbplayerInstances = await tabRegistry.asbplayerInstances();
     const allTabs = await browser.tabs.query({});
     const activeByTabId = new Map<number, boolean>();

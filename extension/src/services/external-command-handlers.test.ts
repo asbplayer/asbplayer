@@ -87,7 +87,7 @@ const harness = ({
     };
 
     const tabRegistry = {
-        activeVideoElements: async () => videoElements,
+        activeVideoTabModels: async () => videoElements,
         asbplayerInstances: async () => asbplayers,
         publishCommandToVideoElements: async (commandFactory: (videoElement: any) => any) => {
             for (const v of videoElements) {
