@@ -41,21 +41,21 @@ Kun `forceCapture` sisältää arvon `audio` tai `image`, kyseinen media tallenn
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "Tyhjä", 1 = "Näytä Anki-valintaikkuna", 2 = "Päivitä edellinen kortti", 3 = "Vie kortti", 4 = "Valitse päivitettävät kortit"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Anki-muistiinpanotyypin mukaiset avain-arvo-parit
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // Valinnainen median tunnus komennosta `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // Valinnainen päivitettävän Anki-muistiinpanon tunnus, kun postMineAction on 2 (vain suoratoistomedia)
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // Valinnainen kortin UUID, joka tallennetaan asbplayerin louhintahistoriaan.
+            // Jos annettu kortin tunnus on jo louhintahistoriassa, tallennettu kortti korvataan.
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // Kortille tallennettava media, vaikka tallennusasetukset olisivat pois käytöstä.
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ Kun `forceCapture` sisältää arvon `audio` tai `image`, kyseinen media tallenn
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // Sama tunnus kuin pyynnössä
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // Julkaistiinko komento onnistuneesti asbplayer-asiakkaalle
             "published": true
         }
     }
@@ -90,12 +90,12 @@ Oletuksena tiedostot ladataan aktiivisen välilehden mediaan. Jos välilehdellä
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // Tiedoston nimi tiedostopäätteineen
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Tiedoston sisältö Base64-koodattuna
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // Valinnainen median tunnus komennosta `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ Oletuksena tiedostot ladataan aktiivisen välilehden mediaan. Jos välilehdellä
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ Oletuksena komento siirtää aktiivisen välilehden median toistokohtaa. Kohdist
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //Siirtymäaika sekunteina
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // Valinnainen median tunnus komennosta `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ Oletuksena komento siirtää aktiivisen välilehden median toistokohtaa. Kohdist
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ Palauttaa median, jota asbplayer parhaillaan seuraa, mukaan lukien sekä `stream
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // Median tunnus
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // Median tyyppi: "streaming" tai "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // Median näytettävä otsikko, jos saatavilla
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // Median sisältävän välilehden favicon, jos saatavilla
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // Medialle parhaillaan ladatut tekstitysraidat. Tyhjä, jos niitä ei ole ladattu.
             "loadedSubtitles": [{
-                // Track number
+                // Raidan numero
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // Tekstitysraidan tiedostonimi
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // Onko median välilehti oman ikkunansa aktiivinen välilehti
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ Hakee asbplayerin louhintahistorian.
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // Valinnainen louhintahistorian kyselyyn lisättävä suodatin.
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // Valinnaiset korttitunnukset suodatusta varten. Jos niitä ei anneta (ei cardIds-avainta), tarkoittaa "mitä tahansa korttitunnusta".
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // Pakollinen raja
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ Hakee asbplayerin louhintahistorian.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // Haetut kortit
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // Kortin tunnus asbplayerin louhintahistoriassa
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // Tekstitysmalli
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // URL-kenttä, jos sellainen on
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // Kuva, jos sellainen on
                 "image": {
-                    // Base64-encoded image
+                    // Kuva Base64-koodattuna
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // Kuvan tiedostopääte
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // Valinnainen lippu, joka osoittaa, onko kuva animoitu
                     "animated": true
                 },
-                // Audio if present
+                // Ääni, jos sellainen on
                 "audio": {
-                    // Base64-encoded audio
+                    // Ääni Base64-koodattuna
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // Äänen tiedostopääte
                     "extension": "mp3",
-                    // Audio padding start
+                    // Äänen alun täyte
                     "paddingStart": 0,
-                    // Audio padding end
+                    // Äänen lopun täyte
                     "paddingEnd": 500,
-                    // Playback rate
+                    // Toistonopeus
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ Palauttaa tyhjän luettelon, jos vastaavaa mediaa ei löydy tai tekstityksiä ei
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // Valinnainen median tunnus komennosta `get-bound-media`. Oletuksena aktiivinen välilehti, jos se jätetään pois.
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // Valinnaiset raitanumerot komennosta `get-bound-media`. Jos ne jätetään pois, palautetaan kaikki ladatut raidat.
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ Palauttaa tyhjän luettelon, jos vastaavaa mediaa ei löydy tai tekstityksiä ei
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // Ladatut tekstitykset. `start`/`end` ovat millisekunteina; `track` on ladatun raidan numero.
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ Palauttaa asbplayer-asiakkaan tiedot, kuten tuetut protokollat. asbplayerin uusi
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // Pyynnön tunnus koetinvastauksen yhdistämiseen
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ Palauttaa asbplayer-asiakkaan tiedot, kuten tuetut protokollat. asbplayerin uusi
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Sama tunnus kuin pyynnössä
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ Virheissä käytetään JSON-RPC:n vakiomuotoista virheobjektia:
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // Sama tunnus kuin pyynnössä, tai null, jos pyynnön tunnus ei ole käyttökelpoinen
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // Valinnaiset lisätiedot
         "data": []
     }
 }

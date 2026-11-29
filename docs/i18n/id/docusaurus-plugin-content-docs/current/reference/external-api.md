@@ -41,21 +41,21 @@ Jika `forceCapture` mencantumkan `audio` atau `image`, media tersebut akan direk
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "Tidak Ada", 1 = "Tampilkan Dialog Anki", 2 = "Perbarui Kartu Terakhir", 3 = "Ekspor Kartu", 4 = "Pilih Kartu yang Akan Diperbarui"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Pasangan kunci-nilai yang sesuai dengan tipe catatan Anki
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // ID media opsional dari `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // ID catatan Anki opsional yang diperbarui saat postMineAction bernilai 2 (hanya media streaming)
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // UUID kartu opsional untuk kartu yang disimpan ke riwayat penambangan asbplayer.
+            // Jika ID kartu yang ditentukan sudah ada di riwayat penambangan, kartu tersimpan akan diganti.
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // Media yang direkam ke kartu tersimpan meskipun pengaturan perekaman nonaktif.
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ Jika `forceCapture` mencantumkan `audio` atau `image`, media tersebut akan direk
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // ID yang sama yang diterima dalam permintaan
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // Menunjukkan apakah perintah berhasil dipublikasikan ke klien asbplayer
             "published": true
         }
     }
@@ -90,12 +90,12 @@ Secara bawaan, memuat berkas ke media di tab aktif dan menampilkan pemilih video
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // Nama berkas, termasuk ekstensinya
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Isi berkas yang dikodekan dalam Base64
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // ID media opsional dari `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ Secara bawaan, memuat berkas ke media di tab aktif dan menampilkan pemilih video
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ Secara bawaan, melompat ke posisi waktu pada media di tab aktif. Atur `mediaId` 
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //Waktu tujuan lompatan dalam detik
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // ID media opsional dari `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ Secara bawaan, melompat ke posisi waktu pada media di tab aktif. Atur `mediaId` 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ Mengembalikan media yang sedang dilacak asbplayer, termasuk media `streaming` da
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // Pengenal media
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // Jenis media: "streaming" atau "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // Judul tampilan media, jika tersedia
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // Favicon tab yang berisi media, jika tersedia
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // Trek takarir yang sedang dimuat untuk media ini. Kosong jika tidak ada yang dimuat.
             "loadedSubtitles": [{
-                // Track number
+                // Nomor trek
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // Nama berkas trek takarir
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // Menunjukkan apakah tab media adalah tab aktif di jendelanya
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ Meminta riwayat penambangan asbplayer.
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // Filter opsional untuk diterapkan pada kueri riwayat penambangan.
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // ID kartu opsional untuk penyaringan. Jika tidak ditentukan (tanpa kunci cardIds), berarti "ID kartu apa pun".
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // Batas wajib
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ Meminta riwayat penambangan asbplayer.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // Kartu yang diambil
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // ID kartu di riwayat penambangan asbplayer
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // Model takarir
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // Kolom URL jika ada
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // Gambar jika ada
                 "image": {
-                    // Base64-encoded image
+                    // Gambar yang dikodekan dalam Base64
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // Ekstensi gambar
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // Penanda opsional bahwa gambar bersifat animasi
                     "animated": true
                 },
-                // Audio if present
+                // Audio jika ada
                 "audio": {
-                    // Base64-encoded audio
+                    // Audio yang dikodekan dalam Base64
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // Ekstensi audio
                     "extension": "mp3",
-                    // Audio padding start
+                    // Awal padding audio
                     "paddingStart": 0,
-                    // Audio padding end
+                    // Akhir padding audio
                     "paddingEnd": 500,
-                    // Playback rate
+                    // Kecepatan pemutaran
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ Mengembalikan daftar kosong jika media yang cocok tidak ditemukan atau tidak ada
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // ID media opsional dari `get-bound-media`. Jika dihilangkan, menggunakan tab aktif.
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // Nomor trek opsional dari `get-bound-media`. Jika dihilangkan, semua trek yang dimuat akan dikembalikan.
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ Mengembalikan daftar kosong jika media yang cocok tidak ditemukan atau tidak ada
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // Takarir yang dimuat. `start`/`end` dalam milidetik; `track` adalah nomor trek yang dimuat.
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ Mengembalikan informasi klien asbplayer, seperti protokol yang didukung. Versi a
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // ID permintaan yang digunakan untuk mengorelasikan respons pemeriksaan
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ Mengembalikan informasi klien asbplayer, seperti protokol yang didukung. Versi a
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // ID yang sama yang diterima dalam permintaan
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ Kesalahan menggunakan objek kesalahan JSON-RPC standar:
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // ID yang sama yang diterima dalam permintaan, atau null jika ID permintaan tidak dapat digunakan
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // Detail tambahan opsional
         "data": []
     }
 }

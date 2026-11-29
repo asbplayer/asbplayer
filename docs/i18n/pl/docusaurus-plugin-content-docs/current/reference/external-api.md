@@ -41,21 +41,21 @@ Jeśli `forceCapture` zawiera `audio` lub `image`, te multimedia zostaną dodane
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "Nic nie rób", 1 = "Pokaż okno dialogowe Anki", 2 = "Zaktualizuj ostatnią kartę", 3 = "Wyeksportuj kartę", 4 = "Wybierz karty do aktualizacji"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Pary klucz-wartość odpowiadające typowi notatki Anki
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // Opcjonalny identyfikator multimediów z `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // Opcjonalny identyfikator notatki Anki do aktualizacji, gdy postMineAction wynosi 2 (tylko multimedia strumieniowe)
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // Opcjonalny UUID karty zapisywanej w historii wydobywania asbplayera.
+            // Jeśli podany identyfikator karty już istnieje w historii wydobywania, zapisana karta zostaje zastąpiona.
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // Multimedia do zapisania na karcie nawet przy wyłączonych ustawieniach nagrywania.
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ Jeśli `forceCapture` zawiera `audio` lub `image`, te multimedia zostaną dodane
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // Ten sam identyfikator, który otrzymano w żądaniu
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // Czy polecenie zostało pomyślnie opublikowane w kliencie asbplayera
             "published": true
         }
     }
@@ -90,12 +90,12 @@ Domyślnie wczytuje pliki do multimediów na aktywnej karcie. Jeśli karta zawie
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // Nazwa pliku wraz z rozszerzeniem
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Zawartość pliku zakodowana w Base64
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // Opcjonalny identyfikator multimediów z `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ Domyślnie wczytuje pliki do multimediów na aktywnej karcie. Jeśli karta zawie
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ Domyślnie przewija multimedia na aktywnej karcie. Ustaw `mediaId` na identyfika
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //Czas przewijania w sekundach
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // Opcjonalny identyfikator multimediów z `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ Domyślnie przewija multimedia na aktywnej karcie. Ustaw `mediaId` na identyfika
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ Zwraca multimedia śledzone obecnie przez asbplayera, zarówno `streaming`, jak 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // Identyfikator multimediów
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // Typ multimediów: "streaming" lub "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // Wyświetlany tytuł multimediów, jeśli dostępny
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // Favicon karty zawierającej multimedia, jeśli dostępny
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // Ścieżki napisów wczytane obecnie dla tych multimediów. Puste, jeśli nie wczytano żadnych.
             "loadedSubtitles": [{
-                // Track number
+                // Numer ścieżki
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // Nazwa pliku ścieżki napisów
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // Czy karta multimediów jest aktywną kartą swojego okna
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ Pobiera historię wydobywania asbplayera.
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // Opcjonalny filtr stosowany do zapytania o historię wydobywania.
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // Opcjonalne identyfikatory kart do filtrowania. Jeśli ich nie podano (brak klucza cardIds), oznacza to "dowolny identyfikator karty".
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // Wymagany limit
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ Pobiera historię wydobywania asbplayera.
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // Pobrane karty
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // Identyfikator karty w historii wydobywania asbplayera
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // Model napisów
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // Pole URL, jeśli występuje
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // Obraz, jeśli występuje
                 "image": {
-                    // Base64-encoded image
+                    // Obraz zakodowany w Base64
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // Rozszerzenie obrazu
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // Opcjonalna flaga informująca, że obraz jest animowany
                     "animated": true
                 },
-                // Audio if present
+                // Dźwięk, jeśli występuje
                 "audio": {
-                    // Base64-encoded audio
+                    // Dźwięk zakodowany w Base64
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // Rozszerzenie dźwięku
                     "extension": "mp3",
-                    // Audio padding start
+                    // Początek dopełnienia dźwięku
                     "paddingStart": 0,
-                    // Audio padding end
+                    // Koniec dopełnienia dźwięku
                     "paddingEnd": 500,
-                    // Playback rate
+                    // Szybkość odtwarzania
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ Jeśli nie znaleziono pasujących multimediów lub nie wczytano napisów, zwraca
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // Opcjonalny identyfikator multimediów z `get-bound-media`. Domyślnie aktywna karta, jeśli go pominięto.
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // Opcjonalne numery ścieżek z `get-bound-media`. Jeśli je pominięto, zwracane są wszystkie wczytane ścieżki.
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ Jeśli nie znaleziono pasujących multimediów lub nie wczytano napisów, zwraca
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // Wczytane napisy. `start`/`end` podano w milisekundach; `track` to numer wczytanej ścieżki.
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ Zwraca informacje o kliencie asbplayer, takie jak obsługiwane protokoły. Najno
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // Identyfikator żądania służący do powiązania odpowiedzi sondy
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ Zwraca informacje o kliencie asbplayer, takie jak obsługiwane protokoły. Najno
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // Ten sam identyfikator, który otrzymano w żądaniu
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ Błędy używają standardowego obiektu błędu JSON-RPC:
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // Ten sam identyfikator, który otrzymano w żądaniu, lub null, gdy identyfikator żądania jest nieużyteczny
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // Opcjonalne dodatkowe szczegóły
         "data": []
     }
 }

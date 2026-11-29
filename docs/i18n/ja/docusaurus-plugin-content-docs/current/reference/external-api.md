@@ -41,21 +41,21 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Show update card dialog"
+            // 0 = "何もしない", 1 = "Anki のエクスポートウィンドウを開く", 2 = "最後のカードを更新する", 3 = "カードをエクスポート", 4 = "更新対象のカードを選択"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Ankiノートタイプに対応するキーと値のペア
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // `get-bound-media`から取得した省略可能なメディアID
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // postMineActionが2の場合に更新する省略可能なAnkiノートID（ストリーミングメディアのみ）
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // asbplayerのマイニング履歴に保存するカードの省略可能なカードUUID。
+            // 指定したカードIDがマイニング履歴にすでに存在する場合、保存済みのカードは置き換えられます。
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // 記録設定がオフでも保存したカードにキャプチャするメディア。
             "forceCapture": ["audio", "image"]
         }
     }
@@ -66,10 +66,10 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // リクエストで受け取ったものと同じID
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // コマンドがasbplayerクライアントに正常に公開されたかどうか
             "published": true
         }
     }
@@ -90,12 +90,12 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // 拡張子を含むファイル名
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Base64でエンコードされたファイルの内容
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // `get-bound-media`から取得した省略可能なメディアID
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -106,7 +106,7 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -126,9 +126,9 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        //シークするタイムスタンプ（秒）
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // `get-bound-media`から取得した省略可能なメディアID
         "mediaId": "a1b2c3d4e5f6"
     }
 }
@@ -139,7 +139,7 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -167,26 +167,26 @@ asbplayer拡張機能v1.22以前では、`{ method, id, params }`ではなく`{ 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // メディアの識別子
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // メディアの種類: "streaming"または"local"
             "type": "streaming",
-            // Display title for the media, if available
+            // 利用可能な場合のメディアの表示タイトル
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // 利用可能な場合のメディアを含むタブのファビコン
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // このメディアに現在読み込まれている字幕トラック。読み込まれていない場合は空です。
             "loadedSubtitles": [{
-                // Track number
+                // トラック番号
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // 字幕トラックのファイル名
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // メディアのタブがそのウィンドウのアクティブなタブかどうか
             "active": true
         }]
     }
@@ -207,12 +207,12 @@ asbplayerのマイニング履歴を取得します。
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // マイニング履歴のクエリに適用する省略可能なフィルター。
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // 絞り込みに使う省略可能なカードID。指定しない場合（cardIdsキーがない場合）は「任意のカードID」を意味します。
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // 必須の件数上限
         "limit": 10
     }
 }
@@ -223,43 +223,43 @@ asbplayerのマイニング履歴を取得します。
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // 取得したカード
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // asbplayerのマイニング履歴内のカードID
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // 字幕モデル
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // 存在する場合のURLフィールド
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // 存在する場合の画像
                 "image": {
-                    // Base64-encoded image
+                    // Base64でエンコードされた画像
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // 画像の拡張子
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // 画像がアニメーションかどうかを示す省略可能なフラグ
                     "animated": true
                 },
-                // Audio if present
+                // 存在する場合の音声
                 "audio": {
-                    // Base64-encoded audio
+                    // Base64でエンコードされた音声
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // 音声の拡張子
                     "extension": "mp3",
-                    // Audio padding start
+                    // 音声パディングの開始
                     "paddingStart": 0,
-                    // Audio padding end
+                    // 音声パディングの終了
                     "paddingEnd": 500,
-                    // Playback rate
+                    // 再生速度
                     "playbackRate": 1
                 }
             }
@@ -283,9 +283,9 @@ asbplayerのマイニング履歴を取得します。
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // `get-bound-media`から取得した省略可能なメディアID。省略するとアクティブなタブが対象になります。
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // `get-bound-media`から取得した省略可能なトラック番号。省略すると読み込み済みのすべてのトラックを返します。
         "trackNumbers": [0]
     }
 }
@@ -296,10 +296,10 @@ asbplayerのマイニング履歴を取得します。
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // 読み込まれた字幕。`start`/`end`はミリ秒単位、`track`は読み込まれたトラック番号です。
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -316,7 +316,7 @@ asbplayerのマイニング履歴を取得します。
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // プローブ応答を関連付けるためのリクエストID
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
@@ -328,7 +328,7 @@ asbplayerのマイニング履歴を取得します。
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // リクエストで受け取ったものと同じID
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -362,12 +362,12 @@ asbplayerのマイニング履歴を取得します。
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // リクエストで受け取ったものと同じID。リクエストIDが使用できない場合はnull
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // 省略可能な追加の詳細
         "data": []
     }
 }

@@ -76,16 +76,16 @@ O proxy encaminha todas as solicitações do AnkiConnect sem alterações, excet
 O servidor é configurado por um arquivo `.env` colocado no mesmo diretório. Abaixo está um exemplo de arquivo com explicações.
 
 ```
-# Port that the proxy will listen on
+# Porta em que o proxy ficará escutando
 PORT=8766
 
-# AnkiConnect URL
+# URL do AnkiConnect
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# Ação que o asbplayer deve executar quando o proxy recebe uma solicitação addNote
+# 0 = 'Nada'
+# 1 = 'Abrir caixa de diálogo do Anki'
+# 2 = 'Atualizar último card' (atualiza o último card com a mídia do asbplayer DEPOIS de encaminhar a solicitação addNote original)
+# 3 = 'Exportar cartão'
 POST_MINE_ACTION=2
 ```

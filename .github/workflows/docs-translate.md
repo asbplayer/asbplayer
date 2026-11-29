@@ -158,7 +158,34 @@ For each entry in `translate`, translate `<locale>/<file>` in place under
 prose only. The following must stay byte-identical to the English source:
 
 - Frontmatter keys and all values except `title` and `description`.
-- Fenced code blocks, MDX `import`/`export` statements, and JSX/HTML tags.
+- Fenced code blocks except their comments. Comments explain the code, so
+  they are prose: translate their text, and nothing else in the block. Keep
+  code, JSON keys and values, command names, identifiers, paths, URLs, sample
+  output, the comment marker, and the indentation byte-identical. For example:
+
+  ```javascript
+  {
+      // Optional media id from `get-bound-media`
+      "mediaId": "a1b2c3d4e5f6"
+  }
+  ```
+
+  translates to a version where only `Optional media id from …` is in the
+  target language; `//`, `mediaId`, the key ordering, and the quoted value stay
+  as they are. Only line comments are translated — `// …` and `# …`, whether
+  the comment has its own line or trails code. Never translate inside a string
+  literal, even when it reads like prose or a UI label. Translate a comment on
+  the line where the source has it: one translated line per source comment
+  line, no merging, splitting, adding, or removing comment lines. A comment left
+  in English counts as an incomplete translation, the same as untranslated
+  prose.
+- Comments that quote UI labels (the `postMineAction` values, for example) use
+  the app's own rendering from `common/locales/<app-code>.json`, keeping the
+  numeric values and punctuation intact. When that value is still English
+  (identical to the same key in `en.json`), the app has not localized it:
+  translate the label yourself and reuse that rendering consistently, rather
+  than leaving one English label inside an otherwise translated comment.
+- MDX `import`/`export` statements and JSX/HTML tags.
 - Admonition types (`:::note` etc.; translate only their content), link
   targets, image paths, heading anchors (`{#...}`), file names and paths.
 
@@ -201,7 +228,10 @@ every reported violation before continuing:
 node scripts/check-docs-i18n.ts --locales=<comma-separated locales field from translation-worklist.json>
 ```
 
-Re-run until it passes. The check cannot fail on locales outside the
+Re-run until it passes. The check compares code blocks with comment text
+masked: it verifies that code and comment placement match the English source,
+but it cannot tell a translated comment from an English one, so confirm every
+comment is translated yourself. The check cannot fail on locales outside the
 `locales` field, so out-of-scope drift cannot block this run. The same
 check also runs as a deterministic workflow step after you finish: a
 violation fails the run even if you stopped early, so fix violations

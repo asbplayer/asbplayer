@@ -76,16 +76,16 @@ WebSocket 서버는 AnkiConnect 프록시로도 작동해 `addNote` 요청에 �
 서버와 같은 디렉터리에 `.env` 파일을 두어 서버를 설정합니다. 아래는 설명이 포함된 설정 파일 예시입니다.
 
 ```
-# Port that the proxy will listen on
+# 프록시가 수신 대기할 포트
 PORT=8766
 
-# AnkiConnect URL
+# AnkiConnect 주소
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# 프록시가 addNote 요청을 받았을 때 asbplayer가 수행할 작업
+# 0 = '아무것도 하지 않기'
+# 1 = 'Anki 익스포트 윈도우 열기'
+# 2 = '이전 카드 업데이트' (원래 addNote 요청을 통과시킨 후 asbplayer 미디어로 이전 카드를 업데이트합니다)
+# 3 = 'Anki로 카드 보내기'
 POST_MINE_ACTION=2
 ```
