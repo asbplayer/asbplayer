@@ -90,6 +90,15 @@ pre-agent-steps:
         node scripts/docs-translation-worklist.ts
       fi
 
+  - name: Skip the agent when there is no work
+    run: |
+      set -euo pipefail
+      if jq -e '(.translate | length) + (.theme | length) + (.deleted | length) + (.sidebar | length) == 0' translation-worklist.json > /dev/null; then
+        safe_outputs="${GH_AW_SAFE_OUTPUTS:-${RUNNER_TEMP}/gh-aw/safeoutputs/outputs.jsonl}"
+        mkdir -p "$(dirname "${safe_outputs}")"
+        printf '{"type":"noop","message":"No docs translation work."}\n' >> "${safe_outputs}"
+      fi
+
 post-steps:
   - name: Verify docs i18n
     env:
@@ -148,8 +157,8 @@ design: Crowdin handles only app and extension strings.
 ## Work
 
 Read `translation-worklist.json`. If `translate`, `theme`, `deleted`, and
-`sidebar` are all empty, there is no work: report "No docs translation
-work." and stop without creating a PR.
+`sidebar` are all empty, there is no work: call the `noop` tool with the message
+"No docs translation work." and stop without creating a PR.
 
 ### 1. Translate prose files
 
