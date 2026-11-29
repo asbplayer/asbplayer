@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 비공개로 기부해 주신 분들께도 감사드립니다.
+
+## 미디어 출처 {#media-credits}
+
+문서 전체에서 사용하는 데모 동영상은 Bill Hammack(engineerguy)의 [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) 일부이며, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 라이선스가 적용됩니다.
+
+카드 만들기 가이드의 Anki 로고는 [apps.ankiweb.net](https://apps.ankiweb.net/)에서 가져왔으며 © Ankitects Pty Ltd입니다.

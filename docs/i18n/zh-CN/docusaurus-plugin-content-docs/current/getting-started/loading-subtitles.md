@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # 加载字幕 {#loading-subtitles}
 
@@ -10,21 +12,35 @@ import project from '@site/src/project';
 
 ## 流媒体视频 {#streaming-video}
 
-### Chrome（或其他基于 Chromium 的浏览器）{#chromium}
+1. 通过 Google 面向基于 Chromium 的浏览器的<a href={project.extension.chrome.storeUrl}>网上应用店</a>、Mozilla 面向 Firefox 的<a href={project.extension.firefox.storeUrl}>附加组件商店</a>或<a href={`${project.urls.repo}/releases/latest`}>GitHub 版本</a>安装扩展程序。
 
-1. 从 Google <a href={project.extension.chrome.storeUrl}>网上应用店</a>或 <a href={`${project.urls.repo}/releases/latest`}>GitHub 发布页</a>安装 Chrome 扩展。
+    :::warning
+    asbplayer 在 Firefox 上缺少部分功能。请参阅[兼容性](../compatibility.md#extension)一节。
+    :::
+
 2. 点击浏览器工具栏中的 🧩 图标 → asbplayer → **打开侧边栏**
-3. 点击**加载字幕**，即可为当前页面上的任意视频加载字幕。
 
-### Firefox {#firefox}
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-:::warning
-asbplayer 在 Firefox 上缺少一些功能。请参阅[兼容性](../compatibility.md#extension)部分。  
-:::
+3. 点击**加载字幕**，即可为当前页面中的任意视频加载字幕。
 
-1. 从 Mozilla <a href={project.extension.firefox.storeUrl}>附加组件商店</a>或 <a href={`${project.urls.repo}/releases/latest`}>GitHub 发布页</a>安装 Firefox 附加组件。
-2. 点击浏览器工具栏中的 🧩 图标 → asbplayer → **打开侧边栏**
-3. 点击**加载字幕**，即可为当前页面上的任意视频加载字幕。
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 

@@ -154,3 +154,9 @@ shiki,
 kansha-gratitude
 
 ainsi que les personnes ayant fait un don privé.
+
+## Crédits médias {#media-credits}
+
+La vidéo de démonstration utilisée dans la documentation est un extrait de [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) de Bill Hammack (engineerguy), sous licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Le logo Anki du guide de création de cartes provient de [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.

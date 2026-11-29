@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Sincronización de subtítulos {#subtitle-timing}
 
 Es frecuente que los archivos de subtítulos no estén sincronizados con la fuente de vídeo en la que los cargas. Para corregirlo, asbplayer ofrece varias formas de ajustar manualmente la sincronización.
@@ -26,3 +28,5 @@ La interfaz superpuesta ofrece botones que realizan las mismas funciones que los
 1. Desplázate por la sección situada más a la derecha hasta llegar al control **central**.
 2. Haz clic en el botón izquierdo o derecho para alinear el subtítulo anterior o siguiente con la marca de tiempo actual.
 3. Haz clic y **mantén pulsado** el botón izquierdo o derecho para desplazar la marca de tiempo actual `100ms` hacia atrás o hacia delante.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

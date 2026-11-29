@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Untertitel-Timing {#subtitle-timing}
 
 Untertiteldateien sind häufig nicht mit der Videoquelle synchronisiert, in die Sie sie laden. Um das auszugleichen, bietet asbplayer Möglichkeiten, das Timing der Untertitel manuell anzupassen.
@@ -26,3 +28,5 @@ Die Overlay-Oberfläche bietet Schaltflächen mit denselben Funktionen wie die o
 1. Scrollen Sie im rechten Bereich zum **mittleren** Steuerelement.
 2. Klicken Sie auf die linke oder rechte Schaltfläche, um den linken oder rechten Untertitel am aktuellen Zeitstempel auszurichten.
 3. Klicken Sie auf die linke oder rechte Schaltfläche und **halten Sie sie gedrückt**, um den aktuellen Zeitstempel um `100ms` nach links oder rechts zu verschieben.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

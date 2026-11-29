@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Menambang lebih lanjut {#mining-in-depth}
@@ -14,9 +16,33 @@ Anda dapat menambang kalimat dengan berbagai cara menggunakan asbplayer, sesuai 
 Ada beberapa cara untuk membuka **Dialog Ekspor Anki**:
 
 1. Tombol **Tambang Takarir** <NoteAddIcon /> di **Daftar Takarir** pada **Panel Samping** atau situs web.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Tombol **Tambang Takarir** <NoteAddIcon /> di **Antarmuka Overlay** pada video streaming atau situs web seluler.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. Pintasan keyboard [Menambang](../reference/settings.md#mining-keyboard-shortcuts) **tambang takarir saat ini dan buka dialog Anki** — bawaan `Ctrl + Shift + X`.
 4. Klik kanan → asbplayer → **Tambang Takarir** pada video streaming.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Cara #1 dan #2 hanya membuka dialog jika [tindakan bawaan tombol tambang](../reference/settings#mining-button-default-action) diatur ke "Tampilkan dialog Anki."  
@@ -29,6 +55,10 @@ Saat trek takarir _kosong_ dimuat dan perekaman audio diaktifkan, semua tindakan
 ## Menyesuaikan kartu {#adjusting-cards}
 
 Kartu dapat disesuaikan dari dialog sebelum diekspor.
+
+Pilih bagian dialog untuk membuka deskripsinya.
+
+<AnkiDialogMap />
 
 ### Rentang waktu terpilih {#selected-time-range}
 

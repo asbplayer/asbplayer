@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # Caricare i sottotitoli {#loading-subtitles}
 
@@ -10,21 +12,35 @@ Il primo passo per usare asbplayer è caricare i sottotitoli su una sorgente vid
 
 ## Video in streaming {#streaming-video}
 
-### Chrome (o altri browser basati su Chromium) {#chromium}
+1. Installa l’estensione dal <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> di Google per i browser basati su Chromium, dal <a href={project.extension.firefox.storeUrl}>negozio di componenti aggiuntivi</a> di Mozilla per Firefox o dalla <a href={`${project.urls.repo}/releases/latest`}>release su GitHub</a>.
 
-1. Installa l'estensione di Chrome dal <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> di Google o dalla <a href={`${project.urls.repo}/releases/latest`}>release su GitHub</a>.
-2. Fai clic sull'icona 🧩 nella barra degli strumenti del browser → asbplayer → **Apri pannello laterale**
-3. Fai clic su **Carica sottotitoli** per caricare i sottotitoli su qualsiasi video della pagina corrente.
+    :::warning
+    Su Firefox alcune funzionalità di asbplayer non sono disponibili. Consulta la sezione [Compatibilità](../compatibility.md#extension).
+    :::
 
-### Firefox {#firefox}
+2. Fai clic sull’icona 🧩 nella barra degli strumenti del browser → asbplayer → **Apri pannello laterale**
 
-:::warning
-Su Firefox mancano alcune funzionalità di asbplayer. Consulta la sezione [Compatibilità](../compatibility.md#extension).  
-:::
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-1. Installa il componente aggiuntivo di Firefox dal <a href={project.extension.firefox.storeUrl}>negozio di componenti aggiuntivi Mozilla</a> o dalla <a href={`${project.urls.repo}/releases/latest`}>release su GitHub</a>.
-2. Fai clic sull'icona 🧩 nella barra degli strumenti del browser → asbplayer → **Apri pannello laterale**
-3. Fai clic su **Carica sottotitoli** per caricare i sottotitoli su qualsiasi video della pagina corrente.
+3. Fai clic su **Carica sottotitoli** per caricare i sottotitoli in qualsiasi video della pagina corrente.
+
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 

@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Le mining en détail {#mining-in-depth}
@@ -14,9 +16,33 @@ Avec asbplayer, vous pouvez faire du sentence mining de différentes manières, 
 Vous pouvez ouvrir la **boîte de dialogue d’export Anki** de plusieurs façons :
 
 1. Le bouton **Extraire le sous-titre** <NoteAddIcon /> dans la **liste des sous-titres** du **panneau latéral** ou sur le site web.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Le bouton **Extraire le sous-titre** <NoteAddIcon /> dans l’**interface superposée** des vidéos en streaming ou du site web mobile.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. Le [raccourci clavier de mining](../reference/settings.md#mining-keyboard-shortcuts) **Extraire le sous-titre actuel et ouvrir la boîte de dialogue Anki** — `Ctrl + Shift + X` par défaut.
 4. Sur une vidéo en streaming, faites un clic droit → asbplayer → **Extraire le sous-titre**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Les méthodes 1 et 2 n’ouvrent la boîte de dialogue que si [l’action par défaut du bouton de mining](../reference/settings#mining-button-default-action) est réglée sur « Afficher la boîte de dialogue Anki ».  
@@ -29,6 +55,10 @@ Lorsqu’une piste de sous-titres _vide_ est chargée et que l’enregistrement 
 ## Modifier les cartes {#adjusting-cards}
 
 Vous pouvez modifier les cartes dans la boîte de dialogue avant de les exporter.
+
+Sélectionnez une partie de la fenêtre pour accéder à sa description.
+
+<AnkiDialogMap />
 
 ### Plage de temps sélectionnée {#selected-time-range}
 

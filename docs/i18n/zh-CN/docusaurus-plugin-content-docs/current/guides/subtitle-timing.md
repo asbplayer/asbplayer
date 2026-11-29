@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # 字幕时间同步 {#subtitle-timing}
 
 字幕文件经常与加载它们的视频源不同步。为此，asbplayer 提供了手动调整字幕时间的方法。
@@ -26,3 +28,5 @@ sidebar_position: 2
 1. 滚动到最右侧区域的**中间**控制项。
 2. 点击左侧或右侧按钮，将前一条或后一条字幕与当前时间戳对齐。
 3. 点击并**按住**左侧或右侧按钮，将当前时间戳向前或向后移动 `100ms`。
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

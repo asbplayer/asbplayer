@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Подробно о майнинге {#mining-in-depth}
@@ -14,9 +16,33 @@ import ImageIcon from '@site/src/components/ImageIcon';
 Открыть **диалог экспорта Anki** можно несколькими способами:
 
 1. Кнопка **Майнить субтитр** <NoteAddIcon /> в **списке субтитров** **боковой панели** или на сайте.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Кнопка **Майнить субтитр** <NoteAddIcon /> в **интерфейсе поверх видео** при просмотре потокового видео или на мобильной версии сайта.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. [Сочетание клавиш для майнинга](../reference/settings.md#mining-keyboard-shortcuts) **Майнить текущий субтитр и открыть диалог Anki** (по умолчанию — `Ctrl + Shift + X`).
 4. Щёлкните правой кнопкой мыши по потоковому видео и выберите asbplayer → **Майнить субтитр**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Способы № 1 и 2 открывают диалог, только если для параметра [действие по умолчанию кнопки майнинга](../reference/settings#mining-button-default-action) выбрано значение «Показать диалог Anki».
@@ -29,6 +55,10 @@ import ImageIcon from '@site/src/components/ImageIcon';
 ## Изменение карточек {#adjusting-cards}
 
 Перед экспортом карточку можно изменить в диалоге.
+
+Выберите часть диалогового окна, чтобы перейти к её описанию.
+
+<AnkiDialogMap />
 
 ### Выбранный временной интервал {#selected-time-range}
 

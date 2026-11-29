@@ -2,6 +2,8 @@
 sidebar_position: 2
 ---
 
+import Video from '@site/src/components/Video';
+
 # Waktu takarir {#subtitle-timing}
 
 Berkas takarir sering kali tidak selaras dengan sumber video tempat berkas itu dimuat. Untuk mengatasinya, asbplayer menyediakan cara untuk menyesuaikan waktu takarir secara manual.
@@ -26,3 +28,5 @@ Antarmuka Overlay menyediakan tombol yang menjalankan fungsi yang sama dengan pi
 1. Gulir bagian paling kanan ke kontrol **tengah**.
 2. Klik tombol kiri atau kanan untuk menyelaraskan takarir kiri atau kanan dengan penanda waktu saat ini.
 3. Klik dan **tahan** tombol kiri atau kanan untuk menggeser penanda waktu saat ini `100ms` ke kiri atau kanan.
+
+<Video src="/video/generated/overlay-ui.mp4" width={392} />

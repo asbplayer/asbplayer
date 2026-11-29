@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Creazione di flashcard: approfondimento {#mining-in-depth}
@@ -14,9 +16,33 @@ Con asbplayer puoi creare flashcard da frasi in diversi modi, in base alle tue e
 Puoi aprire la **finestra di esportazione Anki** in diversi modi:
 
 1. Con il pulsante **Estrai sottotitolo** <NoteAddIcon />, disponibile nell'**elenco dei sottotitoli** del **pannello laterale** o sul sito web.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Con il pulsante **Estrai sottotitolo** <NoteAddIcon /> nell'**interfaccia in sovrimpressione** dei video in streaming o sul sito web per dispositivi mobili.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. Con la [scorciatoia da tastiera per l'estrazione](../reference/settings.md#mining-keyboard-shortcuts) **Estrai il sottotitolo corrente e apri la finestra di dialogo Anki**: per impostazione predefinita `Ctrl + Shift + X`.
 4. Facendo clic con il pulsante destro del mouse su un video in streaming e selezionando asbplayer → **Estrai sottotitolo**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 I metodi 1 e 2 aprono la finestra solo se [l'azione predefinita del pulsante di estrazione](../reference/settings#mining-button-default-action) è impostata su «Mostra finestra di dialogo Anki».  
@@ -29,6 +55,10 @@ Se è caricata una traccia di sottotitoli _vuota_ e la registrazione audio è at
 ## Modificare le carte {#adjusting-cards}
 
 Prima di esportarle, puoi modificare le carte dalla finestra di dialogo.
+
+Seleziona una parte della finestra di dialogo per visualizzarne la descrizione.
+
+<AnkiDialogMap />
 
 ### Intervallo di tempo selezionato {#selected-time-range}
 

@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Tekstitysten louhinta perusteellisesti {#mining-in-depth}
@@ -14,9 +16,33 @@ asbplayerilla voit louhia lauseita monella tavalla tarpeidesi ja mieltymystesi m
 **Anki-vientivalintaikkunan** voi avata usealla tavalla:
 
 1. **Lähetä tekstitykset Ankin** <NoteAddIcon /> -painike, joka löytyy **sivupaneelin** **tekstityslistasta** tai verkkosivustolta.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. **Lähetä tekstitykset Ankin** <NoteAddIcon /> -painike **peittokuvan käyttöliittymässä** suoratoistovideolla tai mobiilisivustolla.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. **Lähetä nykyinen tekstitys Anki-valintaikkunaan** -toiminnon [louhinnan pikanäppäin](../reference/settings.md#mining-keyboard-shortcuts), oletuksena `Ctrl + Shift + X`.
 4. Napsauta suoratoistovideota hiiren kakkospainikkeella ja valitse asbplayer → **Lähetä tekstitykset Ankin**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Menetelmät 1 ja 2 avaavat valintaikkunan vain, jos [louhintapainikkeen oletustoiminnoksi](../reference/settings#mining-button-default-action) on asetettu ”Näytä Anki-valintaikkuna”.
@@ -29,6 +55,10 @@ Kun ladattuna on _tyhjä_ tekstitysraita ja äänen tallennus on käytössä, ka
 ## Korttien muokkaaminen {#adjusting-cards}
 
 Kortteja voi muokata valintaikkunassa ennen niiden viemistä.
+
+Valitse valintaikkunan osa, niin siirryt sen kuvaukseen.
+
+<AnkiDialogMap />
 
 ### Valittu aikaväli {#selected-time-range}
 

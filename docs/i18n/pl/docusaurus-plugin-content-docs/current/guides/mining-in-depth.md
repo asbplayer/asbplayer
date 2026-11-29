@@ -3,6 +3,8 @@ sidebar_position: 3
 ---
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
+import Screenshot from '@site/src/components/Screenshot';
+import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
 # Kopanie — szczegóły {#mining-in-depth}
@@ -14,9 +16,33 @@ Za pomocą asbplayera możesz tworzyć fiszki ze zdań na różne sposoby, zale�
 **Okno eksportu Anki** można otworzyć na kilka sposobów:
 
 1. Przycisk **Wykop napis** <NoteAddIcon /> dostępny na **liście napisów** w **panelu bocznym** lub na stronie.
+
+    <Screenshot
+        src="/img/generated/panel-subtitle-list.png"
+        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        width={400}
+        style={{ marginTop: 8 }}
+    />
+
 2. Przycisk **Wykop napis** <NoteAddIcon /> w **nakładce sterowania** podczas odtwarzania wideo strumieniowego lub na stronie mobilnej.
+
+    <Screenshot
+        src="/img/generated/overlay-mine-button.png"
+        alt="The video overlay with the Mine Subtitle button hovered"
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 3. Skrót klawiszowy [Wykop bieżący napis i otwórz okno Anki](../reference/settings.md#mining-keyboard-shortcuts) — domyślnie `Ctrl + Shift + X`.
 4. Kliknij prawym przyciskiem myszy wideo strumieniowe i wybierz **asbplayer → Wykop napis**.
+
+    <Screenshot
+        src="/img/asbplayer-right-click-mine.png"
+        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        width={434}
+        style={{ marginTop: 8 }}
+    />
+
 
 :::info
 Sposoby 1 i 2 otworzą okno tylko wtedy, gdy [domyślna czynność przycisku kopania](../reference/settings#mining-button-default-action) jest ustawiona na „Pokaż okno Anki”.
@@ -29,6 +55,10 @@ Jeśli wczytano _pustą_ ścieżkę napisów i włączono nagrywanie dźwięku, 
 ## Edytowanie fiszek {#adjusting-cards}
 
 Przed wyeksportowaniem fiszkę można zmienić w oknie dialogowym.
+
+Wybierz część okna dialogowego, aby przejść do jej opisu.
+
+<AnkiDialogMap />
 
 ### Wybrany zakres czasu {#selected-time-range}
 

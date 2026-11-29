@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # Tekstitysten lataaminen {#loading-subtitles}
 
@@ -10,21 +12,35 @@ asbplayerin käytön ensimmäinen vaihe on tekstitysten lataaminen videolähtees
 
 ## Suoratoistovideo {#streaming-video}
 
-### Chrome (tai muu Chromium-pohjainen selain) {#chromium}
+1. Asenna laajennus Googlen <a href={project.extension.chrome.storeUrl}>verkkokaupasta</a> Chromium-pohjaisille selaimille, Mozillan <a href={project.extension.firefox.storeUrl}>lisäosakaupasta</a> Firefoxille tai <a href={`${project.urls.repo}/releases/latest`}>GitHub-julkaisusta</a>.
 
-1. Asenna Chrome-laajennus Googlen <a href={project.extension.chrome.storeUrl}>verkkokaupasta</a> tai <a href={`${project.urls.repo}/releases/latest`}>GitHub-julkaisusta</a>.
-2. Napsauta selaimen työkalupalkin 🧩-kuvaketta → asbplayer → **Avaa sivupaneeli**.
-3. Lataa tekstitykset sivun mihin tahansa videoon napsauttamalla **Lataa tekstitykset**.
+    :::warning
+    asbplayerista puuttuu joitakin ominaisuuksia Firefoxissa. Katso [Yhteensopivuus](../compatibility.md#extension)-osio.
+    :::
 
-### Firefox {#firefox}
+2. Napsauta selaimen työkalupalkin 🧩-kuvaketta → asbplayer → **Avaa sivupaneeli**
 
-:::warning
-Firefoxista puuttuu joitakin asbplayerin ominaisuuksia. Katso [yhteensopivuus](../compatibility.md#extension)-osiosta lisätietoja.
-:::
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-1. Asenna Firefox-lisäosa Mozillan <a href={project.extension.firefox.storeUrl}>lisäosakaupasta</a> tai <a href={`${project.urls.repo}/releases/latest`}>GitHub-julkaisusta</a>.
-2. Napsauta selaimen työkalupalkin 🧩-kuvaketta → asbplayer → **Avaa sivupaneeli**.
-3. Lataa tekstitykset sivun mihin tahansa videoon napsauttamalla **Lataa tekstitykset**.
+3. Napsauta **Lataa tekstitykset**, niin tekstitykset ladataan mille tahansa nykyisen sivun videolle.
+
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 

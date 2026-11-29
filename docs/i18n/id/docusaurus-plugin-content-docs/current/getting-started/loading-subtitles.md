@@ -3,6 +3,8 @@ sidebar_position: 1
 ---
 
 import project from '@site/src/project';
+import Screenshot from '@site/src/components/Screenshot';
+import BrowserPopup from '@site/src/components/BrowserPopup';
 
 # Memuat takarir {#loading-subtitles}
 
@@ -10,21 +12,35 @@ Langkah pertama menggunakan asbplayer adalah memuat takarir ke sumber video.
 
 ## Video streaming {#streaming-video}
 
-### Chrome (atau peramban berbasis Chromium lainnya) {#chromium}
+1. Instal ekstensi dari <a href={project.extension.chrome.storeUrl}>web store</a> Google untuk browser berbasis Chromium, <a href={project.extension.firefox.storeUrl}>toko add-on</a> Mozilla untuk Firefox, atau <a href={`${project.urls.repo}/releases/latest`}>rilis GitHub</a>.
 
-1. Pasang ekstensi Chrome dari <a href={project.extension.chrome.storeUrl}>web store Google</a> atau dari <a href={`${project.urls.repo}/releases/latest`}>rilis GitHub</a>.
-2. Klik ikon 🧩 di bilah alat peramban → asbplayer → **Buka Panel Samping**
-3. Klik **Muat Takarir** untuk memuat takarir ke video mana pun di halaman saat ini.
+    :::warning
+    Beberapa fitur asbplayer tidak tersedia di Firefox. Lihat bagian [Kompatibilitas](../compatibility.md#extension).
+    :::
 
-### Firefox {#firefox}
+2. Klik ikon 🧩 di bilah alat browser → asbplayer → **Buka Panel Samping**
 
-:::warning
-Beberapa fitur asbplayer tidak tersedia di Firefox. Lihat bagian [Kompatibilitas](../compatibility.md#extension).  
-:::
+    <div>
+        <BrowserPopup
+            src="/img/generated/extension-popup.png"
+            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+        />
+    </div>
 
-1. Pasang add-on Firefox dari <a href={project.extension.firefox.storeUrl}>toko add-on Mozilla</a> atau dari <a href={`${project.urls.repo}/releases/latest`}>rilis GitHub</a>.
-2. Klik ikon 🧩 di bilah alat peramban → asbplayer → **Buka Panel Samping**
-3. Klik **Muat Takarir** untuk memuat takarir ke video mana pun di halaman saat ini.
+3. Klik **Muat Takarir** untuk memuat takarir ke video apa pun di halaman saat ini.
+
+<div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+    <Screenshot
+        src="/img/generated/side-panel-load-subtitles.png"
+        alt="The asbplayer side panel with the Load Subtitles button selected"
+        width={220}
+    />
+    <Screenshot
+        src="/img/generated/subtitle-file-dialog.png"
+        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        width={460}
+    />
+</div>
 
 ### Android {#android}
 
