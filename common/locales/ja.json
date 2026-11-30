@@ -517,7 +517,7 @@
         "subtitleBlur": "字幕のぼかし",
         "subtitleTrack": "字幕トラック",
         "allSubtitleTracks": "全て",
-        "subtitleTrackChoice": "トラック{{trackNumber}}",
+        "subtitleTrackChoice": "字幕トラック{{trackNumber}}",
         "subtitleTrackSelectorHelper": "設定の変更は全トラックに適用されます。トラックごとに異なる値が設定されている場合、その設定は表示されません。",
         "subtitleBlurDescription": "字幕トラックをぼかします。マウスホバーでぼかしを解除できます。",
         "tabName": "タブ名",
