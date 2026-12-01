@@ -1,11 +1,11 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Alert, { AlertStack } from '@project/common/app/components/Alert';
 import MuiAlert from '@mui/material/Alert';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (locKey: string, replacements?: { rate?: string }) => `${locKey}:${replacements?.rate ?? ''}`,
     }),
@@ -18,7 +18,7 @@ describe('Alert', () => {
     let root: Root;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -27,7 +27,7 @@ describe('Alert', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const renderAlert = (message: string, open = true, key?: string) => {
@@ -100,8 +100,8 @@ describe('Alert', () => {
         const stack = alerts[2].parentElement;
         expect(alerts[0].parentElement!.parentElement).toBe(stack);
         expect(alerts[1].parentElement!.parentElement).toBe(stack);
-        act(() => jest.advanceTimersByTime(3000));
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => void vi.advanceTimersByTime(3000));
+        act(() => void vi.advanceTimersByTime(1000));
         expect(container.textContent).not.toContain('Subtitle copied');
         expect(container.textContent).toContain('Resume playback');
         expect(container.textContent).toContain('Converting audio');
@@ -162,7 +162,7 @@ describe('Alert', () => {
     });
 
     it('resets the auto-hide timer when the top keyed notification is updated', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         const notification = (message: string) => ({
             key: 'playback-rate',
             message,
@@ -171,14 +171,14 @@ describe('Alert', () => {
         });
 
         renderNotifications([notification('Playback rate: 2.0')], onClose);
-        act(() => jest.advanceTimersByTime(2000));
+        act(() => void vi.advanceTimersByTime(2000));
         renderNotifications([notification('Playback rate: 1.0')], onClose);
 
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => void vi.advanceTimersByTime(1000));
         expect(onClose).not.toHaveBeenCalled();
 
-        act(() => jest.advanceTimersByTime(2001));
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => void vi.advanceTimersByTime(2001));
+        act(() => void vi.advanceTimersByTime(1000));
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
@@ -224,7 +224,7 @@ describe('Alert', () => {
     });
 
     it('uses a notification-specific auto-hide duration', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
 
         act(() => {
             root.render(
@@ -243,16 +243,16 @@ describe('Alert', () => {
             );
         });
 
-        act(() => jest.advanceTimersByTime(3000));
+        act(() => void vi.advanceTimersByTime(3000));
         expect(onClose).not.toHaveBeenCalled();
 
-        act(() => jest.advanceTimersByTime(3001));
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => void vi.advanceTimersByTime(3001));
+        act(() => void vi.advanceTimersByTime(1000));
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('uses the default auto-hide duration when a notification does not specify one', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
 
         act(() => {
             root.render(
@@ -265,10 +265,10 @@ describe('Alert', () => {
             );
         });
 
-        act(() => jest.advanceTimersByTime(3000));
+        act(() => void vi.advanceTimersByTime(3000));
         expect(onClose).not.toHaveBeenCalled();
 
-        act(() => jest.advanceTimersByTime(1001));
+        act(() => void vi.advanceTimersByTime(1001));
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 

@@ -1,7 +1,8 @@
 import { File as NodeFile, Blob as NodeBlob } from 'node:buffer';
 import { ReadableStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { AutoPausePreference, PlayMode, PostMineAction, SubtitleHtml, VideoDataUiOpenReason } from '@project/common';
 import type {
     ExtensionSyncMessage,
@@ -29,7 +30,12 @@ import type { InternalToken } from '@project/common/annotations/render-annotatio
 import { MediaSources } from '@project/common/app/services/media-sources';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 
-let mockUseRealSyncController = false;
+// `vi.mock` factories run before the module body, so shared state must use `vi.hoisted`.
+// Load the real controller lazily: its import needs the `browser` global set in `beforeEach`.
+const syncControllerMock = vi.hoisted(() => ({
+    useRealController: false,
+    actualController: undefined as typeof ActualVideoDataSyncController | undefined,
+}));
 
 const bindingOptions = (hasPageScript: boolean, videoSrcChangesIndicateNewVideo: boolean): BindingOptions => ({
     hasPageScript,
@@ -38,7 +44,7 @@ const bindingOptions = (hasPageScript: boolean, videoSrcChangesIndicateNewVideo:
 
 // The tests parse WebVTT and ASS with the real SubtitleReader. Its SRT dependency
 // ships as ESM; the fake handles empty picker placeholders and exposes downloaded cue data.
-jest.mock('@qgustavor/srt-parser', () => ({
+vi.mock('@qgustavor/srt-parser', () => ({
     __esModule: true,
     default: class {
         fromSrt(text: string) {
@@ -50,42 +56,44 @@ jest.mock('@qgustavor/srt-parser', () => ({
         }
     },
 }));
-jest.mock('@project/extension/src/services/localization-fetcher', () => ({
-    fetchLocalization: jest.fn(async () => ({})),
+vi.mock('@project/extension/src/services/localization-fetcher', () => ({
+    fetchLocalization: vi.fn(async () => ({})),
 }));
-jest.mock('@project/extension/src/services/i18n', () => ({
-    i18nInit: jest.fn(async () => undefined),
+vi.mock('@project/extension/src/services/i18n', () => ({
+    i18nInit: vi.fn(async () => undefined),
 }));
-jest.mock('i18next', () => ({
-    t: (key: string) => key,
-}));
-jest.mock('@project/extension/src/services/build-flags', () => ({
+vi.mock('i18next', () => {
+    const translate = (key: string) => key;
+    // Sources use both the default and named `t` exports.
+    return { __esModule: true, default: { t: translate }, t: translate };
+});
+vi.mock('@project/extension/src/services/build-flags', () => ({
     isFirefoxBuild: false,
 }));
-jest.mock('@project/extension/src/controllers/anki-ui-controller', () => ({
+vi.mock('@project/extension/src/controllers/anki-ui-controller', () => ({
     __esModule: true,
     default: class AnkiUiController {
         updateSettings() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/controls-controller', () => ({
+vi.mock('@project/extension/src/controllers/controls-controller', () => ({
     __esModule: true,
     default: class ControlsController {},
 }));
-jest.mock('@project/extension/src/controllers/drag-controller', () => ({
+vi.mock('@project/extension/src/controllers/drag-controller', () => ({
     __esModule: true,
     default: class DragController {
         bind() {}
         unbind() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/mobile-gesture-controller', () => ({
+vi.mock('@project/extension/src/controllers/mobile-gesture-controller', () => ({
     MobileGestureController: class MobileGestureController {
         bind() {}
         unbind() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/mobile-video-overlay-controller', () => ({
+vi.mock('@project/extension/src/controllers/mobile-video-overlay-controller', () => ({
     MobileVideoOverlayController: class MobileVideoOverlayController {
         bind() {}
         unbind() {}
@@ -95,7 +103,7 @@ jest.mock('@project/extension/src/controllers/mobile-video-overlay-controller', 
         async updateModel() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/notification-controller', () => ({
+vi.mock('@project/extension/src/controllers/notification-controller', () => ({
     __esModule: true,
     default: class NotificationController {
         hide() {}
@@ -103,38 +111,41 @@ jest.mock('@project/extension/src/controllers/notification-controller', () => ({
         unbind() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/bulk-export-controller', () => ({
+vi.mock('@project/extension/src/controllers/bulk-export-controller', () => ({
     __esModule: true,
     default: class BulkExportController {
         bind() {}
         unbind() {}
     },
 }));
-jest.mock('@project/extension/src/controllers/video-data-sync-controller', () => ({
-    __esModule: true,
-    default: class VideoDataSyncController {
-        constructor(...args: ConstructorParameters<typeof ActualVideoDataSyncController>) {
-            if (mockUseRealSyncController) {
-                const Controller = jest.requireActual<{ default: typeof ActualVideoDataSyncController }>(
-                    '@project/extension/src/controllers/video-data-sync-controller'
-                ).default;
-                return new Controller(...args);
+vi.mock('@project/extension/src/controllers/video-data-sync-controller', () => {
+    return {
+        __esModule: true,
+        default: class VideoDataSyncController {
+            constructor(...args: ConstructorParameters<typeof ActualVideoDataSyncController>) {
+                if (syncControllerMock.useRealController) {
+                    const Controller = syncControllerMock.actualController;
+                    if (Controller === undefined) {
+                        throw new Error('The real video data sync controller was not loaded');
+                    }
+                    return new Controller(...args);
+                }
             }
-        }
-        pickerVisible = false;
-        openedLocation: string | undefined = undefined;
-        requestSubtitles: ActualVideoDataSyncController['requestSubtitles'] = async () => {};
-        cancelSubtitleLoad: ActualVideoDataSyncController['cancelSubtitleLoad'] = () => {};
-        updateSettings: ActualVideoDataSyncController['updateSettings'] = () => {};
-        unbind() {}
-    },
-}));
-jest.mock('@project/extension/src/services/ui-frame', () => ({ uiFrameForHtml: jest.fn() }));
-jest.mock('@project/extension/src/services/pages', () => ({
+            pickerVisible = false;
+            openedLocation: string | undefined = undefined;
+            requestSubtitles: ActualVideoDataSyncController['requestSubtitles'] = async () => {};
+            cancelSubtitleLoad: ActualVideoDataSyncController['cancelSubtitleLoad'] = () => {};
+            updateSettings: ActualVideoDataSyncController['updateSettings'] = () => {};
+            unbind() {}
+        },
+    };
+});
+vi.mock('@project/extension/src/services/ui-frame', () => ({ uiFrameForHtml: vi.fn() }));
+vi.mock('@project/extension/src/services/pages', () => ({
     currentPageDelegate: async () => ({ config: {}, isVideoPage: () => true, canAutoSync: () => false }),
 }));
 
-jest.mock('@project/extension/src/services/key-bindings', () => ({
+vi.mock('@project/extension/src/services/key-bindings', () => ({
     __esModule: true,
     default: class KeyBindings {
         bind() {}
@@ -161,7 +172,7 @@ const makeSubtitle = (overrides: Partial<IndexedSubtitleModel> = {}): IndexedSub
 describe('Binding playback mode integration', () => {
     const runtimeListeners = new Set<(request: any, sender: any, sendResponse: (response?: any) => void) => void>();
     let storage: MockStorageArea;
-    let sendRuntimeMessage: jest.Mock<() => Promise<void>>;
+    let sendRuntimeMessage: Mock<() => Promise<void>>;
     let pickerMessage: (message: Message) => void;
     let pickerStates: Partial<VideoDataUiModel>[];
     const originalFetch = globalThis.fetch;
@@ -218,16 +229,16 @@ describe('Binding playback mode integration', () => {
     };
 
     const flushPlaybackTiming = async () => {
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
     };
 
-    // Prefer this over `jest.advanceTimersByTimeAsync` for large spans: the
+    // Prefer this over `vi.advanceTimersByTimeAsync` for large spans: the
     // async variant yields the real event loop once per fired timer, and while
     // a video plays the timing driver polls every 50ms, so advancing 10s
     // virtual costs ~0.5s of real time per test. The flush drains the async
     // continuations the ticks kick off.
     const advancePlaybackTimers = async (ms: number) => {
-        jest.advanceTimersByTime(ms);
+        vi.advanceTimersByTime(ms);
         await flushPlaybackTiming();
     };
 
@@ -338,7 +349,7 @@ describe('Binding playback mode integration', () => {
     };
 
     beforeEach(() => {
-        mockUseRealSyncController = false;
+        syncControllerMock.useRealController = false;
         pickerStates = [];
         const client = {
             onMessage: (listener: (message: Message) => void) => {
@@ -360,18 +371,18 @@ describe('Binding playback mode integration', () => {
             },
             unbind() {},
         };
-        jest.mocked(uiFrameForHtml).mockReturnValue(frame as unknown as ReturnType<typeof uiFrameForHtml>);
+        vi.mocked(uiFrameForHtml).mockReturnValue(frame as unknown as ReturnType<typeof uiFrameForHtml>);
         if (!AbortSignal.prototype.throwIfAborted) {
             AbortSignal.prototype.throwIfAborted = function () {
                 if (this.aborted) throw this.reason;
             };
         }
-        jest.useFakeTimers();
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         runtimeListeners.clear();
         storage = new MockStorageArea();
-        sendRuntimeMessage = jest.fn(async () => undefined);
+        sendRuntimeMessage = vi.fn(async () => undefined);
         (globalThis as any).browser = {
             storage: { local: storage },
             runtime: {
@@ -392,8 +403,8 @@ describe('Binding playback mode integration', () => {
         globalThis.TextDecoder = originalDecoder;
         globalThis.File = originalFile;
         globalThis.Blob = originalBlob;
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
         delete (globalThis as any).browser;
         document.body.replaceChildren();
     });
@@ -417,7 +428,12 @@ describe('Binding playback mode integration', () => {
     };
 
     async function openProgressivePicker() {
-        mockUseRealSyncController = true;
+        syncControllerMock.actualController ??= (
+            await vi.importActual<{ default: typeof ActualVideoDataSyncController }>(
+                '@project/extension/src/controllers/video-data-sync-controller'
+            )
+        ).default;
+        syncControllerMock.useRealController = true;
         Object.assign(globalThis, { TextDecoder, File: NodeFile, Blob: NodeBlob });
         const video = createVideo();
         Object.defineProperty(video, 'paused', { configurable: true, value: true });
@@ -440,7 +456,7 @@ describe('Binding playback mode integration', () => {
             responses.push({ controller: responseController, cancelled: () => cancelled });
             return { ok: true, body, headers: { get: () => 'text/x-ssa' } } as unknown as Response;
         };
-        const fetcher = jest.fn<typeof fetch>(async () => openResponse());
+        const fetcher = vi.fn<typeof fetch>(async () => openResponse());
         globalThis.fetch = fetcher;
         const confirm = async (data: ConfirmedVideoDataSubtitleTrack[]) => {
             if (!binding.videoDataSyncController.pickerVisible) {
@@ -456,7 +472,7 @@ describe('Binding playback mode integration', () => {
         };
         const append = async (text: string) => {
             responses.at(-1)!.controller.enqueue(new TextEncoder().encode(text));
-            await jest.advanceTimersByTimeAsync(100);
+            await vi.advanceTimersByTimeAsync(100);
         };
         return {
             binding,
@@ -627,9 +643,7 @@ describe('Binding playback mode integration', () => {
                 binding.notificationController.onAction?.();
                 refreshing = true;
                 if (failure === 'parse') {
-                    jest.spyOn(SubtitleReader.prototype, 'subtitles').mockRejectedValueOnce(
-                        new Error('Parsing failed')
-                    );
+                    vi.spyOn(SubtitleReader.prototype, 'subtitles').mockRejectedValueOnce(new Error('Parsing failed'));
                 }
                 await storage.set({ subtitleRegexFilter: 'speaker: ' });
                 sendSettingsUpdated(binding);
@@ -857,7 +871,7 @@ describe('Binding playback mode integration', () => {
         await storage.set({ lastPlaybackPositions: [{ fileName: 'Internal.ass', position: 63_000 }] });
         const stream = await openProgressivePicker();
         const { binding } = stream;
-        const showSnackbar = jest.spyOn(binding.notificationController, 'showSnackbar');
+        const showSnackbar = vi.spyOn(binding.notificationController, 'showSnackbar');
         try {
             sendSubtitles(binding, [makeSubtitle({ text: 'Previous' })], ['previous.vtt']);
             await flushPlaybackTiming();
@@ -916,7 +930,7 @@ describe('Binding playback mode integration', () => {
             lastPlaybackPositions: [{ fileName: 'progressive.srt', position: 63_000 }],
         });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
-        const showSnackbar = jest.spyOn(binding.notificationController, 'showSnackbar');
+        const showSnackbar = vi.spyOn(binding.notificationController, 'showSnackbar');
         binding.bind();
         await flushPlaybackTiming();
         try {
@@ -1340,7 +1354,7 @@ describe('Binding playback mode integration', () => {
         await flushPlaybackTiming();
         await binding.loadSubtitles([{ fileParts: [vttFile('（汐莉）随分 昔の話です')] }]);
         video.presentFrame(2000);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(renderedSubtitleTexts()).toEqual(['（汐莉）随分 昔の話です']);
 
         await storage.set({
@@ -1519,7 +1533,7 @@ describe('Binding playback mode integration', () => {
         await storage.set({ subtitleRegexFilter: '^speaker: ' });
         const olderSettings = await binding.settings.getAll();
         let finishRefresh: () => void = () => {};
-        jest.spyOn(binding.settings, 'getAll').mockImplementationOnce(
+        vi.spyOn(binding.settings, 'getAll').mockImplementationOnce(
             () => new Promise((resolve) => (finishRefresh = () => resolve(olderSettings)))
         );
         sendSettingsUpdated(binding);
@@ -1811,7 +1825,7 @@ describe('Binding playback mode integration', () => {
         sendSubtitles(binding, [makeSubtitle()]);
         await flushPlaybackTiming();
         const error = new Error('unavailable');
-        if (boundary === 'save') jest.spyOn(storage, 'set').mockRejectedValueOnce(error);
+        if (boundary === 'save') vi.spyOn(storage, 'set').mockRejectedValueOnce(error);
         else sendRuntimeMessage.mockRejectedValueOnce(error);
 
         try {
@@ -1841,7 +1855,7 @@ describe('Binding playback mode integration', () => {
         await flushPlaybackTiming();
         if (synced) sendSubtitles(binding, hasSubtitles ? [makeSubtitle()] : []);
         await advancePlaybackTimers(6000);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
         await storage.set({ activeRecipeId: 0 });
         const request = {
             sender: 'asbplayer-extension-to-video',
@@ -1859,7 +1873,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [
             makeSubtitle({ start: 0, end: 200 }),
             makeSubtitle({ start: 3000, end: 4000, originalStart: 3000, originalEnd: 4000, index: 1 }),
@@ -1867,7 +1881,7 @@ describe('Binding playback mode integration', () => {
         video.currentTime = 1.5;
         video.playbackRate = 1.5;
 
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
         expect(video.playbackRate).toBe(1.5);
 
         binding.togglePlayMode(PlayMode.fastForward);
@@ -1878,7 +1892,7 @@ describe('Binding playback mode integration', () => {
         binding.togglePlayMode(PlayMode.normal);
         expect(video.playbackRate).toBe(1.5);
         video.playbackRate = 1.5;
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
         expect(video.playbackRate).toBe(1.5);
 
         binding.unbind();
@@ -1888,7 +1902,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo({ width: 0, height: 0 });
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
 
         video.currentTime = 1.5;
@@ -1915,7 +1929,7 @@ describe('Binding playback mode integration', () => {
             const video = createVideo();
             const binding = new Binding(video, bindingOptions(false, false));
             binding.bind();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             const subtitle = makeSubtitle({ text: 'Original subtitle' });
             const surroundingSubtitles = [subtitle, makeSubtitle({ text: 'Translation', track: 1, index: 1 })];
             sendSubtitles(binding, surroundingSubtitles);
@@ -1936,7 +1950,7 @@ describe('Binding playback mode integration', () => {
                 },
             };
             for (const listener of runtimeListeners) listener(request, {}, () => undefined);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
 
             expect(browser.runtime.sendMessage).toHaveBeenCalledWith(
                 expect.objectContaining({
@@ -1959,7 +1973,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         const subtitle = makeSubtitle({ text: 'Original subtitle' });
         const surroundingSubtitles = [subtitle, makeSubtitle({ text: 'Translation', track: 1, index: 1 })];
         sendSubtitles(binding, surroundingSubtitles);
@@ -1976,7 +1990,7 @@ describe('Binding playback mode integration', () => {
             },
         };
         for (const listener of runtimeListeners) listener(request, {}, () => undefined);
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(browser.runtime.sendMessage).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -1998,9 +2012,7 @@ describe('Binding playback mode integration', () => {
         const tokenizationReady = new Promise<void>((resolve) => {
             finishTokenization = resolve;
         });
-        const sendMessage = (globalThis as any).browser.runtime.sendMessage as jest.Mock<
-            (request: any) => Promise<any>
-        >;
+        const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock<(request: any) => Promise<any>>;
         sendMessage.mockImplementation(async ({ message }) => {
             if (message.command === 'http-post') {
                 if (message.url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
@@ -2039,7 +2051,7 @@ describe('Binding playback mode integration', () => {
             expect(video.playbackRate).toBe(defaultSettings.fastForwardModePlaybackRate);
 
             finishTokenization();
-            await jest.advanceTimersByTimeAsync(50);
+            await vi.advanceTimersByTimeAsync(50);
 
             expect(binding.subtitleController.subtitles[0].tokenization?.tokens[0].status).toBe(
                 TokenStatus.UNCOLLECTED
@@ -2068,9 +2080,7 @@ describe('Binding playback mode integration', () => {
             dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.onStatuses[TokenStatus.UNCOLLECTED].enabled =
                 adaptive;
             await storage.set({ dictionaryTracks, autoPausePreference: AutoPausePreference.atEnd });
-            const sendMessage = (globalThis as any).browser.runtime.sendMessage as jest.Mock<
-                (request: any) => Promise<any>
-            >;
+            const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock<(request: any) => Promise<any>>;
             sendMessage.mockImplementation(async ({ message }) => {
                 if (message.command === 'http-post') {
                     if (message.url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
@@ -2094,7 +2104,7 @@ describe('Binding playback mode integration', () => {
                 }
             });
             const video = createVideo();
-            jest.spyOn(video, 'pause').mockImplementation(() => {
+            vi.spyOn(video, 'pause').mockImplementation(() => {
                 (video as HTMLVideoElement & { paused: boolean }).paused = true;
                 video.dispatchEvent(new Event('pause'));
             });
@@ -2107,7 +2117,7 @@ describe('Binding playback mode integration', () => {
                     makeSubtitle({ text: 'next', start: 4000, end: 5000, index: 1 }),
                 ]);
                 video.presentFrame(1500);
-                await jest.advanceTimersByTimeAsync(1100);
+                await vi.advanceTimersByTimeAsync(1100);
                 expect(binding.subtitleController.subtitles[0].tokenization?.tokens[0].status).toBe(
                     TokenStatus.UNCOLLECTED
                 );
@@ -2117,7 +2127,7 @@ describe('Binding playback mode integration', () => {
                 } else {
                     video.pause();
                 }
-                await jest.advanceTimersByTimeAsync(200);
+                await vi.advanceTimersByTimeAsync(200);
                 expect(binding.subtitleController.currentTokenSelectionLocation()).toEqual({
                     subtitleIndex: 0,
                     tokenStart: 0,
@@ -2127,7 +2137,7 @@ describe('Binding playback mode integration', () => {
                 video.currentTime = 4.5;
                 video.dispatchEvent(new Event('seeking'));
                 video.dispatchEvent(new Event('seeked'));
-                await jest.advanceTimersByTimeAsync(200);
+                await vi.advanceTimersByTimeAsync(200);
                 expect(binding.subtitleController.currentTokenSelectionLocation()).toEqual(
                     selectionEnabled ? { subtitleIndex: 1, tokenStart: 0 } : undefined
                 );
@@ -2148,9 +2158,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         binding.togglePlayMode(PlayMode.fastForward);
 
@@ -2171,11 +2181,11 @@ describe('Binding playback mode integration', () => {
         const video = createVideo({ width: 0, height: 0 });
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
         await flushPlaybackTiming();
 
-        const sendMessage = (globalThis as any).browser.runtime.sendMessage as jest.Mock;
+        const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock;
         sendMessage.mockClear();
         video.currentTime = 1.5;
         video.dispatchEvent(new Event('timeupdate'));
@@ -2214,14 +2224,14 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(true, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
 
-        const requestSubtitles = jest.spyOn(binding.videoDataSyncController, 'requestSubtitles');
-        const resetSubtitles = jest.spyOn(binding as any, '_resetSubtitles');
+        const requestSubtitles = vi.spyOn(binding.videoDataSyncController, 'requestSubtitles');
+        const resetSubtitles = vi.spyOn(binding as any, '_resetSubtitles');
 
         video.dispatchEvent(new Event('loadedmetadata'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(requestSubtitles).not.toHaveBeenCalled();
         expect(resetSubtitles).not.toHaveBeenCalled();
@@ -2232,21 +2242,21 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(true, true));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        await jest.advanceTimersByTimeAsync(1100);
+        await vi.advanceTimersByTimeAsync(1100);
         video.presentFrame(0);
         await flushPlaybackTiming();
         expect(displayedSubtitleTexts()).toContain('subtitle');
 
-        const requestSubtitles = jest.spyOn(binding.videoDataSyncController, 'requestSubtitles');
-        const resetSubtitles = jest.spyOn(binding as any, '_resetSubtitles');
+        const requestSubtitles = vi.spyOn(binding.videoDataSyncController, 'requestSubtitles');
+        const resetSubtitles = vi.spyOn(binding as any, '_resetSubtitles');
 
         video.src = 'https://example.com/episode-2.mp4';
         // The heartbeat may update _registeredVideoSrc before loadedmetadata.
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         video.dispatchEvent(new Event('loadedmetadata'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(requestSubtitles).toHaveBeenCalledWith({ kind: 'reload', videoChanged: true });
         expect(resetSubtitles).toHaveBeenCalledTimes(1);
@@ -2262,15 +2272,15 @@ describe('Binding playback mode integration', () => {
         video.append(source);
         const binding = new Binding(video, bindingOptions(true, true));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
 
-        const requestSubtitles = jest.spyOn(binding.videoDataSyncController, 'requestSubtitles');
-        const resetSubtitles = jest.spyOn(binding as any, '_resetSubtitles');
+        const requestSubtitles = vi.spyOn(binding.videoDataSyncController, 'requestSubtitles');
+        const resetSubtitles = vi.spyOn(binding as any, '_resetSubtitles');
 
         source.src = 'https://example.com/episode-2.m3u8';
         video.dispatchEvent(new Event('loadedmetadata'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(requestSubtitles).toHaveBeenCalledWith({ kind: 'reload', videoChanged: true });
         expect(resetSubtitles).toHaveBeenCalledTimes(1);
@@ -2281,15 +2291,15 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(true, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
 
-        const requestSubtitles = jest.spyOn(binding.videoDataSyncController, 'requestSubtitles');
-        const resetSubtitles = jest.spyOn(binding as any, '_resetSubtitles');
+        const requestSubtitles = vi.spyOn(binding.videoDataSyncController, 'requestSubtitles');
+        const resetSubtitles = vi.spyOn(binding as any, '_resetSubtitles');
 
         video.src = 'https://example.com/rotated-stream.mp4';
         video.dispatchEvent(new Event('loadedmetadata'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(requestSubtitles).not.toHaveBeenCalled();
         expect(resetSubtitles).not.toHaveBeenCalled();
@@ -2300,7 +2310,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ end: 120_000, originalEnd: 120_000 })], ['subtitle.srt', 'Empty.srt']);
 
         video.currentTime = 62;
@@ -2316,10 +2326,10 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
 
-        const sendMessage = (globalThis as any).browser.runtime.sendMessage as jest.Mock;
+        const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock;
         sendMessage.mockClear();
 
         sendPlayMode(binding, PlayMode.repeat);
@@ -2338,9 +2348,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         video.presentFrame(1000);
         await flushPlaybackTiming();
@@ -2357,9 +2367,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         binding.subtitleController.playbackStateChanged({
             timestampMs: 1500,
@@ -2383,12 +2393,12 @@ describe('Binding playback mode integration', () => {
         await storage.set({ autoPausePreference: AutoPausePreference.atStartAndEnd });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const pause = jest.spyOn(binding, 'pause').mockImplementation(() => {});
+        const pause = vi.spyOn(binding, 'pause').mockImplementation(() => {});
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         const subtitle = makeSubtitle({ start: 4000, end: 5000, originalStart: 4000, originalEnd: 5000 });
         sendSubtitles(binding, [subtitle]);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         binding.togglePlayMode(PlayMode.autoPause);
 
         video.dispatchEvent(new Event('seeking'));
@@ -2407,9 +2417,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000 })]);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         video.presentFrame(1500);
         await flushPlaybackTiming();
         expect(displayedSubtitleTexts()).toContain('subtitle');
@@ -2430,9 +2440,9 @@ describe('Binding playback mode integration', () => {
         });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const pause = jest.spyOn(binding, 'pause').mockImplementation(() => {});
+        const pause = vi.spyOn(binding, 'pause').mockImplementation(() => {});
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
         binding.togglePlayMode(PlayMode.autoPause);
 
@@ -2451,9 +2461,9 @@ describe('Binding playback mode integration', () => {
         await storage.set({ autoPausePreference: AutoPausePreference.atStart, lastSubtitleOffset: 1000 });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const pause = jest.spyOn(binding, 'pause').mockImplementation(() => {});
+        const pause = vi.spyOn(binding, 'pause').mockImplementation(() => {});
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         sendSubtitles(binding, [
             makeSubtitle({
@@ -2485,7 +2495,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
         binding.togglePlayMode(PlayMode.repeat);
 
@@ -2516,7 +2526,7 @@ describe('Binding playback mode integration', () => {
 
         try {
             binding.bind();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000 })]);
             binding.togglePlayMode(PlayMode.repeat);
 
@@ -2566,7 +2576,7 @@ describe('Binding playback mode integration', () => {
 
         try {
             binding.bind();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             sendSubtitles(binding, [makeSubtitle({ start: 61_000, end: 62_000 })]);
             binding.togglePlayMode(PlayMode.repeat);
 
@@ -2594,9 +2604,9 @@ describe('Binding playback mode integration', () => {
         });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const play = jest.spyOn(binding, 'play').mockResolvedValue(undefined);
+        const play = vi.spyOn(binding, 'play').mockResolvedValue(undefined);
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [
             makeSubtitle(),
             makeSubtitle({ start: 4000, end: 5000, originalStart: 4000, originalEnd: 5000, index: 1 }),
@@ -2616,9 +2626,9 @@ describe('Binding playback mode integration', () => {
     it('uses normal playback while recording', async () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const pause = jest.spyOn(binding, 'pause').mockImplementation(() => {});
+        const pause = vi.spyOn(binding, 'pause').mockImplementation(() => {});
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [
             makeSubtitle(),
             makeSubtitle({ start: 4000, end: 5000, originalStart: 4000, originalEnd: 5000, index: 1 }),
@@ -2661,9 +2671,9 @@ describe('Binding playback mode integration', () => {
         });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
-        const pause = jest.spyOn(binding, 'pause').mockImplementation(() => {});
+        const pause = vi.spyOn(binding, 'pause').mockImplementation(() => {});
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         const first = makeSubtitle({ start: 1000, end: 2000, track: 1 });
         const second = makeSubtitle({
             start: 4000,
@@ -2674,7 +2684,7 @@ describe('Binding playback mode integration', () => {
             index: 1,
         });
         sendSubtitles(binding, [first, second]);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         binding.togglePlayMode(PlayMode.autoPause);
         binding.togglePlayMode(PlayMode.condensed);
 
@@ -2694,7 +2704,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         await Promise.resolve();
         await Promise.resolve();
 
@@ -2718,7 +2728,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         video.currentTime = 1.5;
 
         expect(requestPlaybackState(binding)).toEqual({
@@ -2735,7 +2745,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(true, true));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         const revision = () => requestPlaybackState(binding).subtitlesRevision;
         const initial = revision();
 
@@ -2754,9 +2764,9 @@ describe('Binding playback mode integration', () => {
 
         // A new video on the same page clears the subtitles.
         video.src = 'https://example.com/episode-2.mp4';
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         video.dispatchEvent(new Event('loadedmetadata'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(binding.subtitleController.subtitles).toEqual([]);
         expect(revision()).not.toBe(offset);
         binding.unbind();
@@ -2766,8 +2776,8 @@ describe('Binding playback mode integration', () => {
         await storage.set({ rememberPlaybackModes: true, lastPlaybackModes: [PlayMode.fastForward] });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         sendSubtitles(binding, [makeSubtitle()]);
 
@@ -2787,8 +2797,8 @@ describe('Binding playback mode integration', () => {
         });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         sendSubtitles(binding, [makeSubtitle()]);
 
@@ -2804,8 +2814,8 @@ describe('Binding playback mode integration', () => {
         await storage.set({ lastSubtitleOffset: 375, playbackRate: 1.4 });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         sendSubtitles(binding, [makeSubtitle()]);
 
@@ -2826,8 +2836,8 @@ describe('Binding playback mode integration', () => {
         await storage.set({ lastSubtitleOffset: 375, playbackRate: 1.4, playbackRateNotificationEnabled: false });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         sendSubtitles(binding, [makeSubtitle()]);
 
@@ -2855,7 +2865,7 @@ describe('Binding playback mode integration', () => {
             const binding = new Binding(video, bindingOptions(false, false));
 
             binding.bind();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000 })]);
             if (!rememberPlaybackModes) binding.togglePlayMode(PlayMode.fastForward);
 
@@ -2890,7 +2900,7 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
 
         sendPlaybackRate(binding, 1);
@@ -2909,9 +2919,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         Object.defineProperty(video, 'playbackRate', { configurable: true, value: 1.3, writable: true });
         video.dispatchEvent(new Event('ratechange'));
@@ -2925,9 +2935,9 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         binding.adjustPlaybackRate(0.05);
         video.dispatchEvent(new Event('ratechange'));
@@ -2947,12 +2957,12 @@ describe('Binding playback mode integration', () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [
             makeSubtitle({ start: 0, end: 200 }),
             makeSubtitle({ start: 3000, end: 4000, originalStart: 3000, originalEnd: 4000, index: 1 }),
         ]);
-        const notification = jest.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
 
         binding.togglePlayMode(PlayMode.fastForward);
         video.presentFrame(1500);
@@ -2974,7 +2984,7 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(video, bindingOptions(false, false));
 
         binding.bind();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(video.playbackRate).toBe(1);
         sendSubtitles(binding, [makeSubtitle()]);
@@ -2992,7 +3002,7 @@ describe('Binding playback mode integration', () => {
             const video = createVideo();
             const binding = new Binding(video, bindingOptions(false, false));
             binding.bind();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
 
             video.playbackRate = 1.3;
             video.dispatchEvent(new Event('ratechange'));

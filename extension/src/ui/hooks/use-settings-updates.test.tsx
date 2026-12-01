@@ -1,6 +1,6 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PlayMode } from '@project/common';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { defaultSettings, SettingsProvider } from '@project/common/settings';

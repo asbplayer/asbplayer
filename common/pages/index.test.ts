@@ -1,5 +1,5 @@
 import { pageMetadata } from '.';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 it('page csp rule ids are distinct', () => {
     const seenRuleIds: { [ruleId: number]: boolean } = {};

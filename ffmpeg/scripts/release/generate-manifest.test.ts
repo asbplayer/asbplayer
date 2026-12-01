@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { copyFile, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, resolve } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const version = '0.1.0';
@@ -53,9 +52,13 @@ beforeEach(async () => {
     ]) {
         const destination = resolve(root, 'scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(resolve(__dirname, '..', script), destination);
+        await copyFile(resolve(import.meta.dirname, '..', script), destination);
     }
-    await symlink(resolve(__dirname, '../../node_modules/rolldown'), resolve(root, 'node_modules/rolldown'), 'dir');
+    await symlink(
+        resolve(import.meta.dirname, '../../node_modules/rolldown'),
+        resolve(root, 'node_modules/rolldown'),
+        'dir'
+    );
     await writeFile(resolve(root, 'package.json'), JSON.stringify({ type: 'module' }));
     await writeFile(resolve(root, 'artifact-lock.json'), JSON.stringify({ runtimeVersion: version }));
     await writeFile(
@@ -72,7 +75,7 @@ beforeEach(async () => {
         })
     );
 
-    const config = JSON.parse(await readFile(resolve(__dirname, '../../build-config.json'), 'utf8'));
+    const config = JSON.parse(await readFile(resolve(import.meta.dirname, '../../build-config.json'), 'utf8'));
     config.limits.initialMemoryBytes = 65536;
     const sourcesRoot = resolve(root, 'sources', `${stem}-sources`);
     await mkdir(sourcesRoot, { recursive: true });
@@ -93,7 +96,7 @@ beforeEach(async () => {
         `${stem}-sources`,
     ]);
 
-    const inventory = JSON.parse(await readFile(resolve(__dirname, '../../runtime-assets.json'), 'utf8'));
+    const inventory = JSON.parse(await readFile(resolve(import.meta.dirname, '../../runtime-assets.json'), 'utf8'));
     await writeFile(resolve(root, 'runtime-assets.json'), JSON.stringify(inventory));
     for (const filename of inventory.notices) {
         await writeFile(resolve(runtime, 'notices', filename), `Example notice: ${filename}`);

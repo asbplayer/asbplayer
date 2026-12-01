@@ -1,5 +1,5 @@
 import '@project/common/copy-history/test-database';
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { AsbplayerInstance, RequestPlaybackStateResponse, SubtitleModel, VideoTabModel } from '@project/common';
 import { PostMineAction } from '@project/common';
 import { SettingsProvider } from '@project/common/settings';

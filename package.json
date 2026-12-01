@@ -1,6 +1,7 @@
 {
     "name": "root",
     "private": true,
+    "type": "module",
     "license": "AGPL-3.0-or-later",
     "devDependencies": {
         "@eslint/js": "^9.32.0",
@@ -10,9 +11,11 @@
         "eslint-plugin-react": "^7.37.5",
         "eslint-plugin-react-hooks": "^5.2.0",
         "globals": "^14.0.0",
+        "jsdom": "20.0.3",
         "prettier": "^3.6.2",
         "typescript": "catalog:",
-        "typescript-eslint": "^8.59.1"
+        "typescript-eslint": "^8.59.1",
+        "vitest": "5.1.2"
     },
     "devEngines": {
         "packageManager": {
@@ -34,10 +37,10 @@
         "check:contributors": "node scripts/check-contributors.ts",
         "check:docs-i18n": "node scripts/check-docs-i18n.ts",
         "bump:loc": "node --experimental-strip-types scripts/bump-loc-versions.ts",
-        "test:scripts": "node --test --experimental-strip-types scripts/*.test.ts",
+        "test:scripts": "vitest run --config scripts/vitest.config.ts",
         "verify": "pnpm run verify:app && pnpm run test:scripts && pnpm --filter @project/ffmpeg run verify:code",
         "verify:app": "pnpm run check:project && pnpm run check:external-api && scripts/loc/loc-keys-match && scripts/loc/loc-notes-match && scripts/loc/glossary-match && scripts/page-file-references-are-correct && pnpm --filter @project/common run typecheck && pnpm --filter @project/client run compile && pnpm --filter @project/extension run compile && pnpm --filter @project/common run test && pnpm --filter @project/client run test && pnpm --filter @project/extension run test && pnpm eslint common extension/src client/src && pnpm run pretty:check",
-        "pretty": "pnpm prettier --write './(client|common|extension|ffmpeg)/**/*.(js|mjs|cjs|ts|tsx|css)' './scripts/*.ts'",
-        "pretty:check": "pnpm prettier --check './(client|common|extension|ffmpeg)/**/*.(js|mjs|cjs|ts|tsx|css)' './scripts/*.ts'"
+        "pretty": "pnpm prettier --write './(client|common|extension|ffmpeg)/**/*.(js|mjs|cjs|ts|tsx|css)' './scripts/*.ts' './eslint.config.ts'",
+        "pretty:check": "pnpm prettier --check './(client|common|extension|ffmpeg)/**/*.(js|mjs|cjs|ts|tsx|css)' './scripts/*.ts' './eslint.config.ts'"
     }
 }

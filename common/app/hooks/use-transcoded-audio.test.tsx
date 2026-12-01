@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -7,7 +7,7 @@ import { TestHost, webmHeader } from '@project/common/audio-transcode/test-host'
 import { useTranscodedAudio } from '@project/common/app/hooks/use-transcoded-audio';
 import Alert from '@project/common/app/components/Alert';
 
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -175,16 +175,16 @@ beforeEach(() => {
     document.body.append(container);
     root = createRoot(container);
     // Browser codec support and Blob URLs are the external boundaries.
-    jest.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
         mime === 'video/mp4' ? 'probably' : ''
     );
-    URL.createObjectURL = jest.fn(() => `blob:converted-${++nextUrl}`);
-    URL.revokeObjectURL = jest.fn();
+    URL.createObjectURL = vi.fn(() => `blob:converted-${++nextUrl}`);
+    URL.revokeObjectURL = vi.fn();
 });
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 it('starts converting an undecodable track automatically and reports its codec', async () => {
@@ -260,7 +260,7 @@ it('retains the conversion requirement without starting a worker when WebM Opus 
 });
 
 it('reports a runtime download failure instead of silently disabling conversion', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const host = new TestHost();
     host.prepareError = new TypeError('Failed to fetch');
     await render(file('a'), host);
@@ -283,7 +283,7 @@ it('terminates conversion when streamed playback fails and retains the failure',
 });
 
 it('dismisses the notice without clearing the failure and shows a new failure for the next file', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const host = new TestHost();
     host.error = 'Invalid media';
     await render(file('a'), host);
@@ -307,7 +307,7 @@ it('dismisses the notice without clearing the failure and shows a new failure fo
 it('always transcodes an explicit supported track and cancels it when switching or returning to default', async () => {
     const host = new TestHost();
     host.autoComplete = false;
-    jest.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
     const audioTrack = (codec: string) =>
         box(
             'trak',
@@ -350,7 +350,7 @@ it('requires selected audio while metadata is still loading so mining cannot use
 });
 
 it('falls back to browser audio when the saved track is missing and the remaining track is playable', async () => {
-    jest.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
     const host = new TestHost();
     await render(file('replacement'), host, 1);
     await waitForState('idle');

@@ -1,4 +1,4 @@
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 import { NativeBridge } from '@project/ffmpeg/native';
 import type { NativeModule } from '@project/ffmpeg/native';
 import type { FfmpegDiagnostics } from '@project/ffmpeg/protocol';

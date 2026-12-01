@@ -1,5 +1,5 @@
-import { describe, expect, it, jest } from '@jest/globals';
-jest.mock('@qgustavor/srt-parser', () => ({
+import { describe, expect, it, vi } from 'vitest';
+vi.mock('@qgustavor/srt-parser', () => ({
     __esModule: true,
     default: class {
         fromSrt(value: string) {
@@ -83,11 +83,11 @@ describe('subtitle reader security', () => {
             options: { subtitleHtml: SubtitleHtml.remove },
         },
     ])('prevents event-handler execution while parsing $scenario', async ({ input, options }) => {
-        const onError = jest.fn();
+        const onError = vi.fn();
         const activeImages: HTMLImageElement[] = [];
         window.addEventListener(errorEvent, onError);
         const setHtml = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!.set!;
-        const htmlSetter = jest.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (
+        const htmlSetter = vi.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (
             this: Element,
             value: string
         ) {

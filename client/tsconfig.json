@@ -15,7 +15,7 @@
         "isolatedModules": true,
         "noEmit": true,
         "jsx": "react-jsx",
-        "types": ["vite/client", "@types/jest", "node", "vite-plugin-pwa/client"]
+        "types": ["vite/client", "node", "vite-plugin-pwa/client"]
     },
     "include": ["src", "decs.d.ts", "vite-env.d.ts", "plausible.d.ts"]
 }

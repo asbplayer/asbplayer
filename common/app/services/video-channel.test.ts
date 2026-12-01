@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { AutoPausePreference, PlayMode } from '@project/common';
 import type { Message } from '@project/common';
 import { defaultSettings } from '@project/common/settings';

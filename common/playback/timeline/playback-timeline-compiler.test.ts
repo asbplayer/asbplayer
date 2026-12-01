@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { IndexedSubtitleModel } from '@project/common';
 import { makeSubtitle, makeTimelineOptions } from '@project/common/playback/playback-test-utils';
 import {

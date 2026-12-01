@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { makeSubtitle, makeTimeline as timeline } from '@project/common/playback/playback-test-utils';
 import PlaybackTimeline, { firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline';
 

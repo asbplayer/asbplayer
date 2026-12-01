@@ -8,7 +8,7 @@ import {
     TokenReadingAnnotation,
     TokenStyling,
 } from '@project/common/settings';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
     TermDefinition,
     TermDictionaryEntry,
@@ -58,7 +58,7 @@ type TestTokenizeResult = {
 };
 
 class MockFetcher implements Fetcher {
-    readonly fetch = jest.fn<Fetcher['fetch']>();
+    readonly fetch = vi.fn<Fetcher['fetch']>();
 }
 
 const makeSource = (overrides: Partial<TermSource> = {}): TermSource => ({
@@ -193,8 +193,8 @@ const flushMicrotasks = async (turns = 6) => {
 };
 
 afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 describe('Yomitan', () => {
@@ -804,7 +804,7 @@ describe('Yomitan', () => {
     });
 
     it('returns undefined in lemmatize when resetCache cancels a pending request', async () => {
-        jest.useFakeTimers().setSystemTime(1000);
+        vi.useFakeTimers().setSystemTime(1000);
         const fetcher = new MockFetcher();
         const blockerResponse = deferred<{ dictionaryEntries: TermDictionaryEntry[] }>();
         fetcher.fetch.mockImplementation(async (_url, body) => {
@@ -816,11 +816,11 @@ describe('Yomitan', () => {
         const blocker = yomitan.lemmatize('blocker');
         await flushMicrotasks();
         const lemmatizePromise = yomitan.lemmatize('alpha');
-        jest.setSystemTime(1001);
+        vi.setSystemTime(1001);
         yomitan.resetCache();
         blockerResponse.resolve({ dictionaryEntries: [] });
         await blocker;
-        await jest.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(10);
 
         await expect(lemmatizePromise).resolves.toBeUndefined();
         expect(fetcher.fetch).toHaveBeenCalledTimes(1);
@@ -1250,8 +1250,8 @@ describe('Yomitan', () => {
         it.each(['network', 'response', 'extraction'] as const)(
             'notifies and recovers after a %s failure',
             async (failure) => {
-                jest.useFakeTimers();
-                jest.spyOn(console, 'error').mockImplementation(() => undefined);
+                vi.useFakeTimers();
+                vi.spyOn(console, 'error').mockImplementation(() => undefined);
                 const fetcher = new MockFetcher();
                 if (failure === 'network') {
                     fetcher.fetch.mockRejectedValueOnce(new Error('Yomitan unavailable'));
@@ -1276,11 +1276,11 @@ describe('Yomitan', () => {
                 });
 
                 await expect(yomitan[method]('alpha')).resolves.toBeUndefined();
-                await jest.advanceTimersByTimeAsync(10);
+                await vi.advanceTimersByTimeAsync(10);
                 expect(modified).toEqual(['alpha']);
 
                 await expect(yomitan[method]('alpha')).resolves.toBeUndefined();
-                await jest.advanceTimersByTimeAsync(10);
+                await vi.advanceTimersByTimeAsync(10);
                 expect(modified).toEqual(['alpha', 'alpha']);
                 await expect(yomitan.frequency('alpha')).resolves.toBe(10);
                 await expect(yomitan.gloss('alpha')).resolves.toBe('recovered gloss');
@@ -1290,8 +1290,8 @@ describe('Yomitan', () => {
         );
 
         it('contains notification errors without discarding a successful lookup', async () => {
-            jest.useFakeTimers();
-            jest.spyOn(console, 'error').mockImplementation(() => undefined);
+            vi.useFakeTimers();
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
             const fetcher = new MockFetcher();
             fetcher.fetch.mockResolvedValue({
                 dictionaryEntries: [
@@ -1301,7 +1301,7 @@ describe('Yomitan', () => {
                     }),
                 ],
             });
-            const notify = jest.fn(() => {
+            const notify = vi.fn(() => {
                 throw new Error('Notification failed');
             });
             const yomitan = new Yomitan(testDictionaryTrack(), fetcher, {
@@ -1310,7 +1310,7 @@ describe('Yomitan', () => {
             });
 
             await expect(yomitan[method]('alpha')).resolves.toBeUndefined();
-            await jest.advanceTimersByTimeAsync(10);
+            await vi.advanceTimersByTimeAsync(10);
             await expect(yomitan.frequency('alpha')).resolves.toBe(10);
             await expect(yomitan.gloss('alpha')).resolves.toBe('definition');
             await expect(yomitan.pitchAccent('alpha')).resolves.toBe(2);
@@ -1319,7 +1319,7 @@ describe('Yomitan', () => {
     });
 
     it('notifies without fetching when resetCache cancels async frequency updates', async () => {
-        jest.useFakeTimers().setSystemTime(1000);
+        vi.useFakeTimers().setSystemTime(1000);
         const fetcher = new MockFetcher();
         const blockerResponse = deferred<{ dictionaryEntries: TermDictionaryEntry[] }>();
         fetcher.fetch.mockImplementation(async (_url, body) => {
@@ -1335,11 +1335,11 @@ describe('Yomitan', () => {
         const blocker = yomitan.lemmatize('blocker');
         await flushMicrotasks();
         await expect(yomitan.frequency('gamma')).resolves.toBeUndefined();
-        jest.setSystemTime(1001);
+        vi.setSystemTime(1001);
         yomitan.resetCache();
         blockerResponse.resolve({ dictionaryEntries: [] });
         await blocker;
-        await jest.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(10);
         await flushMicrotasks();
 
         expect(fetcher.fetch).toHaveBeenCalledTimes(1);
@@ -1347,7 +1347,7 @@ describe('Yomitan', () => {
     });
 
     it('does not fetch or notify when async frequency work finds a populated cache after waiting', async () => {
-        jest.useFakeTimers().setSystemTime(1000);
+        vi.useFakeTimers().setSystemTime(1000);
         const fetcher = new MockFetcher();
         const blockerResponse = deferred<{ dictionaryEntries: TermDictionaryEntry[] }>();
         fetcher.fetch.mockImplementation(async (url, body) => {
@@ -1395,7 +1395,7 @@ describe('Yomitan', () => {
         await yomitan.tokenize('delta');
         blockerResponse.resolve({ dictionaryEntries: [] });
         await blocker;
-        await jest.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(10);
         await flushMicrotasks();
 
         await expect(yomitan.frequency('delta')).resolves.toBe(12);
@@ -1439,7 +1439,7 @@ describe('Yomitan', () => {
     });
 
     it('infers rank-based frequency dictionaries from token occurrence ordering', async () => {
-        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const modified: string[] = [];
         const fetcher = new MockFetcher();
         fetcher.fetch.mockImplementation(async (_url, body) => {
@@ -1654,7 +1654,7 @@ describe('Yomitan', () => {
     });
 
     it('permanently reduces the termEntriesBulk batch size after repeated native messaging size failures', async () => {
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const fetcher = new MockFetcher();
         let failures = 3;
         fetcher.fetch.mockImplementation(async (_url, body) => {
@@ -1764,7 +1764,7 @@ describe('Yomitan', () => {
     });
 
     it('stops termEntriesBulk before fetching when resetCache cancels a pending acquire', async () => {
-        jest.useFakeTimers().setSystemTime(1000);
+        vi.useFakeTimers().setSystemTime(1000);
         const fetcher = new MockFetcher();
         const blockerResponse = deferred<{ dictionaryEntries: TermDictionaryEntry[] }>();
         fetcher.fetch.mockImplementation(async (_url, body) => {
@@ -1776,11 +1776,11 @@ describe('Yomitan', () => {
         const blocker = yomitan.lemmatize('blocker');
         await flushMicrotasks();
         const promise = yomitan.termEntriesBulk(['alpha'], { triggerTokensWereModified: false });
-        jest.setSystemTime(1001);
+        vi.setSystemTime(1001);
         yomitan.resetCache();
         blockerResponse.resolve({ dictionaryEntries: [] });
         await blocker;
-        await jest.advanceTimersByTimeAsync(10);
+        await vi.advanceTimersByTimeAsync(10);
         await promise;
 
         expect(fetcher.fetch).toHaveBeenCalledTimes(1);
@@ -1877,7 +1877,7 @@ describe('Yomitan', () => {
 
     it('keeps mecab support but disables lemma support when verifyMecabSupport sees unexpected lemmas', async () => {
         const fetcher = new MockFetcher();
-        jest.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         fetcher.fetch.mockResolvedValueOnce({ version: '26.4.6' }).mockResolvedValueOnce([
             makeTokenizeResult({
                 source: 'mecab',
@@ -1901,7 +1901,7 @@ describe('Yomitan', () => {
 
     it('disables mecab support when verifyMecabSupport receives an unexpected tokenization shape', async () => {
         const fetcher = new MockFetcher();
-        jest.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         fetcher.fetch.mockResolvedValueOnce({ version: '26.4.6' }).mockResolvedValueOnce([
             makeTokenizeResult({
                 source: 'mecab',
@@ -1919,7 +1919,7 @@ describe('Yomitan', () => {
 
     it('disables mecab support when verifyMecabSupport receives an unexpected source or fetch failure', async () => {
         const unexpectedSourceFetcher = new MockFetcher();
-        jest.spyOn(console, 'error').mockImplementation(() => {});
+        vi.spyOn(console, 'error').mockImplementation(() => {});
         unexpectedSourceFetcher.fetch.mockResolvedValueOnce({ version: '26.4.6' }).mockResolvedValueOnce([
             makeTokenizeResult({
                 source: 'scanning-parser',

@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-jest.mock('@project/extension/src/services/ui-frame', () => ({
+vi.mock('@project/extension/src/services/ui-frame', () => ({
     __esModule: true,
     default: class UiFrame {},
-    uiFrameForSrc: jest.fn(),
+    uiFrameForSrc: vi.fn(),
 }));
 
 import { StatisticsOverlayController } from '@project/extension/src/controllers/statistics-overlay-controller';

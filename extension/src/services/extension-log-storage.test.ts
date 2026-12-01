@@ -1,9 +1,9 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import { ExtensionLogStorage } from '@project/extension/src/services/extension-log-storage';
 
 it('sends extension log commands using the app sender', async () => {
     const originalBrowser = (globalThis as any).browser;
-    const sendMessage = jest.fn(async (message: unknown) => {
+    const sendMessage = vi.fn(async (message: unknown) => {
         void message;
         return { lines: [] };
     });

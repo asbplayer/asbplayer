@@ -1,4 +1,4 @@
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 import type { Stack } from '@project/common/app/components/notification-stack';
 import { prepend, remove } from '@project/common/app/components/notification-stack';
 

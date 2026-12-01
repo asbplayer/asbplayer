@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import InterpolatedContentClock from '@project/extension/src/services/interpolated-content-clock';
 
 describe('InterpolatedContentClock', () => {

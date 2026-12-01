@@ -5,7 +5,7 @@ import PlaybackPlanExecutor from '@project/common/playback/plan/playback-plan-ex
 import PlaybackTimelineCursor from '@project/common/playback/timeline/playback-timeline-cursor';
 import VideoFrameTimingDriver from '@project/common/playback/media/video-frame-timing-driver';
 import type { VideoFrameTimingSource } from '@project/common/playback/media/video-frame-timing-driver';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutoPausePreference, PlayMode } from '@project/common';
 import type { IndexedSubtitleModel } from '@project/common';
 import type { TimingDriverCallbacks, TimingDriverEventCallbacks } from '@project/common/playback/media/timing-driver';
@@ -489,7 +489,7 @@ describe('VideoFrameTimingDriver', () => {
     });
 
     it('polls time updates every 50 ms without prediction', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const video = new FakeVideo();
             video.hasVideoTrack = false;
@@ -505,7 +505,7 @@ describe('VideoFrameTimingDriver', () => {
             video.play();
 
             video.currentTime = 0.05;
-            jest.advanceTimersByTime(50);
+            vi.advanceTimersByTime(50);
             await flush();
 
             video.currentTime = 0.075;
@@ -518,7 +518,7 @@ describe('VideoFrameTimingDriver', () => {
             ]);
 
             video.currentTime = 0.1;
-            jest.advanceTimersByTime(50);
+            vi.advanceTimersByTime(50);
             await flush();
             expect(updates).toEqual([
                 [50, undefined],
@@ -529,18 +529,18 @@ describe('VideoFrameTimingDriver', () => {
             video.pause();
             const updateCountWhilePaused = updates.length;
             video.currentTime = 0.2;
-            jest.advanceTimersByTime(100);
+            vi.advanceTimersByTime(100);
             await flush();
             expect(updates).toHaveLength(updateCountWhilePaused);
 
             driver.unbind();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('falls back to polling while an unresponsive video frame callback remains pending', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const video = new FakeVideo();
             const updates: number[] = [];
@@ -556,8 +556,8 @@ describe('VideoFrameTimingDriver', () => {
             expect(video.requestVideoFrameCallbackCalls).toBe(1);
 
             video.currentTime = 1;
-            jest.advanceTimersByTime(1000);
-            jest.advanceTimersByTime(50);
+            vi.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(50);
             await flush();
 
             expect(updates).toEqual([1000]);
@@ -565,12 +565,12 @@ describe('VideoFrameTimingDriver', () => {
 
             driver.unbind();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('stops fallback polling when frame callbacks recover and restarts it after an unhealthy check window', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const video = new FakeVideo();
             const updates: number[] = [];
@@ -583,9 +583,9 @@ describe('VideoFrameTimingDriver', () => {
 
             driver.bind();
             video.play();
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             video.currentTime = 1;
-            jest.advanceTimersByTime(50);
+            vi.advanceTimersByTime(50);
             await flush();
             expect(updates).toEqual([1000]);
 
@@ -595,24 +595,24 @@ describe('VideoFrameTimingDriver', () => {
             expect(video.requestVideoFrameCallbackCalls).toBe(2);
 
             video.currentTime = 1.2;
-            jest.advanceTimersByTime(1949);
+            vi.advanceTimersByTime(1949);
             await flush();
             expect(updates).toEqual([1000, 1100]);
 
-            jest.advanceTimersByTime(1);
+            vi.advanceTimersByTime(1);
             video.currentTime = 3;
-            jest.advanceTimersByTime(50);
+            vi.advanceTimersByTime(50);
             await flush();
             expect(updates).toEqual([1000, 1100, 3000]);
 
             driver.unbind();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('does not activate the frame callback watchdog while paused', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const video = new FakeVideo();
             const updates: number[] = [];
@@ -627,13 +627,13 @@ describe('VideoFrameTimingDriver', () => {
             video.play();
             video.pause();
             video.currentTime = 1;
-            jest.advanceTimersByTime(2000);
+            vi.advanceTimersByTime(2000);
             await flush();
 
             expect(updates).toEqual([]);
             driver.unbind();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PlayMode, PostMineAction } from '@project/common';
 import type { Message, SubtitleModel } from '@project/common';
 import PlayerChannel from '@project/common/app/services/player-channel';

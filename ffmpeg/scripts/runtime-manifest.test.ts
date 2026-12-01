@@ -1,15 +1,14 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { mkdtemp, rm, symlink, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { resolve } = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
-const verifier = pathToFileURL(resolve(__dirname, 'runtime-manifest.mjs')).href;
+const verifier = pathToFileURL(resolve(import.meta.dirname, 'runtime-manifest.mjs')).href;
 let root;
 let manifest;
 beforeEach(async () => {

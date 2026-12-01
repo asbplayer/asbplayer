@@ -1,6 +1,6 @@
 import { WebmFileMediaFragmentData } from '@project/common/src/webm-file-media-fragment-data';
 import type { FileModel } from '@project/common/src/model';
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 type Listener = (event: Event) => void;
 type VideoFrameCallback = (now: number, metadata: { mediaTime: number }) => void;
@@ -10,10 +10,10 @@ class MockVideoElement {
     paused = true;
     ended = false;
     error?: { message?: string };
-    play = jest.fn(async () => {
+    play = vi.fn(async () => {
         this.paused = false;
     });
-    pause = jest.fn(() => {
+    pause = vi.fn(() => {
         this.paused = true;
     });
 
@@ -85,23 +85,23 @@ const flushAsync = async () => {
 };
 
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     setVisibilityState('visible');
 });
 
 afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     setVisibilityState('visible');
 });
 
 it('pauses WebM rendering while the tab is hidden and resumes without tripping the watchdog', async () => {
-    const pauseCapture = jest.fn();
-    const resumeCapture = jest.fn();
+    const pauseCapture = vi.fn();
+    const resumeCapture = vi.fn();
     const data = new WebmFileMediaFragmentData(file, 1_000, 2_000, 320, 180);
     const video = new MockVideoElement();
     const ctx = {
-        drawImage: jest.fn(),
+        drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     let settled = false;
@@ -134,7 +134,7 @@ it('pauses WebM rendering while the tab is hidden and resumes without tripping t
 
     expect(pauseCapture).toHaveBeenCalledTimes(1);
 
-    jest.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(10_000);
     await flushAsync();
 
     expect(settled).toEqual(false);
@@ -157,20 +157,20 @@ it('fails WebM rendering after the global timeout elapses', async () => {
     const video = new MockVideoElement();
     const canvas = {} as HTMLCanvasElement;
     const ctx = {} as CanvasRenderingContext2D;
-    const stopTrack = jest.fn();
-    const recorderStop = jest.fn();
+    const stopTrack = vi.fn();
+    const recorderStop = vi.fn();
     const stopRecorderPromise = Promise.resolve(new Blob());
 
-    jest.spyOn(dataAny, '_setupCaptureStream').mockReturnValue({
+    vi.spyOn(dataAny, '_setupCaptureStream').mockReturnValue({
         stream: { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream,
         captureTrack: undefined,
     });
-    jest.spyOn(dataAny, '_setupRecorder').mockReturnValue({
+    vi.spyOn(dataAny, '_setupRecorder').mockReturnValue({
         recorder: { state: 'recording', stop: recorderStop } as unknown as MediaRecorder,
         recorderStarted: Promise.resolve(),
         stopRecorder: stopRecorderPromise,
     });
-    jest.spyOn(dataAny, '_seekVideo').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(dataAny, '_seekVideo').mockReturnValue(new Promise(() => {}));
 
     const renderPromise = dataAny._captureBlob({
         video,
@@ -193,7 +193,7 @@ it('fails WebM rendering after the global timeout elapses', async () => {
         abortSignal: new AbortController().signal,
     });
 
-    jest.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(20_000);
     await flushAsync();
 
     await expect(renderPromise).rejects.toThrow('WebM rendering timed out after 20000ms');

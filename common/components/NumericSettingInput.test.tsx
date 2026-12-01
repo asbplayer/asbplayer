@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import NumericSettingInput from '@project/common/components/NumericSettingInput';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +23,7 @@ describe('NumericSettingInput', () => {
 
     const renderInput = (
         value: number,
-        onValueChange = jest.fn(),
+        onValueChange = vi.fn(),
         normalizeValue?: (value: number) => number | undefined,
         integerOnly = false
     ) => {
@@ -48,7 +48,7 @@ describe('NumericSettingInput', () => {
     };
 
     it('commits complete numeric values', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         const input = renderInput(5, onValueChange);
 
         act(() => {
@@ -75,7 +75,7 @@ describe('NumericSettingInput', () => {
     });
 
     it('synchronizes an externally changed setting', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         renderInput(5, onValueChange);
 
         act(() => {
@@ -86,7 +86,7 @@ describe('NumericSettingInput', () => {
     });
 
     it('displays normalized values and reports the normalized result', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         const input = renderInput(5, onValueChange, (value) => Math.max(0, Math.min(10, value)));
 
         act(() => {
@@ -98,7 +98,7 @@ describe('NumericSettingInput', () => {
     });
 
     it('keeps decimal input from being reported when integer-only', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         const input = renderInput(5, onValueChange, undefined, true);
 
         act(() => {
@@ -116,7 +116,7 @@ describe('NumericSettingInput', () => {
     });
 
     it('keeps draft input through external updates and commits once on Enter', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         const render = (value: number) => {
             act(() =>
                 root.render(
@@ -144,7 +144,7 @@ describe('NumericSettingInput', () => {
     });
 
     it('applies the current bound only after editing finishes and restores invalid drafts', () => {
-        const onValueChange = jest.fn();
+        const onValueChange = vi.fn();
         act(() =>
             root.render(
                 <NumericSettingInput

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { TextDecoder, TextEncoder } from 'util';
 import { SubtitleHtml } from '@project/common';
 import type { LoadableSubtitleTrack } from '@project/common';
@@ -53,8 +53,8 @@ beforeAll(() => {
     });
 });
 afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
 });
 // Restore missing jsdom methods after this file's tests.
 afterAll(() => {
@@ -107,7 +107,7 @@ async function loading({
     const ready = new Promise<void>((resolve) => {
         started = resolve;
     });
-    const extract = jest.fn(
+    const extract = vi.fn(
         ({ signal, ...rest }: SubtitleExtractionOptions) =>
             new Promise<ExtractedSubtitleFile[]>((resolve, reject) => {
                 options = { signal, ...rest };
@@ -133,7 +133,7 @@ async function loading({
     };
     const tracks = [{ fileParts: [file] }, { fileParts: [external] }, { fileParts: [secondFile] }];
     const reader = createReader();
-    const onFinished = jest.fn<(tracks: LoadableSubtitleTrack<FileWithId>[], signal: AbortSignal) => Promise<void>>(
+    const onFinished = vi.fn<(tracks: LoadableSubtitleTrack<FileWithId>[], signal: AbortSignal) => Promise<void>>(
         async () => {}
     );
     const stream = new SubtitleStream();
@@ -206,7 +206,7 @@ it('restores completed embedded tracks immediately and extracts only the missing
     const ready = new Promise<void>((resolve) => {
         started = resolve;
     });
-    const extract = jest.fn<SubtitleHost['extractSubtitles']>(
+    const extract = vi.fn<SubtitleHost['extractSubtitles']>(
         (request) =>
             new Promise((resolve) => {
                 options = request;
@@ -223,7 +223,7 @@ it('restores completed embedded tracks immediately and extracts only the missing
     const filesRead = new Promise<void>((resolve) => {
         filesReady = resolve;
     });
-    const onFinished = jest.fn<(tracks: LoadableSubtitleTrack<FileWithId>[], signal: AbortSignal) => Promise<void>>(
+    const onFinished = vi.fn<(tracks: LoadableSubtitleTrack<FileWithId>[], signal: AbortSignal) => Promise<void>>(
         async () => {}
     );
     const produce = embeddedSubtitleProducer({
@@ -281,7 +281,7 @@ it.each([
         'Invalid subtitle cue',
     ],
 ])('extracts and saves embedded text when an external subtitle has %s', async (_case, input, error) => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const job = await loading({ externalFile: new File([input], 'external.bbjson') });
     job.emit(encoder.encode('1\n00:00:01,000 --> 00:00:02,000\nEmbedded cue\n\n'));
     job.finish();
@@ -337,7 +337,7 @@ it.each(['cancel', 'fail'] as const)(
     'handles buffered cues without persisting incomplete extraction on %s',
     async (action) => {
         const job = await loading();
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         job.emit(encoder.encode('1\n00:00:01,000 --> 00:00:02,000\nPartial\n\n'));
         await job.firstCue;
         job.emit(encoder.encode('2\n00:00:03,000 --> 00:00:04,000\nBuffered\n\n'));
@@ -351,7 +351,7 @@ it.each(['cancel', 'fail'] as const)(
             job.abort.abort();
             await expect(job.run).rejects.toMatchObject({ name: 'AbortError' });
         } else {
-            jest.spyOn(console, 'error').mockImplementation(() => {});
+            vi.spyOn(console, 'error').mockImplementation(() => {});
             job.fail(new Error('Native failure'));
             await job.run;
             expect(
@@ -375,15 +375,15 @@ it.each(['cancel', 'fail'] as const)(
             ).toEqual([[], ['external.vtt'], []]);
         }
         const count = job.updates.length;
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
         expect(job.updates).toHaveLength(count);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
     }
 );
 
 it('parses chunks synchronously and batches publications until 100 ms or extraction completion', async () => {
     const job = await loading();
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const emit = (cueId: number, text: string) =>
         job.emit(
             encoder.encode(
@@ -398,17 +398,17 @@ it('parses chunks synchronously and batches publications until 100 ms or extract
     emit(0, 'First');
     expect(texts()).toEqual(['First']);
     emit(1, 'Second');
-    jest.advanceTimersByTime(99);
+    vi.advanceTimersByTime(99);
     emit(2, 'Third');
     expect(texts()).toEqual(['First']);
-    jest.advanceTimersByTime(1);
+    vi.advanceTimersByTime(1);
     expect(texts()).toEqual(['First', 'Second', 'Third']);
     const batches = job.updates.filter((update) => update.type === 'cues' && update.track === 0);
     expect(batches.map((update) => (update.type === 'cues' ? update.cues.map(({ cueId }) => cueId) : []))).toEqual([
         [0],
         [1, 2],
     ]);
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     emit(3, 'Fourth');
     expect(texts()).toEqual(['First', 'Second', 'Third', 'Fourth']);
     emit(4, 'Last');
@@ -417,20 +417,20 @@ it('parses chunks synchronously and batches publications until 100 ms or extract
     expect(texts()).toEqual(['First', 'Second', 'Third', 'Fourth', 'Last']);
     expect(job.stream.sourceStates().every(({ status }) => status === 'complete')).toBe(true);
     expect(job.onFinished).toHaveBeenCalledTimes(1);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it('stops extraction when a timed publication fails while waiting for more worker output', async () => {
     const job = await loading();
-    jest.useFakeTimers();
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     job.emit(encoder.encode('1\n00:00:01,000 --> 00:00:02,000\nPartial\n\n'));
     const error = new Error('Consumer failed');
-    jest.spyOn(job.stream, 'update').mockImplementationOnce(() => {
+    vi.spyOn(job.stream, 'update').mockImplementationOnce(() => {
         throw error;
     });
     job.emit(encoder.encode('2\n00:00:03,000 --> 00:00:04,000\nBuffered\n\n'));
-    jest.advanceTimersByTime(100);
+    vi.advanceTimersByTime(100);
     await job.run;
     expect(job.extract.mock.calls[0][0].signal.aborted).toBe(true);
     expect(job.abort.signal.aborted).toBe(false);
@@ -445,19 +445,19 @@ it('stops extraction when a timed publication fails while waiting for more worke
         ['external.vtt'],
         [],
     ]);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it('settles both embedded tracks when flushing buffered cues fails during recovery', async () => {
     const job = await loading({ distinctEmbeddedTracks: true });
-    jest.useFakeTimers();
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const track of [0, 1]) {
         job.emit(encoder.encode('1\n00:00:01,000 --> 00:00:02,000\nPartial\n\n'), track);
         job.emit(encoder.encode('2\n00:00:03,000 --> 00:00:04,000\nBuffered\n\n'), track);
     }
     const update = job.stream.update.bind(job.stream);
-    jest.spyOn(job.stream, 'update').mockImplementation((message) => {
+    vi.spyOn(job.stream, 'update').mockImplementation((message) => {
         if (message.type === 'cues') throw new Error('Consumer failed');
         return update(message);
     });
@@ -466,7 +466,7 @@ it('settles both embedded tracks when flushing buffered cues fails during recove
     await job.run;
     expect(job.stream.sourceStates().map(({ status }) => status)).toEqual(['failed', 'complete', 'failed']);
     expect(job.onFinished.mock.calls[0][0].map(({ fileParts }) => fileParts.length)).toEqual([0, 1, 0]);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it('progressively loads bitmap cues alongside text, then restores completed images without decoding again', async () => {

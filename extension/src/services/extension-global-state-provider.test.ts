@@ -2,7 +2,7 @@ import { ExtensionGlobalStateProvider } from '@project/extension/src/services/ex
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import { MockLockManager } from '@project/extension/src/services/mock-lock-manager';
 import { initialGlobalState, mutateExternalConnections } from '@project/common/global-state';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 
 it('can retrieve list of keys', async () => {
     const provider = new ExtensionGlobalStateProvider(new MockStorageArea());

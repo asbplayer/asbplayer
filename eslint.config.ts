@@ -1,10 +1,10 @@
-const js = require('@eslint/js');
-const importPlugin = require('eslint-plugin-import');
-const reactRecommended = require('eslint-plugin-react/configs/recommended');
-const reactHooks = require('eslint-plugin-react-hooks');
-const typescriptParser = require('@typescript-eslint/parser');
-const tseslint = require('typescript-eslint');
-const globals = require('globals');
+import js from '@eslint/js';
+import importPlugin from 'eslint-plugin-import';
+import reactRecommended from 'eslint-plugin-react/configs/recommended.js';
+import reactHooks from 'eslint-plugin-react-hooks';
+import typescriptParser from '@typescript-eslint/parser';
+import tseslint from 'typescript-eslint';
+import globals from 'globals';
 
 const globalsBrowser = { ...globals.browser };
 
@@ -14,7 +14,7 @@ if (!('AudioWorkletGlobalScope' in globalsBrowser)) {
     delete globalsBrowser['AudioWorkletGlobalScope '];
 }
 
-module.exports = [
+export default [
     js.configs.recommended,
     ...tseslint.configs.recommended,
     {
@@ -44,7 +44,8 @@ module.exports = [
                     // Only docsUrl() may assemble docs URLs; it appends the user's language to the path.
                     selector:
                         "MemberExpression[property.name='docs'][object.property.name='urls'][object.object.name='project']",
-                    message: 'Use docsUrl(lang, path) from @project/common/util/project so the docs URL includes the user\'s language.',
+                    message:
+                        "Use docsUrl(lang, path) from @project/common/util/project so the docs URL includes the user's language.",
                 },
             ],
             'no-restricted-imports': [
@@ -155,7 +156,7 @@ module.exports = [
                     './extension/tsconfig.eslint.json',
                     './ffmpeg/tsconfig.eslint.json',
                 ],
-                tsconfigRootDir: __dirname,
+                tsconfigRootDir: import.meta.dirname,
             },
         },
     },

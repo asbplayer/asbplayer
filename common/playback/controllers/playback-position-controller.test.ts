@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IndexedSubtitleModel } from '@project/common';
 import type { SettingsProvider, AsbplayerSettings } from '@project/common/settings';
 import { defaultSettings } from '@project/common/settings';
@@ -98,7 +98,7 @@ const makeController = ({
 };
 
 afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 const flushSave = async (): Promise<void> => {
@@ -566,14 +566,14 @@ describe('PlaybackPositionController', () => {
     });
 
     it('saves on pause, at intervals, and after a seek discontinuity', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const harness = makeController();
         harness.controller.bind();
 
         harness.controller.discontinuity(0);
         harness.controller.playbackPaused();
         harness.state.currentTimeMs = 66_000;
-        jest.advanceTimersByTime(playbackPositionSaveIntervalMs);
+        vi.advanceTimersByTime(playbackPositionSaveIntervalMs);
         await flushSave();
         harness.controller.discontinuity(67_000);
         await flushSave();

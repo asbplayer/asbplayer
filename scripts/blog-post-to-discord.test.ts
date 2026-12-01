@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { afterAll, describe, test } from 'vitest';
 
 import {
     buildPayload,
@@ -45,7 +45,7 @@ function fixturePath(name: string, contents: string): string {
     return path;
 }
 
-after(() => {
+afterAll(() => {
     if (tempDir) rmSync(tempDir, { recursive: true, force: true });
 });
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoTabModel } from '@project/common';
 import {
     approvedExternalConnections,
@@ -45,7 +45,7 @@ class FakePort {
     private readonly _disconnectListeners: (() => void)[] = [];
     private _nextRequestId = 0;
 
-    readonly postMessage = jest.fn((message: unknown) => {
+    readonly postMessage = vi.fn((message: unknown) => {
         if (this.disconnected) {
             throw new Error('Disconnected port');
         }
@@ -120,7 +120,7 @@ class Harness {
     readonly storage = new MockStorageArea();
     readonly locks = new MockLockManager();
     readonly globalStateProvider = new ExtensionGlobalStateProvider(this.storage, this.locks);
-    readonly badgeAction = { setBadgeText: jest.fn() };
+    readonly badgeAction = { setBadgeText: vi.fn() };
     readonly badgeController = new ExtensionBadgeController(this.badgeAction);
     readonly dispatcher = new ExternalCommandDispatcher();
     videoElements: VideoTabModel[] = [
@@ -209,36 +209,36 @@ class Harness {
     }
 
     lastGlobalBadgeText() {
-        const calls = this.badgeAction.setBadgeText.mock.calls as any[][];
+        const calls = this.badgeAction.setBadgeText.mock.calls;
         const globalCalls = calls.filter(([details]) => details.tabId === undefined);
         return globalCalls[globalCalls.length - 1]?.[0].text;
     }
 
     teardown() {
         delete (globalThis as any).browser;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     }
 }
 
 describe('external connection coordinator', () => {
     let harness: Harness;
-    let consoleErrorSpy: ReturnType<typeof jest.spyOn>;
+    let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
     beforeEach(() => {
-        jest.useFakeTimers();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.useFakeTimers();
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         harness = new Harness();
     });
 
     afterEach(() => {
         harness?.teardown();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('does not send anything to an unapproved connection until it identifies itself', async () => {
         const port = harness.connect('sibling');
         await flush();
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
 
         expect(port.rpcResponses()).toEqual([]);
 
@@ -283,14 +283,14 @@ describe('external connection coordinator', () => {
         const first = (await harness.pendingEntries())['sibling'];
         expect(first.name).toBe('First');
 
-        jest.advanceTimersByTime(1_000);
+        vi.advanceTimersByTime(1_000);
         const secondId = await port.request('initialize', { name: 'Second' });
         expect(port.responseFor(secondId)).toEqual({ jsonrpc: '2.0', id: secondId, result: { state: 'pending' } });
         const second = (await harness.pendingEntries())['sibling'];
         expect(second.name).toBe('First');
         expect(second.requestedAt).toBe(first.requestedAt);
 
-        jest.advanceTimersByTime(externalConnectionInitializeThrottleMs - 1_000);
+        vi.advanceTimersByTime(externalConnectionInitializeThrottleMs - 1_000);
         const thirdId = await port.request('initialize', { name: 'Third' });
         expect(port.responseFor(thirdId)).toEqual({ jsonrpc: '2.0', id: thirdId, result: { state: 'pending' } });
         const third = (await harness.pendingEntries())['sibling'];
@@ -428,7 +428,7 @@ describe('external connection coordinator', () => {
     it('dispatches commands from approved extensions and answers with a result', async () => {
         await harness.approve('sibling');
         const port = harness.connect('sibling');
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
         harness.dispatcher.setHandlers({ onGetBoundMedia: async () => [] });
 
         const id = await port.request('get-bound-media', {});
@@ -444,7 +444,7 @@ describe('external connection coordinator', () => {
 
     it('answers commands sent before approval with not approved', async () => {
         const port = harness.connect('sibling');
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
 
         const id = await port.request('get-bound-media', {});
 
@@ -576,7 +576,7 @@ describe('external connection coordinator', () => {
     it('ignores malformed frames and legacy frames', async () => {
         await harness.approve('sibling');
         const port = harness.connect('sibling');
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
 
         await port.receive({});
         await port.receive({ command: 'get-bound-media', body: {} });
@@ -590,7 +590,7 @@ describe('external connection coordinator', () => {
     it('dispatches notifications without answering, even on failure', async () => {
         await harness.approve('sibling');
         const port = harness.connect('sibling');
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
         harness.dispatcher.setHandlers({
             onMineSubtitle: async () => {
                 throw new Error('handler failed');
@@ -625,7 +625,7 @@ describe('external connection coordinator', () => {
         expect(port.disconnected).toEqual(true);
         expect(harness.coordinator.portsForExtensionId('sibling')).not.toContain(port);
 
-        const dispatch = jest.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
+        const dispatch = vi.spyOn(harness.dispatcher, 'dispatchAppLevelJsonRpc');
         await port.request('get-bound-media', {});
         expect(dispatch).not.toHaveBeenCalled();
         expect(port.rpcResponses()).toEqual([]);
@@ -731,7 +731,7 @@ describe('external connection coordinator', () => {
         await port.request('client-info', {});
         await port.request('initialize', { name: 'Sibling' });
 
-        jest.advanceTimersByTime(externalConnectionUsageFlushMs);
+        vi.advanceTimersByTime(externalConnectionUsageFlushMs);
         await flush();
 
         const connection = (await harness.externalConnections())['sibling'];
@@ -745,7 +745,7 @@ describe('external connection coordinator', () => {
         const port = harness.connect('sibling');
 
         await port.request('unknown-command', {});
-        jest.advanceTimersByTime(externalConnectionUsageFlushMs);
+        vi.advanceTimersByTime(externalConnectionUsageFlushMs);
         await flush();
 
         expect((await harness.externalConnections())['sibling'].methods).toEqual({});
@@ -757,7 +757,7 @@ describe('external connection coordinator', () => {
         await port.request('client-info', {});
 
         await harness.externalConnectionsChanged(harness.emptyState());
-        jest.advanceTimersByTime(externalConnectionUsageFlushMs);
+        vi.advanceTimersByTime(externalConnectionUsageFlushMs);
         await flush();
 
         expect(await harness.externalConnections()).toEqual({});
@@ -771,7 +771,7 @@ describe('external connection coordinator', () => {
         await harness.externalConnectionsChanged(harness.emptyState());
         await harness.externalConnectionsChanged(harness.approvedState('sibling'));
 
-        jest.advanceTimersByTime(externalConnectionUsageFlushMs);
+        vi.advanceTimersByTime(externalConnectionUsageFlushMs);
         await flush();
 
         expect((await harness.externalConnections())['sibling'].methods).toEqual({});

@@ -2,14 +2,20 @@ import AudioClip, { audioModelFromCard } from '@project/common/audio-clip/audio-
 import { AudioErrorCode } from '@project/common';
 import type { AudioModel, CardModel, FileModel } from '@project/common';
 import { addBlobUrl } from '@project/common/blob-url';
-import { beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 
 // Mock the download utility so tests don't touch the DOM
-jest.mock('@project/common/util', () => ({
-    download: jest.fn(),
+vi.mock('@project/common/util', () => ({
+    download: vi.fn(),
 }));
 
 import { download } from '@project/common/util';
+
+beforeAll(() => {
+    // jsdom has no MediaRecorder, which AudioClip consults to pick a recording format.
+    (globalThis as any).MediaRecorder = { isTypeSupported: () => true };
+});
 
 const base64Mp3 =
     'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA//8AAAA';
@@ -23,7 +29,7 @@ it('download calls the download utility with the blob and clip name', async () =
     await clip.download();
 
     expect(download).toHaveBeenCalledTimes(1);
-    const [blob, name] = (download as jest.Mock).mock.calls[0];
+    const [blob, name] = (download as Mock).mock.calls[0];
     expect(blob).toBeInstanceOf(Blob);
     expect(name).toBe(clip.name);
 });
@@ -41,7 +47,7 @@ it('download resolves even when the audio clip has an error flag', async () => {
 
 it('download calls download once per invocation', async () => {
     const clip = makeAudioClip();
-    const mockDownload = download as jest.Mock;
+    const mockDownload = download as Mock;
     mockDownload.mockClear();
 
     await clip.download();
@@ -51,11 +57,6 @@ it('download calls download once per invocation', async () => {
 });
 
 describe('audio clips from a file', () => {
-    beforeAll(() => {
-        // jsdom has no MediaRecorder, which AudioClip consults to pick a recording format
-        (globalThis as any).MediaRecorder = { isTypeSupported: () => true };
-    });
-
     const clipFor = (file: FileModel) => AudioClip.fromFile(file, 0, 1000, 1, false, undefined);
 
     it('reports no error while the file blob is alive', () => {
@@ -150,10 +151,6 @@ describe('audio clips from card', () => {
 });
 
 describe('audio model from card', () => {
-    beforeAll(() => {
-        (globalThis as any).MediaRecorder = { isTypeSupported: () => true };
-    });
-
     const cardFor = (file?: FileModel, audio?: AudioModel): CardModel => ({
         subtitle: { text: 'ねこ', start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000, track: 0 },
         surroundingSubtitles: [],

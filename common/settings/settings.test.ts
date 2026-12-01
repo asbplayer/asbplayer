@@ -17,7 +17,7 @@ import {
     updateSeekableTracksValue,
 } from '.';
 import type { AutoPausePreferenceEdge } from '.';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { AutoPausePreference } from '@project/common/src/model';
 import { defaultSettings } from '@project/common/settings/settings-provider';
 

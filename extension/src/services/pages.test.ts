@@ -1,6 +1,6 @@
 import { defaultSettings } from '@project/common/settings';
 import rawPagesConfig from '@project/extension/src/pages.json';
-import { afterEach, beforeAll, expect, it } from '@jest/globals';
+import { afterEach, beforeAll, expect, it } from 'vitest';
 import type {
     PageConfig,
     PageDelegate as PageDelegateClass,

@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
     audioBufferedRange,
     clampAudioSeekMs,
@@ -52,11 +52,11 @@ class Source extends EventTarget {
 const tick = () => new Promise(setImmediate);
 beforeEach(() => {
     Object.defineProperty(globalThis, 'MediaSource', { value: Source, configurable: true });
-    jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:stream');
-    jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:stream');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 });
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     delete (globalThis as { MediaSource?: unknown }).MediaSource;
 });
 

@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it, vi } from 'vitest';
 import { transcodeAudioTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 import { TestHost, webmHeader } from '@project/common/audio-transcode/test-host';
 
@@ -17,7 +17,7 @@ const run = (host: TestHost, owner = new AbortController()) =>
 
 it('passes the File without reading the whole input and releases the worker', async () => {
     const host = new TestHost();
-    const arrayBuffer = jest.spyOn(file, 'arrayBuffer');
+    const arrayBuffer = vi.spyOn(file, 'arrayBuffer');
     const result = await run(host);
     expect(new Uint8Array(await result.arrayBuffer()).slice(webmHeader.length)).toEqual(new Uint8Array([1, 2, 3]));
     expect(result.type).toBe('audio/webm; codecs="opus"');

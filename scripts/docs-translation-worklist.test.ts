@@ -3,15 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { localeTreeDir } from './docs-i18n-files.ts';
 import { computeWorklist, worklistIsEmpty } from './docs-translation-worklist.ts';
 
 type Repo = { root: string; write: (path: string, contents: string) => void; commit: (message: string) => void };
 
-function repo(t: { after: (fn: () => void) => void }): Repo {
+function repo(t: Pick<import('vitest').TestContext, 'onTestFinished'>): Repo {
     const root = mkdtempSync(join(tmpdir(), 'asbplayer-worklist-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
     git('init');
     git('config', 'user.email', 'test@example.com');

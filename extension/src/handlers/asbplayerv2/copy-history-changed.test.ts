@@ -1,4 +1,4 @@
-import { afterEach, expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, vi } from 'vitest';
 import type {
     ClearCopyHistoryMessage,
     Command,
@@ -17,7 +17,7 @@ import SaveCopyHistoryHandler from '@project/extension/src/handlers/asbplayerv2/
 import { ExtensionCopyHistoryRepository } from '@project/extension/src/services/copy-history-repository';
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 const card: CopyHistoryItem = {
@@ -39,7 +39,7 @@ it.each(['save', 'delete', 'clear'] as const)('notifies apps only after %s is co
         started = resolve;
     });
     // Persistence and extension messaging are the two asynchronous boundaries here.
-    jest.spyOn(IndexedDBCopyHistoryRepository.prototype, operation).mockImplementation(async () => {
+    vi.spyOn(IndexedDBCopyHistoryRepository.prototype, operation).mockImplementation(async () => {
         started();
         await pending;
     });
@@ -76,9 +76,9 @@ it.each(['save', 'delete', 'clear'] as const)('notifies apps only after %s is co
 });
 
 it.each(['save', 'delete', 'clear'] as const)('does not notify apps if %s fails', async (operation) => {
-    jest.spyOn(IndexedDBCopyHistoryRepository.prototype, operation).mockRejectedValue(new Error('Storage failed'));
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    const publishCommandToAsbplayers = jest.fn(async () => {});
+    vi.spyOn(IndexedDBCopyHistoryRepository.prototype, operation).mockRejectedValue(new Error('Storage failed'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const publishCommandToAsbplayers = vi.fn(async () => {});
     const settings = { getSingle: async () => 25 } as unknown as SettingsProvider;
     const registry = { publishCommandToAsbplayers } as unknown as TabRegistry;
     const copyHistoryRepository = new ExtensionCopyHistoryRepository(settings, registry);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { DictionaryTrack } from '@project/common/settings';
 import {
@@ -89,8 +89,8 @@ const makeSentence = (overrides: Partial<DictionaryStatisticsSentence> = {}): Di
 });
 
 const makeStorage = () => ({
-    getAllTokens: jest.fn(async () => ({})),
-    publishStatisticsSnapshot: jest.fn(async () => undefined),
+    getAllTokens: vi.fn(async () => ({})),
+    publishStatisticsSnapshot: vi.fn(async () => undefined),
 });
 
 const makeStatistics = (settings = makeSettings([makeDisabledDictionaryTrack()])) => {
@@ -394,16 +394,16 @@ const makeEntry = (
 });
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('DictionaryStatistics', () => {
     beforeEach(() => {
-        jest.useFakeTimers({ doNotFake: ['Date'] });
+        vi.useFakeTimers({ toNotFake: ['Date'] });
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('publishes the latest state once per second without postponing publication for further updates', async () => {
@@ -411,16 +411,16 @@ describe('DictionaryStatistics', () => {
         statistics.init(0, 3);
         statistics.publishSnapshot();
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(1);
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
         statistics.ingest(makeSentence());
         statistics.updateProgress(0, 1);
         statistics.replaceAnkiSnapshot({ available: false, cardsInfo: {}, dueCards: {} });
         statistics.replaceWaniKaniSnapshots({ 0: { available: false, assignments: [], subjects: {} } });
-        await jest.advanceTimersByTimeAsync(499);
+        await vi.advanceTimersByTimeAsync(499);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(1);
 
         statistics.updateProgress(0, 2);
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(2);
         expect(lastPublishedSnapshot(storage)).toMatchObject({
             snapshots: [{ progress: { current: 2, total: 3 }, stats: { sentences: { 0: { text: 'word' } } } }],
@@ -429,12 +429,12 @@ describe('DictionaryStatistics', () => {
         });
 
         statistics.updateProgress(0, 3);
-        await jest.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(999);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(2);
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(3);
         expect(lastPublishedSnapshot(storage)?.snapshots[0].progress.current).toBe(3);
-        await jest.advanceTimersByTimeAsync(5000);
+        await vi.advanceTimersByTimeAsync(5000);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(3);
         statistics.publishSnapshot();
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(4);
@@ -446,7 +446,7 @@ describe('DictionaryStatistics', () => {
         statistics.ingest(makeSentence({ text: 'old' }));
         statistics.updateProgress(0, 1);
         statistics.publishSnapshot();
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
         statistics.reset();
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(2);
         expect(lastPublishedSnapshot(storage)).toBeUndefined();
@@ -454,9 +454,9 @@ describe('DictionaryStatistics', () => {
         statistics.init(0, 2);
         statistics.ingest(makeSentence({ text: 'new' }));
         statistics.updateProgress(0, 1);
-        await jest.advanceTimersByTimeAsync(499);
+        await vi.advanceTimersByTimeAsync(499);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(2);
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(3);
         expect(lastPublishedSnapshot(storage)?.snapshots[0].stats.sentences[0].text).toBe('new');
     });
@@ -470,7 +470,7 @@ describe('DictionaryStatistics', () => {
             statistics.setSourceStates([source]);
             statistics.ingest(makeSentence({ source: { loadId: 'stream', cueId: 0 } }));
             statistics.updateProgress(0, 1);
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(lastPublishedSnapshot(storage)?.snapshots[0]).toMatchObject({
                 sourceStatus: 'loading',
                 progress: { current: 1, total: 1 },
@@ -481,7 +481,7 @@ describe('DictionaryStatistics', () => {
                 { ...makeSentence({ index: 1, start: 2000, end: 3000 }), originalStart: 2000, originalEnd: 3000 },
             ];
             statistics.reconcileSubtitles(subtitles, new Map([[0, 1]]), [source], new Map([[0, new Set([1])]]));
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(lastPublishedSnapshot(storage)?.snapshots[0]).toMatchObject({
                 sourceStatus: 'loading',
                 progress: { current: 1, total: 2 },
@@ -490,7 +490,7 @@ describe('DictionaryStatistics', () => {
                 },
             });
             statistics.setSourceStates([{ ...source, status }]);
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(lastPublishedSnapshot(storage)?.snapshots[0].sourceStatus).toBe(status);
             expect(lastPublishedSnapshot(storage)?.snapshots[0].progress).toMatchObject({ current: 1, total: 2 });
         }
@@ -526,7 +526,7 @@ describe('DictionaryStatistics', () => {
             sources,
             processed
         );
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         let snapshots = lastPublishedSnapshot(storage)!.snapshots;
         expect(snapshots[0]).toMatchObject({ sourceStatus: 'loading', progress: { current: 1, total: 2 } });
         expect(snapshots[0].stats.sentences).toEqual({ 1: { ...retained, index: 1 } });
@@ -544,7 +544,7 @@ describe('DictionaryStatistics', () => {
             sources,
             processed
         );
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         snapshots = lastPublishedSnapshot(storage)!.snapshots;
         expect(snapshots[0].stats.sentences).toEqual({ 1: { ...retained, index: 1, start: 2500, end: 3500 } });
         expect(snapshots[1].stats.sentences[0]).toMatchObject({
@@ -569,7 +569,7 @@ describe('DictionaryStatistics', () => {
 
         expect(statistics.hasStatistics()).toBe(false);
         statistics.publishSnapshot();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(storage.publishStatisticsSnapshot).toHaveBeenLastCalledWith('media-id', undefined);
 
         statistics.init(2, 2);
@@ -584,7 +584,7 @@ describe('DictionaryStatistics', () => {
         });
         statistics.publishSnapshot();
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         const snapshot = lastPublishedSnapshot(storage)!;
         expect(statistics.hasStatistics()).toBe(true);
         expect(snapshot.mediaId).toBe('media-id');
@@ -627,7 +627,7 @@ describe('DictionaryStatistics', () => {
             dueCards: {},
         });
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(lastPublishedSnapshot(storage)?.anki).toEqual({
             progress: { current: 1, total: 2, startedAt: 999 },
             cardsInfo: { 2: { cardId: 2 } },
@@ -644,7 +644,7 @@ describe('DictionaryStatistics', () => {
         statistics.init(0, 1);
         statistics.replaceAnkiSnapshot({ available: false, cardsInfo: {}, dueCards: {} });
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(lastPublishedSnapshot(storage)?.anki).toEqual({ available: false, cardsInfo: {}, dueCards: {} });
     });
 
@@ -660,7 +660,7 @@ describe('DictionaryStatistics', () => {
         initial[1] = { available: false, assignments: [], subjects: {} };
         statistics.init(0, 1);
         statistics.publishSnapshot();
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(lastPublishedSnapshot(storage)?.waniKani).toEqual({
             0: { available: true, assignments: [{ id: 1 }], subjects: { 1: { id: 1 } } },
         });
@@ -668,7 +668,7 @@ describe('DictionaryStatistics', () => {
         statistics.replaceWaniKaniSnapshots({
             1: { available: false, assignments: [], subjects: {} },
         });
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(lastPublishedSnapshot(storage)?.waniKani).toEqual({
             1: { available: false, assignments: [], subjects: {} },
         });
@@ -700,7 +700,7 @@ describe('DictionaryStatistics', () => {
             .mockResolvedValueOnce({ beta: { source: DictionaryTokenSource.LOCAL, statuses: [], states: [] } });
 
         await statistics.refreshDictionaryTokens('profile');
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         const snapshot = lastPublishedSnapshot(storage)!;
         expect(snapshot.settings).toEqual({
@@ -724,7 +724,7 @@ describe('DictionaryStatistics', () => {
     });
 
     it('refreshes tokens immediately after reset even in the same millisecond', async () => {
-        jest.spyOn(Date, 'now').mockReturnValue(1000);
+        vi.spyOn(Date, 'now').mockReturnValue(1000);
         const settings = makeSettings([makeDictionaryTrack({ dictionaryAutoGenerateStatistics: true })]);
         const { statistics, storage } = makeStatistics(settings);
         const tokens = { alpha: { source: DictionaryTokenSource.LOCAL, statuses: [], states: [] } };
@@ -738,7 +738,7 @@ describe('DictionaryStatistics', () => {
     });
 
     it('blocks stale publishes that started before reset, including within the same millisecond', async () => {
-        jest.spyOn(Date, 'now').mockReturnValue(1000);
+        vi.spyOn(Date, 'now').mockReturnValue(1000);
         const settings = makeSettings([makeDictionaryTrack({ dictionaryAutoGenerateStatistics: true })]);
         const { statistics, storage } = makeStatistics(settings);
         const pendingTokens =
@@ -758,7 +758,7 @@ describe('DictionaryStatistics', () => {
         pendingTokens.resolve({ alpha: { source: DictionaryTokenSource.LOCAL, statuses: [], states: [] } });
         await refreshPromise;
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(1);
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledWith('media-id', undefined);
     });
@@ -795,7 +795,7 @@ describe('DictionaryStatistics', () => {
         const refreshPromise = statistics.refreshDictionaryTokens('profile');
         await Promise.all([firstTrackRequestStarted.promise, secondTrackRequestStarted.promise]);
         firstTrackTokens.resolve({ alpha: { source: DictionaryTokenSource.LOCAL, statuses: [], states: [] } });
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await firstTrackPublished.promise;
 
         expect(lastPublishedSnapshot(storage)?.snapshots[0].stats.dictionary.tokens).toEqual({

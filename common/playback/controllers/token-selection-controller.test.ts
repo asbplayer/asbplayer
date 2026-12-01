@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import TokenSelectionController from '@project/common/playback/controllers/token-selection-controller';
 import type { PlaybackPlanTokenSelection } from '@project/common/playback/plan/playback-plan';
@@ -37,10 +37,10 @@ const makeController = (plan: PlaybackPlanTokenSelection = { onPause: new Map([[
 };
 
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 });
 afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 describe('TokenSelectionController', () => {
@@ -59,14 +59,14 @@ describe('TokenSelectionController', () => {
             onPause: new Map(entries.map(([index, start]) => [index, start])),
         });
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual(expected);
     });
 
     it('does not select a matching subtitle outside its display interval', () => {
         const { controller, selected } = makeController();
         controller.playbackPaused(2500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([]);
     });
 
@@ -80,23 +80,23 @@ describe('TokenSelectionController', () => {
         state.disabledTracks.add(0);
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(32);
+        vi.advanceTimersByTime(32);
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([{ subtitleIndex: 1, tokenStart: 4 }]);
     });
 
     it.each([false, true])('re-evaluates an updated plan only while paused: %s', (paused) => {
         const { controller, state, selected } = makeController({ onPause: new Map() });
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([]);
         state.paused = paused;
         controller.replacePlan({ onPause: new Map([[1, 4]]) }, { preservePending: false });
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([]);
         controller.reevaluatePausedSelection(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual(paused ? [{ subtitleIndex: 1, tokenStart: 4 }] : []);
     });
 
@@ -113,13 +113,13 @@ describe('TokenSelectionController', () => {
         state.automaticallyPaused = true;
         controller.autoPaused(1500);
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual(expected);
 
         controller.playbackStarted();
         state.automaticallyPaused = false;
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([...expected, { subtitleIndex: 0, tokenStart: 0 }]);
     });
 
@@ -134,7 +134,7 @@ describe('TokenSelectionController', () => {
         Object.assign(state, { automaticallyPaused: automatic, subtitlesVisible: visible, hideForRepeat });
         if (automatic) controller.autoPaused(1500);
         else controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toHaveLength(selects ? 1 : 0);
     });
 
@@ -145,7 +145,7 @@ describe('TokenSelectionController', () => {
         });
         state.paused = paused;
         controller.seeked(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual(paused ? [{ subtitleIndex: 0, tokenStart: 0 }] : []);
     });
 
@@ -153,10 +153,10 @@ describe('TokenSelectionController', () => {
         const { controller, state, selected, cleared } = makeController();
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         controller.seeked(2500);
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([]);
         expect(cleared()).toBe(1);
     });
@@ -165,10 +165,10 @@ describe('TokenSelectionController', () => {
         const { controller, state, selected } = makeController();
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(32);
+        vi.advanceTimersByTime(32);
         expect(selected).toEqual([]);
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([{ subtitleIndex: 0, tokenStart: 0 }]);
     });
 
@@ -176,7 +176,7 @@ describe('TokenSelectionController', () => {
         const { controller, state, selected } = makeController();
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         const previous = makeSubtitle({ source: { loadId: 'stream', cueId: 0 } });
         controller.subtitlesChanged(
             [previous],
@@ -184,7 +184,7 @@ describe('TokenSelectionController', () => {
         );
         controller.replacePlan({ onPause: new Map([[1, 0]]) }, { preservePending: true });
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([{ subtitleIndex: 1, tokenStart: 0 }]);
     });
 
@@ -192,7 +192,7 @@ describe('TokenSelectionController', () => {
         const { controller, state, selected } = makeController();
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         const previous = makeSubtitle({ source: { loadId: 'stream', cueId: 0 } });
         const next = {
             ...previous,
@@ -202,7 +202,7 @@ describe('TokenSelectionController', () => {
         };
         controller.subtitlesChanged([previous], [next]);
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([]);
     });
 
@@ -210,11 +210,11 @@ describe('TokenSelectionController', () => {
         const { controller, state, selected, attempts } = makeController();
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         const exhaustedAttempts = attempts();
         expect(exhaustedAttempts).toBeGreaterThan(1);
         state.rendered = true;
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(attempts()).toBe(exhaustedAttempts);
         expect(selected).toEqual([]);
     });
@@ -225,7 +225,7 @@ describe('TokenSelectionController', () => {
             const { controller, state, selected } = makeController();
             state.rendered = false;
             controller.playbackPaused(1500);
-            jest.advanceTimersByTime(0);
+            vi.advanceTimersByTime(0);
             if (cancellation === 'cancel') controller.cancel();
             if (cancellation === 'resume') controller.playbackStarted();
             if (cancellation === 'seek-start') controller.seekStarted();
@@ -235,7 +235,7 @@ describe('TokenSelectionController', () => {
             if (cancellation === 'hidden') state.subtitlesVisible = false;
             if (cancellation === 'playing') state.paused = false;
             state.rendered = true;
-            jest.runAllTimers();
+            vi.runAllTimers();
             expect(selected).toEqual([]);
         }
     );
@@ -247,23 +247,23 @@ describe('TokenSelectionController', () => {
         });
         state.rendered = false;
         controller.playbackPaused(1500);
-        jest.advanceTimersByTime(0);
+        vi.advanceTimersByTime(0);
         state.automaticallyPaused = true;
         controller.autoPaused(1500);
         state.rendered = true;
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([{ subtitleIndex: 1, tokenStart: 4 }]);
     });
 
     it('uses the replacement plan for subsequent pauses and clears pause selection on resume', () => {
         const { controller, selected, cleared } = makeController();
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         controller.playbackStarted();
         expect(cleared()).toBe(1);
         controller.replacePlan({ onPause: new Map([[1, 4]]) }, { preservePending: false });
         controller.playbackPaused(1500);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(selected).toEqual([
             { subtitleIndex: 0, tokenStart: 0 },
             { subtitleIndex: 1, tokenStart: 4 },

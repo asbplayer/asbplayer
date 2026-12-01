@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PlaybackAudio from '@project/common/playback/media/playback-audio';
 import type { AudioPlaybackEvent } from '@project/common/playback/media/media';
 
@@ -11,10 +11,10 @@ const element = () => {
         duration: { value: 12 },
         buffered: { value: { length: 1, start: () => 2, end: () => 10 } },
     });
-    jest.spyOn(audio, 'play').mockImplementation(async () => {
+    vi.spyOn(audio, 'play').mockImplementation(async () => {
         paused = false;
     });
-    jest.spyOn(audio, 'pause').mockImplementation(() => {
+    vi.spyOn(audio, 'pause').mockImplementation(() => {
         paused = true;
     });
     return audio;
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     playbackAudio.unbind();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 it('has no playable state without an element or source', async () => {
@@ -108,7 +108,7 @@ it('preserves playback for an unchanged source and releases a replaced element',
 it.each(['replacement', 'unbind'])('ignores a pending play rejection after %s', async (action) => {
     const audio = element();
     let reject!: (error: Error) => void;
-    jest.mocked(audio.play).mockImplementation(
+    vi.mocked(audio.play).mockImplementation(
         () =>
             new Promise((_, fail) => {
                 reject = fail;
@@ -127,9 +127,9 @@ it('ignores interrupted plays and propagates actual playback failures', async ()
     const audio = element();
     playbackAudio.sourceChanged({ element: audio, source: 'blob:audio' });
     playbackAudio.bind();
-    jest.mocked(audio.play).mockRejectedValue(new DOMException('Interrupted', 'AbortError'));
+    vi.mocked(audio.play).mockRejectedValue(new DOMException('Interrupted', 'AbortError'));
     expect(await playbackAudio.play()).toBe(false);
     const error = new DOMException('Denied', 'NotAllowedError');
-    jest.mocked(audio.play).mockRejectedValue(error);
+    vi.mocked(audio.play).mockRejectedValue(error);
     await expect(playbackAudio.play()).rejects.toBe(error);
 });

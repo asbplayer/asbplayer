@@ -6,7 +6,7 @@ import {
     resolveWebmMediaFragmentRange,
 } from '@project/common/src/media-fragment';
 import type { CardModel } from '@project/common/src/model';
-import { afterEach, expect, it } from '@jest/globals';
+import { afterEach, expect, it } from 'vitest';
 import { addBlobUrl } from '@project/common/blob-url';
 
 const originalMediaRecorder = (globalThis as any).MediaRecorder;

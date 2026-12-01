@@ -1,5 +1,5 @@
 import type { Fetcher, IndexedSubtitleModel, Token } from '@project/common';
-import { jest } from '@jest/globals';
+import { vi } from 'vitest';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import {
     defaultSettings,
@@ -123,34 +123,34 @@ export const makeToken = (overrides: Partial<Token> = {}): Token => ({
 });
 
 export const makeStorage = () => ({
-    getBulk: jest.fn(async () => ({})),
-    getAllTokens: jest.fn(async () => ({})),
-    getByLemmaBulk: jest.fn(async () => ({})),
-    saveRecordLocalBulk: jest.fn(async () => ({ savedTokens: [] })),
-    deleteRecordLocalBulk: jest.fn(async () => ({ deletedTokens: [] })),
-    deleteProfile: jest.fn(async () => ({})),
-    exportRecordLocalBulk: jest.fn(async () => ({ exportedRecords: [] })),
-    importRecordLocalBulk: jest.fn(async () => ({ importedTokens: [] })),
-    getRecords: jest.fn(async () => ({ tokenRecords: [], ankiCardRecords: {}, waniKaniSubjectRecords: {} })),
-    updateRecords: jest.fn(async () => ({ savedTokens: [], deletedTokens: [] })),
-    deleteRecords: jest.fn(async () => ({ deletedTokens: [] })),
-    buildAnkiCache: jest.fn(async () => undefined),
-    buildWaniKaniCache: jest.fn(async () => undefined),
-    ankiCardWasModified: jest.fn(),
-    onAnkiCardModified: jest.fn().mockReturnValue(jest.fn()),
-    onBuildAnkiCacheStateChange: jest.fn().mockReturnValue(jest.fn()),
-    onBuildWaniKaniCacheStateChange: jest.fn().mockReturnValue(jest.fn()),
-    publishStatisticsSnapshot: jest.fn(),
-    onStatisticsSnapshot: jest.fn().mockReturnValue(jest.fn()),
-    requestStatisticsSnapshot: jest.fn(),
-    onRequestStatisticsSnapshot: jest.fn().mockReturnValue(jest.fn()),
-    requestStatisticsGeneration: jest.fn(),
-    onRequestStatisticsGeneration: jest.fn().mockReturnValue(jest.fn()),
-    requestStatisticsSeek: jest.fn(),
-    onRequestStatisticsSeek: jest.fn().mockReturnValue(jest.fn()),
-    requestStatisticsMineSentences: jest.fn(),
-    onRequestStatisticsMineSentences: jest.fn().mockReturnValue(jest.fn()),
-    _removeCallback: jest.fn(),
+    getBulk: vi.fn(async () => ({})),
+    getAllTokens: vi.fn(async () => ({})),
+    getByLemmaBulk: vi.fn(async () => ({})),
+    saveRecordLocalBulk: vi.fn(async () => ({ savedTokens: [] })),
+    deleteRecordLocalBulk: vi.fn(async () => ({ deletedTokens: [] })),
+    deleteProfile: vi.fn(async () => ({})),
+    exportRecordLocalBulk: vi.fn(async () => ({ exportedRecords: [] })),
+    importRecordLocalBulk: vi.fn(async () => ({ importedTokens: [] })),
+    getRecords: vi.fn(async () => ({ tokenRecords: [], ankiCardRecords: {}, waniKaniSubjectRecords: {} })),
+    updateRecords: vi.fn(async () => ({ savedTokens: [], deletedTokens: [] })),
+    deleteRecords: vi.fn(async () => ({ deletedTokens: [] })),
+    buildAnkiCache: vi.fn(async () => undefined),
+    buildWaniKaniCache: vi.fn(async () => undefined),
+    ankiCardWasModified: vi.fn(),
+    onAnkiCardModified: vi.fn().mockReturnValue(vi.fn()),
+    onBuildAnkiCacheStateChange: vi.fn().mockReturnValue(vi.fn()),
+    onBuildWaniKaniCacheStateChange: vi.fn().mockReturnValue(vi.fn()),
+    publishStatisticsSnapshot: vi.fn(),
+    onStatisticsSnapshot: vi.fn().mockReturnValue(vi.fn()),
+    requestStatisticsSnapshot: vi.fn(),
+    onRequestStatisticsSnapshot: vi.fn().mockReturnValue(vi.fn()),
+    requestStatisticsGeneration: vi.fn(),
+    onRequestStatisticsGeneration: vi.fn().mockReturnValue(vi.fn()),
+    requestStatisticsSeek: vi.fn(),
+    onRequestStatisticsSeek: vi.fn().mockReturnValue(vi.fn()),
+    requestStatisticsMineSentences: vi.fn(),
+    onRequestStatisticsMineSentences: vi.fn().mockReturnValue(vi.fn()),
+    _removeCallback: vi.fn(),
 });
 
 export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fetcher) => {
@@ -159,7 +159,7 @@ export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fet
     const settingsStorage = new MockSettingsStorage();
     settingsStorage.setData(settings);
     const settingsProvider = new SettingsProvider(settingsStorage);
-    const subtitleAnnotationsUpdated = jest.fn<ConstructorParameters<typeof SubtitleAnnotations>[4]>();
+    const subtitleAnnotationsUpdated = vi.fn<ConstructorParameters<typeof SubtitleAnnotations>[4]>();
     const subtitleAnnotations = new SubtitleAnnotations(
         provider,
         settingsProvider,

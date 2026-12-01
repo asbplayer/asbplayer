@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
     canonicalLanguageTag,
     genericSubtitleDisplayLabel,
@@ -36,7 +36,7 @@ describe('language names', () => {
 
     it('uses dialect names when browser standard-name data is missing', () => {
         const original = Intl.DisplayNames.prototype.of;
-        const lookup = jest.spyOn(Intl.DisplayNames.prototype, 'of').mockImplementation(function (
+        const lookup = vi.spyOn(Intl.DisplayNames.prototype, 'of').mockImplementation(function (
             this: Intl.DisplayNames,
             code
         ) {

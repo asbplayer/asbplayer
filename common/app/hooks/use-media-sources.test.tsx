@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -10,7 +10,7 @@ import { mkv, mkvTrack } from '@project/common/media-probe/test-media';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { useMediaSources } from '@project/common/app/hooks/use-media-sources';
 
-jest.mock('react-i18next', () => {
+vi.mock('react-i18next', () => {
     const makeT =
         (prefix: string) =>
         (key: string, options?: { trackNumber?: number; format?: string; message?: string; extension?: string }) => {
@@ -42,8 +42,8 @@ beforeAll(() => {
             if (this.aborted) throw this.reason;
         };
     }
-    URL.createObjectURL = jest.fn(() => `blob:hook-${++nextBlobUrl}`);
-    URL.revokeObjectURL = jest.fn();
+    URL.createObjectURL = vi.fn(() => `blob:hook-${++nextBlobUrl}`);
+    URL.revokeObjectURL = vi.fn();
 });
 
 afterAll(() => {
@@ -62,7 +62,7 @@ const reader = new SubtitleReader({
 });
 
 const host: SubtitleHost = {
-    extractSubtitles: jest.fn(async () => []),
+    extractSubtitles: vi.fn(async () => []),
 };
 
 let latest!: ReturnType<typeof useMediaSources>;
@@ -97,8 +97,8 @@ afterEach(() => {
 });
 
 it('formats supported and unsupported embedded tracks, preserves controller identity across renders, and deduplicates picker track edits', async () => {
-    const onError1 = jest.fn();
-    const onError2 = jest.fn();
+    const onError1 = vi.fn();
+    const onError2 = vi.fn();
     await act(async () => root.render(<Harness onError={onError1} />));
     const initialController = latest.controller;
 
@@ -137,7 +137,7 @@ it('formats supported and unsupported embedded tracks, preserves controller iden
 });
 
 it('formats embedded vs selection errors separately', async () => {
-    await act(async () => root.render(<Harness onError={jest.fn()} />));
+    await act(async () => root.render(<Harness onError={vi.fn()} />));
 
     const broken = { id: 'broken', file: new File(['bad'], 'broken.mkv') };
     Object.defineProperty(broken.file, 'size', { value: 4 });
@@ -167,8 +167,8 @@ it('formats embedded vs selection errors separately', async () => {
 });
 
 it('keeps subtitleProducer stable when UI language changes', async () => {
-    const i18n = jest.requireMock<{ __setLanguagePrefix: (prefix: string) => void }>('react-i18next');
-    await act(async () => root.render(<Harness onError={jest.fn()} />));
+    const i18n = await vi.importMock<{ __setLanguagePrefix: (prefix: string) => void }>('react-i18next');
+    await act(async () => root.render(<Harness onError={vi.fn()} />));
     const video = makeVideo('lang', 'S_TEXT/UTF8');
     await act(async () => {
         latest.controller.importManualFiles([video]);
@@ -182,7 +182,7 @@ it('keeps subtitleProducer stable when UI language changes', async () => {
     expect(firstProducer).toBeDefined();
 
     i18n.__setLanguagePrefix('ja:');
-    await act(async () => root.render(<Harness onError={jest.fn()} />));
+    await act(async () => root.render(<Harness onError={vi.fn()} />));
     expect(latest.subtitleProducer).toBe(firstProducer);
     i18n.__setLanguagePrefix('');
 });

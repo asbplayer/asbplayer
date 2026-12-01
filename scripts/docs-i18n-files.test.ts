@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { parseLocalesArg } from './docs-i18n-files.ts';
 
 test('defaults to every configured locale when the flag is absent', () => {

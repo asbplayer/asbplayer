@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it } from 'vitest';
 import { createFfmpegSession } from '@project/ffmpeg/session';
 import type { FfmpegWorker } from '@project/ffmpeg/session';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';

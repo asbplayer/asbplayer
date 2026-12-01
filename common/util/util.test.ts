@@ -60,7 +60,7 @@ import type { FieldComparators } from '@project/common/util';
 import type { TextSubtitleSettings } from '@project/common/settings';
 import { calculateSeekableTracksValue } from '@project/common/settings';
 import type { Progress } from '@project/common';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function subtitle(text: string, start: number, end: number, track = 0, index = 0) {
     return { text, start, end, originalStart: start, originalEnd: end, track, index };
@@ -253,7 +253,7 @@ describe('lookup and pitch helpers', () => {
 
 describe('humanReadableTime', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('formats localized dates with hour, minute, and second fields', () => {
@@ -314,7 +314,7 @@ describe('humanReadableTime', () => {
     });
 
     it('formats the current timestamp with date and clock components', () => {
-        jest.useFakeTimers().setSystemTime(new Date(2026, 4, 1, 2, 3, 4));
+        vi.useFakeTimers().setSystemTime(new Date(2026, 4, 1, 2, 3, 4));
 
         expect(getCurrentTimeString()).toBe('2026-5-1-2-3-4');
     });
@@ -922,7 +922,7 @@ describe('ensureStoragePersisted', () => {
     const originalStorage = navigator.storage;
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         Object.defineProperty(navigator, 'storage', {
             configurable: true,
             value: originalStorage,
@@ -951,7 +951,7 @@ describe('ensureStoragePersisted', () => {
     });
 
     it('warns when requesting persistence fails', async () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         Object.defineProperty(navigator, 'storage', {
             configurable: true,
             value: {
@@ -1223,11 +1223,11 @@ describe('areTokenizationsEqual', () => {
 
 describe('AsyncSemaphore', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('validates constructor options', () => {
@@ -1300,10 +1300,10 @@ describe('AsyncSemaphore', () => {
         void queued.then(() => {
             queuedAcquired = true;
         });
-        await jest.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(999);
         expect(queuedAcquired).toBe(false);
 
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         await expect(queued).resolves.toBe(2);
     });
 });

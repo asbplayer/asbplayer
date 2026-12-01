@@ -1,6 +1,6 @@
 import '@project/common/copy-history/test-database';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history/copy-history-repository';
-import { expect, it, beforeEach } from '@jest/globals';
+import { expect, it, beforeEach } from 'vitest';
 import { SettingsProvider } from '@project/common/settings';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
 

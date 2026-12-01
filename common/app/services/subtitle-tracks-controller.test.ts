@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // These tests use the real WebVTT reader; its unrelated SRT dependency ships as ESM.
-jest.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
+vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
 
 import { SubtitleHtml } from '@project/common';
 import type { DisplaySubtitleModel, LoadableSubtitleTrack, SubtitleSourceMessage } from '@project/common';
@@ -34,10 +34,10 @@ describe('SubtitleTracksController', () => {
     let state: SubtitleTracksState;
     let disconnect: () => void;
     let offset: number;
-    const onInitialized = jest.fn<() => void>();
-    const onSourcesChanged = jest.fn<(sources: readonly SubtitleSourceState[]) => void>();
-    const onError = jest.fn<(error: unknown) => void>();
-    const shouldRestoreSubtitles = jest.fn<(subtitleCount: number) => Promise<boolean>>();
+    const onInitialized = vi.fn<() => void>();
+    const onSourcesChanged = vi.fn<(sources: readonly SubtitleSourceState[]) => void>();
+    const onError = vi.fn<(error: unknown) => void>();
+    const shouldRestoreSubtitles = vi.fn<(subtitleCount: number) => Promise<boolean>>();
 
     const load = async (tracks: LoadableSubtitleTrack<FileWithId>[] | undefined) => {
         controller.setSource({ kind: 'local', tracks, reader, onInitialized });

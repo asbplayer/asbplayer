@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
     generatedProjectFiles,
     syncProjectConfig,
@@ -56,17 +56,18 @@ test('generates the add-on config, manifest, and docs from project.json', () => 
 });
 
 test('computes min_point_version for YY.MM, YY.MM.patch, and rejects other formats', () => {
+    const project = structuredClone(ankiProject);
     for (const [minPointVersion, expected] of [
         ['25.02', 250200],
         ['26.08', 260800],
         ['25.02.5', 250205],
     ] as const) {
-        ankiProject.releases.ankiAddon.minPointVersion = minPointVersion;
-        const manifest = JSON.parse(ankiAddonFiles(ankiProject)['plugins/anki/asbplayer-addon/manifest.json']!);
+        project.releases.ankiAddon.minPointVersion = minPointVersion;
+        const manifest = JSON.parse(ankiAddonFiles(project)['plugins/anki/asbplayer-addon/manifest.json']!);
         assert.equal(manifest.min_point_version, expected);
     }
-    ankiProject.releases.ankiAddon.minPointVersion = '2.3';
-    assert.throws(() => ankiAddonFiles(ankiProject), /YY\.MM/);
+    project.releases.ankiAddon.minPointVersion = '2.3';
+    assert.throws(() => ankiAddonFiles(project), /YY\.MM/);
 });
 
 test('rewrites the [project] name and version in pyproject.toml, leaving other sections intact', () => {
@@ -115,7 +116,7 @@ test('rejects pyproject.toml that does not declare [project] name and version ex
 for (const codes of [[], ['zz'], ['zz', 'xy']]) {
     test(`initializes ${codes.length} configured languages from English without overwriting translations`, (t) => {
         const root = mkdtempSync(join(tmpdir(), 'asbplayer-language-'));
-        t.after(() => rmSync(root, { recursive: true, force: true }));
+        t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
         const write = (path: string, value: unknown) => {
             mkdirSync(join(root, path, '..'), { recursive: true });
             writeFileSync(join(root, path), JSON.stringify(value));
@@ -387,7 +388,7 @@ test('syncs the Python project name and version and checks drift without changin
 
 test('syncs development versions and detects drift without changing unrelated package settings', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'asbplayer-tool-versions-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, 'plugins/anki'), { recursive: true });
     writeFileSync(join(root, 'plugins/anki/pyproject.toml'), ankiPyproject);
     const config = structuredClone(project);

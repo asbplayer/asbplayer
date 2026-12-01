@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IndexedSubtitleModel } from '@project/common';
 import AnimationFrameTimingDriver from '@project/common/playback/media/animation-frame-timing-driver';
 import type { AnimationFrameTimingSource } from '@project/common/playback/media/animation-frame-timing-driver';

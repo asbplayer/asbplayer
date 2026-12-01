@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it } from 'vitest';
 import PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 
 beforeEach(() => {
