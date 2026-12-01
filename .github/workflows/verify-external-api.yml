@@ -38,7 +38,7 @@ jobs:
             - name: Setup Node.js and pnpm
               uses: ./.github/actions/setup-node-pnpm
 
-            - run: pnpm install --filter @project/common
+            - run: pnpm install --frozen-lockfile --filter @project/common
 
             - name: Check external API document is up to date
               run: pnpm run check:external-api

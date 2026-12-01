@@ -56,7 +56,7 @@ pre-agent-steps:
     uses: ./.github/actions/setup-node-pnpm
 
   - name: Install docs dependencies
-    run: pnpm install --filter asbplayer-docs
+    run: pnpm install --frozen-lockfile --filter asbplayer-docs
 
   - name: Generate translation JSON skeletons
     env:
