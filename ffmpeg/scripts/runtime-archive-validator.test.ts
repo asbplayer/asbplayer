@@ -1,11 +1,13 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { mkdir, mkdtemp, readFile, rm, symlink, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { join } = require('node:path');
-const { promisify } = require('node:util');
-const { gunzipSync, gzipSync } = require('node:zlib');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { gunzipSync, gzipSync } from 'node:zlib';
 const { verifyRuntimeArchive, verifySourcesArchive } = require('./runtime-archive-validator.cjs');
 
 const exec = promisify(execFile);

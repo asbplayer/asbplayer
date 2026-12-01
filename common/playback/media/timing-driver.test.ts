@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { emptyTimingDriverCallbacks } from '@project/common/playback/playback-test-utils';
 import TimingUpdateQueue from '@project/common/playback/media/timing-driver';
 
@@ -206,7 +206,7 @@ describe('TimingUpdateQueue', () => {
     it('does not leak a rejection when the error callback throws', async () => {
         const errors: unknown[] = [];
         const updates: number[] = [];
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
         const queue = new TimingUpdateQueue(
             { active: () => true },
             {

@@ -1,4 +1,4 @@
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 import { LogProvider } from '@project/common/util/log';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import { handleLogMessage } from '@project/extension/src/services/log-message-handler';

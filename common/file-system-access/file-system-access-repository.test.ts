@@ -1,7 +1,7 @@
 import 'core-js/stable/structured-clone'; // fake-indexeddb requires structured clone polyfill
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
 import { MediaSources } from '@project/common/app/services/media-sources';
 import type { FileWithId } from '@project/common/file-selector';

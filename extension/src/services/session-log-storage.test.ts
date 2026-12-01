@@ -1,4 +1,4 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/util/log-utils';
 import type { LogLine } from '@project/common/util/log-utils';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
@@ -36,7 +36,7 @@ it('retains the newest trace and non-trace lines across writes', async () => {
 
 it('continues writing after a failed session storage write', async () => {
     const session = new MockStorageArea();
-    jest.spyOn(session, 'set').mockRejectedValueOnce(new Error('unavailable'));
+    vi.spyOn(session, 'set').mockRejectedValueOnce(new Error('unavailable'));
     const storage = new SessionLogStorage(session);
 
     await expect(storage.append([line('error', 'failed')])).rejects.toThrow('unavailable');

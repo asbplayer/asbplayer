@@ -2,12 +2,12 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SubtitleAppearanceSettingsTab from '@project/common/components/SubtitleAppearanceSettingsTab';
 import type { AsbplayerSettings, CustomStyle, TextSubtitleSettings } from '@project/common/settings';
 import { defaultSettings, textSubtitleSettingsForTrack } from '@project/common/settings';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key: string, options?: { styleKey?: string }) =>
             options?.styleKey === undefined ? key : `${key}:${options.styleKey}`,

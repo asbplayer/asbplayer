@@ -4,7 +4,7 @@ import type { AsbplayerSettings, TextSubtitleSettings } from '@project/common/se
 import type { IgnorePathSegment } from '@project/common/settings/import-export';
 import { defaultSettings } from '@project/common/settings/settings-provider';
 import { deprecatedPaths, settingsSchema, validateSettings } from '@project/common/settings/import-export';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 type Failure = string;
 

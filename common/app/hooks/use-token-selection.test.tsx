@@ -1,7 +1,7 @@
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeSubtitle, makeToken } from '@project/common/annotations/annotations-test-utils';
 import {
     claimTokenSelectionFocus,
@@ -92,7 +92,7 @@ describe('useTokenSelection', () => {
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
             callback(0);
             return 1;
         });
@@ -104,7 +104,7 @@ describe('useTokenSelection', () => {
         document.body.classList.remove('asb-token-container');
         document.body.removeAttribute('tabindex');
         claimTokenSelectionFocus(null);
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it.each([true, false])('traces only the request and final retry outcome (selected: %s)', async (selected) => {
@@ -118,7 +118,7 @@ describe('useTokenSelection', () => {
         await configureLogProvider(provider);
         lines.length = 0;
         const frames: FrameRequestCallback[] = [];
-        jest.mocked(window.requestAnimationFrame).mockImplementation((callback) => frames.push(callback));
+        vi.mocked(window.requestAnimationFrame).mockImplementation((callback) => frames.push(callback));
         let requestSelection!: (target: TokenSelectionLocation) => void;
         act(() => {
             root.render(
@@ -126,7 +126,7 @@ describe('useTokenSelection', () => {
                     name="subtitles"
                     keyBinder={new TestKeyBinder()}
                     subtitleData={subtitles}
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     maxAttempts={3}
                     exposeRequest={(request) => (requestSelection = request)}
                 />
@@ -163,7 +163,7 @@ describe('useTokenSelection', () => {
                     name="subtitles"
                     keyBinder={new TestKeyBinder()}
                     subtitleData={subtitleData}
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     exposeSelection={(api) => {
                         selection = api;
                     }}
@@ -197,7 +197,7 @@ describe('useTokenSelection', () => {
                     name="subtitles"
                     keyBinder={keyBinder}
                     subtitleData={subtitleData}
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     exposeSelection={(api) => {
                         selection = api;
                     }}
@@ -222,7 +222,7 @@ describe('useTokenSelection', () => {
 
     it('preserves pending navigation when pause selection arrives before the token renders', () => {
         const frames: FrameRequestCallback[] = [];
-        jest.mocked(window.requestAnimationFrame).mockImplementation((callback) => frames.push(callback));
+        vi.mocked(window.requestAnimationFrame).mockImplementation((callback) => frames.push(callback));
         let selection!: ReturnType<typeof useTokenSelection>;
         act(() => {
             root.render(
@@ -230,7 +230,7 @@ describe('useTokenSelection', () => {
                     name="subtitles"
                     keyBinder={new TestKeyBinder()}
                     subtitleData={subtitles}
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     exposeSelection={(api) => (selection = api)}
                 />
             );
@@ -253,8 +253,8 @@ describe('useTokenSelection', () => {
 
     it('keeps shared token jumps with their last owning player', () => {
         const keyBinder = new TestKeyBinder();
-        const videoMatch = jest.fn();
-        const subtitleMatch = jest.fn();
+        const videoMatch = vi.fn();
+        const subtitleMatch = vi.fn();
         const renderPlayers = (subtitleData = subtitles) =>
             root.render(
                 <>
@@ -316,7 +316,7 @@ describe('useTokenSelection', () => {
                     keyBinder={keyBinder}
                     subtitleData={subtitles}
                     name="subtitles"
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     exposeRequest={(request) => (requestSelection = request)}
                 />
             );
@@ -334,8 +334,8 @@ describe('useTokenSelection', () => {
 
     it('cancels a superseded token-selection retry', () => {
         let nextAnimationFrame = 1;
-        jest.mocked(window.requestAnimationFrame).mockImplementation(() => nextAnimationFrame++);
-        const cancelAnimationFrame = jest.spyOn(window, 'cancelAnimationFrame');
+        vi.mocked(window.requestAnimationFrame).mockImplementation(() => nextAnimationFrame++);
+        const cancelAnimationFrame = vi.spyOn(window, 'cancelAnimationFrame');
         let requestSelection!: (target: TokenSelectionLocation) => void;
         act(() => {
             root.render(
@@ -343,7 +343,7 @@ describe('useTokenSelection', () => {
                     keyBinder={new TestKeyBinder()}
                     subtitleData={subtitles}
                     name="subtitles"
-                    onMatch={jest.fn()}
+                    onMatch={vi.fn()}
                     exposeRequest={(request) => (requestSelection = request)}
                 />
             );

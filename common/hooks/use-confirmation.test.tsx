@@ -1,7 +1,7 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useConfirmation from '@project/common/hooks/use-confirmation';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +23,7 @@ describe('useConfirmation', () => {
     let root: Root;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -32,7 +32,7 @@ describe('useConfirmation', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const renderAction = (timeoutMs?: number) => {
@@ -65,10 +65,10 @@ describe('useConfirmation', () => {
     it.each([undefined, 1_000, 5_000])('expires after the configured timeout (%s ms)', (timeoutMs) => {
         renderAction(timeoutMs);
         act(() => button().click());
-        act(() => jest.advanceTimersByTime((timeoutMs ?? 3_000) - 1));
+        act(() => void vi.advanceTimersByTime((timeoutMs ?? 3_000) - 1));
         expect(button().textContent).toBe('Confirm');
 
-        act(() => jest.advanceTimersByTime(1));
+        act(() => void vi.advanceTimersByTime(1));
         expect(button().textContent).toBe('Publish');
         expect(count()).toBe('0');
 

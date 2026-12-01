@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
     DictionaryTokenSource,
     TokenMatchStrategy,
@@ -18,7 +18,7 @@ const makeTrackState = (
     lemmas: string[] = ['lemma']
 ): TrackState => {
     const trackState = new TrackState(0, makeDictionaryTrack(overrides));
-    trackState.updateYomitan({ lemmatize: jest.fn(async () => lemmas) } as any);
+    trackState.updateYomitan({ lemmatize: vi.fn(async () => lemmas) } as any);
     return trackState;
 };
 
@@ -195,7 +195,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['word']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['word']) } as any);
         trackState.tokenCollectionExact.add(
             [{ cardId: 1, status: TokenStatus.MATURE, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,
@@ -226,7 +226,7 @@ describe('resolveTokenStatus', () => {
                     dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
                 })
             );
-            trackState.updateYomitan({ lemmatize: jest.fn(async () => ['見る']) } as any);
+            trackState.updateYomitan({ lemmatize: vi.fn(async () => ['見る']) } as any);
             trackState.tokenCollectionAny.add([status], DictionaryTokenSource.ANKI_WORD, undefined, '見る', [], '見る');
             return trackState;
         };
@@ -371,7 +371,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['lemma']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['lemma']) } as any);
         trackState.tokenCollectionAny.add(
             [{ cardId: 1, status: TokenStatus.UNKNOWN, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,
@@ -437,7 +437,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['lemma']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['lemma']) } as any);
         trackState.tokenCollectionAny.add(
             [{ cardId: 1, status: TokenStatus.UNKNOWN, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,

@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { copyFile, cp, mkdir, mkdtemp, rename, rm, symlink, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, join } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { copyFile, cp, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const version = '0.1.0';
@@ -34,7 +33,7 @@ beforeEach(async () => {
     ]) {
         const destination = join(root, 'ffmpeg/scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(join(__dirname, '..', script), destination);
+        await copyFile(join(import.meta.dirname, '..', script), destination);
     }
     await writeFile(
         join(root, 'project.json'),

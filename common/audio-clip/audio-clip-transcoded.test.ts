@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { afterAll, afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AudioClip from '@project/common/audio-clip/audio-clip';
 import type { CardModel, FileModel } from '@project/common';
 import { AudioErrorCode } from '@project/common';
@@ -54,7 +54,7 @@ class TestAudio {
     duration = 10;
     seekable = { length: 1, end: () => this.duration };
     onended: (() => void) | null = null;
-    play = jest.fn(async () => {});
+    play = vi.fn(async () => {});
     pause() {}
     load() {}
     removeAttribute(name: string) {
@@ -94,7 +94,7 @@ class TestRecorder {
 }
 
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     createdAudio = new Promise((resolve) => (audioCreated = resolve));
     Object.assign(globalThis, {
         Audio: TestAudio,
@@ -104,13 +104,13 @@ beforeEach(() => {
     });
 });
 afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     for (const source of sources.splice(0)) revokeBlobUrl(source);
 });
 
 it('constructs, names and slices synchronously without reading converted audio', () => {
-    const fetchSource = jest.spyOn(globalThis, 'fetch');
+    const fetchSource = vi.spyOn(globalThis, 'fetch');
     const file = fileFor(prefix());
     const clip = AudioClip.fromCard(cardFor(file), 1000, 1000, true)!;
     expect(clip.start).toBe(0);
@@ -121,9 +121,9 @@ it('constructs, names and slices synchronously without reading converted audio',
 });
 
 it('shares the frozen source duration across slices and encoders without starting a recording', async () => {
-    const fetchSource = jest.spyOn(globalThis, 'fetch');
+    const fetchSource = vi.spyOn(globalThis, 'fetch');
     const clip = AudioClip.fromFile(fileFor(prefix()), 0, 500, 1, false);
-    const encoder = jest.fn(async (audio: Blob) => audio);
+    const encoder = vi.fn(async (audio: Blob) => audio);
     await expect(clip.sourceDurationMs()).resolves.toBe(1040);
     await expect(clip.slice(100, 200).sourceDurationMs()).resolves.toBe(1040);
     await expect(clip.toEncoded(encoder, 'mp3').sourceDurationMs()).resolves.toBe(1040);
@@ -167,7 +167,7 @@ it.each([new Blob([webmHeader]), prefix()])('rejects requests beyond the capture
 
 it('omits unavailable audio from exports, including encoded clips, while preserving actual failures', async () => {
     const clip = AudioClip.fromFile(fileFor(new Blob([webmHeader])), 0, 1000, 1, false);
-    const encoder = jest.fn(async (blob: Blob) => blob);
+    const encoder = vi.fn(async (blob: Blob) => blob);
     await expect(clip.toEncoded(encoder, 'mp3').base64()).resolves.toBe('');
     await expect(
         clip
@@ -196,7 +196,7 @@ it.each(['original', 'encoded', 'mp3'])(
                     })
                   : original;
         const errors: (AudioErrorCode | undefined)[] = [];
-        const removed = jest.fn();
+        const removed = vi.fn();
         const remove = clip.onEvent('error', removed);
         clip.onEvent('error', () => errors.push(clip.error));
         remove();
@@ -210,7 +210,7 @@ it.each(['original', 'encoded', 'mp3'])(
 it('reports source read failures without treating them as absent audio', async () => {
     const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, false);
     const failure = new Error('Could not read captured source');
-    jest.spyOn(globalThis, 'fetch').mockRejectedValueOnce(failure);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(failure);
     const errors: (AudioErrorCode | undefined)[] = [];
     clip.onEvent('error', () => errors.push(clip.error));
     await expect(clip.base64()).rejects.toBe(failure);
@@ -228,7 +228,7 @@ it.each([false, true])('resolves track selection before recording (converted: %s
     const clip = AudioClip.fromFile(file, 0, 1000, 1, true, 'selected').slice(100, 900);
     await clip.play();
     const media = await createdAudio;
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(media.audioTracks.map((track) => track.enabled)).toEqual(converted ? [true, false] : [false, true]);
     clip.stop();
     const source = converted ? file.transcodedAudio!.blobUrl! : file.blobUrl;
@@ -245,22 +245,22 @@ it.each([false, true])('bounds recording and revokes temporary URLs (complete: %
     const source = media.src;
     const sourceBytes = await (await fetch(source)).arrayBuffer();
     expect(new DataView(sourceBytes).getFloat64(25)).toBeCloseTo(complete ? 3002 : 1040);
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(media.currentTime).toBe(0);
     expect(media.play).toHaveBeenCalled();
     let finished = false;
     void recorded.then(() => (finished = true));
     const duration = complete ? 3002 : 1040;
-    await jest.advanceTimersByTimeAsync(duration + 99);
+    await vi.advanceTimersByTimeAsync(duration + 99);
     expect(finished).toBe(false);
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(await (await recorded).text()).toBe('recorded audio');
     await expect(fetch(source)).rejects.toThrow();
     expect(isActiveBlobUrl(file.transcodedAudio!.blobUrl!)).toBe(true);
 });
 
 it('shares lazy preparation with slices and forwards playback events registered before preparation', async () => {
-    const fetchSource = jest.spyOn(globalThis, 'fetch');
+    const fetchSource = vi.spyOn(globalThis, 'fetch');
     const file = fileFor(prefix());
     const clip = AudioClip.fromFile(file, 2000, 5000, 1, true);
     await expect(clip.blob()).rejects.toThrow('outside the converted portion');
@@ -270,7 +270,7 @@ it('shares lazy preparation with slices and forwards playback events registered 
     slice.onEvent('pause', () => events.push('pause'));
     await slice.play();
     const media = await createdAudio;
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(media.currentTime).toBe(0.7);
     expect(events).toContain('play');
     removePlay();
@@ -286,7 +286,7 @@ it('stopping during lazy preparation prevents playback from starting later', asy
     clip.stop();
     await play;
     expect(clip.playing).toBe(false);
-    expect(jest.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it('freezes the same source across documents while later conversion advances independently', async () => {
@@ -303,6 +303,6 @@ it('freezes the same source across documents while later conversion advances ind
     const newClip = AudioClip.fromFile(newerFile, 1500, 1800, 1, true);
     const recorded = newClip.blob();
     await createdAudio;
-    await jest.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(500);
     await expect(recorded).resolves.toBeInstanceOf(Blob);
 });

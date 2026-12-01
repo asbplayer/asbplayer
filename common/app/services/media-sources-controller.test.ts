@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { Mocked } from 'vitest';
 import { TextDecoder, TextEncoder } from 'util';
 import { SubtitleHtml } from '@project/common';
 import type { ConfirmedVideoDataSubtitleTrack, DisplaySubtitleModel } from '@project/common';
@@ -47,8 +48,8 @@ beforeAll(() => {
             });
         },
     });
-    URL.createObjectURL = jest.fn(() => `blob:test-${++nextBlobUrl}`);
-    URL.revokeObjectURL = jest.fn();
+    URL.createObjectURL = vi.fn(() => `blob:test-${++nextBlobUrl}`);
+    URL.revokeObjectURL = vi.fn();
 });
 
 afterAll(() => {
@@ -130,12 +131,12 @@ let subtitles: DisplaySubtitleModel[] | undefined;
 let extraction: SubtitleExtractionOptions;
 let finishExtraction: (files: ExtractedSubtitleFile[]) => void;
 let record: FileSessionRecord | undefined;
-let session: jest.Mocked<FileSessionStore>;
+let session: Mocked<FileSessionStore>;
 let video: FileWithId;
 let choice: ConfirmedVideoDataSubtitleTrack;
 let protocol: TestVideoProtocol;
-const onError = jest.fn<(error: unknown) => void>();
-const extract = jest.fn<(options: SubtitleExtractionOptions) => Promise<ExtractedSubtitleFile[]>>();
+const onError = vi.fn<(error: unknown) => void>();
+const extract = vi.fn<(options: SubtitleExtractionOptions) => Promise<ExtractedSubtitleFile[]>>();
 
 const createController = (sessionStore: FileSessionStore | undefined = session) => {
     controller = new MediaSourcesController({
@@ -234,14 +235,14 @@ beforeEach(() => {
     video = immediateVideo();
     choice = embeddedChoice(video);
     session = {
-        fetch: jest.fn(async () => record),
-        merge: jest.fn(async () => {}),
-        retain: jest.fn(async () => {}),
-        promoteBuffered: jest.fn(async () => {}),
-        promoteBufferedVideo: jest.fn(async () => false),
-        clearBuffered: jest.fn(async () => {}),
-        setCachedSubtitleFiles: jest.fn(async () => true),
-        clear: jest.fn(async () => {}),
+        fetch: vi.fn(async () => record),
+        merge: vi.fn(async () => {}),
+        retain: vi.fn(async () => {}),
+        promoteBuffered: vi.fn(async () => {}),
+        promoteBufferedVideo: vi.fn(async () => false),
+        clearBuffered: vi.fn(async () => {}),
+        setCachedSubtitleFiles: vi.fn(async () => true),
+        clear: vi.fn(async () => {}),
     };
     tracksController = undefined;
     disconnectChannel = undefined;
@@ -254,7 +255,7 @@ afterEach(() => {
     tracksController?.cancelSource();
     controller.dispose();
     globalThis.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 // --- Discovery & picker policy ---
@@ -528,7 +529,7 @@ it.each([false, true])('opens for multiple audio tracks with external subtitles 
 // --- Selection resolution & confirmation ---
 
 it('resolves mixed sources and keeps duplicate downloads in separate slots', async () => {
-    const download = jest.fn<typeof fetch>().mockResolvedValue({
+    const download = vi.fn<typeof fetch>().mockResolvedValue({
         ok: true,
         blob: async () => new Blob(['downloaded']),
     } as Response);
@@ -570,7 +571,7 @@ it('resolves mixed sources and keeps duplicate downloads in separate slots', asy
 });
 
 it('does not commit a partial selection after a failed download and allows retry', async () => {
-    globalThis.fetch = jest
+    globalThis.fetch = vi
         .fn<typeof fetch>()
         .mockResolvedValueOnce({ ok: false, status: 500 } as Response)
         .mockResolvedValue({ ok: true, blob: async () => new Blob(['downloaded']) } as Response);
@@ -602,7 +603,7 @@ it('does not commit a partial selection after a failed download and allows retry
 
 it('ignores a download that finishes after the picker closes', async () => {
     let finishDownload!: (response: Response) => void;
-    const download = jest.fn<typeof fetch>(
+    const download = vi.fn<typeof fetch>(
         () =>
             new Promise((resolve) => {
                 finishDownload = resolve;
@@ -658,7 +659,7 @@ it('ignores duplicate confirmation while confirming and aborts pending confirmat
     };
     for (const action of ['cancel', 'replace', 'dispose'] as const) {
         let releaseFetch!: (value: Response) => void;
-        const download = jest.fn<typeof fetch>(
+        const download = vi.fn<typeof fetch>(
             () =>
                 new Promise((resolve) => {
                     releaseFetch = resolve;
@@ -948,7 +949,7 @@ it('keeps the completed file when extraction finishes during another confirmatio
         name: 'Online',
     };
     let resume!: (value: Response) => void;
-    globalThis.fetch = jest.fn<typeof fetch>(
+    globalThis.fetch = vi.fn<typeof fetch>(
         () =>
             new Promise((resolve) => {
                 resume = resolve;

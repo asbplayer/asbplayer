@@ -1,36 +1,39 @@
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
 import type { DictionaryBuildAnkiCacheState } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenStatus } from '@project/common/settings';
 
-const mockAnkiInstances: any[] = [];
-const mockAnkiOverrides: any[] = [];
-const mockYomitanInstances: any[] = [];
-const mockYomitanOverrides: any[] = [];
+const { mockAnkiInstances, mockAnkiOverrides, mockYomitanInstances, mockYomitanOverrides, mockBuildIdCount } =
+    vi.hoisted(() => ({
+        mockAnkiInstances: [] as any[],
+        mockAnkiOverrides: [] as any[],
+        mockYomitanInstances: [] as any[],
+        mockYomitanOverrides: [] as any[],
+        mockBuildIdCount: { value: 0 },
+    }));
 
-let mockBuildIdCount = 0;
-jest.mock('uuid', () => ({ v4: () => `test-build-id-${++mockBuildIdCount}` }));
-jest.mock('@project/common/anki', () => ({
-    Anki: jest.fn().mockImplementation((settings) => {
+vi.mock('uuid', () => ({ v4: () => `test-build-id-${++mockBuildIdCount.value}` }));
+vi.mock('@project/common/anki', () => ({
+    Anki: vi.fn(function (settings) {
         const instance = {
             settings,
-            requestPermission: jest.fn<() => Promise<{ permission: string }>>().mockResolvedValue({
+            requestPermission: vi.fn<() => Promise<{ permission: string }>>().mockResolvedValue({
                 permission: 'granted',
             }),
-            findNotes: jest.fn<(query: string) => Promise<number[]>>().mockResolvedValue([]),
-            notesInfo: jest.fn<(noteIds: number[]) => Promise<any[]>>().mockResolvedValue([]),
-            cardsModTime: jest
+            findNotes: vi.fn<(query: string) => Promise<number[]>>().mockResolvedValue([]),
+            notesInfo: vi.fn<(noteIds: number[]) => Promise<any[]>>().mockResolvedValue([]),
+            cardsModTime: vi
                 .fn<(cardIds: number[]) => Promise<{ cardId: number; mod: number }[]>>()
                 .mockResolvedValue([]),
-            cardsInfo: jest
+            cardsInfo: vi
                 .fn<(cardIds: number[], progress?: (progress: any) => Promise<void>) => Promise<any[]>>()
                 .mockResolvedValue([]),
-            areSuspended: jest.fn<(cardIds: number[]) => Promise<boolean[]>>().mockResolvedValue([]),
-            findCards: jest.fn<(query: string) => Promise<number[]>>().mockResolvedValue([]),
+            areSuspended: vi.fn<(cardIds: number[]) => Promise<boolean[]>>().mockResolvedValue([]),
+            findCards: vi.fn<(query: string) => Promise<number[]>>().mockResolvedValue([]),
         };
         Object.assign(instance, mockAnkiOverrides.shift());
         mockAnkiInstances.push(instance);
@@ -39,32 +42,32 @@ jest.mock('@project/common/anki', () => ({
     escapeAnkiDeckQuery: (query: string) => query.replace(/"/g, '\\"'),
     escapeAnkiQuery: (query: string) => query.replace(/"/g, '\\"'),
 }));
-jest.mock('@project/common/yomitan', () => ({
-    Yomitan: jest.fn().mockImplementation((dt) => {
+vi.mock('@project/common/yomitan', () => ({
+    Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,
-            version: jest.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
-            tokenizeBulk: jest.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
-            tokenize: jest.fn<(text: string) => Promise<{ text: string }[][]>>().mockResolvedValue([]),
-            verifyTokenizeResult: jest.fn(),
-            lemmatize: jest.fn<(token: string) => Promise<string[] | undefined>>().mockResolvedValue([]),
-            resetCache: jest.fn(),
+            version: vi.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
+            tokenizeBulk: vi.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
+            tokenize: vi.fn<(text: string) => Promise<{ text: string }[][]>>().mockResolvedValue([]),
+            verifyTokenizeResult: vi.fn(),
+            lemmatize: vi.fn<(token: string) => Promise<string[] | undefined>>().mockResolvedValue([]),
+            resetCache: vi.fn(),
         };
         Object.assign(instance, mockYomitanOverrides.shift());
         mockYomitanInstances.push(instance);
         return instance;
     }),
 }));
-jest.mock('@project/common/yomitan/yomitan', () => ({
-    Yomitan: jest.fn().mockImplementation((dt) => {
+vi.mock('@project/common/yomitan/yomitan', () => ({
+    Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,
-            version: jest.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
-            tokenizeBulk: jest.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
-            tokenize: jest.fn<(text: string) => Promise<{ text: string }[][]>>().mockResolvedValue([]),
-            verifyTokenizeResult: jest.fn(),
-            lemmatize: jest.fn<(token: string) => Promise<string[] | undefined>>().mockResolvedValue([]),
-            resetCache: jest.fn(),
+            version: vi.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
+            tokenizeBulk: vi.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
+            tokenize: vi.fn<(text: string) => Promise<{ text: string }[][]>>().mockResolvedValue([]),
+            verifyTokenizeResult: vi.fn(),
+            lemmatize: vi.fn<(token: string) => Promise<string[] | undefined>>().mockResolvedValue([]),
+            resetCache: vi.fn(),
         };
         Object.assign(instance, mockYomitanOverrides.shift());
         mockYomitanInstances.push(instance);
@@ -104,13 +107,13 @@ describe('DictionaryDB Anki cache', () => {
         await Dexie.delete('DictionaryDatabase');
         settings = makeSettings([makeDictionaryTrack()]);
         dictionaryDB = new DictionaryDB({
-            getAll: jest.fn(async () => settings),
-            getSingle: jest.fn(async (key: keyof AsbplayerSettings) => settings[key]),
+            getAll: vi.fn(async () => settings),
+            getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
         } as any);
     });
 
     afterEach(async () => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         privateDb(dictionaryDB).close();
         await Dexie.delete('DictionaryDatabase');
     });
@@ -135,12 +138,12 @@ describe('DictionaryDB Anki cache', () => {
     ) => {
         const cardIds = notes.flatMap((note) => note.cards);
         mockAnkiOverrides.push({
-            findNotes: jest.fn<() => Promise<number[]>>().mockResolvedValue(notes.map((note) => note.noteId)),
-            notesInfo: jest.fn<() => Promise<ReturnType<typeof makeNoteInfo>[]>>().mockResolvedValue(notes),
-            cardsModTime: jest
+            findNotes: vi.fn<() => Promise<number[]>>().mockResolvedValue(notes.map((note) => note.noteId)),
+            notesInfo: vi.fn<() => Promise<ReturnType<typeof makeNoteInfo>[]>>().mockResolvedValue(notes),
+            cardsModTime: vi
                 .fn<() => Promise<{ cardId: number; mod: number }[]>>()
                 .mockResolvedValue(cardIds.map((cardId) => ({ cardId, mod: options.cardMods?.[cardId] ?? 100 }))),
-            cardsInfo: jest
+            cardsInfo: vi
                 .fn<() => Promise<{ cardId: number; deckName: string; modelName: string; due: number }[]>>()
                 .mockResolvedValue(
                     cardIds.map((cardId) => ({
@@ -150,17 +153,17 @@ describe('DictionaryDB Anki cache', () => {
                         due: 0,
                     }))
                 ),
-            areSuspended: jest
+            areSuspended: vi
                 .fn<() => Promise<boolean[]>>()
                 .mockResolvedValue(cardIds.map((cardId) => options.suspendedCards?.includes(cardId) ?? false)),
-            findCards: jest.fn<(query: string) => Promise<number[]>>(
+            findCards: vi.fn<(query: string) => Promise<number[]>>(
                 async (query) => options.findCards?.(query) ?? (query.startsWith('is:new ') ? cardIds : [])
             ),
         });
         for (let i = 0; i < (options.trackCount ?? 1); i++) {
             mockYomitanOverrides.push({
-                tokenize: jest.fn<(text: string) => Promise<{ text: string }[][]>>(async (text) => [[{ text }]]),
-                lemmatize: jest.fn<(token: string) => Promise<string[]>>(async (token) => [token]),
+                tokenize: vi.fn<(text: string) => Promise<{ text: string }[][]>>(async (text) => [[{ text }]]),
+                lemmatize: vi.fn<(token: string) => Promise<string[]>>(async (token) => [token]),
             });
         }
     };
@@ -184,7 +187,7 @@ describe('DictionaryDB Anki cache', () => {
                 .map(({ cardId }) => cardId);
         };
 
-    const buildUntilComplete = async (statusUpdates = jest.fn<(state: DictionaryBuildAnkiCacheState) => void>()) => {
+    const buildUntilComplete = async (statusUpdates = vi.fn<(state: DictionaryBuildAnkiCacheState) => void>()) => {
         let finish!: () => void;
         const finished = new Promise<void>((resolve) => {
             finish = resolve;
@@ -290,7 +293,7 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports an unclassifiable card through the public error callback', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
         stageAnkiNotes([makeNoteInfo()], { findCards: () => [] });
         const statusUpdates = await buildUntilComplete();
@@ -448,10 +451,10 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports incomplete card modification data through the public error callback', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
         stageAnkiNotes([makeNoteInfo()]);
-        mockAnkiOverrides[0].cardsModTime = jest.fn<() => Promise<[]>>().mockResolvedValue([]);
+        mockAnkiOverrides[0].cardsModTime = vi.fn<() => Promise<[]>>().mockResolvedValue([]);
 
         const statusUpdates = await buildUntilComplete();
 
@@ -466,10 +469,10 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports tokenization failure and leaves no partial cache output', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
         stageAnkiNotes([makeNoteInfo()]);
-        mockYomitanOverrides[0].tokenizeBulk = jest
+        mockYomitanOverrides[0].tokenizeBulk = vi
             .fn<() => Promise<void>>()
             .mockRejectedValue(new Error('tokenize failed'));
 
@@ -488,10 +491,10 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports noAnki when buildAnkiCache cannot obtain Anki permission', async () => {
-        const statusUpdates = jest.fn();
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const statusUpdates = vi.fn();
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mockAnkiOverrides.push({
-            requestPermission: jest
+            requestPermission: vi
                 .fn<() => Promise<{ permission: string }>>()
                 .mockResolvedValue({ permission: 'denied' }),
         });
@@ -511,12 +514,12 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports unavailable Yomitan and allows a subsequent build', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mockYomitanOverrides.push({
-            version: jest.fn<() => Promise<string>>().mockRejectedValue(new Error('offline')),
+            version: vi.fn<() => Promise<string>>().mockRejectedValue(new Error('offline')),
         });
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await dictionaryDB.buildAnkiCache(profile, statusUpdates);
 
@@ -537,9 +540,9 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports a concurrent build and allows work after its expiration', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const dateNow = jest.spyOn(Date, 'now').mockReturnValue(1000);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const dateNow = vi.spyOn(Date, 'now').mockReturnValue(1000);
         await privateDb(dictionaryDB).meta.put(
             makeMetaRecord({
                 ankiMeta: {
@@ -551,7 +554,7 @@ describe('DictionaryDB Anki cache', () => {
             })
         );
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await dictionaryDB.buildAnkiCache(profile, statusUpdates);
 
@@ -574,13 +577,13 @@ describe('DictionaryDB Anki cache', () => {
     });
 
     it('reports missing note details and allows a subsequent build', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mockAnkiOverrides.push({
-            findNotes: jest.fn<(query: string) => Promise<number[]>>().mockResolvedValue([10]),
-            notesInfo: jest.fn<(noteIds: number[]) => Promise<any[]>>().mockResolvedValue([]),
+            findNotes: vi.fn<(query: string) => Promise<number[]>>().mockResolvedValue([10]),
+            notesInfo: vi.fn<(noteIds: number[]) => Promise<any[]>>().mockResolvedValue([]),
         });
         useSettings([makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAnkiWordFields: ['Word'] })]);
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await dictionaryDB.buildAnkiCache(profile, statusUpdates);
 
@@ -651,7 +654,7 @@ describe('DictionaryDB Anki cache', () => {
         );
         await seedAnkiCards(makeAnkiCardRecord({ cardId: 1 }));
         useSettings([makeDictionaryTrack()]);
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await dictionaryDB.buildAnkiCache(profile, statusUpdates);
 
@@ -683,7 +686,7 @@ describe('DictionaryDB Anki cache', () => {
                 dictionaryAnkiSentenceFields: [],
             }),
         ]);
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await dictionaryDB.buildAnkiCache(profile, statusUpdates);
 

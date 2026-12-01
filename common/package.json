@@ -1,6 +1,7 @@
 {
     "private": true,
     "name": "@project/common",
+    "type": "module",
     "license": "AGPL-3.0-or-later",
     "dependencies": {
         "@flatten-js/interval-tree": "^1.0.19",
@@ -37,8 +38,6 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
-        "@jest/globals": "^29.7.0",
-        "@types/jest": "^29.5.14",
         "@types/node": "^24.13.3",
         "@types/react": "^19.1.8",
         "@types/react-dom": "^19.1.6",
@@ -46,13 +45,10 @@
         "@types/videojs-vtt.js": "^0.15.3",
         "core-js": "^3.44.0",
         "fake-indexeddb": "^6.0.1",
-        "jest": "^29.7.0",
-        "jest-environment-jsdom": "^29.7.0",
-        "ts-jest": "^29.2.5",
         "typescript": "catalog:"
     },
     "scripts": {
-        "test": "jest",
+        "test": "vitest run",
         "typecheck": "tsc -p tsconfig.typecheck.json"
     }
 }

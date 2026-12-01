@@ -1,6 +1,6 @@
 import { ReadableStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubtitleHtml } from '@project/common';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleStream } from '@project/common/subtitle-reader/subtitle-stream';
@@ -8,7 +8,7 @@ import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subti
 import { streamSubtitles } from '@project/extension/src/services/progressive-subtitles';
 
 // These tests exercise the real ASS parser; SRT is unrelated to this source.
-jest.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
+vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
 
 const originalFetch = globalThis.fetch;
 const originalDecoder = globalThis.TextDecoder;
@@ -47,7 +47,7 @@ function openResponse(extension = 'ass') {
             cancelled = true;
         },
     });
-    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue({
+    globalThis.fetch = vi.fn<typeof fetch>().mockResolvedValue({
         ok: true,
         status: 200,
         headers: { get: () => 'text/x-ssa' },
@@ -80,7 +80,7 @@ beforeEach(() => {
     Object.assign(globalThis, { TextDecoder });
 });
 afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
     globalThis.fetch = originalFetch;
     globalThis.TextDecoder = originalDecoder;
 });
@@ -136,21 +136,21 @@ describe('progressive subtitle responses', () => {
     });
 
     it('cancels a pending read when a timed publication fails', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const stream = openResponse();
         const result = stream.loading.catch((error: Error) => error);
         stream.response.enqueue(encoder.encode(`${header}${dialogue('First')}\n`));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         const error = new Error('Publication failed');
-        const update = jest.spyOn(stream.source, 'update').mockImplementationOnce(() => {
+        const update = vi.spyOn(stream.source, 'update').mockImplementationOnce(() => {
             throw error;
         });
         stream.response.enqueue(encoder.encode(`${dialogue('Buffered', '0:00:03.00', '0:00:04.00')}\n`));
-        await jest.advanceTimersByTimeAsync(100);
+        await vi.advanceTimersByTimeAsync(100);
         expect(await result).toBe(error);
         expect(stream.cancelled()).toBe(true);
         expect(stream.source.sourceStates()[0].status).toBe('failed');
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
         update.mockRestore();
     });
 
@@ -163,21 +163,21 @@ describe('progressive subtitle responses', () => {
     });
 
     it('publishes the first batch immediately and coalesces subsequent batches within 100 ms', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const stream = openResponse();
         stream.response.enqueue(encoder.encode(`${header}${dialogue('First')}\n`));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(stream.source.snapshot().subtitles.map((cue) => cue.text)).toEqual(['First']);
         stream.response.enqueue(encoder.encode(`${dialogue('Second', '0:00:03.00', '0:00:04.00')}\n`));
         stream.response.enqueue(encoder.encode(`${dialogue('Third', '0:00:05.00', '0:00:06.00')}\n`));
-        await jest.advanceTimersByTimeAsync(99);
+        await vi.advanceTimersByTimeAsync(99);
         expect(stream.updates.filter((update) => update.type === 'cues')).toHaveLength(1);
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(stream.source.snapshot().subtitles.map((cue) => cue.text)).toEqual(['First', 'Second', 'Third']);
         expect(stream.updates.filter((update) => update.type === 'cues')).toHaveLength(2);
-        await jest.advanceTimersByTimeAsync(150);
+        await vi.advanceTimersByTimeAsync(150);
         stream.response.enqueue(encoder.encode(`${dialogue('Fourth', '0:00:07.00', '0:00:08.00')}\n`));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect(stream.source.snapshot().subtitles.map((cue) => cue.text)).toEqual([
             'First',
             'Second',
@@ -185,25 +185,25 @@ describe('progressive subtitle responses', () => {
             'Fourth',
         ]);
         stream.response.close();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         await stream.loading;
     });
 
     it.each(['complete', 'fail', 'cancel'] as const)(
         'handles buffered cues before %s and clears the publication timer',
         async (action) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const stream = openResponse();
             const result = stream.loading.catch((error: Error) => error);
             stream.response.enqueue(encoder.encode(`${header}${dialogue('First')}\n`));
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             stream.response.enqueue(encoder.encode(`${dialogue('Buffered', '0:00:03.00', '0:00:04.00')}\n`));
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(stream.source.snapshot().subtitles.map((cue) => cue.text)).toEqual(['First']);
             if (action === 'complete') stream.response.close();
             else if (action === 'fail') stream.response.error(new Error('Connection lost'));
             else stream.abort.abort();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             const error = await result;
             if (action === 'complete') expect(error).toBeUndefined();
             else expect(error).toMatchObject({ name: action === 'cancel' ? 'AbortError' : 'Error' });
@@ -211,7 +211,7 @@ describe('progressive subtitle responses', () => {
                 action === 'cancel' ? ['First'] : ['First', 'Buffered']
             );
             const updates = stream.updates.length;
-            await jest.advanceTimersByTimeAsync(200);
+            await vi.advanceTimersByTimeAsync(200);
             expect(stream.updates).toHaveLength(updates);
             if (action !== 'cancel') {
                 expect(stream.source.sourceStates()[0].status).toBe(action === 'complete' ? 'complete' : 'failed');
@@ -220,36 +220,36 @@ describe('progressive subtitle responses', () => {
     );
 
     it('does not publish completion when the consumer aborts during the final cue flush', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const stream = openResponse();
         const result = stream.loading.catch((error: Error) => error);
         stream.response.enqueue(encoder.encode(`${header}${dialogue('First')}\n`));
-        await jest.advanceTimersByTimeAsync(0);
-        const update = jest.spyOn(stream.source, 'update').mockImplementationOnce((event) => {
+        await vi.advanceTimersByTimeAsync(0);
+        const update = vi.spyOn(stream.source, 'update').mockImplementationOnce((event) => {
             if (event.type === 'cues') stream.abort.abort(new Error('Aborted during final flush'));
             return true;
         });
         stream.response.enqueue(encoder.encode(`${dialogue('Final', '0:00:03.00', '0:00:04.00')}\n`));
         stream.response.close();
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect((await result)?.message).toBe('Aborted during final flush');
         expect(stream.updates.some((event) => event.type === 'complete')).toBe(false);
         update.mockRestore();
     });
 
     it('does not publish failure when the consumer aborts during error-path cue flush', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const stream = openResponse();
         const result = stream.loading.catch((error: Error) => error);
         stream.response.enqueue(encoder.encode(`${header}${dialogue('First')}\n`));
-        await jest.advanceTimersByTimeAsync(0);
-        const update = jest.spyOn(stream.source, 'update').mockImplementationOnce((event) => {
+        await vi.advanceTimersByTimeAsync(0);
+        const update = vi.spyOn(stream.source, 'update').mockImplementationOnce((event) => {
             if (event.type === 'cues') stream.abort.abort(new Error('Aborted during error flush'));
             return true;
         });
         stream.response.enqueue(encoder.encode(`${dialogue('Buffered', '0:00:03.00', '0:00:04.00')}\n`));
         stream.response.error(new Error('Connection lost'));
-        await jest.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
         expect((await result)?.message).toBe('Connection lost');
         expect(stream.updates.some((event) => event.type === 'failed')).toBe(false);
         update.mockRestore();
@@ -268,7 +268,7 @@ describe('progressive subtitle responses', () => {
 
     it('propagates consumer errors thrown during completion without emitting failed', async () => {
         const stream = openResponse();
-        const update = jest.spyOn(stream.source, 'update').mockImplementation((event) => {
+        const update = vi.spyOn(stream.source, 'update').mockImplementation((event) => {
             if (event.type === 'complete') throw new Error('Complete sink failed');
             return true;
         });
@@ -282,7 +282,7 @@ describe('progressive subtitle responses', () => {
     it('does not publish completion when aborted while awaiting stream cleanup in finally', async () => {
         let releaseCancel!: () => void;
         const originalGetReader = ReadableStream.prototype.getReader;
-        const getReaderSpy = jest.spyOn(ReadableStream.prototype, 'getReader').mockImplementation(function (
+        const getReaderSpy = vi.spyOn(ReadableStream.prototype, 'getReader').mockImplementation(function (
             this: ReadableStream
         ) {
             const reader = originalGetReader.call(this);

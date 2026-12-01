@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -52,7 +53,7 @@ const Harness = ({ conversion, source, onDismiss, subtitlesReady, blocked }: Pro
 
 let root: Root;
 let container: HTMLDivElement;
-let onDismiss: jest.Mock;
+let onDismiss: Mock;
 const transcoding = (audio?: Blob, conversionId = 1): TranscodedAudioPayload => ({
     state: 'transcoding',
     conversionId,
@@ -78,20 +79,20 @@ const render = async (
     );
 };
 const advance = async (ms: number) => {
-    await act(async () => jest.advanceTimersByTimeAsync(ms));
+    await act(async () => vi.advanceTimersByTimeAsync(ms));
 };
 const button = () => container.querySelector('button')!;
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
-    onDismiss = jest.fn();
+    onDismiss = vi.fn();
 });
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 it('reoffers a timed-out position when encoded audio reaches it, beyond the playback look-ahead', async () => {

@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, join } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 let temporary;
@@ -18,7 +17,7 @@ beforeEach(async () => {
     for (const script of ['lib.mjs', 'build/prepare-sources.mjs']) {
         const destination = join(temporary, 'scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(join(__dirname, '..', script), destination);
+        await copyFile(join(import.meta.dirname, '..', script), destination);
     }
     // Fake only HTTP: every test stays offline, using a cached archive.
     await writeFile(

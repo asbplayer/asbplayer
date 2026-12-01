@@ -1,5 +1,5 @@
 import { CachedLocalStorage } from '@project/common/app/services/cached-local-storage';
-import { expect, it, beforeEach } from '@jest/globals';
+import { expect, it, beforeEach } from 'vitest';
 
 beforeEach(() => {
     localStorage.clear();

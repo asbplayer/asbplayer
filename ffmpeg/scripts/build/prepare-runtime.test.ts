@@ -1,13 +1,12 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { mkdtemp, readFile, readdir, rm, writeFile } = require('node:fs/promises');
-const { createServer } = require('node:http');
-const { tmpdir } = require('node:os');
-const { resolve } = require('node:path');
-const { promisify } = require('node:util');
-const { pathToFileURL } = require('node:url');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 
 const exec = promisify(execFile);
 const body = Buffer.from('pinned release bytes');
@@ -48,7 +47,7 @@ const prepare = () =>
     exec(process.execPath, [
         '--input-type=module',
         '-e',
-        `import { prepareRuntime } from ${JSON.stringify(pathToFileURL(resolve(__dirname, 'prepare-runtime.mjs')).href)};
+        `import { prepareRuntime } from ${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, 'prepare-runtime.mjs')).href)};
         console.log(await prepareRuntime(${JSON.stringify(lock)}, ${JSON.stringify(directory)}));`,
     ]);
 

@@ -1,18 +1,20 @@
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenState, TokenStatus } from '@project/common/settings';
 
-const mockWaniKaniInstances: any[] = [];
-const mockWaniKaniOverrides: any[] = [];
-const mockYomitanInstances: any[] = [];
-const mockYomitanOverrides: any[] = [];
+const { mockWaniKaniInstances, mockWaniKaniOverrides, mockYomitanInstances, mockYomitanOverrides } = vi.hoisted(() => ({
+    mockWaniKaniInstances: [] as any[],
+    mockWaniKaniOverrides: [] as any[],
+    mockYomitanInstances: [] as any[],
+    mockYomitanOverrides: [] as any[],
+}));
 
-jest.mock('uuid', () => ({ v4: () => 'test-build-id' }));
-jest.mock('@project/common/wanikani', () => {
+vi.mock('uuid', () => ({ v4: () => 'test-build-id' }));
+vi.mock('@project/common/wanikani', () => {
     class WaniKaniApiError extends Error {
         readonly status: number;
         readonly code?: number;
@@ -27,13 +29,13 @@ jest.mock('@project/common/wanikani', () => {
 
     return {
         WaniKaniApiError,
-        WaniKani: jest.fn().mockImplementation((apiToken) => {
+        WaniKani: vi.fn(function (apiToken) {
             const instance = {
                 apiToken,
-                resets: jest.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
-                spacedRepetitionSystems: jest.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
-                assignments: jest.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
-                subjects: jest.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
+                resets: vi.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
+                spacedRepetitionSystems: vi.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
+                assignments: vi.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
+                subjects: vi.fn(async () => ({ data: [], dataUpdatedAt: null, totalCount: 0 })),
             };
             Object.assign(instance, mockWaniKaniOverrides.shift());
             mockWaniKaniInstances.push(instance);
@@ -41,16 +43,16 @@ jest.mock('@project/common/wanikani', () => {
         }),
     };
 });
-jest.mock('@project/common/yomitan/yomitan', () => ({
-    Yomitan: jest.fn().mockImplementation((dt) => {
+vi.mock('@project/common/yomitan/yomitan', () => ({
+    Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,
-            version: jest.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
-            tokenizeBulk: jest.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
-            tokenize: jest.fn<(text: string) => Promise<{ text: string }[][]>>((text) => Promise.resolve([[{ text }]])),
-            verifyTokenizeResult: jest.fn(),
-            lemmatize: jest.fn<(token: string) => Promise<string[] | undefined>>((token) => Promise.resolve([token])),
-            resetCache: jest.fn(),
+            version: vi.fn<() => Promise<string>>().mockResolvedValue('26.4.6'),
+            tokenizeBulk: vi.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
+            tokenize: vi.fn<(text: string) => Promise<{ text: string }[][]>>((text) => Promise.resolve([[{ text }]])),
+            verifyTokenizeResult: vi.fn(),
+            lemmatize: vi.fn<(token: string) => Promise<string[] | undefined>>((token) => Promise.resolve([token])),
+            resetCache: vi.fn(),
         };
         Object.assign(instance, mockYomitanOverrides.shift());
         mockYomitanInstances.push(instance);
@@ -202,14 +204,14 @@ describe('DictionaryDB WaniKani cache', () => {
         await Dexie.delete('DictionaryDatabase');
         settings = makeSettings([makeDictionaryTrack()]);
         dictionaryDB = new DictionaryDB({
-            getAll: jest.fn(async () => settings),
-            getSingle: jest.fn(async (key: keyof AsbplayerSettings) => settings[key]),
+            getAll: vi.fn(async () => settings),
+            getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
         } as any);
         installHelperAdapters();
     });
 
     afterEach(async () => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         privateDb(dictionaryDB).close();
         await Dexie.delete('DictionaryDatabase');
     });
@@ -240,13 +242,13 @@ describe('DictionaryDB WaniKani cache', () => {
     };
 
     const makeYomitan = (overrides: Record<string, unknown> = {}) => ({
-        tokenizeBulk: jest.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
-        tokenize: jest.fn<(text: string) => Promise<{ text: string }[][]>>((text) => Promise.resolve([[{ text }]])),
-        verifyTokenizeResult: jest.fn(),
-        lemmatize: jest.fn<(token: string) => Promise<string[] | undefined>>((token) =>
+        tokenizeBulk: vi.fn<(texts: string[]) => Promise<unknown>>().mockResolvedValue(undefined),
+        tokenize: vi.fn<(text: string) => Promise<{ text: string }[][]>>((text) => Promise.resolve([[{ text }]])),
+        verifyTokenizeResult: vi.fn(),
+        lemmatize: vi.fn<(token: string) => Promise<string[] | undefined>>((token) =>
             Promise.resolve([`${token}-lemma`])
         ),
-        resetCache: jest.fn(),
+        resetCache: vi.fn(),
         ...overrides,
     });
 
@@ -331,9 +333,9 @@ describe('DictionaryDB WaniKani cache', () => {
 
     it('manages WaniKani build IDs, health checks, clearing, and progress expiration', async () => {
         const key: [string, number] = [profile, track];
-        const statusUpdates = jest.fn();
-        const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const dateNow = jest.spyOn(Date, 'now').mockReturnValue(2000);
+        const statusUpdates = vi.fn();
+        const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const dateNow = vi.spyOn(Date, 'now').mockReturnValue(2000);
 
         await expect((dictionaryDB as any)._ensureBuildId(key, 'build-1', { buildTs: 1000 })).resolves.toBe(true);
         await expect((dictionaryDB as any)._ensureBuildId(key, 'build-2', { buildTs: 2000 })).resolves.toBe(false);
@@ -510,7 +512,7 @@ describe('DictionaryDB WaniKani cache', () => {
 
     it('returns without tokenization or progress when no WaniKani subjects are affected', async () => {
         const yomitan = makeYomitan();
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
 
         await expect(
             (dictionaryDB as any)._buildWaniKaniTokensForTrack(
@@ -534,11 +536,11 @@ describe('DictionaryDB WaniKani cache', () => {
     it('builds WaniKani tokens in batches while preserving surviving subject IDs and deleting stale links', async () => {
         const key: [string, number] = [profile, track];
         const subjectIds = Array.from({ length: 101 }, (_, index) => index + 1);
-        const lemmatize = jest.fn<(token: string) => Promise<string[]>>((token) =>
+        const lemmatize = vi.fn<(token: string) => Promise<string[]>>((token) =>
             Promise.resolve(token === 'word3' ? [] : [`${token}-lemma`])
         );
         const yomitan = makeYomitan({ lemmatize });
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         const modifiedTokens = new Set<string>();
 
         await (dictionaryDB as any)._ensureBuildId(key, 'build', { buildTs: 1000 });
@@ -655,7 +657,7 @@ describe('DictionaryDB WaniKani cache', () => {
         ).resolves.toMatchObject({
             cardIds: [2],
         });
-        expect(statusUpdates.mock.calls.map(([state]) => (state as any).body.current)).toEqual([100, 101]);
+        expect(statusUpdates.mock.calls.map(([state]) => state.body.current)).toEqual([100, 101]);
         expect(Array.from(modifiedTokens)).toEqual(
             expect.arrayContaining(['word1', 'old-word1', 'word1-lemma', 'stale', 'stale-lemma'])
         );
@@ -663,7 +665,7 @@ describe('DictionaryDB WaniKani cache', () => {
 
     it('processes WaniKani tracks, saves metadata, clears build IDs, and publishes final stats', async () => {
         const key: [string, number] = [profile, track];
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         await (dictionaryDB as any)._ensureBuildId(key, 'build', { buildTs: 1000 });
         await seedWaniKaniSubjects(
             makeWaniKaniSubjectRecord({ data: { ...makeWaniKaniSubjectRecord().data, characters: 'alpha' } })
@@ -715,15 +717,15 @@ describe('DictionaryDB WaniKani cache', () => {
     });
 
     it('builds WaniKani tokens and resolves statuses from subjects and assignments', async () => {
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         const dictionaryTrack = makeDictionaryTrack({
             dictionaryColorizeSubtitles: true,
             dictionaryWaniKaniApiToken: 'wk-token',
         });
         mockWaniKaniOverrides.push({
-            spacedRepetitionSystems: jest.fn(async () => collection([makeWaniKaniSpacedRepetitionSystem()])),
-            assignments: jest.fn(async () => collection([makeWaniKaniAssignment()])),
-            subjects: jest.fn(async () => collection([makeWaniKaniSubject()])),
+            spacedRepetitionSystems: vi.fn(async () => collection([makeWaniKaniSpacedRepetitionSystem()])),
+            assignments: vi.fn(async () => collection([makeWaniKaniAssignment()])),
+            subjects: vi.fn(async () => collection([makeWaniKaniSubject()])),
         });
 
         useSettings([dictionaryTrack]);
@@ -770,7 +772,7 @@ describe('DictionaryDB WaniKani cache', () => {
     });
 
     it('clears WaniKani cache records when an enabled track has no API token', async () => {
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         await seedTokens(
             makeTokenRecord({
                 token: 'cached',
@@ -818,7 +820,7 @@ describe('DictionaryDB WaniKani cache', () => {
     });
 
     it('uses incremental timestamps and removes stale WaniKani token links for hidden subjects', async () => {
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         const dictionaryTrack = makeDictionaryTrack({
             dictionaryColorizeSubtitles: true,
             dictionaryWaniKaniApiToken: ' wk-token ',
@@ -853,10 +855,10 @@ describe('DictionaryDB WaniKani cache', () => {
             })
         );
         mockWaniKaniOverrides.push({
-            resets: jest.fn(async () => emptyCollection('new-resets')),
-            spacedRepetitionSystems: jest.fn(async () => emptyCollection('new-srs')),
-            assignments: jest.fn(async () => emptyCollection('new-assignments')),
-            subjects: jest.fn(async () =>
+            resets: vi.fn(async () => emptyCollection('new-resets')),
+            spacedRepetitionSystems: vi.fn(async () => emptyCollection('new-srs')),
+            assignments: vi.fn(async () => emptyCollection('new-assignments')),
+            subjects: vi.fn(async () =>
                 collection([
                     makeWaniKaniSubject({
                         data: {
@@ -910,7 +912,7 @@ describe('DictionaryDB WaniKani cache', () => {
     });
 
     it('forces a full WaniKani resource rebuild after account resets', async () => {
-        const statusUpdates = jest.fn();
+        const statusUpdates = vi.fn();
         const dictionaryTrack = makeDictionaryTrack({
             dictionaryColorizeSubtitles: true,
             dictionaryWaniKaniApiToken: 'wk-token',
@@ -945,7 +947,7 @@ describe('DictionaryDB WaniKani cache', () => {
             })
         );
         mockWaniKaniOverrides.push({
-            resets: jest.fn(async () => ({
+            resets: vi.fn(async () => ({
                 data: [
                     {
                         id: 1,
@@ -963,9 +965,9 @@ describe('DictionaryDB WaniKani cache', () => {
                 dataUpdatedAt: 'new-resets',
                 totalCount: 1,
             })),
-            spacedRepetitionSystems: jest.fn(async () => collection([makeWaniKaniSpacedRepetitionSystem()])),
-            assignments: jest.fn(async () => emptyCollection('new-assignments')),
-            subjects: jest.fn(async () => emptyCollection('new-subjects')),
+            spacedRepetitionSystems: vi.fn(async () => collection([makeWaniKaniSpacedRepetitionSystem()])),
+            assignments: vi.fn(async () => emptyCollection('new-assignments')),
+            subjects: vi.fn(async () => emptyCollection('new-subjects')),
         });
 
         useSettings([dictionaryTrack]);
@@ -999,10 +1001,10 @@ describe('DictionaryDB WaniKani cache', () => {
     });
 
     it('reports invalid WaniKani tokens and clears active build IDs', async () => {
-        const statusUpdates = jest.fn();
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const statusUpdates = vi.fn();
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         mockWaniKaniOverrides.push({
-            resets: jest.fn(async () => {
+            resets: vi.fn(async () => {
                 throw new WaniKaniApiError(401, 'Unauthorized');
             }),
         });

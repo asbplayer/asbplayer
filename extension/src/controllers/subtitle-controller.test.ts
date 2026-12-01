@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CopyToClipboardMessage, VideoToExtensionCommand } from '@project/common';
 import { ASB_TOKEN_SELECTED_CLASS } from '@project/common/annotations';
 import {
@@ -25,8 +25,9 @@ describe('SubtitleController appearance rendering', () => {
         for (const controller of controllers) controller.unbind();
         controllers.length = 0;
         document.body.replaceChildren();
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        window.getSelection()?.removeAllRanges();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
 
@@ -66,7 +67,7 @@ describe('SubtitleController appearance rendering', () => {
         ];
         const context = { synced: true, subtitleController } as unknown as Binding;
         const bindings = new KeyBindings();
-        const sendMessage = jest
+        const sendMessage = vi
             .fn<(command: VideoToExtensionCommand<CopyToClipboardMessage>) => Promise<void>>()
             .mockResolvedValue(undefined);
         const originalBrowser = Object.getOwnPropertyDescriptor(globalThis, 'browser');
@@ -156,7 +157,7 @@ describe('SubtitleController appearance rendering', () => {
     });
 
     it('preserves progressive identity and annotations through repeated offset changes', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const controller = controllerForVideo();
         controller.setSubtitleSettings(defaultSettings);
         const subtitle = makeSubtitle({
@@ -208,17 +209,17 @@ describe('SubtitleController appearance rendering', () => {
     });
 
     it('keeps statistics loading when an offset changes during progressive loading', async () => {
-        jest.useFakeTimers();
-        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
+        vi.useFakeTimers();
+        vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
+        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
             texts.map((text) => [{ text, reading: '' }])
         );
-        jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
-        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
-        jest.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
-        jest.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
-        jest.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
-        jest.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
+        vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
+        vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+        vi.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
+        vi.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
+        vi.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
         const controller = controllerForVideo();
         const { subtitleAnnotations, storage } = makeSubtitleAnnotations(
             makeSettings(
@@ -251,11 +252,11 @@ describe('SubtitleController appearance rendering', () => {
             storage.publishStatisticsSnapshot.mock.calls
                 .map((call) => call[1] as DictionaryStatisticsSnapshot | undefined)
                 .findLast((snapshot) => snapshot !== undefined)?.snapshots[0];
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         expect(snapshot()).toMatchObject({ sourceStatus: 'loading', progress: { current: 100, total: 100 } });
 
         controller.offset(500, true);
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         expect(snapshot()).toMatchObject({
             sourceStatus: 'loading',
@@ -567,7 +568,7 @@ describe('SubtitleController appearance rendering', () => {
     });
 
     it('clears the loaded subtitle filename after its timeout when no subtitle is showing', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const controller = controllerForVideo();
         controller.subtitleFileNames = ['episode.srt'];
         controller.playbackStateChanged({
@@ -580,7 +581,7 @@ describe('SubtitleController appearance rendering', () => {
         controller.showLoadedMessage([]);
         expect(document.querySelector('.asb-subtitles-container-bottom')?.textContent).toContain('episode.srt');
 
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         expect(document.querySelector('.asb-subtitles-container-bottom')?.textContent).not.toContain('episode.srt');
     });

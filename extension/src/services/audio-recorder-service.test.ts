@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock, Mocked } from 'vitest';
 import type { ImageCaptureParams } from '@project/common';
 import { AudioErrorCode, StartRecordingErrorCode, StopRecordingErrorCode } from '@project/common';
 import type { AudioRecorderDelegate, RecordedMedia } from '@project/extension/src/services/audio-recorder-delegate';
@@ -26,8 +27,8 @@ const recordingInProgressResponse = {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('AudioRecorderService', () => {
-    let sendMessage: jest.Mock<(tabId: number, command: any) => Promise<unknown>>;
-    let delegate: jest.Mocked<AudioRecorderDelegate>;
+    let sendMessage: Mock<(tabId: number, command: any) => Promise<unknown>>;
+    let delegate: Mocked<AudioRecorderDelegate>;
     let service: AudioRecorderService;
 
     // Recording state changes the service signals to the video that requested the recording
@@ -37,21 +38,21 @@ describe('AudioRecorderService', () => {
             .filter((command) => command === 'recording-started' || command === 'recording-finished');
 
     beforeEach(() => {
-        sendMessage = jest.fn(async () => undefined);
+        sendMessage = vi.fn(async () => undefined);
         (globalThis as any).browser = { tabs: { sendMessage } };
         delegate = {
-            startWithTimeout: jest.fn(async () => ({ started: true })),
-            start: jest.fn(async () => ({ started: true })),
-            stop: jest.fn(async () => ({ stopped: true })),
+            startWithTimeout: vi.fn(async () => ({ started: true })),
+            start: vi.fn(async () => ({ started: true })),
+            stop: vi.fn(async () => ({ stopped: true })),
         };
         service = new AudioRecorderService(
-            { publishCommandToAsbplayers: jest.fn(async () => undefined) } as unknown as TabRegistry,
+            { publishCommandToAsbplayers: vi.fn(async () => undefined) } as unknown as TabRegistry,
             delegate
         );
     });
 
     afterEach(() => {
-        jest.resetAllMocks();
+        vi.resetAllMocks();
         delete (globalThis as any).browser;
     });
 

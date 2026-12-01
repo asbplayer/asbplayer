@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketClient } from '@project/common/external-commands';
 import type { SeekTimestampCommand, WebSocketClientOptions } from '@project/common/external-commands';
 import openRpcDocument from '@project/common/external-commands/openrpc-document';
@@ -35,12 +35,12 @@ const connect = async (options?: WebSocketClientOptions) => {
 // Keep the spies suite-scoped because unbind rejections log on a later microtask.
 beforeAll(() => {
     for (const method of ['log', 'info'] as const) {
-        jest.spyOn(console, method).mockImplementation(() => undefined);
+        vi.spyOn(console, method).mockImplementation(() => undefined);
     }
 });
 
 afterAll(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 beforeEach(() => {
@@ -50,7 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
     client?.unbind();
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 describe('connection', () => {
@@ -81,7 +81,7 @@ describe('connection', () => {
 describe('command dispatch', () => {
     it('dispatches mine-subtitle and responds with the handler result', async () => {
         const socket = await connect();
-        const onMineSubtitle = jest.fn(async () => true);
+        const onMineSubtitle = vi.fn(async () => true);
         client.setHandlers({ onMineSubtitle: onMineSubtitle });
 
         await socket.receive(command('mine-subtitle', 'm1', { fields: { Word: 'ねこ' }, postMineAction: 1 }));
@@ -113,7 +113,7 @@ describe('command dispatch', () => {
 
     it('dispatches load-subtitles and responds with an empty body', async () => {
         const socket = await connect();
-        const onLoadSubtitles = jest.fn(async () => {});
+        const onLoadSubtitles = vi.fn(async () => {});
         client.setHandlers({ onLoadSubtitles: onLoadSubtitles });
         const files = [{ base64: 'AAA', name: 'a.srt' }];
 
@@ -137,7 +137,7 @@ describe('command dispatch', () => {
 
     it('dispatches seek-timestamp and responds with an empty body', async () => {
         const socket = await connect();
-        const onSeekTimestamp = jest.fn(async () => {});
+        const onSeekTimestamp = vi.fn(async () => {});
         client.setHandlers({ onSeekTimestamp: onSeekTimestamp });
 
         await socket.receive(command('seek-timestamp', 's1', { timestamp: 12.5, mediaId: 'abc' }));
@@ -179,7 +179,7 @@ describe('command dispatch', () => {
     it('dispatches get-subtitles with the requested media and tracks', async () => {
         const socket = await connect();
         const subtitles = [{ text: 'ねこ', start: 0, end: 100, track: 1 }];
-        const onGetSubtitles = jest.fn(async () => subtitles);
+        const onGetSubtitles = vi.fn(async () => subtitles);
         client.setHandlers({ onGetSubtitles: onGetSubtitles });
 
         await socket.receive(command('get-subtitles', 'g1', { mediaId: 'abc', trackNumbers: [1] }));
@@ -190,7 +190,7 @@ describe('command dispatch', () => {
 
     it('dispatches get-subtitles with undefined arguments when the body is empty', async () => {
         const socket = await connect();
-        const onGetSubtitles = jest.fn(async () => []);
+        const onGetSubtitles = vi.fn(async () => []);
         client.setHandlers({ onGetSubtitles: onGetSubtitles });
 
         await socket.receive(command('get-subtitles', 'g2'));
@@ -215,7 +215,7 @@ describe('command dispatch', () => {
             subtitlesRevision: 3,
             sampledAt: 1700000000000,
         };
-        const onGetPlaybackState = jest.fn(async () => playbackState);
+        const onGetPlaybackState = vi.fn(async () => playbackState);
         client.setHandlers({ onGetPlaybackState });
 
         await socket.receive(command('get-playback-state', 'p1', { mediaId: 'abc' }));
@@ -226,7 +226,7 @@ describe('command dispatch', () => {
 
     it('responds without a playback state when no media matches', async () => {
         const socket = await connect();
-        client.setHandlers({ onGetPlaybackState: jest.fn(async () => undefined) });
+        client.setHandlers({ onGetPlaybackState: vi.fn(async () => undefined) });
 
         await socket.receive(command('get-playback-state', 'p2'));
 
@@ -327,7 +327,7 @@ describe('command dispatch', () => {
 describe('JSON-RPC command dispatch', () => {
     it('dispatches a JSON-RPC request and responds with a result', async () => {
         const socket = await connect();
-        const onMineSubtitle = jest.fn(async () => true);
+        const onMineSubtitle = vi.fn(async () => true);
         client.setHandlers({ onMineSubtitle });
 
         await socket.receive(jsonRpcRequest('mine-subtitle', 'm1', { fields: { Word: 'ねこ' }, postMineAction: 1 }));
@@ -342,7 +342,7 @@ describe('JSON-RPC command dispatch', () => {
 
     it('dispatches a JSON-RPC notification without responding', async () => {
         const socket = await connect();
-        const onMineSubtitle = jest.fn(async () => false);
+        const onMineSubtitle = vi.fn(async () => false);
         client.setHandlers({ onMineSubtitle });
 
         await socket.receive(jsonRpcNotification('mine-subtitle', { fields: {}, postMineAction: 2 }));
@@ -373,7 +373,7 @@ describe('JSON-RPC command dispatch', () => {
 
     it('answers invalid JSON-RPC params with invalid params', async () => {
         const socket = await connect();
-        const onMineSubtitle = jest.fn(async () => true);
+        const onMineSubtitle = vi.fn(async () => true);
         client.setHandlers({ onMineSubtitle });
 
         await socket.receive(jsonRpcRequest('mine-subtitle', 'm2', { fields: {}, postMineAction: 99 }));
@@ -514,11 +514,11 @@ describe('JSON-RPC command dispatch', () => {
 
 describe('reconnect and unbind', () => {
     it('reconnects and rejects pending pings when no PONG arrives', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const socket = await connect();
         const pinged = client.ping();
 
-        jest.advanceTimersByTime(10000);
+        vi.advanceTimersByTime(10000);
 
         await expect(pinged).rejects.toEqual('Timed out');
         expect(FakeWebSocket.instances).toHaveLength(2);
@@ -529,11 +529,11 @@ describe('reconnect and unbind', () => {
     });
 
     it('pings on the interval while PONGs keep arriving', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const socket = await connect();
 
         await socket.receive('PONG');
-        jest.advanceTimersByTime(10000);
+        vi.advanceTimersByTime(10000);
 
         expect(FakeWebSocket.instances).toHaveLength(1);
         expect(socket.sent).toEqual(['PING', 'PING']);
@@ -551,7 +551,7 @@ describe('reconnect and unbind', () => {
     });
 
     it('does not log an error during expected teardown', async () => {
-        const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         await connect();
 
         client.unbind();
@@ -563,11 +563,11 @@ describe('reconnect and unbind', () => {
     });
 
     it('stops the ping interval on unbind', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const socket = await connect();
 
         client.unbind();
-        jest.advanceTimersByTime(30000);
+        vi.advanceTimersByTime(30000);
 
         expect(FakeWebSocket.instances).toHaveLength(1);
         expect(socket.sent).toEqual(['PING']);

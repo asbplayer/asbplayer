@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
@@ -697,7 +697,7 @@ describe('CachingElementOverlay document focus', () => {
         documentFocused = true;
         fullscreenElement = null;
         // jsdom cannot focus the viewport. Supply that browser state at its public boundary.
-        jest.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused);
+        vi.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused);
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
             get: () => fullscreenElement,
@@ -714,7 +714,7 @@ describe('CachingElementOverlay document focus', () => {
         document.body.replaceChildren();
         document.getSelection()?.removeAllRanges();
         delete (document as unknown as { fullscreenElement?: Element | null }).fullscreenElement;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it.each([

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -48,7 +48,7 @@ const render = async (props = {}) => {
     await act(async () => root.render(<Harness {...props} />));
 };
 const advance = async (ms: number) => {
-    await act(async () => jest.advanceTimersByTime(ms));
+    await act(async () => vi.advanceTimersByTime(ms));
 };
 const notices = () => {
     const output = container.querySelector('output')!;
@@ -63,7 +63,7 @@ const ready = async () => {
 };
 
 beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     container = document.createElement('div');
     root = createRoot(container);
     video = document.createElement('video');
@@ -78,7 +78,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
     await act(async () => root.unmount());
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 it('detects slow video without audio conversion after three seconds and waits for its first frame', async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { SubtitleVisibility } from '@project/common/settings';
 import SubtitleVisibilityController, {
     formatSubtitleVisibilityNotification,
@@ -6,7 +6,7 @@ import SubtitleVisibilityController, {
 } from '@project/common/playback/controllers/subtitle-visibility-controller';
 
 const harness = (visibility: SubtitleVisibility, options?: { readonly paused: boolean }) => {
-    const visibilityChanged = jest.fn();
+    const visibilityChanged = vi.fn();
     const state = { automaticallyPaused: false };
     const controller = new SubtitleVisibilityController({
         automaticallyPaused: () => state.automaticallyPaused,

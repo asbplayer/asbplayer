@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
 import type { Fetcher } from '@project/common';
 import { AnkiAnnotations } from '@project/common/annotations/anki-annotations';
@@ -68,7 +68,7 @@ const makeSource = ({
     settingsStorage.setData(makeSettings());
     const ankiConnect = makeAnkiConnect(handler);
     const snapshots: DictionaryStatisticsAnkiSnapshot[] = [];
-    const tokensWereModified = jest.fn();
+    const tokensWereModified = vi.fn();
     const tracks = dictionaryTracks.map((dt, track) => ({ track, dt }));
     const source = new AnkiAnnotations({
         dictionaryProvider: new DictionaryProvider(storage as any),
@@ -89,12 +89,12 @@ const errorState = (code: DictionaryBuildAnkiCacheStateErrorCode) => ({
 });
 
 beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('AnkiAnnotations', () => {
@@ -381,7 +381,7 @@ describe('AnkiAnnotations', () => {
     describe('scheduling', () => {
         it('refreshes when a card is modified or the polling interval elapses', async () => {
             let now = 1_000_000;
-            jest.spyOn(Date, 'now').mockImplementation(() => now);
+            vi.spyOn(Date, 'now').mockImplementation(() => now);
             const { source, requestsFor } = makeSource();
             const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

@@ -11,7 +11,7 @@ import {
     saveOnlySettings,
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { PlayMode } from '@project/common';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
 

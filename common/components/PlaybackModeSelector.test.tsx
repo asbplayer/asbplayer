@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayMode } from '@project/common';
 import PlaybackModeSelector from '@project/common/components/PlaybackModeSelector';
 
@@ -18,7 +18,7 @@ type MockSelectorProps = {
     };
 };
 
-jest.mock('@project/common/components/PlayModeSelector', () => {
+vi.mock('@project/common/components/PlayModeSelector', () => {
     return {
         __esModule: true,
         default: ({ open, selectedPlayModes, slotProps }: MockSelectorProps) =>
@@ -38,7 +38,7 @@ describe('PlaybackModeSelector hover behavior', () => {
     let root: Root;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -47,8 +47,8 @@ describe('PlaybackModeSelector hover behavior', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
     });
 
     const renderSelector = ({
@@ -96,10 +96,10 @@ describe('PlaybackModeSelector hover behavior', () => {
         dispatchMouseEvent('mouseover');
         dispatchMouseEvent('mouseout');
 
-        act(() => jest.advanceTimersByTime(999));
+        act(() => void vi.advanceTimersByTime(999));
         expect(selector()).not.toBeNull();
 
-        act(() => jest.advanceTimersByTime(1));
+        act(() => void vi.advanceTimersByTime(1));
         expect(selector()).toBeNull();
     });
 
@@ -112,7 +112,7 @@ describe('PlaybackModeSelector hover behavior', () => {
         dispatchMouseEvent('mouseover');
         dispatchMouseEvent('mouseout');
 
-        act(() => jest.advanceTimersByTime(3001));
+        act(() => void vi.advanceTimersByTime(3001));
         expect(selector()).not.toBeNull();
     });
 });

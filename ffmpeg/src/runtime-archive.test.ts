@@ -1,15 +1,14 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFileSync } = require('node:child_process');
-const { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join } = require('node:path');
-const { gunzipSync, gzipSync } = require('node:zlib');
-const { unpackFfmpegRuntime } = require('@project/ffmpeg');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { unpackFfmpegRuntime } from '@project/ffmpeg';
 
 const version = '0.1.0';
 const runtimeRoot = `asbplayer-ffmpeg-${version}-runtime`;
-let root;
+let root: string;
 beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'asbplayer-runtime-archive-'));
     mkdirSync(join(root, runtimeRoot, 'notices'), { recursive: true });
@@ -22,12 +21,12 @@ afterEach(() => {
     rmSync(root, { recursive: true, force: true });
 });
 
-const pack = (format = 'ustar', entry = runtimeRoot) => {
+const pack = (format = 'ustar', entry: string = runtimeRoot) => {
     const archive = join(root, 'runtime.tar.gz');
     execFileSync('tar', [`--format=${format}`, '-czf', archive, '-C', root, entry]);
     return readFileSync(archive);
 };
-const tarBytes = (gzip) => new Uint8Array(gunzipSync(gzip));
+const tarBytes = (gzip: Uint8Array) => new Uint8Array(gunzipSync(gzip));
 
 it('unpacks the executables of the selected runtime version', async () => {
     const runtime = await unpackFfmpegRuntime(new Blob([pack()]), version);

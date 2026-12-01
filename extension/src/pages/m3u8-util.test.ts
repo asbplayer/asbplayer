@@ -1,4 +1,4 @@
-import { afterEach, expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
     parseM3U8,
     subtitleTrackSegmentsFromM3U8,
@@ -8,7 +8,7 @@ import {
 const originalFetch = globalThis.fetch;
 
 function mockManifestFetch(manifests: ReadonlyMap<string, string>) {
-    const fetchSpy = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
         const url = typeof Request !== 'undefined' && input instanceof Request ? input.url : input.toString();
         const text = manifests.get(url);
         if (text === undefined) {
@@ -21,7 +21,7 @@ function mockManifestFetch(manifests: ReadonlyMap<string, string>) {
 }
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true, value: originalFetch });
 });
 

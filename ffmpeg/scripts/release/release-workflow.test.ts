@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { chmod, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, resolve } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const repository = 'example/repo';
@@ -36,7 +35,7 @@ beforeEach(async () => {
     ]) {
         const destination = resolve(directory, 'scripts', name);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(resolve(__dirname, '..', name), destination);
+        await copyFile(resolve(import.meta.dirname, '..', name), destination);
     }
     await writeFile(
         resolve(root, 'project.json'),

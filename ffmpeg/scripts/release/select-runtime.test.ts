@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, resolve } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 const version = '0.1.0';
@@ -76,9 +75,9 @@ beforeEach(async () => {
     ]) {
         const destination = resolve(root, 'scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(resolve(__dirname, '..', script), destination);
+        await copyFile(resolve(import.meta.dirname, '..', script), destination);
     }
-    const inventory = JSON.parse(await readFile(resolve(__dirname, '../../runtime-assets.json'), 'utf8'));
+    const inventory = JSON.parse(await readFile(resolve(import.meta.dirname, '../../runtime-assets.json'), 'utf8'));
     await writeFile(resolve(root, 'package.json'), JSON.stringify({ version: '9.9.9', type: 'module' }));
     await writeFile(resolve(root, 'artifact-lock.json'), initialLock);
     const bodies = {
@@ -339,7 +338,7 @@ it('keeps the selected runtime pinned during a build for a new release version',
     const env = { ASB_FFMPEG_RUNTIME_VERSION: '0.2.0' };
     await run('verify/verify-artifacts.mjs', [], env);
     expect(await readLock()).toBe(lock);
-    await copyFile(resolve(__dirname, '../../build-config.json'), resolve(root, 'build-config.json'));
+    await copyFile(resolve(import.meta.dirname, '../../build-config.json'), resolve(root, 'build-config.json'));
     await expect(run('verify/verify-artifacts.mjs', ['--candidate'], env)).rejects.toThrow(
         'FFmpeg 0.2.0 is not prepared'
     );

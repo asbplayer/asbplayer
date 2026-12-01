@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it } from 'vitest';
 import { probeSubtitleTracks } from '@project/common/media-probe/subtitle-probe';
 import { probeAudioTracks } from '@project/common/media-probe/audio-codec-probe';
 import { box, concat, element, mkv, mkvTrack, mp4Track, utf8 } from '@project/common/media-probe/test-media';

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gzipSync } from 'zlib';
 import { TextEncoder, TextDecoder } from 'util';
 import { AutoPausePreference, PlayMode } from '@project/common';

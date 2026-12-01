@@ -1,7 +1,8 @@
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { Mock, Mocked } from 'vitest';
 import Dexie from 'dexie';
 import type { FileWithId } from '@project/common/file-selector';
 import type { FileSessionRecord } from '@project/common/file-system-access';
@@ -21,10 +22,10 @@ beforeAll(() => {
     }
 });
 
-let store: jest.Mocked<FileSessionStore>;
+let store: Mocked<FileSessionStore>;
 let canRestore: boolean;
-let onCanRestoreChanged: jest.Mock<(value: boolean) => void>;
-let onError: jest.Mock<(error: unknown) => void>;
+let onCanRestoreChanged: Mock<(value: boolean) => void>;
+let onError: Mock<(error: unknown) => void>;
 
 const createSession = (backingStore: FileSessionStore | undefined = store) =>
     new FileSession(backingStore, {
@@ -37,17 +38,17 @@ const createSession = (backingStore: FileSessionStore | undefined = store) =>
 
 beforeEach(() => {
     canRestore = false;
-    onCanRestoreChanged = jest.fn();
-    onError = jest.fn();
+    onCanRestoreChanged = vi.fn();
+    onError = vi.fn();
     store = {
-        fetch: jest.fn(async () => undefined),
-        merge: jest.fn(async () => {}),
-        retain: jest.fn(async () => {}),
-        promoteBuffered: jest.fn(async () => {}),
-        promoteBufferedVideo: jest.fn(async () => false),
-        clearBuffered: jest.fn(async () => {}),
-        setCachedSubtitleFiles: jest.fn(async () => true),
-        clear: jest.fn(async () => {}),
+        fetch: vi.fn(async () => undefined),
+        merge: vi.fn(async () => {}),
+        retain: vi.fn(async () => {}),
+        promoteBuffered: vi.fn(async () => {}),
+        promoteBufferedVideo: vi.fn(async () => false),
+        clearBuffered: vi.fn(async () => {}),
+        setCachedSubtitleFiles: vi.fn(async () => true),
+        clear: vi.fn(async () => {}),
     };
 });
 
@@ -87,7 +88,7 @@ it('clears draft handles on initialize, reports an existing restorable session, 
 });
 
 it('preserves session on denied permissions, clears it on unreadable or invalid handles, and stops cleanly on abort', async () => {
-    const prepare = jest.fn(async () => new Map<string, FileWithId>());
+    const prepare = vi.fn(async () => new Map<string, FileWithId>());
     const deniedHandle = {
         name: 'episode.mkv',
         queryPermission: async () => 'prompt',

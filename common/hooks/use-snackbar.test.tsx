@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useSnackbar from '@project/common/hooks/use-snackbar';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +23,7 @@ describe('useSnackbar', () => {
     let root: Root;
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -32,7 +32,7 @@ describe('useSnackbar', () => {
     afterEach(() => {
         act(() => root.unmount());
         container.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     const renderSnackbar = (requestedOpen: boolean, onClose: () => void) => {
@@ -42,32 +42,32 @@ describe('useSnackbar', () => {
     };
 
     it('closes after six seconds', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         renderSnackbar(true, onClose);
 
-        act(() => jest.advanceTimersByTime(5_999));
+        act(() => void vi.advanceTimersByTime(5_999));
         expect(onClose).not.toHaveBeenCalled();
         expect(container.querySelector('button')?.dataset.open).toBe('true');
 
-        act(() => jest.advanceTimersByTime(1));
+        act(() => void vi.advanceTimersByTime(1));
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(container.querySelector('button')?.dataset.open).toBe('false');
     });
 
     it('stays open while hovered and closes one second after unhovering', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         renderSnackbar(true, onClose);
         const button = container.querySelector('button')!;
 
         void act(() => button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-        act(() => jest.advanceTimersByTime(6_000));
+        act(() => void vi.advanceTimersByTime(6_000));
         expect(onClose).not.toHaveBeenCalled();
 
         void act(() => button.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
-        act(() => jest.advanceTimersByTime(999));
+        act(() => void vi.advanceTimersByTime(999));
         expect(onClose).not.toHaveBeenCalled();
 
-        act(() => jest.advanceTimersByTime(1));
+        act(() => void vi.advanceTimersByTime(1));
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 });

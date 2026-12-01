@@ -10,7 +10,7 @@ import {
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
 import { extractText, sourceString } from '@project/common/util';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const testAnkiSettings: AnkiSettings = {
     ankiConnectUrl: 'http://anki.example.com:1234',
@@ -108,7 +108,7 @@ const ankiConnectResponse = <T>(result: T) => ({ result, error: null });
 type ExportArguments = Parameters<Anki['export']>[0];
 
 class MockFetcher implements Fetcher {
-    readonly fetch = jest.fn<Fetcher['fetch']>();
+    readonly fetch = vi.fn<Fetcher['fetch']>();
 }
 
 const makeSubtitle = (text: string, track = 0) => ({
@@ -195,7 +195,7 @@ const makeCardModel = (overrides: Partial<CardModel> = {}): CardModel => ({
 });
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 it('escapes Anki query special characters', () => {
@@ -2127,7 +2127,7 @@ describe('refreshing the Anki card browser after an update', () => {
 
             return undefined;
         });
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
         const anki = new Anki(refreshSettings, fetcher);
 
         await expect(anki.export(exportArguments('updateLast'))).resolves.toBe(42);

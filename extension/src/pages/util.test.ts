@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     extractExtension,
     inferTracks,
@@ -106,11 +106,11 @@ describe('mediaSourceIdentity', () => {
 
 describe('poll', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('resolves immediately and stops polling after the condition passes', async () => {
@@ -121,7 +121,7 @@ describe('poll', () => {
             return true;
         }, 5000);
         await expect(promise).resolves.toBe(true);
-        await jest.advanceTimersByTimeAsync(10000);
+        await vi.advanceTimersByTimeAsync(10000);
 
         expect(calls).toBe(1);
     });
@@ -130,7 +130,7 @@ describe('poll', () => {
         let calls = 0;
         const promise = poll(() => ++calls >= 2, 2500);
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         await expect(promise).resolves.toBe(true);
         expect(calls).toBe(2);
@@ -143,7 +143,7 @@ describe('poll', () => {
             return false;
         }, 1500);
 
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
 
         await expect(promise).resolves.toBe(false);
         expect(calls).toBe(3);
@@ -178,11 +178,11 @@ describe('inferTracks', () => {
     let dispatchedDetails: any[];
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         history.replaceState({}, '', '/first');
         requestHandler = undefined;
         dispatchedDetails = [];
-        jest.spyOn(document, 'addEventListener').mockImplementation(
+        vi.spyOn(document, 'addEventListener').mockImplementation(
             (type: string, listener: EventListenerOrEventListenerObject) => {
                 if (type === 'asbplayer-get-synced-data') {
                     requestHandler =
@@ -194,7 +194,7 @@ describe('inferTracks', () => {
                 }
             }
         );
-        jest.spyOn(document, 'dispatchEvent').mockImplementation((event: Event) => {
+        vi.spyOn(document, 'dispatchEvent').mockImplementation((event: Event) => {
             dispatchedDetails.push((event as CustomEvent).detail);
             return true;
         });
@@ -203,8 +203,8 @@ describe('inferTracks', () => {
     afterEach(() => {
         JSON.parse = originalParse;
         history.replaceState({}, '', originalPath || '/');
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
     });
 
     it('dedupes requested tracks and emits basename before the final synced payload when not waiting for basename', async () => {
@@ -221,7 +221,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
 
         expect(dispatchedDetails).toEqual([
@@ -265,10 +265,10 @@ describe('inferTracks', () => {
             2000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
         JSON.parse('{"basename":"Episode 2"}');
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails).toEqual([
@@ -308,7 +308,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
         JSON.parse(
             '{"track":{"label":"Japanese","language":"ja","url":"https://example.com/ja.vtt","extension":"vtt"}}'
@@ -344,9 +344,9 @@ describe('inferTracks', () => {
     it('times out to an empty subtitle list when no tracks are discovered', async () => {
         inferTracks({ waitForBasename: false }, 1000);
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails).toEqual([{ error: '', basename: '', subtitles: [] }]);
@@ -369,7 +369,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
         expect(
             dispatchedDetails[dispatchedDetails.length - 1].subtitles.map((subtitle: any) => subtitle.language)
@@ -383,7 +383,7 @@ describe('inferTracks', () => {
 
         history.replaceState({}, '', '/first');
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails[dispatchedDetails.length - 1]).toEqual({ error: '', basename: '', subtitles: [] });
@@ -402,14 +402,14 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         void requestHandler?.(new Event('asbplayer-get-synced-data'));
         history.replaceState({}, '', '/second');
 
         request.resolve();
         await Promise.resolve();
         history.replaceState({}, '', '/first');
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         expect(dispatchedDetails[dispatchedDetails.length - 1]).toEqual({
             error: '',
@@ -459,7 +459,7 @@ describe('inferTracks', () => {
                     `${window.location.pathname}?p=${new URLSearchParams(window.location.search).get('p') ?? '1'}`,
                 waitForBasename: false,
             });
-            await jest.runOnlyPendingTimersAsync();
+            await vi.runOnlyPendingTimersAsync();
 
             const firstTrack = track('First part', 'ja', 'https://example.com/first.json');
             JSON.parse(JSON.stringify({ track: firstTrack }));

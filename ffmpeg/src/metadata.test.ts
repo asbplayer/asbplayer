@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { expect, it } = require('@jest/globals');
-const { execFileSync } = require('node:child_process');
-const { resolve } = require('node:path');
-const { pathToFileURL } = require('node:url');
+import { expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const load = (definitions) =>
+const load = (definitions: Record<string, unknown>) =>
     JSON.parse(
         execFileSync(
             process.execPath,
@@ -13,7 +12,7 @@ const load = (definitions) =>
                 '-e',
                 `
     Object.assign(globalThis, ${JSON.stringify(definitions)});
-    const { ffmpegMetadata } = await import(${JSON.stringify(pathToFileURL(resolve(__dirname, 'metadata.ts')).href)});
+    const { ffmpegMetadata } = await import(${JSON.stringify(pathToFileURL(resolve(import.meta.dirname, 'metadata.ts')).href)});
     console.log(JSON.stringify(ffmpegMetadata));
 `,
             ],

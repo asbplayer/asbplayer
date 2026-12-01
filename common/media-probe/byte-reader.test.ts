@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it, vi } from 'vitest';
 import ByteReader from '@project/common/media-probe/byte-reader';
 
 it('reads unsigned integers wider than 32 bits without truncating them', async () => {
@@ -10,7 +10,7 @@ it('reads unsigned integers wider than 32 bits without truncating them', async (
 it('reads across cache boundaries while keeping small reads bounded', async () => {
     const bytes = Uint8Array.from({ length: 32 }, (_, index) => index);
     const blob = new Blob([bytes]);
-    const read = jest.spyOn(blob, 'slice');
+    const read = vi.spyOn(blob, 'slice');
     const reader = new ByteReader(blob, { windowSize: 8 });
     expect(await reader.bytes(6, 4)).toEqual(bytes.slice(6, 10));
     expect(await reader.bytes(7, 3)).toEqual(bytes.slice(7, 10));

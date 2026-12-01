@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     displaySubtitleSnapshot,
     diffCues,
@@ -25,27 +25,27 @@ const start = (stream: SubtitleStream, track = 0, loadId = 'first') =>
 
 describe('SubtitleCuePublisher', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('publishes immediately when idle and coalesces cues without postponing the pending deadline', () => {
-        const publish = jest.fn<(cues: readonly { cueId: number }[]) => void>();
-        const onError = jest.fn();
+        const publish = vi.fn<(cues: readonly { cueId: number }[]) => void>();
+        const onError = vi.fn();
         const publisher = new SubtitleCuePublisher(publish, onError);
         publisher.add([]);
         expect(publish).not.toHaveBeenCalled();
         publisher.add([cue(0, 0)]);
         expect(publish.mock.calls.map(([cues]) => cues.map(({ cueId }) => cueId))).toEqual([[0]]);
         publisher.add([cue(1, 1000)]);
-        jest.advanceTimersByTime(99);
+        vi.advanceTimersByTime(99);
         publisher.add([cue(2, 2000)]);
         expect(publish).toHaveBeenCalledTimes(1);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(publish.mock.calls.map(([cues]) => cues.map(({ cueId }) => cueId))).toEqual([[0], [1, 2]]);
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
         publisher.add([cue(3, 3000)]);
         expect(publish.mock.calls.at(-1)?.[0]).toEqual([cue(3, 3000)]);
         expect(onError).not.toHaveBeenCalled();
@@ -53,17 +53,17 @@ describe('SubtitleCuePublisher', () => {
     });
 
     it('flushes on request and discards buffered cues on disposal', () => {
-        const publish = jest.fn<(cues: readonly { cueId: number }[]) => void>();
-        const publisher = new SubtitleCuePublisher(publish, jest.fn());
+        const publish = vi.fn<(cues: readonly { cueId: number }[]) => void>();
+        const publisher = new SubtitleCuePublisher(publish, vi.fn());
         publisher.add([cue(0, 0)]);
         publisher.add([cue(1, 1000)]);
         publisher.flush();
         expect(publish.mock.calls.at(-1)?.[0]).toEqual([cue(1, 1000)]);
         publisher.add([cue(2, 2000)]);
         publisher.dispose();
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
         expect(publish).toHaveBeenCalledTimes(2);
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
 

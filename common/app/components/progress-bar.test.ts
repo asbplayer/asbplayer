@@ -5,7 +5,7 @@ import {
     progressBarProgress,
     progressBarTrackWidth,
 } from '@project/common/app/components/progress-bar';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 const bounds = { left: 100, right: 300 };
 

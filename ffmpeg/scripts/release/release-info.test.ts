@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, resolve } = require('node:path');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 let repositoryRoot;
@@ -36,7 +35,7 @@ beforeEach(async () => {
     ]) {
         const destination = resolve(root, 'scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(resolve(__dirname, '..', script), destination);
+        await copyFile(resolve(import.meta.dirname, '..', script), destination);
     }
     await writeFile(resolve(repositoryRoot, 'project.json'), JSON.stringify({ releases: { ffmpeg: releaseConfig } }));
     await writeFile(resolve(root, 'package.json'), JSON.stringify({ type: 'module', version: '9.9.9' }));

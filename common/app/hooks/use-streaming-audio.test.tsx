@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -49,22 +49,22 @@ beforeEach(() => {
     released = [];
     buffered = [];
     Object.defineProperty(globalThis, 'MediaSource', { value: Source, configurable: true });
-    URL.createObjectURL = jest.fn((value: Blob | MediaSource) => {
+    URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
         created.push(value);
         return `blob:audio-${created.length}`;
     });
-    URL.revokeObjectURL = jest.fn((url: string) => released.push(url));
+    URL.revokeObjectURL = vi.fn((url: string) => released.push(url));
 });
 afterEach(async () => {
     await act(async () => root.unmount());
     if (originalMediaSource) Object.defineProperty(globalThis, 'MediaSource', originalMediaSource);
     else delete (globalThis as { MediaSource?: unknown }).MediaSource;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 it.each(['absent', 'unsupported'])('waits for a completed Blob when MSE is %s', async (support) => {
     if (support === 'absent') delete (globalThis as { MediaSource?: unknown }).MediaSource;
-    else jest.spyOn(Source, 'isTypeSupported').mockReturnValue(false);
+    else vi.spyOn(Source, 'isTypeSupported').mockReturnValue(false);
     await render();
     await render({
         state: 'transcoding',

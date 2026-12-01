@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { bumpLocVersions, changedLocales, checkLocVersions, parseArgs } from './bump-loc-versions.ts';
 
 const project = {
@@ -112,9 +112,9 @@ test('parses flags and rejects invalid combinations', () => {
     assert.throws(() => parseArgs(['--base']), /requires a value/);
 });
 
-function repo(t: import('node:test').TestContext) {
+function repo(t: Pick<import('vitest').TestContext, 'onTestFinished'>) {
     const root = mkdtempSync(join(tmpdir(), 'asbplayer-loc-version-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
     git('init', '--quiet', '-b', 'main');
     git('config', 'user.name', 'test');

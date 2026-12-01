@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { Fetcher } from '@project/common';
 import type { WaniKaniApiError, WaniKaniAssignment, WaniKaniSubject } from '@project/common/wanikani/wanikani';
 import { WaniKani } from '@project/common/wanikani/wanikani';

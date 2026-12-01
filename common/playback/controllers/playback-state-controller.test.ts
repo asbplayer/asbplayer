@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 import PlaybackStateController from '@project/common/playback/controllers/playback-state-controller';
 

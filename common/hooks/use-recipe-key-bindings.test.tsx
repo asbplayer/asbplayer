@@ -1,7 +1,7 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { defaultSettings } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';

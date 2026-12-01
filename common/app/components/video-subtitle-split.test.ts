@@ -3,7 +3,7 @@ import {
     clampSubtitlePlayerWidth,
     resolveVideoSubtitleSplitLayout,
 } from '@project/common/app/components/video-subtitle-split';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 it('uses the saved split width in remember mode', () => {
     expect(

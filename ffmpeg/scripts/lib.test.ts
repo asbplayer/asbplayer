@@ -1,15 +1,14 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { createHash } = require('node:crypto');
-const { mkdir, mkdtemp, readFile, readdir, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { resolve } = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { promisify } = require('node:util');
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
-const lib = pathToFileURL(resolve(__dirname, 'lib.mjs')).href;
+const lib = pathToFileURL(resolve(import.meta.dirname, 'lib.mjs')).href;
 const body = 'verified runtime archive';
 const hash = createHash('sha256').update(body).digest('hex');
 let root;

@@ -1,14 +1,15 @@
 import { JpegFileMediaFragmentData } from '@project/common/src/jpeg-file-media-fragment-data';
 import { CancelledMediaFragmentDataRenderingError, createVideoElement } from '@project/common/src/media-fragment';
 import type { FileModel } from '@project/common/src/model';
-import { afterEach, expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
 
-jest.mock('@project/common/src/media-fragment', () => {
-    const actual: object = jest.requireActual('@project/common/src/media-fragment');
+vi.mock('@project/common/src/media-fragment', async () => {
+    const actual: object = await vi.importActual('@project/common/src/media-fragment');
     return {
         ...actual,
-        createVideoElement: jest.fn(),
-        disposeVideoElement: jest.fn(),
+        createVideoElement: vi.fn(),
+        disposeVideoElement: vi.fn(),
     };
 });
 
@@ -81,20 +82,20 @@ const mediaFragmentDataUrl = 'data:image/jpeg;base64,dGVzdA==';
 
 const mockCanvasCreation = () => {
     const ctx = {
-        drawImage: jest.fn(),
+        drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     const canvas = {
         width: 0,
         height: 0,
-        getContext: jest.fn(() => ctx),
-        toDataURL: jest.fn(() => mediaFragmentDataUrl),
-        toBlob: jest.fn(),
-        remove: jest.fn(),
+        getContext: vi.fn(() => ctx),
+        toDataURL: vi.fn(() => mediaFragmentDataUrl),
+        toBlob: vi.fn(),
+        remove: vi.fn(),
     } as unknown as HTMLCanvasElement;
 
     const originalCreateElement = document.createElement.bind(document);
-    jest.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
         if (tagName.toLowerCase() === 'canvas') {
             return canvas;
         }
@@ -104,11 +105,11 @@ const mockCanvasCreation = () => {
 };
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 it('retries rendering after createVideoElement failure', async () => {
-    const createVideoElementMock = createVideoElement as jest.MockedFunction<typeof createVideoElement>;
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
     const video = new MockVideoElement();
 
     createVideoElementMock.mockRejectedValueOnce(new Error('create video failed'));
@@ -128,7 +129,7 @@ it('retries rendering after createVideoElement failure', async () => {
 });
 
 it('cancels in-flight rendering on timestamp change and allows old instance retry', async () => {
-    const createVideoElementMock = createVideoElement as jest.MockedFunction<typeof createVideoElement>;
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
     const video = new MockVideoElement();
 
     createVideoElementMock.mockResolvedValue(video as unknown as HTMLVideoElement);
@@ -153,7 +154,7 @@ it('cancels in-flight rendering on timestamp change and allows old instance retr
 });
 
 it('registers seek listeners before seeking and clears listeners after render settles', async () => {
-    const createVideoElementMock = createVideoElement as jest.MockedFunction<typeof createVideoElement>;
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
     const video = new MockVideoElement();
 
     createVideoElementMock.mockResolvedValue(video as unknown as HTMLVideoElement);

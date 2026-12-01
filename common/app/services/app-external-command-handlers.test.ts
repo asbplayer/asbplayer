@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { SubtitleModel } from '@project/common/src/model';
 import { appExternalCommandHandlers } from '@project/common/app/services/app-external-command-handlers';
 import { localMediaId } from '@project/common/external-commands/media';

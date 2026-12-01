@@ -1,10 +1,10 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The unrelated SRT parser ships as ESM. The tests below use the real WebVTT parser.
-jest.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
+vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
 
 import { SubtitleHtml } from '@project/common';
 import type { DisplaySubtitleModel, LoadableSubtitleTrack, SubtitleSourceMessage } from '@project/common';
@@ -39,9 +39,9 @@ describe('useSubtitleTracks React integration', () => {
     let channel: VideoChannel;
     let reader: SubtitleReader;
     let annotate: () => void;
-    const onLoaded = jest.fn<(subtitleSourceFiles: File[]) => void>();
-    const onError = jest.fn<(error: unknown) => void>();
-    const shouldRestoreSubtitles = jest.fn<(subtitleCount: number) => Promise<boolean>>();
+    const onLoaded = vi.fn<(subtitleSourceFiles: File[]) => void>();
+    const onError = vi.fn<(error: unknown) => void>();
+    const shouldRestoreSubtitles = vi.fn<(subtitleCount: number) => Promise<boolean>>();
 
     function Player({
         tracks,

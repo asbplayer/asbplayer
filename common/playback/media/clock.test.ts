@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import Clock from '@project/common/playback/media/clock';
 
 describe('Clock', () => {
@@ -83,38 +83,38 @@ describe('Clock', () => {
     });
 
     it('notifies timeupdate listeners periodically and stops after the last listener is removed', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const clock = new Clock(() => 0);
-            const listener = jest.fn();
+            const listener = vi.fn();
             const unsubscribe = clock.onEvent('timeupdate', listener);
             clock.start();
 
-            jest.advanceTimersByTime(700);
+            vi.advanceTimersByTime(700);
             expect(listener).toHaveBeenCalledTimes(14);
 
             clock.stop();
             unsubscribe();
-            jest.advanceTimersByTime(700);
+            vi.advanceTimersByTime(700);
             expect(listener).toHaveBeenCalledTimes(14);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('continues notifying timeupdate listeners while paused for hidden discontinuities', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const clock = new Clock(() => 0);
-            const listener = jest.fn();
+            const listener = vi.fn();
             clock.onEvent('timeupdate', listener);
 
             clock.setTime(500, { paused: true });
-            jest.advanceTimersByTime(100);
+            vi.advanceTimersByTime(100);
 
             expect(listener).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });

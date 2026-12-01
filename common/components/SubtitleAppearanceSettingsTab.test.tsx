@@ -2,12 +2,12 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SubtitleAppearanceSettingsTab from '@project/common/components/SubtitleAppearanceSettingsTab';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { defaultSettings } from '@project/common/settings';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (locKey: string) => locKey,
     }),
@@ -39,8 +39,8 @@ describe('SubtitleAppearanceSettingsTab subtitles width', () => {
             supportsSubtitlesWidthInPixels?: boolean;
         } = {}
     ) => {
-        const onSettingChanged = jest.fn<(key: string, value: unknown) => Promise<void>>(async () => {});
-        const onSettingsChanged = jest.fn<(settings: Partial<AsbplayerSettings>) => void>();
+        const onSettingChanged = vi.fn<(key: string, value: unknown) => Promise<void>>(async () => {});
+        const onSettingsChanged = vi.fn<(settings: Partial<AsbplayerSettings>) => void>();
 
         act(() => {
             root.render(

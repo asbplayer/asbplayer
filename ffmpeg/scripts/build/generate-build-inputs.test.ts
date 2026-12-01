@@ -1,10 +1,12 @@
-/* eslint-disable @typescript-eslint/no-require-imports, no-undef */
-const { afterEach, beforeEach, expect, it } = require('@jest/globals');
-const { execFile } = require('node:child_process');
-const { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
-const { tmpdir } = require('node:os');
-const { dirname, join } = require('node:path');
-const { promisify } = require('node:util');
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { execFile } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 const config = require('../../build-config.json');
 
 const exec = promisify(execFile);
@@ -18,7 +20,7 @@ beforeEach(async () => {
     for (const script of ['lib.mjs', 'runtime-version.mjs', 'release-names.mjs', 'build/generate-build-inputs.mjs']) {
         const destination = join(temporary, 'scripts', script);
         await mkdir(dirname(destination), { recursive: true });
-        await copyFile(join(__dirname, '..', script), destination);
+        await copyFile(join(import.meta.dirname, '..', script), destination);
     }
     configuration = structuredClone(config);
     await writeFile(join(temporary, 'package.json'), JSON.stringify({ version: '9.9.9' }));

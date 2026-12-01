@@ -1,4 +1,4 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VideoDataSyncDialog from '@project/common/components/VideoDataSyncDialog';
@@ -7,7 +7,11 @@ import type { ConfirmedVideoDataSubtitleTrack, VideoDataSubtitleTrack } from '@p
 import { DefaultFileSelector } from '@project/common/file-selector';
 import { initialGlobalState } from '@project/common/global-state';
 
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+    useTranslation: () => ({ t: (key: string) => key }),
+    // Children are constructed while closed but never rendered.
+    Trans: () => null,
+}));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const Picker = (props: Partial<React.ComponentProps<typeof VideoDataSyncDialog>>) => (
@@ -122,7 +126,7 @@ it.each(['srt', 'ass'])('confirms downloaded %s subtitles using their own filena
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
-    const onConfirm = jest.fn<(tracks: ConfirmedVideoDataSubtitleTrack[], remember: boolean) => void>();
+    const onConfirm = vi.fn<(tracks: ConfirmedVideoDataSubtitleTrack[], remember: boolean) => void>();
     const tracks: VideoDataSubtitleTrack[] = [
         {
             id: `https://example.com/download.${extension}`,
@@ -168,7 +172,7 @@ it('keeps OK enabled and emits an empty track for an absent selected ID without 
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
-    const onConfirm = jest.fn<(tracks: ConfirmedVideoDataSubtitleTrack[], remember: boolean) => void>();
+    const onConfirm = vi.fn<(tracks: ConfirmedVideoDataSubtitleTrack[], remember: boolean) => void>();
     const tracks: VideoDataSubtitleTrack[] = [
         { id: '-', label: 'Empty', extension: 'srt' },
         { id: 'local', label: 'Local', file: new File([], 'local.srt'), extension: 'srt' },
@@ -214,7 +218,7 @@ it.each([0, 1, 2])('offers %i audio tracks with the appropriate default and conf
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
-    const onConfirm = jest.fn<React.ComponentProps<typeof VideoDataSyncDialog>['onConfirm']>();
+    const onConfirm = vi.fn<React.ComponentProps<typeof VideoDataSyncDialog>['onConfirm']>();
     const audioTracks = Array.from({ length: count }, (_, trackIndex) => ({
         trackIndex,
         codec: 'aac',
