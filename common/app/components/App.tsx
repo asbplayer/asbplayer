@@ -1,3 +1,6 @@
+import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
+import { useMediaSources } from '@project/common/app/hooks/use-media-sources';
+import type { SourcesAppliedEvent } from '@project/common/app/services/media-sources-controller';
 import project from '@project/common/project';
 import { asbError, asbWarn } from '@project/common/util/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
@@ -28,15 +31,22 @@ import type {
     CardTextFieldValues,
     RequestSubtitlesResponse,
     ConfirmedVideoDataSubtitleTrack,
+    VideoDataSubtitleTrack,
 } from '@project/common';
-import { MediaFragment, PostMineAction, MediaFragmentErrorCode, VideoDataUiOpenReason } from '@project/common';
+import {
+    imageModelFromCard,
+    MediaFragment,
+    PostMineAction,
+    MediaFragmentErrorCode,
+    VideoDataUiOpenReason,
+} from '@project/common';
+import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import { createTheme } from '@project/common/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
-import { AudioClip, Mp3Encoder } from '@project/common/audio-clip';
+import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
 import type { ExportParams } from '@project/common/anki';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
-import clsx from 'clsx';
 import Alert from '@project/common/app/components/Alert';
 import AnkiDialog from '@project/common/components/AnkiDialog';
 import Paper from '@mui/material/Paper';
@@ -54,12 +64,11 @@ import type { SeekRequest } from '@project/common/app/components/VideoPlayer';
 import VideoPlayer from '@project/common/app/components/VideoPlayer';
 import type { AlertColor } from '@mui/material/Alert';
 import type VideoChannel from '@project/common/app/services/video-channel';
-import { addBlobUrl, createBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { addBlobUrl } from '@project/common/blob-url';
 import { useTranslation } from 'react-i18next';
 import { LocalizedError } from '@project/common/app/components/localized-error';
 import { useCopyHistory } from '@project/common/app/hooks/use-copy-history';
 import { useCardAudioSources } from '@project/common/app/hooks/use-card-audio-sources';
-import { useFileSession } from '@project/common/app/hooks/use-file-session';
 import { useI18n } from '@project/common/app/hooks/use-i18n';
 import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
 import { useAnki } from '@project/common/app/hooks/use-anki';
@@ -71,14 +80,7 @@ import type { LoadSubtitlesCommand } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';
 import { ExtensionBridgedCopyHistoryRepository } from '@project/common/app/services/extension-bridged-copy-history-repository';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history';
-import type { FileSystemFileHandleWithId } from '@project/common/file-system-access';
-import {
-    supportsFileSystemAccess,
-    showFilePicker,
-    requestPermissions,
-    resolveFiles,
-    restoreSessionFiles,
-} from '@project/common/file-system-access';
+import { supportsFileSystemAccess, showFilePicker, resolveFiles } from '@project/common/file-system-access';
 import { isMobile } from 'react-device-detect';
 import type { GlobalState } from '@project/common/global-state';
 import mp3WorkerFactory from '@project/common/audio-clip/mp3-encoder-worker.ts?worker';
@@ -93,7 +95,7 @@ import { isFirefox } from '@project/common/browser-detection';
 import type { StatisticsOverlayProps } from '@project/common/components/StatisticsOverlay';
 import StatisticsOverlay from '@project/common/components/StatisticsOverlay';
 import OneUncollectedSentenceDetailsDialog from '@project/common/components/OneUncollectedSentenceDetailsDialog';
-import VideoDataSyncDialog, { useVideoDataSyncDialogState } from '@project/common/components/VideoDataSyncDialog';
+import VideoDataSyncDialog from '@project/common/components/VideoDataSyncDialog';
 import type { FileWithId } from '@project/common/file-selector';
 import { DefaultFileSelector } from '@project/common/file-selector';
 import type { MediaSourceFile } from '@project/common/app/services/media-sources';
@@ -103,13 +105,10 @@ import {
     audioExtensions,
     videoExtensions,
     subtitleExtensions,
-    AUDIO_EXT_SET,
-    VIDEO_EXT_SET,
-    SUBTITLE_EXT_SET,
-    getExtension,
 } from '@project/common/app/services/media-sources';
 
 const extensionUrl = project.extension.chrome.storeUrl;
+const fileExtensionPattern = /\.[^.]+$/;
 
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
@@ -216,11 +215,7 @@ function Content(props: ContentProps) {
     const classes = useContentStyles(props);
 
     return (
-        <main
-            className={clsx(classes.content, {
-                [classes.contentShift]: props.drawerOpen,
-            })}
-        >
+        <main className={props.drawerOpen ? `${classes.content} ${classes.contentShift}` : classes.content}>
             {props.children}
         </main>
     );
@@ -295,6 +290,7 @@ interface Props {
     fetcher: Fetcher;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     audioTranscodeHost: AudioTranscodeHost;
+    subtitleHost: SubtitleHost;
     profile?: string;
     profiles: Profile[];
     activeProfile?: string;
@@ -315,6 +311,7 @@ function App({
     extension,
     fetcher,
     audioTranscodeHost,
+    subtitleHost,
     onSettingsChanged,
     profile,
     onGlobalStateChanged,
@@ -358,8 +355,8 @@ function App({
             return new ExtensionBridgedCopyHistoryRepository(extension);
         }
 
-        return new IndexedDBCopyHistoryRepository(settings.miningHistoryStorageLimit);
-    }, [extension, settings.miningHistoryStorageLimit]);
+        return new IndexedDBCopyHistoryRepository(settingsProvider);
+    }, [extension, settingsProvider]);
     const {
         copyHistoryItems,
         pendingCopyHistoryItems,
@@ -378,66 +375,11 @@ function App({
     const [alert, setAlert] = useState<string>();
     const [alertOpen, setAlertOpen] = useState<boolean>(false);
     const [alertSeverity, setAlertSeverity] = useState<AlertColor>();
+    const [lastError, setLastError] = useState<any>();
     const [jumpToSubtitle, setJumpToSubtitle] = useState<SubtitleModel>();
     const [rewindSubtitle, setRewindSubtitle] = useState<SubtitleModel>();
-    const [sources, setSources] = useState(() => new MediaSources());
-    useEffect(() => {
-        if (!sources.videoFile) {
-            return;
-        }
-
-        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-            event.returnValue = true;
-        };
-
-        window.addEventListener('beforeunload', handleBeforeUnload);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleBeforeUnload);
-        };
-    }, [sources.videoFile]);
     const [loadingSources, setLoadingSources] = useState<FileWithId[]>([]);
-    const [dragging, setDragging] = useState<boolean>(false);
-    const dragEnterRef = useRef<Element | null>(null);
-    const [fileName, setFileName] = useState<string>();
-    const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
-    const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
-    const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
-    const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
-    const retainCardAudioSource = useCardAudioSources([
-        ...copyHistoryItems,
-        ...pendingCopyHistoryItems,
-        ...exportingCards,
-        ...(ankiDialogOpen && ankiDialogCard ? [ankiDialogCard] : []),
-    ]);
-    const miningContext = useMemo(() => new MiningContext(), []);
-    const [settingsDialogOpen, setSettingsDialogOpen] = useState<boolean>(false);
-    const [settingsDialogScrollToId, setSettingsDialogScrollToId] = useState<string>();
-    const [disableKeyEvents, setDisableKeyEvents] = useState<boolean>(false);
     const [tab, setTab] = useState<VideoTabModel>();
-    const [availableTabs, setAvailableTabs] = useState<VideoTabModel[]>();
-    const [isSidePanelOpen, setIsSidePanelOpen] = useState<boolean>(false);
-    const [statisticsOverlayOpen, setStatisticsOverlayOpen] = useState<boolean>(false);
-    const [statisticsOverlayDismissed, setStatisticsOverlayDismissed] = useState<boolean>(false);
-    const {
-        canRestoreLastSession: canRestoreLastFileSession,
-        saveSession: saveFileSession,
-        fetchSession: fetchFileSession,
-        clearSession: clearFileSession,
-        saveBufferedHandlesToSession: saveBufferedHandlesToFileSession,
-        promoteBufferedHandlesInSession: promoteBufferedHandlesInFileSession,
-        clearBufferedHandlesInSession: clearBufferedHandlesInFileSession,
-        saveCachedSubtitleFilesToSession: saveCachedSubtitleFilesToFileSession,
-        retainSourcesInSession: retainSourcesInFileSession,
-    } = useFileSession();
-
-    const [lastError, setLastError] = useState<any>();
-    const playerRef = useRef<PlayerRef>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const bufferedFileInputRef = useRef<HTMLInputElement>(null);
-    const { firstSubtitleSourceFiles, subtitleFileNames } = sources;
-
     const handleError = useCallback(
         (message: any) => {
             asbError('app/errors', message);
@@ -458,6 +400,68 @@ function App({
         },
         [t]
     );
+    const handleSourcesApplied = useCallback(
+        ({ newVideo, loadingSources, resetJumpToSubtitle }: SourcesAppliedEvent) => {
+            if (resetJumpToSubtitle) setJumpToSubtitle(undefined);
+            if (newVideo) setTab(undefined);
+            setLoadingSources(loadingSources);
+        },
+        []
+    );
+    const {
+        controller: mediaSourcesController,
+        sources,
+        canRestoreLastSession: canRestoreLastFileSession,
+        subtitleProducer,
+        onSubtitleSourcesChanged,
+        picker: subtitlePicker,
+    } = useMediaSources({
+        subtitleHost,
+        subtitleReader,
+        onSourcesApplied: handleSourcesApplied,
+        onError: handleError,
+    });
+    const { subtitleFileNames } = sources;
+    const fileName = subtitleFileNames.map((name) => name.replace(fileExtensionPattern, '')).find(Boolean);
+    useEffect(() => {
+        if (!sources.videoFile) {
+            return;
+        }
+
+        const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = true;
+        };
+
+        window.addEventListener('beforeunload', handleBeforeUnload);
+
+        return () => {
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+        };
+    }, [sources.videoFile]);
+    const [dragging, setDragging] = useState<boolean>(false);
+    const dragEnterRef = useRef<Element | null>(null);
+    const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
+    const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
+    const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
+    const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
+    const retainCardAudioSource = useCardAudioSources([
+        ...copyHistoryItems,
+        ...pendingCopyHistoryItems,
+        ...exportingCards,
+        ...(ankiDialogOpen && ankiDialogCard ? [ankiDialogCard] : []),
+    ]);
+    const miningContext = useMemo(() => new MiningContext(), []);
+    const [settingsDialogOpen, setSettingsDialogOpen] = useState<boolean>(false);
+    const [settingsDialogScrollToId, setSettingsDialogScrollToId] = useState<string>();
+    const [disableKeyEvents, setDisableKeyEvents] = useState<boolean>(false);
+    const [availableTabs, setAvailableTabs] = useState<VideoTabModel[]>();
+    const [isSidePanelOpen, setIsSidePanelOpen] = useState<boolean>(false);
+    const [statisticsOverlayOpen, setStatisticsOverlayOpen] = useState<boolean>(false);
+    const [statisticsOverlayDismissed, setStatisticsOverlayDismissed] = useState<boolean>(false);
+    const playerRef = useRef<PlayerRef>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const draftFileInputRef = useRef<HTMLInputElement>(null);
 
     const handleCopyLastError = useCallback(
         (error: string) => {
@@ -578,8 +582,38 @@ function App({
     // Avoid unnecessary re-renders by having handleCopy operate on a ref to settings
     const settingsRef = useRef(settings);
     settingsRef.current = settings;
+
+    // Only the saved entry gets the serialized media; the dialog/export flows keep the unserialized card.
+    const saveCopyHistoryItemWithForcedCapture = useCallback(
+        async (card: CopyHistoryItem, forceCapture?: ForceCaptureKind[]) => {
+            const [audio, image] = await Promise.all([
+                forceCapture?.includes('audio')
+                    ? audioModelFromCard(card, {
+                          paddingStart: settingsRef.current.audioPaddingStart,
+                          paddingEnd: settingsRef.current.audioPaddingEnd,
+                          recordAudibly: settingsRef.current.recordWithAudioPlayback,
+                          mp3WorkerFactory: settingsRef.current.preferMp3 ? () => new mp3WorkerFactory() : undefined,
+                      })
+                    : card.audio,
+                forceCapture?.includes('image')
+                    ? imageModelFromCard(card, {
+                          maxWidth: settingsRef.current.maxImageWidth,
+                          maxHeight: settingsRef.current.maxImageHeight,
+                          mediaFragmentFormat: settingsRef.current.mediaFragmentFormat,
+                          trimStart: settingsRef.current.mediaFragmentTrimStart,
+                          trimEnd: settingsRef.current.mediaFragmentTrimEnd,
+                          maxClipLength: settingsRef.current.mediaFragmentMaxClipLength,
+                          trimBlackBars: settingsRef.current.trimBlackBars,
+                      })
+                    : card.image,
+            ]);
+            await saveCopyHistoryItem({ ...card, audio, image });
+        },
+        [saveCopyHistoryItem]
+    );
+
     const handleCopy = useCallback(
-        async (card: CardModel, postMineAction?: PostMineAction, id?: string) => {
+        async (card: CardModel, postMineAction?: PostMineAction, forceCapture?: ForceCaptureKind[]) => {
             if (card.subtitle && settingsRef.current.copyToClipboardOnMine) {
                 void navigator.clipboard.writeText(card.subtitle.text);
             }
@@ -588,11 +622,11 @@ function App({
                 ...card,
                 subtitleFileName: card.subtitleFileName || card.file?.name || '',
                 timestamp: Date.now(),
-                id: id || uuidv4(),
+                id: card.id || uuidv4(),
             };
 
             retainCardAudioSource(newCard);
-            void saveCopyHistoryItem(newCard).catch(handleError);
+            void saveCopyHistoryItemWithForcedCapture(newCard, forceCapture).catch(handleError);
 
             switch (postMineAction ?? PostMineAction.none) {
                 case PostMineAction.none:
@@ -659,7 +693,7 @@ function App({
             miningContext,
             retainCardAudioSource,
             handleError,
-            saveCopyHistoryItem,
+            saveCopyHistoryItemWithForcedCapture,
             handleAnkiDialogProceed,
             handleAnkiDialogRequest,
             t,
@@ -787,21 +821,13 @@ function App({
 
     const handleUnloadVideo = useCallback(
         (videoFileUrl: string) => {
-            if (videoFileUrl !== sources.videoFileUrl) {
-                return;
-            }
+            if (!mediaSourcesController.unloadVideo(videoFileUrl)) return;
 
             void dictionaryProvider.publishStatisticsSnapshot(extension.id, undefined);
             setStatisticsOverlayOpen(false);
-
-            setSources((previous) => {
-                revokeBlobUrl(videoFileUrl);
-
-                return new MediaSources(previous.subtitleTracks);
-            });
             setVideoFullscreen(false);
         },
-        [dictionaryProvider, extension.id, sources]
+        [dictionaryProvider, extension.id, mediaSourcesController]
     );
 
     const handleDownloadAudio = useCallback(
@@ -997,190 +1023,22 @@ function App({
         setTab(tab);
     }, []);
 
-    const {
-        subtitleTrackSelectorOpen,
-        openSubtitleTrackSelector,
-        openSubtitleTrackSelectorWithFiles,
-        closeSubtitleTrackSelector,
-        subtitleTrackSelectorSelectedTrackIds,
-        setSubtitleTrackSelectorSelectedTrackIds,
-        subtitleTrackSelectorTracks,
-        setSubtitleTrackSelectorTracks,
-        subtitleTrackSelectorDisabled,
-        setSubtitleTrackSelectorDisabled,
-    } = useVideoDataSyncDialogState(firstSubtitleSourceFiles);
-
-    const validateFiles = useCallback(
-        (files: FileWithId[]) => {
-            try {
-                MediaSources.fromFiles(files);
-                return true;
-            } catch (e) {
-                handleError(e);
-                return false;
-            }
-        },
-        [handleError]
+    const handleSources = useCallback(
+        (incoming: MediaSources) => mediaSourcesController.loadSources(incoming, { keepDraftHandles: false }),
+        [mediaSourcesController]
     );
-
     const handleFiles = useCallback(
-        (files: MediaSourceFile[]): boolean => {
-            try {
-                const mediaSources = MediaSources.fromFiles(files);
-                let videoFile = mediaSources.videoFile;
-                const { subtitleSourceFiles } = mediaSources;
-
-                if (videoFile || subtitleSourceFiles.length > 0) {
-                    setJumpToSubtitle(undefined);
-                }
-
-                setSources((previous) => {
-                    let videoFileUrl: string | undefined = undefined;
-
-                    if (videoFile) {
-                        if (previous.videoFileUrl) {
-                            revokeBlobUrl(previous.videoFileUrl);
-                        }
-
-                        if (videoFile) {
-                            videoFileUrl = createBlobUrl(videoFile.file);
-                        }
-
-                        setTab(undefined);
-                    } else {
-                        videoFile = previous.videoFile;
-                        videoFileUrl = previous.videoFileUrl;
-                    }
-
-                    // An empty selection clears subtitles; a video-only selection retains them.
-                    const sources = new MediaSources(
-                        files.length === 0 || mediaSources.subtitleTracks.length > 0
-                            ? mediaSources.subtitleTracks
-                            : previous.subtitleTracks,
-                        videoFile,
-                        videoFileUrl
-                    );
-
-                    const previousLoadingSources = previous.allSourceFiles;
-                    const loadingSources = sources.allSourceFiles.filter((source) => {
-                        for (const previousLoadingSource of previousLoadingSources) {
-                            if (source.file === previousLoadingSource.file) {
-                                return false;
-                            }
-                        }
-
-                        return true;
-                    });
-                    setLoadingSources(loadingSources);
-
-                    void retainSourcesInFileSession({
-                        subtitleTrackIds: sources.subtitleTracks.map(({ fileParts }) => fileParts.map(({ id }) => id)),
-                        videoId: sources.videoFile?.id,
-                    });
-
-                    return sources;
-                });
-
-                if (subtitleSourceFiles.length > 0) {
-                    const firstFilePart = subtitleSourceFiles[0];
-                    const subtitleFileName = firstFilePart.file.name;
-                    setFileName(subtitleFileName.substring(0, subtitleFileName.lastIndexOf('.')));
-                }
-
-                return true;
-            } catch (e) {
-                handleError(e);
-                return false;
-            }
-        },
-        [handleError, retainSourcesInFileSession]
+        (files: MediaSourceFile[]) => mediaSourcesController.loadSourceFiles(files),
+        [mediaSourcesController]
     );
-
     const handleManualFiles = useCallback(
-        (files: FileWithId[]) => {
-            if (files.length === 0) return true;
-            if (!handleFiles(files)) return false;
-            const subtitleFiles = MediaSources.fromFiles(files).subtitleSourceFiles;
-            if (subtitleFiles.length > 1) openSubtitleTrackSelectorWithFiles(subtitleFiles);
-            return true;
-        },
-        [handleFiles, openSubtitleTrackSelectorWithFiles]
+        (files: FileWithId[]) => mediaSourcesController.importManualFiles(files),
+        [mediaSourcesController]
     );
-
-    const persistFileSessionHandles = useCallback(
-        (handles: FileSystemFileHandleWithId[] | undefined) => {
-            if (!handles || handles.length === 0) {
-                return;
-            }
-
-            let videoHandle: FileSystemFileHandleWithId | undefined;
-            const subtitleHandles: FileSystemFileHandleWithId[] = [];
-            for (const handle of handles) {
-                const extension = getExtension(handle.handle.name);
-                if (VIDEO_EXT_SET.has(extension) || AUDIO_EXT_SET.has(extension)) {
-                    videoHandle = handle;
-                } else if (SUBTITLE_EXT_SET.has(extension)) {
-                    subtitleHandles.push(handle);
-                }
-            }
-
-            if (!videoHandle && subtitleHandles.length === 0) {
-                return;
-            }
-
-            // Persist in background so session saving never blocks current file loading.
-            void saveFileSession({ videoHandle, subtitleHandles }).catch((e) => {
-                asbError('app/session', 'Failed to save file session:', e);
-                handleError(e);
-            });
-        },
-        [handleError, saveFileSession]
+    const handleRestoreLastSession = useCallback(
+        () => mediaSourcesController.restoreSession(),
+        [mediaSourcesController]
     );
-
-    const persistBufferedFileSessionHandles = useCallback(
-        (handles: FileSystemFileHandleWithId[]) => {
-            if (!handles || handles.length === 0) {
-                return;
-            }
-
-            // Persist in background so session saving never blocks current file loading.
-            void saveBufferedHandlesToFileSession(handles).catch((e) => {
-                asbError('app/session', 'Failed to save file session:', e);
-                handleError(e);
-            });
-        },
-        [handleError, saveBufferedHandlesToFileSession]
-    );
-
-    const handleRestoreLastSession = useCallback(async () => {
-        try {
-            const record = await fetchFileSession();
-            if (!record) return;
-
-            const allHandles = [...(record.videoHandle ? [record.videoHandle] : []), ...record.subtitleHandles];
-
-            const { granted, denied } = await requestPermissions(allHandles);
-            if (denied.length > 0) {
-                handleError(t('error.restoreSessionFailed'));
-                return;
-            }
-
-            const { files: resolvedFiles, errors } = await resolveFiles(granted);
-            if (errors.length > 0) {
-                handleError(t('error.restoreSessionFailed'));
-                await clearFileSession();
-                return;
-            }
-
-            const files = restoreSessionFiles(record, resolvedFiles);
-            if (!handleFiles(files)) {
-                await clearFileSession();
-            }
-        } catch (e) {
-            asbError('app/session', 'Failed to restore last session:', e);
-            handleError(e);
-        }
-    }, [fetchFileSession, clearFileSession, handleFiles, handleError, t]);
 
     const handleDirectory = useCallback(
         async (items: DataTransferItemList) => {
@@ -1242,14 +1100,17 @@ function App({
     useEffect(
         () =>
             externalCommands.setHandlers(
-                appExternalCommandHandlers({
-                    appId: extension.id,
-                    subtitles,
-                    subtitleFileNames,
-                    isActive: () => document.visibilityState === 'visible',
-                })
+                appExternalCommandHandlers(
+                    {
+                        appId: extension.id,
+                        subtitles,
+                        subtitleFileNames,
+                        isActive: () => document.visibilityState === 'visible',
+                    },
+                    copyHistoryRepository
+                )
             ),
-        [externalCommands, extension, subtitles, subtitleFileNames]
+        [externalCommands, extension, subtitles, subtitleFileNames, copyHistoryRepository]
     );
 
     useEffect(() => {
@@ -1293,25 +1154,14 @@ function App({
                 }
 
                 const tab = tabs[0];
-                let subtitleSourceFiles: MediaSourceFile[];
-
-                if (message.data.command === 'sync') {
-                    const syncMessage = message.data as LegacyPlayerSyncMessage;
-                    subtitleSourceFiles = decodeSubtitleSourceFiles([syncMessage.subtitles]);
-                } else if (message.data.command === 'syncv2') {
-                    const syncMessage = message.data as PlayerSyncMessage;
-                    subtitleSourceFiles = decodeSubtitleSourceFiles(syncMessage.subtitles, syncMessage.flatten);
-                } else {
-                    asbError('app/messages', 'Unknown message ' + message.data.command);
-                    return;
-                }
+                const mediaSources = MediaSources.fromSync(message.data as LegacyPlayerSyncMessage | PlayerSyncMessage);
 
                 if (sources.videoFileUrl) {
                     handleUnloadVideo(sources.videoFileUrl);
                 }
 
-                handleFiles(subtitleSourceFiles);
-                setTab(tab);
+                handleSources(mediaSources);
+                setTab((previous) => (previous?.id === tab.id && previous.src === tab.src ? previous : tab));
             } else if (message.data.command === 'edit-keyboard-shortcuts') {
                 setSettingsDialogOpen(true);
                 setSettingsDialogScrollToId('keyboard-shortcuts');
@@ -1354,7 +1204,7 @@ function App({
         subtitleFileNames,
         statisticsOverlayOpen,
         tab,
-        handleFiles,
+        handleSources,
         handleAnki,
         handleCloseStatisticsOverlay,
         handleUnloadVideo,
@@ -1436,39 +1286,29 @@ function App({
                 }
 
                 if (dataTransfer.items && dataTransfer.items.length > 0) {
-                    void extractDropFileHandles(dataTransfer.items)
-                        .then((handles) => {
-                            if (!handles) {
-                                return;
-                            }
-
-                            const handlesWithId = handles.map((handle) => ({
-                                handle,
-                                // Not perfect, but should work most of the time for matching the handle to the file
-                                id: files.find(({ file }) => file.name === handle.name)?.id ?? uuidv4(),
-                            }));
-                            persistFileSessionHandles(handlesWithId);
-                        })
-                        .catch((e) => {
-                            asbWarn('app/files', 'Failed to collect dropped file handles:', e);
-                        });
+                    void mediaSourcesController.rememberDroppedHandles(
+                        files,
+                        extractDropFileHandles(dataTransfer.items)
+                    );
                 }
             }
         },
-        [inVideoPlayer, handleError, handleManualFiles, handleDirectory, ankiDialogOpen, t, persistFileSessionHandles]
+        [inVideoPlayer, handleError, handleManualFiles, handleDirectory, ankiDialogOpen, t, mediaSourcesController]
     );
 
     const handleFileSelector = useCallback(
-        async (params?: { buffered?: boolean }) => {
+        async ({ forDraft }: { forDraft: boolean }) => {
             if (!supportsFileSystemAccess()) {
-                if (params?.buffered) {
-                    bufferedFileInputRef.current?.click();
+                if (forDraft) {
+                    mediaSourcesController.beginDraftFileInputRequest();
+                    draftFileInputRef.current?.click();
                 } else {
                     fileInputRef.current?.click();
                 }
                 return;
             }
 
+            const signal = mediaSourcesController.fileRequestSignal({ forDraft });
             try {
                 const handles = await showFilePicker({
                     videoExtensions: [...videoExtensions],
@@ -1478,28 +1318,22 @@ function App({
                 if (!handles || handles.length === 0) return;
 
                 const { files } = await resolveFiles(handles);
+                const resolvedIds = new Set(files.map(({ id }) => id));
+                const resolvedHandles = handles.filter(({ id }) => resolvedIds.has(id));
 
-                if (files.length === 0) return;
-
-                if (params?.buffered && validateFiles(files)) {
-                    persistBufferedFileSessionHandles(handles);
-                    return files;
-                }
-
-                if (!params?.buffered && handleManualFiles(files)) {
-                    persistFileSessionHandles(handles);
-                    return files;
-                }
+                return await mediaSourcesController.acceptFileRequest(files, resolvedHandles, { forDraft, signal });
             } catch (e) {
                 asbError('app/files', 'Failed to pick files via File System Access API:', e);
                 handleError(e);
             }
         },
-        [handleManualFiles, validateFiles, handleError, persistFileSessionHandles, persistBufferedFileSessionHandles]
+        [mediaSourcesController, handleError]
     );
 
+    const handleOpenFiles = useCallback(() => handleFileSelector({ forDraft: false }), [handleFileSelector]);
+
     const fileSelector = useMemo(
-        () => new DefaultFileSelector(() => handleFileSelector({ buffered: true })),
+        () => new DefaultFileSelector(() => handleFileSelector({ forDraft: true })),
         [handleFileSelector]
     );
 
@@ -1512,72 +1346,73 @@ function App({
         }
     }, [handleManualFiles]);
 
-    const handleBufferedFileInputChange = useCallback(() => {
-        const files = bufferedFileInputRef.current?.files;
-
-        if (files && files.length > 0) {
-            const filesWithId = [...files].map((file) => ({ file, id: uuidv4() }));
-            if (validateFiles(filesWithId)) {
-                fileSelector.publishFiles(filesWithId);
-            }
-            bufferedFileInputRef.current!.value = '';
+    const handleDraftFileInputChange = useCallback(() => {
+        if (!mediaSourcesController.draftFileInputIsCurrent()) {
+            if (draftFileInputRef.current) draftFileInputRef.current.value = '';
+            return;
         }
-    }, [validateFiles, fileSelector]);
+        const files = draftFileInputRef.current?.files;
+
+        if (files && files.length) {
+            const filesWithId = [...files].map((file) => ({ file, id: uuidv4() }));
+            if (mediaSourcesController.validateFiles(filesWithId)) fileSelector.publishFiles(filesWithId);
+            draftFileInputRef.current!.value = '';
+        }
+    }, [mediaSourcesController, fileSelector]);
 
     const handleVideoElementSelected = useCallback(
         async (videoElement: VideoTabModel) => {
             const { id: tabId, synced, src } = videoElement;
 
-            if (synced) {
-                const response = (await extension.requestSubtitles(tabId, src)) as RequestSubtitlesResponse | undefined;
-
-                if (response !== undefined) {
-                    const { subtitles, subtitleFileNames } = response;
-
-                    if (subtitleFileNames.length > 0) {
-                        const subtitleFileName = subtitleFileNames[0];
-                        setFileName(subtitleFileName.substring(0, subtitleFileName.lastIndexOf('.')));
-                        const length = subtitles.length > 0 ? subtitles[subtitles.length - 1].end : 0;
-                        setSubtitles(
-                            subtitles.map((s, i) => ({
-                                ...s,
-                                displayTime: timeDurationDisplay(s.start, length),
-                                displayEndTime: timeDurationDisplay(s.end, length),
-                                index: i,
-                            }))
-                        );
-                        setTab(videoElement);
-                    }
-                }
-            } else {
+            if (!synced) {
                 extension.loadSubtitles(tabId, src);
+                return;
             }
+
+            let subtitleFileNames: string[] = [];
+            if (!extension.supportsProgressiveSubtitles) {
+                const response = (await extension.requestSubtitles(tabId, src)) as RequestSubtitlesResponse | undefined;
+                if (response === undefined || response.subtitleFileNames.length === 0) return;
+                subtitleFileNames = response.subtitleFileNames;
+                const { subtitles } = response;
+                const length = subtitles.length > 0 ? subtitles[subtitles.length - 1].end : 0;
+                setSubtitles(
+                    subtitles.map((s, i) => ({
+                        ...s,
+                        displayTime: timeDurationDisplay(s.start, length),
+                        displayEndTime: timeDurationDisplay(s.end, length),
+                        index: i,
+                    }))
+                );
+            }
+
+            if (sources.videoFileUrl) handleUnloadVideo(sources.videoFileUrl);
+            handleSources(
+                new MediaSources({
+                    kind: 'remote',
+                    names: subtitleFileNames,
+                    status: extension.supportsProgressiveSubtitles ? 'loading' : 'complete',
+                })
+            );
+            setTab((previous) =>
+                previous?.id === videoElement.id && previous.src === videoElement.src ? previous : videoElement
+            );
         },
-        [extension]
+        [extension, sources.videoFileUrl, handleUnloadVideo, handleSources]
     );
 
     const handleDownloadSubtitleFilesAsSrt = useCallback(async () => {
         try {
-            const sourceTracks = sources.subtitleTracks.map(({ fileParts }) => ({
-                fileParts: fileParts
-                    .map(({ file }) => file)
-                    .filter((file) => file.size > 0 && getExtension(file.name) !== '.sup'),
-            }));
-            const subtitles = await subtitleReader.subtitles(sourceTracks);
-            const tracks = sourceTracks.flatMap(({ fileParts }, track) =>
-                fileParts.length === 0
-                    ? []
-                    : [{ track, name: fileParts[0].name, subtitles: subtitles.filter((cue) => cue.track === track) }]
-            );
+            const tracks = await sources.subtitleTracksForExport(subtitleReader, subtitles);
             const result = subtitleReader.createSrtDownload(
                 tracks,
-                sources.videoFile?.file.name ?? sources.firstSubtitleSourceFiles[0]?.file.name ?? 'subtitles'
+                sources.videoFile?.file.name ?? sources.subtitleFileNames.find((name) => name) ?? 'subtitles'
             );
             if (result !== undefined) download(result.blob, result.name);
         } catch (error) {
             handleError(error);
         }
-    }, [sources, subtitleReader, handleError]);
+    }, [sources, subtitles, subtitleReader, handleError]);
 
     const handleDownloadSubtitleTimeline = useCallback(() => {
         playerRef.current?.downloadSubtitleTimeline();
@@ -1734,108 +1569,41 @@ function App({
         setSettingsDialogOpen(true);
     }, []);
 
+    const handleOpenSubtitleTrackSelector = useCallback(
+        () => mediaSourcesController.openPicker(),
+        [mediaSourcesController]
+    );
+    const handleCloseSubtitleTrackSelector = useCallback(
+        () => mediaSourcesController.closePicker(),
+        [mediaSourcesController]
+    );
     const handleConfirmSubtitleTrackSelection = useCallback(
-        (tracks: ConfirmedVideoDataSubtitleTrack[]) => {
-            void (async () => {
-                setSubtitleTrackSelectorDisabled(false);
-                try {
-                    const selectedSubtitleSourceFiles: MediaSourceFile[] = [];
-                    const cachedSubtitleSourceFiles: FileWithId[] = [];
-                    const previouslyCachedIds = new Set(
-                        (await fetchFileSession())?.cachedSubtitleFiles?.map(({ id }) => id) ?? []
-                    );
-                    for (const [track, selectedTrack] of tracks.entries()) {
-                        if (selectedTrack.file !== undefined) {
-                            const loadedTrack = sources.findSubtitleTrack({
-                                id: selectedTrack.id,
-                                file: selectedTrack.file,
-                            });
-                            const trackFileParts = loadedTrack?.fileParts ?? [
-                                { file: selectedTrack.file, id: selectedTrack.id },
-                            ];
-                            selectedSubtitleSourceFiles.push(
-                                ...trackFileParts.map((filePart) => ({ ...filePart, track }))
-                            );
-                            cachedSubtitleSourceFiles.push(
-                                ...trackFileParts.filter(({ id }) => previouslyCachedIds.has(id))
-                            );
-                        } else if (!Array.isArray(selectedTrack.url)) {
-                            const url = selectedTrack.url as string;
-                            const blob = await (await fetch(url)).blob();
-                            const isEmptyTrack = selectedTrack.id === '-';
-                            const subtitleFile = new File(
-                                [blob],
-                                isEmptyTrack ? '.srt' : `${selectedTrack.name}.${selectedTrack.extension}`
-                            );
-                            const subtitleFileWithId = { file: subtitleFile, id: selectedTrack.id, track };
-                            selectedSubtitleSourceFiles.push(subtitleFileWithId);
-                            if (!isEmptyTrack) {
-                                cachedSubtitleSourceFiles.push(subtitleFileWithId);
-                            }
-                        } else {
-                            asbWarn(
-                                'app/subtitles',
-                                'unexpected url array when downloading subtitle track selection',
-                                selectedTrack
-                            );
-                        }
-                    }
-                    if (handleFiles(selectedSubtitleSourceFiles)) {
-                        await saveCachedSubtitleFilesToFileSession(cachedSubtitleSourceFiles);
-                        await promoteBufferedHandlesInFileSession(selectedSubtitleSourceFiles.map(({ id }) => id));
-                        closeSubtitleTrackSelector();
-                    }
-                } catch (e) {
-                    asbError('app/selector', 'Failed to confirm track selection:', e);
-                    handleError(e);
-                } finally {
-                    setSubtitleTrackSelectorDisabled(false);
-                }
-            })();
-        },
-        [
-            handleFiles,
-            handleError,
-            closeSubtitleTrackSelector,
-            fetchFileSession,
-            promoteBufferedHandlesInFileSession,
-            saveCachedSubtitleFilesToFileSession,
-            setSubtitleTrackSelectorDisabled,
-            sources,
-        ]
+        (tracks: ConfirmedVideoDataSubtitleTrack[], _remember: boolean, audioTrackIndex?: number) =>
+            mediaSourcesController.confirm(tracks, audioTrackIndex),
+        [mediaSourcesController]
     );
-
     const handleOpenSubtitleTrackSelection = useCallback(
-        (files: FileWithId[]) => {
-            if (handleManualFiles(files)) {
-                void promoteBufferedHandlesInFileSession(files.map((f) => f.id));
-                if (MediaSources.fromFiles(files).subtitleTracks.length <= 1) closeSubtitleTrackSelector();
-            } else {
-                void clearBufferedHandlesInFileSession();
-            }
-        },
-        [
-            promoteBufferedHandlesInFileSession,
-            clearBufferedHandlesInFileSession,
-            closeSubtitleTrackSelector,
-            handleManualFiles,
-        ]
+        (files: FileWithId[]) => mediaSourcesController.stagePickerFiles(files),
+        [mediaSourcesController]
     );
-
-    const handleCloseSubtitleTrackSelector = useCallback(() => {
-        closeSubtitleTrackSelector();
-        void clearBufferedHandlesInFileSession();
-    }, [closeSubtitleTrackSelector, clearBufferedHandlesInFileSession]);
+    const handleSelectedSubtitleTrackIds = useCallback(
+        (trackIds: string[]) => mediaSourcesController.setPickerSelectedTrackIds(trackIds),
+        [mediaSourcesController]
+    );
+    const handleSubtitleTrackSelectorTracks = useCallback(
+        (tracks: VideoDataSubtitleTrack[]) => mediaSourcesController.setPickerTracks(tracks),
+        [mediaSourcesController]
+    );
 
     useEffect(() => {
         return keyBinder.bindSelectSubtitleTrack(
             () => {
-                openSubtitleTrackSelector();
+                mediaSourcesController.openPicker();
             },
-            () => ankiDialogOpen,
+            () => ankiDialogOpen || subtitlePicker.open,
             false
         );
-    }, [keyBinder, ankiDialogOpen, openSubtitleTrackSelector]);
+    }, [keyBinder, ankiDialogOpen, subtitlePicker.open, mediaSourcesController]);
 
     if (!i18nInitialized) {
         return null;
@@ -1908,6 +1676,7 @@ function App({
                                 items={copyHistoryItems}
                                 open={effectiveDrawerOpen}
                                 drawerWidth={drawerWidth}
+                                sources={sources}
                                 onClose={handleCloseCopyHistory}
                                 onDelete={deleteCopyHistoryItem}
                                 onDeleteAll={deleteAllCopyHistoryItems}
@@ -1965,15 +1734,18 @@ function App({
                             />
                             {globalState && (
                                 <VideoDataSyncDialog
-                                    open={subtitleTrackSelectorOpen}
-                                    disabled={subtitleTrackSelectorDisabled}
-                                    isLoading={false}
-                                    suggestedName={sources.videoFile?.file?.name ?? ''}
-                                    subtitleTracks={subtitleTrackSelectorTracks}
-                                    selectedSubtitleTrackIds={subtitleTrackSelectorSelectedTrackIds}
-                                    onSelectedSubtitleTrackIds={setSubtitleTrackSelectorSelectedTrackIds}
+                                    open={subtitlePicker.open}
+                                    disabled={subtitlePicker.confirming}
+                                    isLoading={subtitlePicker.confirming}
+                                    discovering={subtitlePicker.discovering}
+                                    suggestedName={sources.videoFile?.file.name ?? ''}
+                                    audioTracks={subtitlePicker.audioTracks}
+                                    audioTrackIndex={sources.audioTrackIndex}
+                                    subtitleTracks={subtitlePicker.tracks}
+                                    selectedSubtitleTrackIds={subtitlePicker.selectedTrackIds}
+                                    onSelectedSubtitleTrackIds={handleSelectedSubtitleTrackIds}
                                     defaultCheckboxState={false}
-                                    error=""
+                                    error={subtitlePicker.errorMessage}
                                     openReason={VideoDataUiOpenReason.userRequested}
                                     profiles={profilesContext.profiles}
                                     activeProfile={profilesContext.activeProfile}
@@ -1996,7 +1768,7 @@ function App({
                                             },
                                         })
                                     }
-                                    onSubtitleTracks={setSubtitleTrackSelectorTracks}
+                                    onSubtitleTracks={handleSubtitleTrackSelectorTracks}
                                     onSetActiveProfile={profilesContext.onSetActiveProfile}
                                 />
                             )}
@@ -2010,7 +1782,7 @@ function App({
                                 drawerWidth={drawerWidth}
                                 drawerOpen={effectiveDrawerOpen}
                                 hidden={appBarHidden}
-                                subtitleFiles={firstSubtitleSourceFiles}
+                                canDownloadSubtitles={sources.canDownloadSubtitles}
                                 onOpenCopyHistory={handleOpenCopyHistory}
                                 onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
                                 onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
@@ -2018,6 +1790,7 @@ function App({
                                 onOpenSettings={handleOpenSettings}
                                 lastError={lastError}
                                 onCopyLastError={handleCopyLastError}
+                                lang={settings.language}
                             />
                             <input
                                 ref={fileInputRef}
@@ -2028,8 +1801,8 @@ function App({
                                 hidden
                             />
                             <input
-                                ref={bufferedFileInputRef}
-                                onChange={handleBufferedFileInputChange}
+                                ref={draftFileInputRef}
+                                onChange={handleDraftFileInputChange}
                                 type="file"
                                 accept={inputAcceptFileExtensions}
                                 multiple
@@ -2047,10 +1820,10 @@ function App({
                                             appBarHidden={appBarHidden}
                                             videoElements={availableTabs ?? []}
                                             canRestoreLastSession={canRestoreLastFileSession}
-                                            onFileSelector={handleFileSelector}
+                                            onFileSelector={handleOpenFiles}
                                             onVideoElementSelected={handleVideoElementSelected}
                                             onRestoreLastSession={handleRestoreLastSession}
-                                            onOpenSubtitleTrackSelector={openSubtitleTrackSelector}
+                                            onOpenSubtitleTrackSelector={handleOpenSubtitleTrackSelector}
                                         />
                                     )}
                                     <DragOverlay
@@ -2063,9 +1836,12 @@ function App({
                                 <Player
                                     supportsDictionaryPlayback={supportsDictionaryPlayback}
                                     audioTranscodeHost={audioTranscodeHost}
+                                    subtitlePickerOpen={subtitlePicker.open}
+                                    resumePlaybackBlocked={subtitlePicker.open || subtitlePicker.discovering}
                                     ref={playerRef}
                                     origin={origin}
                                     subtitleReader={subtitleReader}
+                                    subtitleProducer={subtitleProducer}
                                     subtitles={subtitles}
                                     mediaId={extension.id}
                                     settings={settings}
@@ -2078,6 +1854,7 @@ function App({
                                     onError={handleError}
                                     onUnloadVideo={handleUnloadVideo}
                                     onLoaded={handleFilesLoaded}
+                                    onSubtitleSourcesChanged={onSubtitleSourcesChanged}
                                     onTabSelected={handleTabSelected}
                                     onAnkiDialogRequest={handleAnkiDialogRequest}
                                     onAnkiDialogRewind={handleAnkiDialogRewind}
@@ -2101,8 +1878,8 @@ function App({
                                             onClose={handleCloseStatisticsOverlay}
                                         />
                                     }
-                                    onLoadFiles={handleFileSelector}
-                                    onLoadSubtitles={openSubtitleTrackSelector}
+                                    onLoadFiles={handleOpenFiles}
+                                    onLoadSubtitles={handleOpenSubtitleTrackSelector}
                                     tab={tab}
                                     availableTabs={availableTabs ?? []}
                                     sources={sources}
@@ -2118,7 +1895,7 @@ function App({
                                     videoFullscreen={videoFullscreen}
                                     hideSubtitlePlayer={hideSubtitlePlayer || videoFullscreen}
                                     videoPopOut={videoPopOut}
-                                    disableKeyEvents={disableKeyEvents}
+                                    disableKeyEvents={disableKeyEvents || subtitlePicker.open}
                                     miningContext={miningContext}
                                     keyBinder={keyBinder}
                                     externalCommands={externalCommands}

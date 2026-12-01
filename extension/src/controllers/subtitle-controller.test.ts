@@ -1,16 +1,22 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import type { CopyToClipboardMessage, VideoToExtensionCommand } from '@project/common';
 import { ASB_TOKEN_SELECTED_CLASS } from '@project/common/annotations';
 import {
     makeDictionaryTrack,
     makeDictionaryTracks,
+    makeSettings,
     makeSubtitle,
+    makeSubtitleAnnotations,
     makeToken,
 } from '@project/common/annotations/annotations-test-utils';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
+import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
+import { Yomitan } from '@project/common/yomitan';
 import { defaultSettings, TokenStatus } from '@project/common/settings';
 import type { SettingsProvider, SubtitlesWidthUnit } from '@project/common/settings';
 import SubtitleController from '@project/extension/src/controllers/subtitle-controller';
 import type Binding from '@project/extension/src/services/binding';
+import KeyBindings from '@project/extension/src/services/key-bindings';
 
 describe('SubtitleController appearance rendering', () => {
     const controllers: SubtitleController[] = [];
@@ -19,6 +25,7 @@ describe('SubtitleController appearance rendering', () => {
         for (const controller of controllers) controller.unbind();
         controllers.length = 0;
         document.body.replaceChildren();
+        jest.restoreAllMocks();
         jest.useRealTimers();
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
@@ -44,6 +51,219 @@ describe('SubtitleController appearance rendering', () => {
         return controller;
     };
 
+    it('copies only current, enabled text cues when the clipboard shortcut is assigned', () => {
+        const subtitleController = controllerForVideo();
+        subtitleController.setSubtitleSettings(defaultSettings);
+        subtitleController.subtitles = [
+            makeSubtitle({
+                index: 0,
+                text: '<span>Annotated cue</span>',
+                originalText: '<ruby>字幕<rt>じまく</rt></ruby><br>次の行',
+            }),
+            makeSubtitle({ index: 1, track: 1, text: 'Translation &amp; notes', originalText: undefined }),
+            makeSubtitle({ index: 2, track: 2, text: 'Hidden', originalText: undefined }),
+            makeSubtitle({ index: 3, track: 3, text: '', originalText: undefined }),
+        ];
+        const context = { synced: true, subtitleController } as unknown as Binding;
+        const bindings = new KeyBindings();
+        const sendMessage = jest
+            .fn<(command: VideoToExtensionCommand<CopyToClipboardMessage>) => Promise<void>>()
+            .mockResolvedValue(undefined);
+        const originalBrowser = Object.getOwnPropertyDescriptor(globalThis, 'browser');
+        Object.defineProperty(globalThis, 'browser', { configurable: true, value: { runtime: { sendMessage } } });
+
+        const pressCopyKey = () => {
+            const keydown = new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true });
+            const keyup = new KeyboardEvent('keyup', { key: 'c', bubbles: true, cancelable: true });
+            for (const event of [keydown, keyup]) {
+                Object.defineProperty(event, 'keyCode', { value: 67 });
+                document.dispatchEvent(event);
+            }
+            return keydown.defaultPrevented;
+        };
+        const showSubtitles = (showingSubtitleIndexes: number[]) =>
+            subtitleController.playbackStateChanged({
+                showingSubtitleIndexes,
+                hiddenSubtitleIndexes: [2],
+                timestampMs: 0,
+                paused: true,
+            });
+        const copiedText = () =>
+            sendMessage.mock.calls.map(([command]) =>
+                decodeURIComponent(command.message.dataUrl.slice('data:text/plain,'.length))
+            );
+
+        try {
+            showSubtitles([1, 0, 2, 3]);
+            bindings.setKeyBindSet(context, defaultSettings.keyBindSet);
+            expect(pressCopyKey()).toBe(false);
+            expect(copiedText()).toEqual([]);
+
+            bindings.setKeyBindSet(context, {
+                ...defaultSettings.keyBindSet,
+                copyCurrentSubtitle: { keys: 'c' },
+            });
+            expect(pressCopyKey()).toBe(true);
+            expect(copiedText()).toEqual(['字幕\n次の行\nTranslation & notes']);
+            expect(sendMessage.mock.calls[0][0].message.command).toBe('copy-to-clipboard');
+
+            subtitleController.disabledSubtitleTracks[1] = true;
+            subtitleController.refreshShowingSubtitles();
+            expect(pressCopyKey()).toBe(true);
+            expect(copiedText()).toEqual(['字幕\n次の行\nTranslation & notes', '字幕\n次の行']);
+
+            showSubtitles([2, 3]);
+            expect(pressCopyKey()).toBe(false);
+            showSubtitles([]);
+            expect(pressCopyKey()).toBe(false);
+
+            showSubtitles([0]);
+            bindings.setKeyBindSet(context, defaultSettings.keyBindSet);
+            expect(pressCopyKey()).toBe(false);
+            expect(copiedText()).toHaveLength(2);
+        } finally {
+            bindings.unbind();
+            if (originalBrowser) Object.defineProperty(globalThis, 'browser', originalBrowser);
+            else Reflect.deleteProperty(globalThis, 'browser');
+        }
+    });
+
+    it('keeps the visible cue node and selection when another track inserts earlier cues', () => {
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings(defaultSettings);
+        const first = makeSubtitle({
+            text: 'selected word',
+            originalText: 'selected word',
+            source: { loadId: 'stream', cueId: 0 },
+        });
+        const sources = [{ track: 0, loadId: 'stream', name: 'subtitles.srt', status: 'loading' as const }];
+        controller.setSourceSubtitles([first], sources);
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: true });
+        const span = document.querySelector<HTMLElement>('span[data-asb-subtitle-index="0"]')!;
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        window.getSelection()?.addRange(range);
+        controller.setSourceSubtitles(
+            [
+                makeSubtitle({ text: 'earlier', track: 1, source: { loadId: 'translation', cueId: 0 } }),
+                { ...first, index: 1 },
+            ],
+            sources
+        );
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [1], paused: true });
+        expect(document.querySelector('span[data-asb-subtitle-index="1"]')).toBe(span);
+        expect(window.getSelection()?.toString()).toBe('selected word');
+    });
+
+    it('preserves progressive identity and annotations through repeated offset changes', () => {
+        jest.useFakeTimers();
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings(defaultSettings);
+        const subtitle = makeSubtitle({
+            text: '<span>word</span>',
+            originalText: 'word',
+            source: { loadId: 'stream', cueId: 7 },
+            tokenization: { tokens: [makeToken()] },
+        });
+        controller.setSourceSubtitles(
+            [subtitle],
+            [{ track: 0, loadId: 'stream', name: 'subtitles.srt', status: 'loading' }]
+        );
+        const initial = { ...controller.subtitles[0] };
+
+        controller.offset(500, true);
+        controller.offset(-250, true);
+
+        expect(controller.subtitles).toEqual([
+            { ...initial, start: initial.originalStart - 250, end: initial.originalEnd - 250 },
+        ]);
+        expect(subtitle.start).toBe(subtitle.originalStart);
+    });
+
+    it('renders corrected and replacement cues and clears removed cues', () => {
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings(defaultSettings);
+        const first = makeSubtitle({
+            text: 'original',
+            originalText: 'original',
+            source: { loadId: 'stream', cueId: 0 },
+        });
+        const sources = [{ track: 0, loadId: 'stream', name: 'subtitles.ass', status: 'loading' as const }];
+        const showFirst = () =>
+            controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: true });
+        controller.setSourceSubtitles([first], sources);
+        showFirst();
+        controller.setSourceSubtitles([{ ...first, text: 'corrected', originalText: 'corrected' }], sources);
+        showFirst();
+        expect(document.querySelector('span[data-asb-subtitle-index="0"]')?.textContent).toBe('corrected');
+        controller.setSourceSubtitles(
+            [{ ...first, text: 'replacement', originalText: 'replacement', source: { loadId: 'new', cueId: 0 } }],
+            [{ ...sources[0], loadId: 'new' }]
+        );
+        showFirst();
+        expect(document.querySelector('span[data-asb-subtitle-index="0"]')?.textContent).toBe('replacement');
+        controller.setSourceSubtitles([], []);
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [], paused: true });
+        expect(document.querySelector('span[data-asb-subtitle-index]')).toBeNull();
+    });
+
+    it('keeps statistics loading when an offset changes during progressive loading', async () => {
+        jest.useFakeTimers();
+        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
+        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
+            texts.map((text) => [{ text, reading: '' }])
+        );
+        jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
+        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        jest.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+        jest.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
+        jest.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
+        jest.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
+        const controller = controllerForVideo();
+        const { subtitleAnnotations, storage } = makeSubtitleAnnotations(
+            makeSettings(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryAutoGenerateStatistics: true,
+                    })
+                )
+            )
+        );
+        controller.subtitleAnnotations.unbind();
+        controller.subtitleAnnotations = subtitleAnnotations;
+        controller.setSubtitleSettings(defaultSettings);
+        subtitleAnnotations.bind();
+        controller.setSourceSubtitles(
+            Array.from({ length: 100 }, (_, index) =>
+                makeSubtitle({
+                    index,
+                    source: { loadId: 'stream', cueId: index },
+                    start: index * 2000,
+                    end: index * 2000 + 1000,
+                    originalStart: index * 2000,
+                    originalEnd: index * 2000 + 1000,
+                })
+            ),
+            [{ track: 0, loadId: 'stream', name: 'subtitles.ass', status: 'loading' }]
+        );
+        const snapshot = () =>
+            storage.publishStatisticsSnapshot.mock.calls
+                .map((call) => call[1] as DictionaryStatisticsSnapshot | undefined)
+                .findLast((snapshot) => snapshot !== undefined)?.snapshots[0];
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(snapshot()).toMatchObject({ sourceStatus: 'loading', progress: { current: 100, total: 100 } });
+
+        controller.offset(500, true);
+        await jest.advanceTimersByTimeAsync(1000);
+
+        expect(snapshot()).toMatchObject({
+            sourceStatus: 'loading',
+            progress: { current: 100, total: 100 },
+            stats: { sentences: { 0: { start: 500, end: 1500 } } },
+        });
+    });
+
     it('keeps cached image subtitle width responsive and rebuilds its ratio when image scale changes', () => {
         const controller = controllerForVideo();
         controller.setSubtitleSettings({ ...defaultSettings, imageBasedSubtitleScaleFactor: 2 });
@@ -66,14 +286,45 @@ describe('SubtitleController appearance rendering', () => {
         controller.cacheHtml();
 
         let imageContainer = document.querySelector<HTMLImageElement>('img[alt="subtitle"]')?.parentElement;
-        expect(imageContainer?.dataset.asbVideoWidthRatio).toBe('0.5');
+        expect(imageContainer?.getAttribute('style')).toContain('width:calc(var(--asb-video-width) * 0.5)');
         expect(imageContainer?.style.maxWidth).toBe('100%');
         expect(imageContainer?.getAttributeNames()).not.toContain('}');
 
         controller.setSubtitleSettings({ ...defaultSettings, imageBasedSubtitleScaleFactor: 4 });
 
         imageContainer = document.querySelector<HTMLImageElement>('img[alt="subtitle"]')?.parentElement;
-        expect(imageContainer?.dataset.asbVideoWidthRatio).toBe('1');
+        expect(imageContainer?.getAttribute('style')).toContain('width:calc(var(--asb-video-width) * 1)');
+    });
+
+    it('places image subtitles at the user-selected top or bottom anchor', () => {
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings(defaultSettings);
+        controller.subtitles = [
+            {
+                text: '',
+                textImage: {
+                    dataUrl: 'data:image/png;base64,image',
+                    screen: { width: 1920, height: 1080 },
+                    image: { width: 600, height: 100 },
+                },
+                start: 0,
+                end: 1000,
+                originalStart: 0,
+                originalEnd: 1000,
+                track: 0,
+                index: 0,
+            },
+        ];
+        controller.cacheHtml();
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: false });
+
+        expect(document.querySelector('.asb-subtitles-container-bottom img[alt="subtitle"]')).not.toBeNull();
+        expect(document.querySelector('.asb-subtitles-container-top img[alt="subtitle"]')).toBeNull();
+
+        controller.setSubtitleSettings({ ...defaultSettings, subtitleAlignment: 'top' });
+
+        expect(document.querySelector('.asb-subtitles-container-bottom img[alt="subtitle"]')).toBeNull();
+        expect(document.querySelector('.asb-subtitles-container-top img[alt="subtitle"]')).not.toBeNull();
     });
 
     it('falls back to track zero subtitle classes for tracks without appearance settings', () => {

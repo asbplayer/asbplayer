@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Ajuste o atraso da legenda para que a legenda anterior/próxima esteja no timestamp atual",
         "adjustPlaybackRate": "Ajuste a taxa de reprodução em ±0.1",
         "ankiExport": "Minera a legenda atual e abre a caixa de diálogo do Anki",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Minera a legenda atual",
         "decreaseOffset": "Ajusta o atraso da legenda em -100ms",
         "decreasePlaybackRate": "Diminuir a taxa de reprodução",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Extensão não suportada: {{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "O player de vídeo não pode receber arquivos arrastados. Solte-os fora do quadro do vídeo.",
-        "restoreSessionFailed": "Não foi possível restaurar a última sessão. Os arquivos podem ter sido movidos ou excluídos."
+        "restoreSessionFailed": "Não foi possível restaurar a última sessão. Os arquivos podem ter sido movidos ou excluídos.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Coloring strategy",
         "copyOnMine": "Copiar legenda minerada para a área de transferência",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Certifique-se de que {{origin}} esteja na webCorsOriginList em suas configurações do AnkiConnect, como neste <0>vídeo</0>.",
         "customCssField": "CSS: {{styleKey}}",

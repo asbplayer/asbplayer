@@ -1,5 +1,5 @@
 {
-    "version": "1.23.0",
+    "version": "1.24.0",
     "names": {
         "short": "asbplayer",
         "long": "a subtitle player"
@@ -16,7 +16,7 @@
             "releaseTag": "app-v{{version}}"
         },
         "extension": {
-            "publishedVersion": "1.22.0",
+            "publishedVersion": "1.23.0",
             "releaseTitle": "asbplayer-extension-v{{version}}",
             "releaseTag": "v{{version}}",
             "sources": "asbplayer-{{version}}-sources"
@@ -33,6 +33,7 @@
             "minPointVersion": "25.02",
             "package": "asbplayer-addon",
             "releaseTitle": "asbplayer-ankiaddon-v{{version}}",
+            "releaseTitlePrefix": "asbplayer-ankiaddon",
             "releaseTag": "ankiaddon-v{{version}}",
             "artifact": "asbplayer-{{version}}.ankiaddon"
         }
@@ -81,60 +82,64 @@
             "port": 19633
         }
     },
+    "crowdin": {
+        "projectId": 674706,
+        "glossaryId": 465438
+    },
     "defaultLanguage": "en",
     "languageUrl": "/locales/{{language}}.json",
     "languages": [
         {
             "code": "en",
-            "version": 30
+            "version": 31
         },
         {
             "code": "es",
-            "version": 27
+            "version": 28
         },
         {
             "code": "ja",
-            "version": 35
+            "version": 36
         },
         {
             "code": "de",
-            "version": 28
+            "version": 29
         },
         {
             "code": "pl",
-            "version": 28
+            "version": 29
         },
         {
             "code": "pt_BR",
-            "version": 27
+            "version": 28
         },
         {
             "code": "zh_CN",
-            "version": 27
+            "version": 28
         },
         {
             "code": "ru",
-            "version": 26
+            "version": 27
         },
         {
             "code": "fi",
-            "version": 19
+            "version": 20
         },
         {
             "code": "fr",
-            "version": 19
+            "version": 20
         },
         {
             "code": "ko",
-            "version": 19
+            "version": 20
         },
         {
             "code": "id",
-            "version": 18
+            "version": 19
         },
         {
             "code": "it",
-            "version": 9
+            "version": 10
         }
     ]
 }

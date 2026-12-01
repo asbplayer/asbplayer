@@ -1,3 +1,4 @@
+import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtitles/subtitle-source';
 import type { AnkiSettings, TokenState, TokenStatus } from '@project/common/settings';
 import type { GenericParseType, OnlineSubtitleSourceConfig } from '@project/common/global-state';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
@@ -57,6 +58,7 @@ export interface LoadableSubtitleTrack<TFilePart = File> {
 }
 
 export interface SubtitleModel {
+    readonly source?: { readonly loadId: string; readonly cueId: number };
     readonly text: string;
     readonly originalText?: string;
     readonly textImage?: SubtitleTextImage;
@@ -169,7 +171,7 @@ export enum AudioErrorCode {
 
 export interface AudioModel {
     readonly base64: string;
-    readonly extension: 'webm' | 'mp3';
+    readonly extension: 'ogg' | 'webm' | 'mp3';
     readonly paddingStart: number;
     readonly paddingEnd: number;
     readonly start?: number;
@@ -178,7 +180,8 @@ export interface AudioModel {
     readonly error?: AudioErrorCode;
 }
 
-export type AnkiExportMode = 'gui' | 'updateLast' | 'updateSpecific' | 'default';
+export const ankiExportModes = ['gui', 'updateLast', 'updateSpecific', 'default'] as const;
+export type AnkiExportMode = (typeof ankiExportModes)[number];
 
 export interface AnkiDialogSettings extends AnkiSettings {
     themeType: string;
@@ -243,6 +246,10 @@ export interface AnkiUiSavedState {
 }
 
 export interface VideoDataSubtitleTrackDef {
+    /** Read complete cues as they arrive instead of waiting for the whole response. */
+    progressive?: boolean;
+    embedded?: EmbeddedSubtitleDescriptor;
+    disabledReason?: string;
     label: string;
     language?: string;
     url?: string | string[];

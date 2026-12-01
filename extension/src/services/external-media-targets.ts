@@ -27,7 +27,7 @@ export const resolveMediaTargets = async (
     tabRegistry: TabRegistry,
     mediaId: string | undefined
 ): Promise<MediaTarget[]> => {
-    const videoElements = await tabRegistry.activeVideoElements();
+    const videoElements = await tabRegistry.activeVideoTabModels();
     const asbplayers = (await tabRegistry.asbplayerInstances()).filter(
         (asbplayer) => !asbplayer.sidePanel && !asbplayer.videoPlayer
     );

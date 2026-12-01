@@ -58,7 +58,8 @@ export const readEbmlVarInt = async (
 export const readEbmlElement = async (
     reader: ByteReader,
     offset: number,
-    limit: number
+    limit: number,
+    { truncateElementId }: { truncateElementId?: number } = {}
 ): Promise<EbmlElement | undefined> => {
     const id = await readEbmlVarInt(reader, offset, true);
     if (id === undefined) return;
@@ -66,8 +67,14 @@ export const readEbmlElement = async (
     if (size === undefined) return;
 
     const dataOffset = offset + id.length + size.length;
-    const dataSize = size.unknown ? limit - dataOffset : size.value; // Keep unknown sizes explicit: callers may reject an unfinished streaming cluster.
-    if (dataSize < 0 || !Number.isSafeInteger(dataSize) || dataOffset + dataSize > limit) return;
+    const available = limit - dataOffset;
+    const dataSize = size.unknown
+        ? available
+        : id.value === truncateElementId
+          ? Math.min(size.value, available)
+          : size.value;
+    // Preserve strict bounds for child metadata and callers that read streaming clusters.
+    if (dataSize < 0 || !Number.isSafeInteger(dataSize) || dataSize > available) return;
 
     return { id: id.value, dataOffset, dataSize, end: dataOffset + dataSize, unknown: size.unknown };
 };

@@ -1,11 +1,11 @@
 {
     "schemaVersion": 1,
     "ffmpeg": {
-        "version": "9.0.2",
-        "revision": "n9.0.2",
+        "version": "9.1",
+        "revision": "n9.1",
         "source": {
-            "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.gz",
-            "sha256": "84960df915059e8754fef2cd7c9afeb614062b1b5458ec471eecee619ee04e98"
+            "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.gz",
+            "sha256": "a7a5c7219a9232e2017f7584922b50e96c1d6d7b55737184f94e394a229d13c7"
         }
     },
     "opus": {
@@ -16,17 +16,34 @@
             "sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
         }
     },
+    "zlib": {
+        "version": "1.4",
+        "license": "Zlib",
+        "source": {
+            "url": "https://zlib.net/fossils/zlib-1.4.tar.gz",
+            "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+        }
+    },
     "toolchain": {
-        "emscriptenVersion": "6.0.13",
-        "container": "emscripten/emsdk@sha256:fb7864e398acfda863dfcea78b8bc8adad359fa60c6a0bbeb845931de64aa68a",
+        "emscriptenVersion": "7.0.1",
+        "container": "emscripten/emsdk@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b",
         "platform": "linux/amd64"
     },
-    "nativeLibraries": ["libavutil", "libavcodec", "libavformat", "libswresample"],
+    "nativeLibraries": [
+        "libavutil",
+        "libavcodec",
+        "libavformat",
+        "libswresample"
+    ],
     "limits": {
         "initialMemoryBytes": 16777216,
         "maximumMemoryBytes": 1073741824,
         "stackBytes": 1048576,
         "maximumWasmBytes": 2000000
     },
-    "implementedOperations": ["inspect", "transcodeAudio"]
+    "implementedOperations": [
+        "inspect",
+        "transcodeAudio",
+        "extractSubtitles"
+    ]
 }

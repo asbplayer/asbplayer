@@ -1,21 +1,6 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { TextDecoder, TextEncoder } from 'util';
 import { strFromU8, unzipSync } from 'fflate';
-
-// This dependency ships as ESM that ts-jest does not transform. The narrow fake
-// returns cue text for ruby tests and exposes serialized cues for download tests.
-jest.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        fromSrt(value: string) {
-            const text = value.split(/\r?\n/).slice(2).join('\n');
-            return [{ startTime: 0, endTime: 1, text }];
-        }
-        toSrt(cues: { startTime: number; endTime: number; text: string }[]) {
-            return cues.length === 0 ? '' : JSON.stringify(cues);
-        }
-    },
-}));
-jest.mock('ass-compiler', () => ({ compile: () => ({ dialogues: [] }) }));
 
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleHtml } from '@project/common';
@@ -35,7 +20,192 @@ const createReader = (options: Partial<ConstructorParameters<typeof SubtitleRead
 const vttFile = (text: string, extension = 'vtt', timings = '00:00:00.000 --> 999:59:59.999') =>
     ({ name: `test.${extension}`, text: async () => `WEBVTT\n\n${timings}\n${text}\n\n` }) as unknown as File;
 
+describe('SubtitleReader ASS parsing', () => {
+    const header = `[Script Info]
+ScriptType: v4.00+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize
+Style: Default,Arial,20
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+`;
+    const dialogue = (text: string, start = '0:00:01.00', end = '0:00:04.00') =>
+        `Dialogue: 0,${start},${end},Default,,0,0,0,,${text}`;
+
+    it('retains fragmented sections, formats, and events, deduplicates across batches, and flushes EOF', () => {
+        const progressive = createReader({ regexFilter: 'speaker: ' }).createProgressiveReader('ass');
+        for (let index = 0; index < header.length; index += 3) {
+            expect(progressive.read(header.slice(index, index + 3))).toEqual([]);
+        }
+        expect(progressive.read(dialogue('speaker: first') + '\r')).toEqual([
+            expect.objectContaining({ cueId: 0, text: 'first', start: 1000, end: 4000 }),
+        ]);
+        expect(progressive.read('\n' + dialogue('speaker: first') + '\n')).toEqual([]);
+        expect(progressive.read(dialogue('speaker: second', '0:00:03.00'))).toEqual([]);
+        expect(progressive.read('', true)).toEqual([
+            expect.objectContaining({ cueId: 1, text: 'second', start: 3000, end: 4000 }),
+        ]);
+    });
+
+    it('uses the captured events format to interpret later batches', () => {
+        const progressive = createReader().createProgressiveReader('ass');
+        expect(progressive.read('[Events]\r\nFormat: End, Start, Text\r\n')).toEqual([]);
+        expect(progressive.read('Dialogue: 0:00:02.00,0:00:01.00,first,with comma\r\n')).toMatchObject([
+            { cueId: 0, start: 1000, end: 2000, text: 'first,with comma' },
+        ]);
+        expect(progressive.read('Dialogue: 0:00:04.00,0:00:03.00,second', true)).toMatchObject([
+            { cueId: 1, start: 3000, end: 4000, text: 'second' },
+        ]);
+    });
+
+    it.each([SubtitleHtml.render, SubtitleHtml.remove])(
+        'shares sorting, duration filtering, sanitization, ruby conversion, and deduplication with file parsing (%s)',
+        async (subtitleHtml) => {
+            const reader = createReader({ regexFilter: 'speaker: *', convertNetflixRuby: true, subtitleHtml });
+            const text =
+                header +
+                [
+                    dialogue('speaker: second', '0:00:03.00', '0:00:04.00'),
+                    dialogue('speaker: zero duration', '0:00:02.00', '0:00:02.00'),
+                    dialogue('speaker: reversed', '0:00:02.00', '0:00:01.00'),
+                    dialogue('speaker: {\\i1}漢字(かんじ){\\i0}\\N<img src=x onerror=alert(1)><b>word</b>'),
+                    dialogue('speaker: {\\i1}漢字(かんじ){\\i0}\\N<img src=x onerror=alert(1)><b>word</b>'),
+                    dialogue('{\\p1}m 0 0 l 1 1{\\p0}'),
+                    dialogue('speaker: '),
+                ].join('\n');
+            const nodes = await reader.subtitles([
+                { fileParts: [{ name: 'subtitles.ass', text: async () => text } as File] },
+            ]);
+            const cues = reader.createProgressiveReader('ass').read(text, true);
+            expect(cues.map((cue) => ({ ...cue, track: 0 }))).toEqual(nodes.map((node, cueId) => ({ ...node, cueId })));
+            expect(cues.map((cue) => cue.text)).toEqual([
+                subtitleHtml === SubtitleHtml.render ? '漢字\n<b>word</b>' : '漢字\nword',
+                'second',
+            ]);
+            expect(cues[0].tokenization?.tokens[0]).toMatchObject({
+                pos: [0, 2],
+                readings: [{ pos: [0, 2], reading: 'かんじ' }],
+            });
+        }
+    );
+
+    it('keeps each progressive reader independent', () => {
+        const reader = createReader();
+        const first = reader.createProgressiveReader('ass');
+        const second = reader.createProgressiveReader('ass');
+        first.read(header);
+        second.read(header);
+        expect(first.read(dialogue('first') + '\n')).toMatchObject([{ cueId: 0, text: 'first' }]);
+        expect(second.read(dialogue('second') + '\n')).toMatchObject([{ cueId: 0, text: 'second' }]);
+    });
+
+    it('accepts an empty ASS track with an events format', () => {
+        expect(createReader().createProgressiveReader('ass').read(header.trimEnd(), true)).toEqual([]);
+    });
+
+    it('rejects dialogue before the events format', () => {
+        expect(() =>
+            createReader()
+                .createProgressiveReader('ass')
+                .read('[Events]\n' + dialogue('first') + '\n')
+        ).toThrow('before the events format');
+    });
+
+    it.each(['<html>Error</html>', '[Events]\n'])(
+        'rejects a completed response without an events format: %s',
+        (text) => {
+            expect(() => createReader().createProgressiveReader('ass').read(text, true)).toThrow(
+                'ASS events header and format'
+            );
+        }
+    );
+
+    it('rejects unsupported progressive formats', () => {
+        expect(() => createReader().createProgressiveReader('vtt')).toThrow(
+            'Unsupported progressive subtitle format: vtt'
+        );
+    });
+});
+
+describe('SubtitleReader progressive SRT parsing', () => {
+    it('buffers fragmented SRT cues and flushes the final cue without a trailing separator', () => {
+        const progressive = createReader().createProgressiveReader('srt');
+        expect(progressive.read('1\r\n00:00:01,000 --> 00:00:02,000\r\nfirst')).toEqual([]);
+        expect(progressive.read('\r\nsecond line\r\n\r')).toEqual([]);
+        expect(progressive.read('\n2\n00:00:03,000 --> 00:00:04,000\nlast')).toEqual([
+            expect.objectContaining({ cueId: 0, text: 'first\nsecond line', start: 1000, end: 2000 }),
+        ]);
+        expect(progressive.read('', true)).toEqual([
+            expect.objectContaining({ cueId: 1, text: 'last', start: 3000, end: 4000 }),
+        ]);
+    });
+});
+
+describe('SubtitleReader progressive bitmap parsing', () => {
+    const originalTextDecoder = Object.getOwnPropertyDescriptor(globalThis, 'TextDecoder');
+    const record = {
+        start: 2000,
+        end: 4000,
+        textImage: {
+            dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+            screen: { width: 1920, height: 1080 },
+            image: { width: 300, height: 50 },
+        },
+    };
+    const encode = (value: string) => Uint8Array.from(new TextEncoder().encode(value)).buffer;
+
+    beforeAll(() => {
+        Object.defineProperty(globalThis, 'TextDecoder', { configurable: true, value: TextDecoder });
+    });
+
+    afterAll(() => {
+        if (originalTextDecoder) Object.defineProperty(globalThis, 'TextDecoder', originalTextDecoder);
+        else Reflect.deleteProperty(globalThis, 'TextDecoder');
+    });
+
+    it('buffers arbitrary chunks, publishes complete cues, and restores the same file', async () => {
+        const reader = createReader();
+        const parser = reader.createProgressiveImageReader();
+        const first = JSON.stringify(record) + '\n';
+        expect(parser.read(encode(''), false)).toEqual([]);
+        expect(parser.read(encode(first.slice(0, 17)), false)).toEqual([]);
+        expect(parser.read(encode(first.slice(17) + first.slice(0, 30)), false)).toEqual([
+            { ...record, text: '', cueId: 0 },
+        ]);
+        expect(parser.read(encode(first.slice(30)), true)).toEqual([{ ...record, text: '', cueId: 1 }]);
+        const file = { name: 'embedded.asbimg', arrayBuffer: async () => encode(first) } as File;
+        expect(await reader.subtitles([{ fileParts: [file] }])).toEqual([{ ...record, text: '', track: 0 }]);
+    });
+
+    it('accepts an empty track and rejects a truncated final record', () => {
+        expect(createReader().createProgressiveImageReader().read(encode(''), true)).toEqual([]);
+        expect(() =>
+            createReader()
+                .createProgressiveImageReader()
+                .read(encode(JSON.stringify(record)), true)
+        ).toThrow('Incomplete');
+    });
+
+    it.each([
+        { ...record, start: -1 },
+        { ...record, end: 2000 },
+        { ...record, textImage: { ...record.textImage, screen: { width: 100000, height: 1080 } } },
+        { ...record, textImage: { ...record.textImage, image: { width: 1921, height: 50 } } },
+        { ...record, textImage: { ...record.textImage, image: { width: 300, height: 1081 } } },
+        { ...record, textImage: { ...record.textImage, dataUrl: 'https://example.com/image.png' } },
+        { ...record, textImage: { ...record.textImage, dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' } },
+        { ...record, textImage: { ...record.textImage, dataUrl: 'data:image/png;base64,foo" onerror="alert(1)' } },
+    ])('rejects malformed timing, dimensions, and non-PNG image sources %#', (value) => {
+        expect(() =>
+            createReader()
+                .createProgressiveImageReader()
+                .read(encode(JSON.stringify(value) + '\n'), true)
+        ).toThrow('Invalid');
+    });
+});
+
 describe('SubtitleReader SRT downloads', () => {
+    const srtText = (bytes: Uint8Array) => strFromU8(bytes).replaceAll('\r\n', '\n');
     const readBytes = (blob: Blob) =>
         new Promise<Uint8Array>((resolve, reject) => {
             const reader = new FileReader();
@@ -58,13 +228,10 @@ describe('SubtitleReader SRT downloads', () => {
         expect(result?.blob.type).toBe('application/zip');
         const files = unzipSync(await readBytes(result!.blob));
         expect(Object.keys(files)).toEqual(['[Track1]episode.srt', '[Track3]episode.srt']);
-        expect(JSON.parse(strFromU8(files['[Track1]episode.srt']))).toEqual([
-            { id: '0', startTime: 1800, endTime: 2800, text: '日本語' },
-        ]);
-        expect(JSON.parse(strFromU8(files['[Track3]episode.srt']))).toEqual([
-            { id: '0', startTime: 1200, endTime: 2200, text: 'English 1' },
-            { id: '1', startTime: 2500, endTime: 3500, text: 'English 2' },
-        ]);
+        expect(srtText(files['[Track1]episode.srt'])).toBe('0\n00:00:01,800 --> 00:00:02,800\n日本語\n\n');
+        expect(srtText(files['[Track3]episode.srt'])).toBe(
+            '0\n00:00:01,200 --> 00:00:02,200\nEnglish 1\n\n' + '1\n00:00:02,500 --> 00:00:03,500\nEnglish 2\n\n'
+        );
     });
 
     it('parses segmented source tracks and exports one file per track with gaps preserved', async () => {
@@ -90,13 +257,10 @@ describe('SubtitleReader SRT downloads', () => {
         expect(result?.name).toBe('episode.zip');
         const files = unzipSync(await readBytes(result!.blob));
         expect(Object.keys(files)).toEqual(['[Track1]日本語.srt', '[Track3]English.srt']);
-        expect(JSON.parse(strFromU8(files['[Track1]日本語.srt']))).toEqual([
-            { id: '0', startTime: 1000, endTime: 2000, text: '日本語 1' },
-            { id: '1', startTime: 3000, endTime: 4000, text: '日本語 2' },
-        ]);
-        expect(JSON.parse(strFromU8(files['[Track3]English.srt']))).toEqual([
-            { id: '0', startTime: 2000, endTime: 3000, text: 'English' },
-        ]);
+        expect(srtText(files['[Track1]日本語.srt'])).toBe(
+            '0\n00:00:01,000 --> 00:00:02,000\n日本語 1\n\n' + '1\n00:00:03,000 --> 00:00:04,000\n日本語 2\n\n'
+        );
+        expect(srtText(files['[Track3]English.srt'])).toBe('0\n00:00:02,000 --> 00:00:03,000\nEnglish\n\n');
     });
 
     it('downloads a single text track directly with its original slot prefix', async () => {
@@ -107,9 +271,7 @@ describe('SubtitleReader SRT downloads', () => {
 
         expect(result?.name).toBe('[Track3]English.srt');
         expect(result?.blob.type).toBe('text/plain');
-        expect(JSON.parse(strFromU8(await readBytes(result!.blob)))).toEqual([
-            { id: '0', startTime: 1000, endTime: 2000, text: 'English' },
-        ]);
+        expect(srtText(await readBytes(result!.blob))).toBe('0\n00:00:01,000 --> 00:00:02,000\nEnglish\n\n');
     });
 
     it('keeps repeated Unicode filenames as separate ZIP entries and sanitizes paths', async () => {
@@ -977,4 +1139,131 @@ describe('SubtitleReader Bilibili JSON parsing', () => {
         expect(subtitles[0]).toMatchObject({ start: 1250, end: 3500, text: 'First subtitle' });
         expect(subtitles[1]).toMatchObject({ start: 4000, end: 6750, text: 'Second subtitle' });
     });
+});
+
+describe('SubtitleReader SRT parsing', () => {
+    const file = (text: string) =>
+        ({
+            name: 'episode.srt',
+            type: 'text/plain',
+            text: async () => text,
+        }) as File;
+
+    it.each([
+        {
+            setting: SubtitleHtml.render,
+            expected: [
+                { start: 2000, end: 4500, text: '日本語 &lt;b&gt;literal&lt;/b&gt; &amp;amp;\nline two' },
+                { start: 3000, end: 5000, text: 'Overlap' },
+                { start: 6000, end: 7000, text: 'Final cue' },
+                { start: 8000, end: 9000, text: '&lt;laughing&gt;' },
+            ],
+        },
+        {
+            setting: SubtitleHtml.remove,
+            expected: [
+                { start: 2000, end: 4500, text: '日本語 <b>literal</b> &amp;\nline two' },
+                { start: 3000, end: 5000, text: 'Overlap' },
+                { start: 6000, end: 7000, text: 'Final cue' },
+            ],
+        },
+    ])('retains literal plain text and overlapping cues with HTML setting $setting', async ({ setting, expected }) => {
+        const nodes = await createReader({ subtitleHtml: setting }).subtitles([
+            {
+                fileParts: [
+                    file(
+                        '1\n00:00:02,000 --> 00:00:04,500\n日本語 {\\an8}&lt;b&gt;literal&lt;/b&gt; &amp;amp;\nline two\n\n' +
+                            '2\n00:00:03,000 --> 00:00:05,000\nOverlap\n\n' +
+                            '3\n00:00:06,000 --> 00:00:07,000\nFinal cue\n\n' +
+                            '4\n00:00:08,000 --> 00:00:09,000\n&lt;laughing&gt;\n\n'
+                    ),
+                ],
+            },
+        ]);
+        expect(nodes.map(({ start, end, text }) => ({ start, end, text }))).toEqual(expected);
+    });
+    it('preserves ordinary SRT plain text without escaping ampersands or closing angle brackets', async () => {
+        const srt =
+            '1\n00:00:01,000 --> 00:00:02,000\n{\\an8}<b>normal</b> &amp;\n\n' +
+            '2\n00:00:03,000 --> 00:00:04,000\nR&D > QA\n\n' +
+            '3\n00:00:05,000 --> 00:00:06,000\nTom &amp; Jerry\n\n';
+        expect(
+            (await createReader({ subtitleHtml: SubtitleHtml.remove }).subtitles([{ fileParts: [file(srt)] }])).map(
+                ({ text }) => text
+            )
+        ).toEqual(['normal &', 'R&D > QA', 'Tom & Jerry']);
+        expect(
+            await createReader({ subtitleHtml: SubtitleHtml.render }).subtitles([{ fileParts: [file('')] }])
+        ).toEqual([]);
+    });
+    it('drops SRT cues with inverted timestamps in both batch and progressive readers', async () => {
+        const srt = '1\n00:00:05,000 --> 00:00:04,000\nInverted\n\n' + '2\n00:00:06,000 --> 00:00:07,000\nValid\n\n';
+        const reader = createReader({ subtitleHtml: SubtitleHtml.remove });
+        expect((await reader.subtitles([{ fileParts: [file(srt)] }])).map(({ text }) => text)).toEqual(['Valid']);
+
+        const progressive = reader.createProgressiveReader('srt');
+        const cues = [...progressive.read(srt.slice(0, 40), false), ...progressive.read(srt.slice(40), true)];
+        expect(cues.map(({ start, end, text }) => ({ start, end, text }))).toEqual([
+            { start: 6000, end: 7000, text: 'Valid' },
+        ]);
+    });
+
+    it('ignores ASS sections appearing after [Events] across chunk boundaries', () => {
+        const reader = createReader({ subtitleHtml: SubtitleHtml.remove });
+        const progressive = reader.createProgressiveReader('ass');
+        const chunk1 =
+            '[Script Info]\nTitle: Test\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n' +
+            'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello\n\n[V4+ Styles]\n';
+        const chunk2 =
+            'Format: Name, Fontname\nStyle: Default,Arial\nDialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,NotADialogue\n';
+        const cues = [...progressive.read(chunk1, false), ...progressive.read(chunk2, true)];
+        expect(cues.map(({ start, end, text }) => ({ start, end, text }))).toEqual([
+            { start: 1000, end: 2000, text: 'Hello' },
+        ]);
+    });
+});
+
+it('loads shared subtitle readers and session restoration without FFmpeg build definitions', async () => {
+    const globals = globalThis as unknown as Record<string, unknown>;
+    const definitions = Object.fromEntries(
+        Object.keys(globals)
+            .filter((key) => key.startsWith('__ASB_FFMPEG_'))
+            .map((key) => [key, globals[key]])
+    );
+    for (const key of Object.keys(definitions)) delete globals[key];
+    try {
+        await jest.isolateModulesAsync(async () => {
+            const { SubtitleReader } = await import('@project/common/subtitle-reader');
+            const { SubtitleHtml } = await import('@project/common');
+            const { restoreSessionFiles } = await import('@project/common/file-system-access');
+            const { embeddedSubtitleId } = await import('@project/common/embedded-subtitles/subtitle-source');
+            const reader = new SubtitleReader({
+                regexFilter: '',
+                regexFilterTextReplacement: '',
+                subtitleHtml: SubtitleHtml.render,
+                convertNetflixRuby: false,
+                pgsParserWorkerFactory: async () => {
+                    throw new Error('Text subtitles do not need an image worker');
+                },
+            });
+            const file = new File([], 'embedded.srt', { type: 'application/x-subrip' });
+            file.text = async () => '1\n00:00:01,000 --> 00:00:02,000\n&lt;b&gt;literal&lt;/b&gt;\n\n';
+            const subtitle = { id: embeddedSubtitleId('video', 1), file };
+            expect(await reader.subtitles([{ fileParts: [file] }])).toMatchObject([
+                { start: 1000, end: 2000, text: '&lt;b&gt;literal&lt;/b&gt;' },
+            ]);
+            expect(
+                await restoreSessionFiles(
+                    { id: 1, timestamp: 0, subtitleHandles: [], cachedSubtitleFiles: [subtitle] },
+                    [],
+                    async () => {
+                        throw new Error('Unexpected embedded subtitle preparation');
+                    },
+                    new AbortController().signal
+                )
+            ).toEqual({ files: [{ ...subtitle, track: 0 }], missingEmbeddedSubtitles: [] });
+        });
+    } finally {
+        Object.assign(globals, definitions);
+    }
 });

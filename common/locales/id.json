@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Sesuaikan offset takarir agar takarir sebelumnya/berikutnya berada di waktu saat ini",
         "adjustPlaybackRate": "Sesuaikan kecepatan pemutaran sebesar ±0.1",
         "ankiExport": "Tambang takarir saat ini dan buka dialog Anki",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Tambang takarir saat ini",
         "decreaseOffset": "Kurangi offset takarir sebesar 100 ms",
         "decreasePlaybackRate": "Kurangi kecepatan pemutaran",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Ekstensi {{extension}} tidak didukung",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "Pemutar video tidak dapat menerima berkas yang dijatuhkan langsung. Letakkan di luar bingkai video.",
-        "restoreSessionFailed": "Gagal memulihkan sesi terakhir. File mungkin telah dipindahkan atau dihapus."
+        "restoreSessionFailed": "Gagal memulihkan sesi terakhir. File mungkin telah dipindahkan atau dihapus.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Coloring strategy",
         "copyOnMine": "Salin takarir yang ditambang ke papan klip",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Pastikan {{origin}} ada di webCorsOriginList di pengaturan AnkiConnect Anda seperti pada <0>video</0> ini.",
         "customCssField": "CSS: {{styleKey}}",

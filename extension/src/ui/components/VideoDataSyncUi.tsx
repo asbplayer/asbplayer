@@ -1,6 +1,5 @@
 import CssBaseline from '@mui/material/CssBaseline';
-import ThemeProvider from '@mui/material/styles/ThemeProvider';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 
 import VideoDataSyncDialog, {
@@ -25,9 +24,10 @@ import type { GenericParseType, OnlineSubtitleSourceConfig } from '@project/comm
 import { createTheme } from '@project/common/theme';
 import type { PaletteMode } from '@mui/material/styles';
 import { bufferToBase64 } from '@project/common/base64';
+import { emptySubtitleSlotId } from '@project/common/util';
 import { useTranslation } from 'react-i18next';
 import type { Profile } from '@project/common/settings';
-import { StyledEngineProvider } from '@mui/material/styles';
+import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import type { FileWithId } from '@project/common/file-selector';
 import { DefaultFileSelector } from '@project/common/file-selector';
 
@@ -55,7 +55,6 @@ export default function VideoDataSyncUi({ bridge }: Props) {
         jimakuApiKey: '',
         jimakuSearchCategory: 'anime',
     });
-    const trackedLocalObjectUrlsRef = useRef(new Set<string>());
     const fileInputRef = useRef<HTMLInputElement>(null);
     const fileSelector = useMemo<DefaultFileSelector>(
         () => new DefaultFileSelector(() => fileInputRef.current?.click()),
@@ -94,16 +93,6 @@ export default function VideoDataSyncUi({ bridge }: Props) {
     const handleConfirm = useCallback(
         (data: ConfirmedVideoDataSubtitleTrack[], shouldRememberTrackChoices: boolean) => {
             closeSubtitleTrackSelector();
-
-            // Create blob URLs for content script to consume and track them so we can revoke later.
-            for (const t of data) {
-                if (t.file !== undefined) {
-                    if (t.url === undefined) {
-                        t.url = URL.createObjectURL(t.file);
-                        trackedLocalObjectUrlsRef.current.add(t.url);
-                    }
-                }
-            }
 
             const message: VideoDataUiBridgeConfirmMessage = {
                 command: 'confirm',
@@ -150,7 +139,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
                             return currentSelectedTrackId;
                         }
 
-                        return '-';
+                        return emptySubtitleSlotId;
                     });
                 });
                 setSubtitleTrackSelectorTracks(newSubtitles);
@@ -216,36 +205,6 @@ export default function VideoDataSyncUi({ bridge }: Props) {
     ]);
 
     useEffect(() => bridge.serverIsReady(), [bridge]);
-
-    useEffect(() => {
-        // Revoke tracked blob URLs once they are no longer referenced by subtitle tracks.
-        const currentObjectUrlsByTrackId = new Map<string, string>();
-        for (const t of subtitleTrackSelectorTracks) {
-            if (t.file !== undefined && typeof t.url === 'string') {
-                currentObjectUrlsByTrackId.set(t.id, t.url);
-            }
-        }
-
-        for (const [trackId, trackedUrl] of trackedLocalObjectUrlsRef.current.entries()) {
-            const trackIsNoLongerReferenced = !currentObjectUrlsByTrackId.has(trackId);
-            if (trackIsNoLongerReferenced && trackedLocalObjectUrlsRef.current.has(trackedUrl)) {
-                URL.revokeObjectURL(trackedUrl);
-                trackedLocalObjectUrlsRef.current.delete(trackedUrl);
-            }
-        }
-    }, [subtitleTrackSelectorTracks]);
-
-    useEffect(
-        () => () => {
-            // Safety net for cancel/close/navigation paths where sync never consumes these URLs.
-            for (const url of trackedLocalObjectUrlsRef.current) {
-                URL.revokeObjectURL(url);
-            }
-
-            trackedLocalObjectUrlsRef.current.clear();
-        },
-        []
-    );
 
     const handleOpenFiles = useCallback(
         async (files: FileWithId[]) => {

@@ -767,6 +767,13 @@ const dependencies: Dependency[] = [
         purpose: 'UI',
     },
     {
+        name: 'Emotion',
+        projectLink: 'https://github.com/emotion-js/emotion',
+        license: 'MIT',
+        licenseLink: 'https://github.com/emotion-js/emotion/blob/main/LICENSE',
+        purpose: 'UI',
+    },
+    {
         name: 'react-color',
         projectLink: 'https://github.com/uiwjs/react-color',
         license: 'MIT',
@@ -781,11 +788,32 @@ const dependencies: Dependency[] = [
         purpose: 'UI',
     },
     {
+        name: 'react-device-detect',
+        projectLink: 'https://github.com/duskload/react-device-detect',
+        license: 'MIT',
+        licenseLink: 'https://github.com/duskload/react-device-detect/blob/master/LICENSE',
+        purpose: 'Device detection',
+    },
+    {
         name: 'Dexie.js',
         projectLink: 'https://dexie.org',
         license: 'Apache 2.0',
         licenseLink: 'https://github.com/dexie/Dexie.js/blob/master/LICENSE',
         purpose: 'Persistence',
+    },
+    {
+        name: 'fflate',
+        projectLink: 'https://github.com/101arrowz/fflate',
+        license: 'MIT',
+        licenseLink: 'https://github.com/101arrowz/fflate/blob/master/LICENSE',
+        purpose: 'Compression',
+    },
+    {
+        name: 'zod',
+        projectLink: 'https://github.com/colinhacks/zod',
+        license: 'MIT',
+        licenseLink: 'https://github.com/colinhacks/zod/blob/main/LICENSE',
+        purpose: 'Validation',
     },
     {
         name: 'flatten-interval-tree',
@@ -849,6 +877,20 @@ const dependencies: Dependency[] = [
         projectLink: 'https://www.i18next.com',
         license: 'MIT',
         licenseLink: 'https://github.com/i18next/i18next/blob/master/LICENSE',
+        purpose: 'Localization',
+    },
+    {
+        name: 'react-i18next',
+        projectLink: 'https://github.com/i18next/react-i18next',
+        license: 'MIT',
+        licenseLink: 'https://github.com/i18next/react-i18next/blob/master/LICENSE',
+        purpose: 'Localization',
+    },
+    {
+        name: 'i18next-resources-to-backend',
+        projectLink: 'https://github.com/i18next/i18next-resources-to-backend',
+        license: 'MIT',
+        licenseLink: 'https://github.com/i18next/i18next-resources-to-backend/blob/main/licence',
         purpose: 'Localization',
     },
     {

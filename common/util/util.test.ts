@@ -12,6 +12,7 @@ import {
     computeStyles,
     computeStyleString,
     download,
+    enabledSubtitlesInDisplayOrder,
     ensureStoragePersisted,
     extractText,
     filterAsync,
@@ -24,6 +25,7 @@ import {
     hex2ToPercent,
     hexToRgb,
     humanReadableTime,
+    imageSubtitleHtml,
     mapSubtitlesForDisplay,
     inBatches,
     isKanaOnly,
@@ -90,6 +92,33 @@ describe('removeSubtitleHtml', () => {
 
     it('removes ruby readings and fallback text while preserving the base text', () => {
         expect(removeSubtitleHtml('<ruby><b>漢</b><rp>(</rp><rt>かん</rt><rp>)</rp></ruby><i>字')).toBe('漢字');
+    });
+});
+
+describe('imageSubtitleHtml', () => {
+    const image = {
+        dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+        screen: { width: 1920, height: 1080 },
+        image: { width: 300, height: 50 },
+    };
+
+    it.each([
+        [1, '0.15625'],
+        [2, '0.3125'],
+    ])('centers image subtitles in normal subtitle flow at scale %s', (scale, ratio) => {
+        const container = document.createElement('div');
+        container.innerHTML = imageSubtitleHtml(image, {
+            scale,
+            track: 1,
+            className: 'blurred',
+        });
+        const element = container.firstElementChild as HTMLElement;
+        expect(element.getAttribute('style')).toContain(`width:calc(var(--asb-video-width) * ${ratio})`);
+        expect(element.style.margin).toBe('auto');
+        expect(element.style.position).toBe('');
+        expect(element.dataset.track).toBe('1');
+        expect(element.className).toBe('blurred');
+        expect(element.querySelector('img')?.src).toBe(image.dataUrl);
     });
 });
 
@@ -1126,6 +1155,34 @@ describe('areTokenizationsEqual', () => {
         expect(areTokenizationsEqual(tokenization, undefined)).toBe(false);
     });
 
+    it('compares serialized external status metadata by value', () => {
+        const annotated = {
+            ...tokenization,
+            tokens: [
+                {
+                    ...tokenization.tokens[0],
+                    externalCandidateStatuses: [
+                        { cardId: 1, status: 'known', suspended: false },
+                        {
+                            status: 'known',
+                            suspended: false,
+                            waniKani: {
+                                subjectId: 2,
+                                subjectLevel: 3,
+                                assignmentId: 4,
+                                availableAt: null,
+                            },
+                        },
+                    ],
+                },
+            ],
+        };
+        const copy = JSON.parse(JSON.stringify(annotated));
+        expect(areTokenizationsEqual(annotated, copy)).toBe(true);
+        copy.tokens[0].externalCandidateStatuses[1].waniKani.assignmentId = 5;
+        expect(areTokenizationsEqual(annotated, copy)).toBe(false);
+    });
+
     it('returns true for structurally equal tokenizations', () => {
         expect(
             areTokenizationsEqual(tokenization, {
@@ -1277,6 +1334,20 @@ it('sorts subtitles by track first, regardless of source index', () => {
         { track: 0, index: 1 },
         { track: 1, index: 0 },
     ]);
+});
+
+it('orders enabled subtitle tracks without mutating the source cues', () => {
+    const cues = [
+        { track: 2, index: 0 },
+        { track: 1, index: 1 },
+        { track: 0, index: 2 },
+    ];
+
+    expect(enabledSubtitlesInDisplayOrder(cues, { 1: true, 2: false })).toEqual([
+        { track: 0, index: 2 },
+        { track: 2, index: 0 },
+    ]);
+    expect(cues.map(({ index }) => index)).toEqual([0, 1, 2]);
 });
 
 it('maps showing and invisible subtitles in display order with their visibility', () => {

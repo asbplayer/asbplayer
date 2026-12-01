@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "调整偏移量，对齐上/下一句字幕",
         "adjustPlaybackRate": "调整播放速度（±0.1）",
         "ankiExport": "挖掘当前字幕并打开 Anki 对话框",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "挖掘当前字幕",
         "decreaseOffset": "减小字幕偏移量（-100 毫秒）",
         "decreasePlaybackRate": "减慢播放速度",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "不支持该文件格式：{{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "播放器无法接收拖放文件，请拖至视频画面外。",
-        "restoreSessionFailed": "恢复上次会话失败，文件可能已被移动或删除。"
+        "restoreSessionFailed": "恢复上次会话失败，文件可能已被移动或删除。",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "高亮染色策略",
         "copyOnMine": "挖掘时将字幕复制至剪贴板",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "请确保将 {{origin}} 添加至 AnkiConnect 的 webCorsOriginalList 设置中。",
         "customCssField": "自定义样式: {{styleKey}}",

@@ -33,6 +33,8 @@ jobs:
                   commit-message: |
                       Pulled latest loc strings
                   branch: ${{ env.LOC_BRANCH }}
+                  author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+                  draft: true
             - name: Check outputs
               if: ${{ steps.cpr.outputs.pull-request-number }}
               run: |

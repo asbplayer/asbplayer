@@ -1,4 +1,6 @@
-import { compile as parseAss } from 'ass-compiler';
+import { parse as parseAss } from 'ass-compiler';
+import type { ParsedASS } from 'ass-compiler';
+import type { SubtitleSourceCue } from '@project/common/subtitle-reader/subtitle-stream';
 import SrtParser from '@qgustavor/srt-parser';
 import { subtitlesToSrt } from '@project/common/subtitle-reader/subtitles-to-srt';
 import { strToU8, zipSync } from 'fflate';
@@ -8,12 +10,13 @@ import { WebVTT } from 'videojs-vtt.js';
 import { XMLParser } from 'fast-xml-parser';
 import type { LoadableSubtitleTrack, SubtitleTextImage, Token, Tokenization } from '@project/common';
 import { SubtitleHtml } from '@project/common';
+import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import DOMPurify from 'dompurify';
 
 /**
- * Subtitle files are untrusted input.  Keep this list deliberately small: subtitle
+ * Subtitle files are untrusted input. Keep this list deliberately small: subtitle
  * markup is for presentation only and must not be able to navigate, fetch, or run
- * code.  In particular, do not add `style` or URL-bearing attributes here.
+ * code. In particular, do not add `style` or URL-bearing attributes here.
  */
 export const sanitizeSubtitleHtml = (html: string) =>
     DOMPurify.sanitize(html, {
@@ -23,7 +26,6 @@ export const sanitizeSubtitleHtml = (html: string) =>
         ALLOW_ARIA_ATTR: false,
     });
 
-// HTML removal assigns to innerHTML in the active document, so sanitize before parsing.
 // The final sanitization pass is still needed after entity decoding.
 const removeSubtitleHtmlSafely = (html: string) => removeSubtitleHtml(sanitizeSubtitleHtml(html));
 
@@ -48,6 +50,13 @@ const nonContentAtEdgesRegex = new RegExp(`^[${nonContentCharacterClass}]+|[${no
 // preserving other brace-delimited text to avoid false positives. See issue #471.
 const assOverrideTagRegex = /\{(?:\\(?:an[1-9]|[ius][01]|b(?:[01]|[1-9]00)))+\}/g;
 
+const srtCueSeparatorRegex = /\r?\n[ \t]*\r?\n/;
+const assLineBreakRegex = /\r\n|\r|\n/;
+const pngDataUrlRegex = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+const maximumBitmapRecordLength = 32 * 1024 * 1024;
+const maximumBitmapDimension = 8192;
+const isValidBitmapDimension = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= maximumBitmapDimension;
 const assNewLineRegex = RegExp(/\\[nN]/, 'ig');
 // Character classes shared by the Netflix ruby regexes below so they cannot drift apart.
 const netflixRubyKanaClass = '\\p{sc=Hira}\\p{sc=Kana}';
@@ -194,9 +203,153 @@ export default class SubtitleReader {
                     fileParts.map((subtitleSourceFile) => this._subtitles(subtitleSourceFile, track))
                 )
             )
-        )
-            .flat()
-            .sort((n1, n2) => n1.start - n2.start);
+        ).flat();
+        return this._processSubtitles(allNodes);
+    }
+
+    /**
+     * Parses one ASS or SRT track incrementally, returning only new cues with stable, increasing cue IDs.
+     * Feed chunks in file order with chronological cues so each batch extends the track's timeline prefix.
+     * ASS requires a fixed header before dialogue; progressive SRT delimits cues on blank lines.
+     * Incomplete lines or cue blocks are buffered. Call read(text, true) at EOF to flush the remaining input.
+     */
+    createProgressiveReader(extension: string) {
+        if (extension !== 'ass' && extension !== 'srt') {
+            throw new Error(`Unsupported progressive subtitle format: ${extension}`);
+        }
+        let pending = '';
+        let section = '';
+        let format: string[] | undefined;
+        let cueId = 0;
+        let previous: SubtitleNode | undefined;
+        return {
+            read: (text: string, final = false): SubtitleSourceCue[] => {
+                pending += text;
+                let nodes: SubtitleNode[];
+                if (extension === 'srt') {
+                    const blocks = pending.split(srtCueSeparatorRegex);
+                    pending = final ? '' : blocks.pop()!;
+                    const contents = blocks.join('\n\n');
+                    if (!contents.trim()) return [];
+                    nodes = this._srtSubtitles(contents, 0);
+                } else {
+                    const lines = pending.split(assLineBreakRegex);
+                    pending = final ? '' : lines.pop()!;
+                    const eventLines: string[] = [];
+                    for (const line of lines) {
+                        const trimmed = line.replace(/^\uFEFF/, '').trim();
+                        const sectionHeader = /^\[([^\]]+)\]$/.exec(trimmed);
+                        if (sectionHeader) {
+                            section = sectionHeader[1].toLowerCase();
+                            continue;
+                        }
+                        if (section !== 'events') continue;
+                        if (!format && /^format\s*:/i.test(trimmed)) {
+                            const parsed = parseAss(`[Events]\n${trimmed}`);
+                            if (parsed.events.format.length) format = parsed.events.format;
+                            continue;
+                        }
+                        if (!format && /^dialogue\s*:/i.test(trimmed)) {
+                            throw new Error('ASS dialogue arrived before the events format');
+                        }
+                        if (format && trimmed) eventLines.push(line);
+                    }
+                    if (final && !format) {
+                        throw new Error('Subtitle response did not contain an ASS events header and format');
+                    }
+                    if (!format || !eventLines.length) return [];
+                    const tree = parseAss(`[Events]\nFormat: ${format.join(', ')}\n${eventLines.join('\n')}`);
+                    nodes = this._assSubtitles(tree.events.dialogue, 0);
+                }
+                nodes = this._processSubtitles(nodes);
+                const cues: SubtitleSourceCue[] = [];
+                for (const node of nodes) {
+                    if (previous && this._isSame(previous, node)) continue;
+                    previous = node;
+                    cues.push({
+                        cueId: cueId++,
+                        start: node.start,
+                        end: node.end,
+                        text: node.text,
+                        textImage: node.textImage,
+                        tokenization: node.tokenization,
+                    });
+                }
+                return cues;
+            },
+        };
+    }
+
+    /**
+     * ASBIMG is newline-delimited JSON of completed bitmap cues with PNG data URLs.
+     * Records use milliseconds and source/image dimensions. Chunk boundaries have no meaning.
+     * Completed bytes are persisted for restore, so decoding need not run again.
+     */
+    createProgressiveImageReader() {
+        const decoder = new TextDecoder('utf-8', { fatal: true });
+        let pending = '';
+        let nextCueId = 0;
+        return {
+            read: (chunk: ArrayBuffer, final: boolean): SubtitleSourceCue[] => {
+                pending += decoder.decode(chunk, { stream: !final });
+                const lines = pending.split('\n');
+                pending = lines.pop() ?? '';
+                if (pending.length > maximumBitmapRecordLength || (final && pending.length)) {
+                    throw new Error('Incomplete or oversized bitmap subtitle record');
+                }
+                return lines.map((line) => {
+                    if (line.length > maximumBitmapRecordLength) throw new Error('Oversized bitmap subtitle record');
+                    const cue = JSON.parse(line);
+                    const image = cue?.textImage;
+                    if (
+                        !Number.isFinite(cue?.start) ||
+                        cue.start < 0 ||
+                        !Number.isFinite(cue?.end) ||
+                        cue.end <= cue.start ||
+                        !isValidBitmapDimension(image?.screen?.width) ||
+                        !isValidBitmapDimension(image?.screen?.height) ||
+                        !isValidBitmapDimension(image?.image?.width) ||
+                        !isValidBitmapDimension(image?.image?.height) ||
+                        image.image.width > image.screen.width ||
+                        image.image.height > image.screen.height ||
+                        typeof image.dataUrl !== 'string' ||
+                        !pngDataUrlRegex.test(image.dataUrl)
+                    ) {
+                        throw new Error('Invalid bitmap subtitle record');
+                    }
+                    return { cueId: nextCueId++, start: cue.start, end: cue.end, text: '', textImage: image };
+                });
+            },
+        };
+    }
+
+    private _srtSubtitles(contents: string, track: number): SubtitleNode[] {
+        const parser = new SrtParser({ numericTimestamps: true });
+        const nodes = parser.fromSrt(contents);
+        return nodes
+            .map((node) => ({
+                start: Math.floor((node.startTime as number) * 1000),
+                end: Math.floor((node.endTime as number) * 1000),
+                text: this._filterText(node.text.replace(assOverrideTagRegex, '')),
+                track,
+            }))
+            .filter(({ start, end }) => Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start);
+    }
+
+    private _assSubtitles(dialogues: ParsedASS['events']['dialogue'], track: number): SubtitleNode[] {
+        return dialogues
+            .filter((dialogue) => dialogue.Start < dialogue.End)
+            .sort((a, b) => a.Start - b.Start || a.End - b.End)
+            .map((dialogue) => ({
+                start: Math.round(dialogue.Start * 1000),
+                end: Math.round(dialogue.End * 1000),
+                text: this._filterText(dialogue.Text.combined).replace(assNewLineRegex, '\n'),
+                track,
+            }));
+    }
+
+    private _processSubtitles(allNodes: SubtitleNode[]): SubtitleNode[] {
+        allNodes.sort((a, b) => a.start - b.start);
 
         // Sanitize after all parser, filter, decoding, and flattening transformations.
         // Ruby tokenization runs afterwards because it relies on positions in this
@@ -233,17 +386,14 @@ export default class SubtitleReader {
 
     /** Parses one complete subtitle file or one fragment of a track. */
     async _subtitles(subtitleSourceFile: File, track: number): Promise<SubtitleNode[]> {
+        if (subtitleSourceFile.name.endsWith(`.${ffmpegSubtitleFormats.image.extension}`)) {
+            return this.createProgressiveImageReader()
+                .read(await subtitleSourceFile.arrayBuffer(), true)
+                .map(({ start, end, text, textImage }) => ({ start, end, text, textImage, track }));
+        }
+
         if (subtitleSourceFile.name.endsWith('.srt') || subtitleSourceFile.name.endsWith('.subrip')) {
-            const parser = new SrtParser({ numericTimestamps: true });
-            const nodes = parser.fromSrt(await subtitleSourceFile.text());
-            return nodes.map((node) => {
-                return {
-                    start: Math.floor((node.startTime as number) * 1000),
-                    end: Math.floor((node.endTime as number) * 1000),
-                    text: this._filterText(node.text.replace(assOverrideTagRegex, '')),
-                    track: track,
-                };
-            });
+            return this._srtSubtitles(await subtitleSourceFile.text(), track);
         }
 
         if (subtitleSourceFile.name.endsWith('.vtt') || subtitleSourceFile.name.endsWith('.nfvtt')) {
@@ -309,17 +459,7 @@ export default class SubtitleReader {
         }
 
         if (subtitleSourceFile.name.endsWith('.ass')) {
-            const nodes = parseAss(await subtitleSourceFile.text(), {});
-            return nodes.dialogues.map((dialogue) => {
-                return {
-                    start: Math.round(dialogue.start * 1000),
-                    end: Math.round(dialogue.end * 1000),
-                    text: this._filterText(
-                        dialogue.slices.flatMap((slice) => slice.fragments.map((fragment) => fragment.text)).join('')
-                    ).replace(assNewLineRegex, '\n'),
-                    track: track,
-                };
-            });
+            return this._assSubtitles(parseAss(await subtitleSourceFile.text()).events.dialogue, track);
         }
 
         if (subtitleSourceFile.name.endsWith('.ytsrv3')) {
@@ -897,10 +1037,7 @@ export default class SubtitleReader {
             text = text.replace(regex, replacement).trim();
         }
 
-        if (this._removeXml) {
-            text = removeSubtitleHtmlSafely(text);
-        }
-
+        if (this._removeXml) text = removeSubtitleHtmlSafely(text);
         return text;
     }
 

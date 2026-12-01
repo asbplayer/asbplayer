@@ -20,7 +20,7 @@ export const useMediaId = (params?: Params) => {
         let mounted = true;
         const update = async () => {
             try {
-                const videoElements = await uiTabRegistry.activeVideoElements();
+                const videoElements = await uiTabRegistry.activeVideoTabModels();
                 const whereVideoElement = params?.whereVideoElement;
                 const anySyncedVideoElement = videoElements.find(
                     (videoElement) =>
@@ -58,7 +58,7 @@ export const useMediaId = (params?: Params) => {
 
 const findLastMediaId = async () => {
     try {
-        const videoElements = await uiTabRegistry.activeVideoElements();
+        const videoElements = await uiTabRegistry.activeVideoTabModels();
         let lastSyncedVideoElement: VideoTabModel | undefined;
         let lastSyncedVideoElementTabTimestamp: number | undefined;
 
