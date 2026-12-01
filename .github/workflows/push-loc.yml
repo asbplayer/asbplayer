@@ -14,7 +14,7 @@ jobs:
               uses: ./.github/actions/setup-node-pnpm
 
             - name: Install loc dependencies
-              run: pnpm install --filter loc
+              run: pnpm install --frozen-lockfile --filter loc
 
             - name: Push loc
               env:

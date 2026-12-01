@@ -25,6 +25,8 @@ jobs:
             - name: Setup Node.js and pnpm
               uses: ./.github/actions/setup-node-pnpm
 
+            - run: pnpm install --frozen-lockfile --filter @project/extension --filter @project/common --filter @project/client --filter @project/ffmpeg --filter loc
+
             - name: Check synchronized project files
               run: |
                   set -euo pipefail
@@ -35,8 +37,6 @@ jobs:
                       git diff
                       exit 1
                   fi
-
-            - run: pnpm install --frozen-lockfile --filter @project/extension --filter @project/common --filter @project/client --filter @project/ffmpeg
 
             - run: pnpm run verify
 
