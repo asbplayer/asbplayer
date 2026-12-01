@@ -28,7 +28,7 @@ const appTestCard = () => {
 
 const useStyles = makeStyles<Theme>((theme) => ({
     root: {
-        '& .MuiPaper-root': {
+        '& .MuiDialog-paper': {
             height: '100dvh',
         },
     },
@@ -135,6 +135,9 @@ export default function SettingsDialog({
                     extensionSupportsSubtitleTrackSelectorInWebApp={extension.supportsSubtitleTrackSelectorInWebApp}
                     extensionSupportsSubtitleListCustomization={extension.supportsSubtitleListCustomization}
                     extensionSupportsUpdateLastWithSameSubtitleText={extension.supportsUpdateLastWithSameSubtitleText}
+                    extensionSupportsUpdateLastSentenceWithSameSubtitleText={
+                        extension.supportsUpdateLastSentenceWithSameSubtitleText
+                    }
                     extensionSupportsAnimatedImageCapture={extension.supportsAnimatedImageCapture}
                     pageConfigs={extension.pageConfig}
                     insideApp

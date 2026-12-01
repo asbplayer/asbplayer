@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Adjust subtitle offset so that previous/next subtitle is at current timestamp",
         "adjustPlaybackRate": "Adjust playback rate by ±0.1",
         "ankiExport": "Mine current subtitle and open Anki dialog",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Mine current subtitle",
         "decreaseOffset": "Adjust subtitle offset by -100ms",
         "decreasePlaybackRate": "Decrease playback rate",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Unsupported extension {{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "Video player cannot receive dropped files. Drop outside of the video frame instead.",
-        "restoreSessionFailed": "Failed to restore last session. The files may have been moved or deleted."
+        "restoreSessionFailed": "Failed to restore last session. The files may have been moved or deleted.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Coloring strategy",
         "copyOnMine": "Copy mined subtitles to clipboard",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Ensure that {{origin}} is in the webCorsOriginList in your AnkiConnect settings as in this <0>video</0>.",
         "customCssField": "CSS: {{styleKey}}",

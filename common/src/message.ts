@@ -1,4 +1,9 @@
 import type {
+    SubtitleSourceUpdate,
+    SubtitleSourceState,
+    SubtitleReference,
+} from '@project/common/subtitle-reader/subtitle-stream';
+import type {
     AnkiSettings,
     ApplyStrategy,
     AsbplayerSettings,
@@ -33,7 +38,11 @@ import type {
 } from '@project/common/src/model';
 import type { AsbPlayerToVideoCommandV2 } from '@project/common/src/command';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
-import type { Response as ExternalResponse, ExternalCommand } from '@project/common/external-commands/commands';
+import type {
+    Response as ExternalResponse,
+    ExternalCommand,
+    ForceCaptureKind,
+} from '@project/common/external-commands/commands';
 import type {
     DictionaryLocalTokenInput,
     DictionaryTokenKey,
@@ -98,6 +107,8 @@ export interface VideoHeartbeatMessage extends Message {
     readonly syncedTimestamp?: number;
     readonly loadedSubtitles: boolean;
     readonly subtitleTracks?: SubtitleTrack[];
+    /* Video element's real src string, as opposed to the registered one in binding.ts */
+    readonly realSrc: string;
 }
 
 export interface VideoDisappearedMessage extends Message {
@@ -163,6 +174,7 @@ export interface RecordMediaAndForwardSubtitleMessage extends Message, CardTextF
     readonly mediaTimestamp: number;
     readonly isBulkExport?: boolean;
     readonly noteId?: number;
+    readonly id?: string;
     // Set when an animated-WebP tab-capture stream was already armed (getUserMedia negotiated) in the
     // offscreen document before the mining seek, so the recording can skip opening one.
     readonly animatedWebpArmed?: boolean;
@@ -177,6 +189,7 @@ export interface StartRecordingMediaMessage extends Message, ImageCaptureParams 
     readonly imageDelay: number;
     readonly url?: string;
     readonly subtitleFileName: string;
+    readonly id?: string;
 }
 
 export interface StopRecordingMediaMessage extends Message, ImageCaptureParams {
@@ -191,11 +204,13 @@ export interface StopRecordingMediaMessage extends Message, ImageCaptureParams {
     readonly subtitleFileName: string;
     readonly subtitle?: SubtitleModel;
     readonly surroundingSubtitles?: SubtitleModel[];
+    readonly id?: string;
 }
 
 export interface CopyMessage extends Message, CardModel {
     readonly command: 'copy';
     readonly postMineAction?: PostMineAction;
+    readonly forceCapture?: ForceCaptureKind[];
 }
 
 export interface PublishCardMessage extends Message, CardModel {
@@ -207,6 +222,8 @@ export interface CopyToVideoMessage extends Message, CardTextFieldValues {
     readonly postMineAction: PostMineAction;
     readonly subtitle?: SubtitleModel;
     readonly surroundingSubtitles?: SubtitleModel[];
+    readonly id?: string;
+    readonly forceCapture?: ForceCaptureKind[];
 }
 
 export interface CopySubtitleMessage extends Message, CardTextFieldValues {
@@ -215,7 +232,10 @@ export interface CopySubtitleMessage extends Message, CardTextFieldValues {
     readonly subtitle?: SubtitleModel;
     readonly surroundingSubtitles?: SubtitleModel[];
     readonly isBulkExport?: boolean;
+    readonly forceCapture?: ForceCaptureKind[];
     readonly noteId?: number;
+    // Optional, declared card ID that the card should be persisted with in mining history
+    readonly id?: string;
 }
 
 export interface CopySubtitleWithAdditionalFieldsMessage extends Message, CardTextFieldValues {
@@ -333,12 +353,15 @@ export interface PlayerSyncMessage extends Message {
     readonly command: 'syncv2';
     readonly subtitles: SerializedSubtitleFile[];
     readonly flatten?: boolean;
+    /** Attachment metadata only; cue data travels through subtitleSource messages. */
+    readonly subtitleSource?: { readonly tracks: readonly SubtitleSourceState[] };
 }
 
 export interface ExtensionSyncMessage extends Message {
     readonly command: 'sync';
     readonly subtitles: SerializedSubtitleFile[];
     readonly flatten?: boolean;
+    readonly subtitleSource?: { readonly tracks: readonly SubtitleSourceState[] };
     readonly withSyncedAsbplayerOnly: boolean;
     readonly withAsbplayerId?: string;
 }
@@ -373,8 +396,15 @@ export interface ReadyStateFromVideoMessage extends Message {
     readonly value: number;
 }
 
+export interface InitToVideoMessage extends Message {
+    readonly command: 'init';
+    readonly channelId: string;
+}
+
 export interface ReadyFromVideoMessage extends Message {
     readonly command: 'ready';
+    /** Set for an init reply; omitted when a video binding becomes ready for all connected players. */
+    readonly channelId?: string;
     readonly duration: number;
     readonly currentTime: number;
     readonly paused: boolean;
@@ -392,6 +422,7 @@ export interface ReadyToVideoMessage extends Message {
     readonly command: 'ready';
     readonly duration: number;
     readonly videoFileName?: string;
+    readonly resumeBlocked: boolean;
 }
 
 export interface PlayFromVideoMessage extends Message {
@@ -446,10 +477,15 @@ export type TranscodedAudioPayload = {
     readonly required: boolean;
     readonly codecName?: string;
 } & (
-    | { readonly state: 'idle' | 'failed'; readonly audio?: never }
-    | { readonly state: 'transcoding'; readonly audio?: Blob }
-    | { readonly state: 'ready'; readonly audio: Blob }
+    | { readonly state: 'idle' | 'pending' | 'failed'; readonly conversionId?: never; readonly audio?: never }
+    | { readonly state: 'transcoding'; readonly conversionId: number; readonly audio?: Blob }
+    | { readonly state: 'ready'; readonly conversionId: number; readonly audio: Blob }
 );
+
+export interface AudioConversionFailedFromVideoMessage extends Message {
+    readonly command: 'audioConversionFailed';
+    readonly conversionId: number;
+}
 
 export type TranscodedAudioToVideoMessage = Message &
     TranscodedAudioPayload & {
@@ -465,6 +501,23 @@ export interface AudioBufferedFromVideoMessage extends Message {
 export interface ToggleSubtitleTrackInListFromVideoMessage extends Message {
     readonly command: 'toggleSubtitleTrackInList';
     readonly track: number;
+}
+
+/** App-to-video source data. Offset changes use the separate offset command. */
+export interface SubtitleSourceToVideoMessage extends Message {
+    readonly command: 'subtitleSource';
+    readonly update: SubtitleSourceUpdate;
+}
+
+/** Video-to-app updates include the owner's current offset on snapshot replay. */
+export interface SubtitleSourceMessage extends Message {
+    readonly command: 'subtitleSource';
+    readonly update:
+        | Exclude<SubtitleSourceUpdate, { type: 'snapshot' }>
+        | (Extract<SubtitleSourceUpdate, { type: 'snapshot' }> & {
+              /** The video's current offset when replaying its source snapshot. */
+              readonly offset: number;
+          });
 }
 
 export interface SubtitlesToVideoMessage extends Message {
@@ -965,6 +1018,7 @@ export interface PlaybackModeSelectorClosedMessage extends Message {
 export interface RequestCopyHistoryMessage extends MessageWithId {
     readonly command: 'request-copy-history';
     readonly count: number;
+    readonly cardIds?: string[];
 }
 
 export interface RequestCopyHistoryResponse {
@@ -1254,7 +1308,9 @@ export interface DictionaryRequestStatisticsSeekMessage extends Message {
 export interface DictionaryRequestStatisticsMineSentencesMessage extends Message {
     readonly command: 'dictionary-request-statistics-mine-sentences';
     readonly mediaId: string;
+    /** Retained in the wire payload for receivers that only understand sentence indexes. */
     readonly indexes: number[];
+    readonly subtitles: readonly SubtitleReference[];
 }
 
 export interface OpenStatisticsOverlayMessage extends Message {

@@ -1,3 +1,33 @@
+export const ffmpegSubtitleFormats = {
+    text: { extension: 'srt', mimeType: 'application/x-subrip' },
+    /**
+     * Internal PNG-and-timing format for embedded PGS, DVD, and DVB subtitles.
+     * The .sup reader handles PGS only, and FFmpeg cannot encode DVD/DVB as PGS,
+     * so extraction uses one decoded representation for all three codecs.
+     */
+    image: { extension: 'asbimg', mimeType: 'application/x-asbimg' },
+} as const;
+
+type FfmpegSubtitleFormat = (typeof ffmpegSubtitleFormats)[keyof typeof ffmpegSubtitleFormats];
+
+export type ExtractedSubtitle = { trackKey: number } & FfmpegSubtitleFormat;
+
+export type SubtitleOutputFormat = FfmpegSubtitleFormat['extension'];
+
+const mimeTypesBySubtitleFormat = new Map<string, FfmpegSubtitleFormat['mimeType']>(
+    Object.values(ffmpegSubtitleFormats).map(({ extension, mimeType }) => [extension, mimeType])
+);
+
+export function mimeTypeForSubtitleFormat(format: SubtitleOutputFormat): FfmpegSubtitleFormat['mimeType'];
+export function mimeTypeForSubtitleFormat(format: string): FfmpegSubtitleFormat['mimeType'] | undefined;
+export function mimeTypeForSubtitleFormat(format: string): FfmpegSubtitleFormat['mimeType'] | undefined {
+    return mimeTypesBySubtitleFormat.get(format);
+}
+
+export const subtitleOutputFormats: ReadonlySet<SubtitleOutputFormat> = new Set(
+    Object.values(ffmpegSubtitleFormats).map(({ extension }) => extension)
+);
+
 export type FfmpegLibraryInfo = {
     name: string;
     version: number;
@@ -59,6 +89,7 @@ export type WorkerRequest = RequestBase &
     (
         | { operation: 'initialize'; coreURL: string; wasmURL: string }
         | { operation: 'inspect' }
+        | { operation: 'extractSubtitles'; input: Blob; trackKeys: number[] }
         | {
               operation: 'transcodeAudio';
               input: Blob;
@@ -89,7 +120,7 @@ export type WorkerReply = {
 } & (
     | { ok: true; result: unknown; diagnostics: FfmpegDiagnostics }
     | { ok: false; error: { code: FfmpegErrorCode; message: string }; diagnostics: FfmpegDiagnostics }
-    | { type: 'chunk'; chunk: ArrayBuffer }
+    | { type: 'chunk'; chunk: ArrayBuffer; trackKey?: number }
 );
 
 export type WorkerReplyBody = WorkerReply extends infer Reply
@@ -107,7 +138,8 @@ export const isWorkerReply = (value: unknown): value is WorkerReply => {
             reply.type === 'chunk' &&
             !('ok' in reply) &&
             reply.chunk instanceof ArrayBuffer &&
-            reply.chunk.byteLength > 0
+            reply.chunk.byteLength > 0 &&
+            (reply.trackKey === undefined || (Number.isSafeInteger(reply.trackKey) && (reply.trackKey as number) >= 0))
         );
     }
     if (!isDiagnostics(reply.diagnostics)) return false;

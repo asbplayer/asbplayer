@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Przestaw przesunięcie napisów tak",
         "adjustPlaybackRate": "Przestaw prędkość odtwarzania o ±0.1",
         "ankiExport": "Wykop bieżące napisy i otwórz okno dialogowe Anki",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Wykop bieżące napisy",
         "decreaseOffset": "Przestaw przesunięcie napisów o -100ms",
         "decreasePlaybackRate": "Zmniejsz prędkość odtwarzania",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Niewspierane rozszerzenie {{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "Odtwarzacz wideo nie może przyjąć upuszczonych plików. Zamiast tego upuść poza ramką wideo.",
-        "restoreSessionFailed": "Nie udało się przywrócić ostatniej sesji. Pliki mogły zostać przeniesione lub usunięte."
+        "restoreSessionFailed": "Nie udało się przywrócić ostatniej sesji. Pliki mogły zostać przeniesione lub usunięte.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Coloring strategy",
         "copyOnMine": "Skopiuj wykopane napisy do schowka",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Upewnij się że {{origin}} jest w liście webCorsOriginList w twoich ustawieniach AnkiConnect tak",
         "customCssField": "CSS: {{styleKey}}",

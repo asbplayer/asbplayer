@@ -251,6 +251,7 @@ export default class ExternalAudioController {
                 if (generation !== this.generation) return;
                 this.pauseForAudio();
                 this.resumeAfterBuffering = false;
+                if (error instanceof Error && error.name === 'NotAllowedError') return;
                 if (this.playbackFailureLogged) return;
                 this.playbackFailureLogged = true;
                 asbWarn('audio/playback', 'Could not play converted audio', { error });

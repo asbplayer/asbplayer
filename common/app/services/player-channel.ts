@@ -1,5 +1,6 @@
-import { asbError } from '@project/common/util/log';
 import type {
+    AudioConversionFailedFromVideoMessage,
+    SubtitleSourceToVideoMessage,
     AlertMessage,
     AnkiSettingsToVideoMessage,
     AppBarToggleMessageToVideoMessage,
@@ -41,6 +42,9 @@ import type {
     SaveTokenLocalToVideoMessage,
     IndexedSubtitleModel,
 } from '@project/common';
+import type { ForceCaptureKind } from '@project/common/external-commands/commands';
+import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
+import { asbError } from '@project/common/util/log';
 import type {
     AnkiSettings,
     ApplyStrategy,
@@ -52,7 +56,7 @@ import type {
 
 export default class PlayerChannel {
     private channel?: BroadcastChannel;
-    private readyCallbacks: ((duration: number, videoFileName?: string) => void)[];
+    private readyCallbacks: ((message: ReadyToVideoMessage) => void)[];
     private playCallbacks: (() => void)[];
     private pauseCallbacks: (() => void)[];
     private playbackStateCallbacks: ((state: PlaybackStateFromVideoMessage) => void)[];
@@ -62,6 +66,7 @@ export default class PlayerChannel {
     private transcodedAudioCallbacks: ((audio: TranscodedAudioPayload) => void)[];
     private closeCallbacks: (() => void)[];
     private subtitlesCallbacks: ((subtitles: SubtitleModel[], subtitleFileName: string) => void)[];
+    private subtitleSourceCallbacks: ((update: SubtitleSourceUpdate) => void)[] = [];
     private subtitlesUpdatedCallbacks: ((updatedSubtitles: readonly IndexedSubtitleModel[]) => void)[];
     private saveTokenLocalCallbacks: ((
         track: number,
@@ -84,7 +89,9 @@ export default class PlayerChannel {
         postMineAction: PostMineAction,
         subtitle?: SubtitleModel,
         surroundingSubtitles?: SubtitleModel[],
-        cardTextFieldValues?: CardTextFieldValues
+        cardTextFieldValues?: CardTextFieldValues,
+        cardId?: string,
+        forceCapture?: ForceCaptureKind[]
     ) => void)[];
 
     constructor(channel: string) {
@@ -99,6 +106,7 @@ export default class PlayerChannel {
         this.readyCallbacks = [];
         this.subtitlesCallbacks = [];
         this.subtitlesUpdatedCallbacks = [];
+        this.subtitleSourceCallbacks = [];
         this.saveTokenLocalCallbacks = [];
         this.offsetCallbacks = [];
         this.playbackRateCallbacks = [];
@@ -121,7 +129,7 @@ export default class PlayerChannel {
                     const readyMessage = event.data as ReadyToVideoMessage;
 
                     for (const callback of this.readyCallbacks) {
-                        callback(readyMessage.duration, readyMessage.videoFileName);
+                        callback(readyMessage);
                     }
                     break;
                 }
@@ -183,6 +191,11 @@ export default class PlayerChannel {
                             subtitlesMessage.names.length > 0 ? subtitlesMessage.names[0] : ''
                         );
                     }
+                    break;
+                }
+                case 'subtitleSource': {
+                    const { update } = event.data as SubtitleSourceToVideoMessage;
+                    for (const callback of this.subtitleSourceCallbacks) callback(update);
                     break;
                 }
                 case 'subtitlesUpdated': {
@@ -284,13 +297,15 @@ export default class PlayerChannel {
                     const copyMessage = event.data as CopyToVideoMessage;
 
                     for (const callback of this.copyCallbacks) {
-                        const { text, word, definition, customFieldValues } = copyMessage;
+                        const { text, word, definition, customFieldValues, id: cardId } = copyMessage;
                         const cardTextFieldValues = { text, word, definition, customFieldValues };
                         callback(
                             copyMessage.postMineAction,
                             copyMessage.subtitle,
                             copyMessage.surroundingSubtitles,
-                            cardTextFieldValues
+                            cardTextFieldValues,
+                            cardId,
+                            copyMessage.forceCapture
                         );
                     }
                     break;
@@ -331,8 +346,9 @@ export default class PlayerChannel {
         return () => this._remove(callback, this.audioTrackSelectedCallbacks);
     }
 
-    audioConversionFailed() {
-        this.channel?.postMessage({ command: 'audioConversionFailed' });
+    audioConversionFailed(conversionId: number) {
+        const message: AudioConversionFailedFromVideoMessage = { command: 'audioConversionFailed', conversionId };
+        this.channel?.postMessage(message);
     }
 
     requestTranscodedAudio() {
@@ -353,7 +369,7 @@ export default class PlayerChannel {
         return () => this._remove(callback, this.closeCallbacks);
     }
 
-    onReady(callback: (duration: number, videoFileName?: string) => void) {
+    onReady(callback: (message: ReadyToVideoMessage) => void) {
         this.readyCallbacks.push(callback);
         return () => this._remove(callback, this.readyCallbacks);
     }
@@ -361,6 +377,11 @@ export default class PlayerChannel {
     onSubtitles(callback: (subtitles: SubtitleModel[], subtitleFileName: string) => void) {
         this.subtitlesCallbacks.push(callback);
         return () => this._remove(callback, this.subtitlesCallbacks);
+    }
+
+    onSubtitleSource(callback: (update: SubtitleSourceUpdate) => void) {
+        this.subtitleSourceCallbacks.push(callback);
+        return () => this._remove(callback, this.subtitleSourceCallbacks);
     }
 
     onSubtitlesUpdated(callback: (updatedSubtitles: readonly IndexedSubtitleModel[]) => void) {
@@ -430,7 +451,9 @@ export default class PlayerChannel {
             postMineAction: PostMineAction,
             subtitle?: SubtitleModel,
             surroundingSubtitles?: SubtitleModel[],
-            cardTextFieldValues?: CardTextFieldValues
+            cardTextFieldValues?: CardTextFieldValues,
+            cardId?: string,
+            forceCapture?: ForceCaptureKind[]
         ) => void
     ) {
         this.copyCallbacks.push(callback);
@@ -528,16 +551,20 @@ export default class PlayerChannel {
         cardTextFieldValues: CardTextFieldValues,
         subtitleFileName: string,
         mediaTimestamp: number,
-        postMineAction: PostMineAction
+        postMineAction: PostMineAction,
+        cardId?: string,
+        forceCapture?: ForceCaptureKind[]
     ) {
         const message: CopyMessage = {
             command: 'copy',
+            id: cardId,
             subtitle,
             surroundingSubtitles,
             ...cardTextFieldValues,
             subtitleFileName,
             postMineAction,
             mediaTimestamp,
+            forceCapture,
         };
 
         this.channel?.postMessage(message);
@@ -600,6 +627,7 @@ export default class PlayerChannel {
             this.readyCallbacks = [];
             this.subtitlesCallbacks = [];
             this.subtitlesUpdatedCallbacks = [];
+            this.subtitleSourceCallbacks = [];
             this.offsetCallbacks = [];
             this.playbackRateCallbacks = [];
             this.playModeCallbacks = [];

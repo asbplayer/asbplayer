@@ -1,4 +1,4 @@
-import { asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/util/log';
 import sanitize from 'sanitize-filename';
 export { arrayEquals } from '@project/common/util/array-equals'; // Necessary to break an import cycle between settings and util
 import { arrayEquals } from '@project/common/util/array-equals';
@@ -53,17 +53,59 @@ export const retryWithAnimationFrame = (
     };
 };
 
-let subtitleHtmlHelperElement: HTMLDivElement | undefined;
+let subtitleHtmlTemplate: HTMLTemplateElement | undefined;
 const subtitleGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const invisibleGraphemePattern = /^[\s\p{Default_Ignorable_Code_Point}]*$/u;
 
+/** Reserved subtitle selection ID for an unfilled slot, including in saved sessions. */
+export const emptySubtitleSlotId = '-';
+
+export const isEmptySubtitleSlot = ({ id }: { readonly id: string }) => id === emptySubtitleSlotId;
+
+/** The playback container supplies --asb-video-width so cached image DOM resizes with the video. */
+export const imageSubtitleHtml = (
+    image: SubtitleTextImage,
+    {
+        scale,
+        track,
+        className,
+    }: {
+        scale: number;
+        track: number;
+        className: string;
+    }
+) => {
+    const ratio = (scale * image.image.width) / image.screen.width;
+    return `<div data-track="${track}" class="${className}" style="width:calc(var(--asb-video-width) * ${ratio});max-width:100%;margin:auto;">
+<img style="width:100%;display:block;" alt="subtitle" src="${image.dataUrl}" />
+</div>`;
+};
+
 /** Removes presentation markup, ruby readings, and ruby fallback text from subtitle text. */
 export const removeSubtitleHtml = (text: string): string => {
-    subtitleHtmlHelperElement ??= document.createElement('div');
-    subtitleHtmlHelperElement.innerHTML = text;
-    for (const element of subtitleHtmlHelperElement.querySelectorAll('br')) element.replaceWith('\n');
-    for (const element of subtitleHtmlHelperElement.querySelectorAll('rt, rp')) element.remove();
-    return subtitleHtmlHelperElement.textContent ?? subtitleHtmlHelperElement.innerText;
+    subtitleHtmlTemplate ??= document.createElement('template');
+    subtitleHtmlTemplate.innerHTML = text;
+    const { content } = subtitleHtmlTemplate;
+    for (const element of content.querySelectorAll('br')) element.replaceWith('\n');
+    for (const element of content.querySelectorAll('rt, rp')) element.remove();
+    return content.textContent ?? '';
+};
+
+/**
+ * Copies visible text from the given subtitles to the clipboard.
+ * @returns whether non-empty subtitle text was found and sent to the clipboard writer.
+ */
+export const copySubtitleText = (
+    subtitles: readonly SubtitleModel[],
+    writeText: (text: string) => Promise<unknown> = async (text) => navigator.clipboard.writeText(text)
+): boolean => {
+    const text = subtitles
+        .map((subtitle) => removeSubtitleHtml(subtitle.originalText ?? subtitle.text))
+        .filter((line) => line.trim())
+        .join('\n');
+    if (!text) return false;
+    void writeText(text).catch((error) => asbError('subtitles/clipboard', 'Could not copy subtitle text', error));
+    return true;
 };
 
 /** Counts visible subtitle graphemes, excluding markup, ruby annotations, whitespace, and formatting controls. */
@@ -84,6 +126,13 @@ export function compareSubtitlesForDisplay(
     s2: Pick<SubtitleModel, 'track' | 'index'>
 ): number {
     return s1.track - s2.track || (s1.index ?? 0) - (s2.index ?? 0);
+}
+
+export function enabledSubtitlesInDisplayOrder<T extends Pick<SubtitleModel, 'track' | 'index'>>(
+    subtitles: readonly T[],
+    disabledTracks: Readonly<Record<number, boolean | undefined>>
+): T[] {
+    return subtitles.filter((subtitle) => !disabledTracks[subtitle.track]).sort(compareSubtitlesForDisplay);
 }
 
 /** Maps separately sorted showing and invisible subtitles into canonical display order. */
@@ -1010,6 +1059,7 @@ function areSubtitleTextImagesEqual(a: SubtitleTextImage | undefined, b: Subtitl
 }
 
 const subtitleModelComparators: FieldComparators<SubtitleModel> = {
+    source: (a, b) => a?.loadId === b?.loadId && a?.cueId === b?.cueId,
     text: (a, b) => a === b,
     originalText: (a, b) => a === b,
     textImage: (a, b) => areSubtitleTextImagesEqual(a, b),
@@ -1051,6 +1101,20 @@ const tokenReadingComparators: FieldComparators<TokenReading> = {
 
 const areTokenReadingsEqual = (a: TokenReading, b: TokenReading) => fieldsEqual(a, b, tokenReadingComparators);
 
+const tokenStatusInfoComparators: FieldComparators<TokenStatusInfo> = {
+    cardId: (a, b) => a === b,
+    status: (a, b) => a === b,
+    suspended: (a, b) => a === b,
+    waniKani: (a, b) =>
+        a === b ||
+        (!!a &&
+            !!b &&
+            a.subjectId === b.subjectId &&
+            a.subjectLevel === b.subjectLevel &&
+            a.assignmentId === b.assignmentId &&
+            a.availableAt === b.availableAt),
+};
+
 const tokenComparators: FieldComparators<Token> = {
     pos: (a, b) => arrayEquals(a, b),
     states: (a, b) => arrayEquals(a, b),
@@ -1061,7 +1125,8 @@ const tokenComparators: FieldComparators<Token> = {
     pitchAccent: (a, b) => a === b,
     groupingKey: (a, b) => a === b,
     lemmasGroupingKey: (a, b) => a === b,
-    externalCandidateStatuses: (a, b) => arrayEquals(a, b),
+    externalCandidateStatuses: (a, b) =>
+        arrayEquals(a, b, (left, right) => fieldsEqual(left, right, tokenStatusInfoComparators)),
 };
 
 const areTokensEqual = (aToken: Token, bToken: Token) => fieldsEqual(aToken, bToken, tokenComparators);
@@ -1211,7 +1276,7 @@ export class AsyncSemaphore {
     }
 }
 
-export const minimumPlaybackRate = 0.01;
+export const minimumPlaybackRate = 0.0625;
 export const maximumPlaybackRate = 16;
 
 export const roundPlaybackRate = (playbackRate: number): number => Math.round(playbackRate * 1000) / 1000;

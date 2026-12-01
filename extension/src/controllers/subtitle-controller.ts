@@ -1,3 +1,5 @@
+import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
+import { diffCues, sameSubtitleAppearance, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import type {
     CopyToClipboardMessage,
     OffsetFromVideoMessage,
@@ -10,6 +12,7 @@ import type {
     PlaybackState,
 } from '@project/common';
 import { SubtitleHtml } from '@project/common';
+import { asbError } from '@project/common/util/log';
 import type {
     AutoCopyableTracks,
     DictionaryTrack,
@@ -44,9 +47,11 @@ import type { RestorableTokenSelection, SelectTokenInRootOptions } from '@projec
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import {
     arrayEquals,
-    compareSubtitlesForDisplay,
     computeStyleString,
+    copySubtitleText,
+    enabledSubtitlesInDisplayOrder,
     formatAsSignedMs,
+    imageSubtitleHtml,
     mapSubtitlesForDisplay,
     surroundingSubtitles,
 } from '@project/common/util';
@@ -109,6 +114,7 @@ export default class SubtitleController {
     private invisibleSubtitles?: IndexedSubtitleModel[];
     private timelineShowingSubtitles: readonly IndexedSubtitleModel[] = [];
     private timelineInvisibleSubtitles: readonly IndexedSubtitleModel[] = [];
+    private subtitleSources: readonly SubtitleSourceState[] = [];
     private lastOffsetChangeTimestamp: number;
     private showingOffset?: number;
     private loadedMessageHideTimeout?: ReturnType<typeof setTimeout>;
@@ -191,8 +197,45 @@ export default class SubtitleController {
         return this.subtitleAnnotations.subtitles;
     }
 
+    setSourceSubtitles(subtitles: IndexedSubtitleModel[], sources: readonly SubtitleSourceState[]): void {
+        this.subtitleSources = sources;
+        const previous = this.subtitles;
+        this.subtitleAnnotations.setSubtitles(subtitles, sources);
+        const diff = diffCues(previous, this.subtitles, sameSubtitleAppearance);
+        for (const overlay of [this.bottomSubtitlesElementOverlay, this.topSubtitlesElementOverlay]) {
+            if (!(overlay instanceof CachingElementOverlay)) continue;
+            for (const key of diff.removedKeys) overlay.removeCachedHtml(key);
+        }
+        const cacheCue = (cue: IndexedSubtitleModel) => {
+            const overlay =
+                this._getSubtitleTrackAlignment(cue.track) === 'bottom'
+                    ? this.bottomSubtitlesElementOverlay
+                    : this.topSubtitlesElementOverlay;
+            if (overlay instanceof CachingElementOverlay) {
+                overlay.cacheHtml(subtitleKey(cue), this._buildSubtitlesHtml([cue])[0].html());
+            }
+        };
+        for (const cue of diff.added) cacheCue(cue);
+        for (const { next } of diff.changed) cacheCue(next);
+        for (const { previous, next } of diff.retained) {
+            if (previous.index === next.index) continue;
+            const overlay =
+                this._getSubtitleTrackAlignment(next.track) === 'bottom'
+                    ? this.bottomSubtitlesElementOverlay
+                    : this.topSubtitlesElementOverlay;
+            if (!(overlay instanceof CachingElementOverlay)) continue;
+            for (const element of overlay
+                .cachedHtmlElement(subtitleKey(next))
+                ?.querySelectorAll(`[${ASB_SUBTITLE_INDEX_ATTRIBUTE}]`) ?? []) {
+                element.setAttribute(ASB_SUBTITLE_INDEX_ATTRIBUTE, String(next.index));
+            }
+        }
+        this.refreshCurrentSubtitle = true;
+    }
+
     set subtitles(subtitles) {
-        this.subtitleAnnotations.setSubtitles(subtitles);
+        this.subtitleSources = [];
+        this.subtitleAnnotations.setSubtitles(subtitles, []);
     }
 
     currentTokenSelectionLocation(): TokenSelectionLocation | undefined {
@@ -528,14 +571,14 @@ export default class SubtitleController {
     refreshShowingSubtitles(): void {
         if (this.showingLoadedMessage) return;
 
-        const showingSubtitles = this.timelineShowingSubtitles
-            .filter((subtitle) => this._trackEnabled(subtitle))
-            .slice()
-            .sort(compareSubtitlesForDisplay);
-        const invisibleSubtitles = this.timelineInvisibleSubtitles
-            .filter((subtitle) => this._trackEnabled(subtitle))
-            .slice()
-            .sort(compareSubtitlesForDisplay);
+        const showingSubtitles = enabledSubtitlesInDisplayOrder(
+            this.timelineShowingSubtitles,
+            this.disabledSubtitleTracks
+        );
+        const invisibleSubtitles = enabledSubtitlesInDisplayOrder(
+            this.timelineInvisibleSubtitles,
+            this.disabledSubtitleTracks
+        );
         const showingSubtitlesAreNew =
             this.showingSubtitles === undefined ||
             !arrayEquals(showingSubtitles, this.showingSubtitles, (left, right) => left.index === right.index);
@@ -638,23 +681,29 @@ export default class SubtitleController {
                 .filter((text) => text !== '')
                 .join('\n');
 
-            if (text !== '') {
-                const command: VideoToExtensionCommand<CopyToClipboardMessage> = {
-                    sender: 'asbplayer-video',
-                    message: {
-                        command: 'copy-to-clipboard',
-                        dataUrl: `data:text/plain,${encodeURIComponent(text)}`,
-                    },
-                    src: this.context.registeredVideoSrc,
-                };
-
-                void browser.runtime.sendMessage(command);
-            }
+            if (text) void this._writeTextToClipboard(text).catch((error) => asbError('video/clipboard', error));
         }
     }
 
-    private _trackEnabled(subtitle: SubtitleModel) {
-        return subtitle.track === undefined || !this.disabledSubtitleTracks[subtitle.track];
+    /** @returns whether non-empty subtitle text was copied. */
+    copyCurrentSubtitle(): boolean {
+        return copySubtitleText(
+            enabledSubtitlesInDisplayOrder(this.timelineShowingSubtitles, this.disabledSubtitleTracks),
+            (text) => this._writeTextToClipboard(text)
+        );
+    }
+
+    private async _writeTextToClipboard(text: string) {
+        const command: VideoToExtensionCommand<CopyToClipboardMessage> = {
+            sender: 'asbplayer-video',
+            message: {
+                command: 'copy-to-clipboard',
+                dataUrl: `data:text/plain,${encodeURIComponent(text)}`,
+            },
+            src: this.context.registeredVideoSrc,
+        };
+
+        await browser.runtime.sendMessage(command);
     }
 
     private _buildSubtitlesHtml(subtitles: readonly IndexedSubtitleModel[]) {
@@ -667,34 +716,21 @@ export default class SubtitleController {
             return {
                 html: () => {
                     if (subtitle.textImage) {
-                        const className = this._subtitleClasses(subtitle.track);
-                        const widthRatio =
-                            ((this.subtitleSettings?.imageBasedSubtitleScaleFactor ?? 1) *
-                                subtitle.textImage.image.width) /
-                            subtitle.textImage.screen.width;
-
-                        return `
-                            <div data-track="${
-                                subtitle.track ?? 0
-                            }" data-asb-video-width-ratio="${widthRatio}" style="max-width:100%;margin:auto;" class="${className}">
-                                <img
-                                    style="width:100%;"
-                                    alt="subtitle"
-                                    src="${subtitle.textImage.dataUrl}"
-                                />
-                            </div>
-                        `;
-                    } else {
-                        return this._buildTextHtml(
-                            subtitle.text,
-                            subtitle.track,
-                            rendered?.richText,
-                            rendered?.richTextOnHover,
-                            subtitle.index
-                        );
+                        return imageSubtitleHtml(subtitle.textImage, {
+                            scale: this.subtitleSettings?.imageBasedSubtitleScaleFactor ?? 1,
+                            track: subtitle.track,
+                            className: this._subtitleClasses(subtitle.track),
+                        });
                     }
+                    return this._buildTextHtml(
+                        subtitle.text,
+                        subtitle.track,
+                        rendered?.richText,
+                        rendered?.richTextOnHover,
+                        subtitle.index
+                    );
                 },
-                key: String(subtitle.index),
+                key: subtitleKey(subtitle),
             };
         });
     }
@@ -796,16 +832,14 @@ export default class SubtitleController {
         const previousOffset = this._computeOffset();
         if (previousOffset === offset) return;
 
-        this.subtitles = this.subtitles.map((s) => ({
-            text: s.text,
-            textImage: s.textImage,
-            start: s.originalStart + offset,
-            originalStart: s.originalStart,
-            end: s.originalEnd + offset,
-            originalEnd: s.originalEnd,
-            track: s.track,
-            index: s.index,
-        }));
+        this.subtitleAnnotations.setSubtitles(
+            this.subtitles.map((s) => ({
+                ...s,
+                start: s.originalStart + offset,
+                end: s.originalEnd + offset,
+            })),
+            this.subtitleSources
+        );
 
         this.lastOffsetChangeTimestamp = Date.now();
         if (this.offsetHideTimeout) clearTimeout(this.offsetHideTimeout);

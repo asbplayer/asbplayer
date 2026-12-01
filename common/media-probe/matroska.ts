@@ -2,70 +2,156 @@ import { readEbmlElement } from '@project/common/media-probe/ebml';
 import type { EbmlElement } from '@project/common/media-probe/ebml';
 import type ByteReader from '@project/common/media-probe/byte-reader';
 
-// EBML element IDs, with their marker bits left intact as they appear on disk.
 const idSegment = 0x18538067;
+const idSeekHead = 0x114d9b74;
+const idSeek = 0x4dbb;
+const idSeekId = 0x53ab;
+const idSeekPosition = 0x53ac;
 const idTracks = 0x1654ae6b;
 const idTrackEntry = 0xae;
 const idTrackType = 0x83;
+const idFlagDefault = 0x88;
 const idCodecId = 0x86;
+const idLanguage = 0x22b59c;
+const idLanguageIetf = 0x22b59d;
+const idName = 0x536e;
 
 const trackTypeAudio = 2;
+const trackTypeSubtitle = 17;
+const trackTypeMetadata = 33;
+const audioCodecPrefix = 'A';
+const webVttCodecs = ['D_WEBVTT/SUBTITLES', 'D_WEBVTT/CAPTIONS', 'D_WEBVTT/DESCRIPTIONS', 'D_WEBVTT/METADATA'];
 
-const readCodecId = async (reader: ByteReader, element: EbmlElement) => {
-    const codecId = await reader.ascii(element.dataOffset, element.dataSize);
-    return codecId?.replace(/\0+$/, ''); // CodecIDs are zero-padded in some muxers' output.
-};
+/** Match the codec ID prefixes used by the FFmpeg Matroska demuxer. */
+export const isMatroskaWebVttCodec = (codecId: string) => webVttCodecs.some((codec) => codecId.startsWith(codec));
 
-const readTrackEntry = async (reader: ByteReader, entry: EbmlElement) => {
-    let offset = entry.dataOffset;
-    let trackType: number | undefined;
-    let codecId: string | undefined;
-    while (offset < entry.end) {
-        const child = await readEbmlElement(reader, offset, entry.end);
-        if (child === undefined) break;
-        if (child.id === idTrackType) {
-            trackType = await reader.unsignedInt(child.dataOffset, child.dataSize);
-        } else if (child.id === idCodecId) {
-            codecId = await readCodecId(reader, child);
+interface MatroskaTrack {
+    codecId: string;
+    isDefault: boolean;
+    language?: string;
+    title?: string;
+}
+
+const children = async (reader: ByteReader, parent: EbmlElement, { allowTruncated = false } = {}) => {
+    const elements: EbmlElement[] = [];
+    let offset = parent.dataOffset;
+    while (offset < parent.end) {
+        const element = await readEbmlElement(reader, offset, parent.end);
+        if (!element) {
+            if (allowTruncated) break;
+            throw new Error('Invalid Matroska track metadata');
         }
-        offset = child.end;
+        elements.push(element);
+        offset = element.end;
     }
-    return trackType === trackTypeAudio ? codecId : undefined;
+    return elements;
 };
 
-const readTracks = async (reader: ByteReader, tracks: EbmlElement) => {
-    const codecIds: string[] = [];
-    let offset = tracks.dataOffset;
-    while (offset < tracks.end) {
-        const child = await readEbmlElement(reader, offset, tracks.end);
-        if (child === undefined) break;
-        if (child.id === idTrackEntry) {
-            const codecId = await readTrackEntry(reader, child);
-            if (codecId !== undefined) codecIds.push(codecId);
+const readTrack = async (
+    reader: ByteReader,
+    entry: EbmlElement,
+    kind: 'audio' | 'subtitle'
+): Promise<MatroskaTrack | undefined> => {
+    const fields = await children(reader, entry);
+    const typeField = fields.find(({ id }) => id === idTrackType);
+    const type = typeField && (await reader.unsignedInt(typeField.dataOffset, typeField.dataSize));
+    if (kind === 'audio') {
+        if (type !== trackTypeAudio) return;
+    } else {
+        if (type === undefined) throw new Error('Incomplete Matroska track metadata');
+        if (type !== trackTypeSubtitle && type !== trackTypeMetadata) return;
+    }
+    const codecField = fields.find(({ id }) => id === idCodecId);
+    const codecId = codecField && (await reader.utf8(codecField.dataOffset, codecField.dataSize));
+    if (kind === 'audio') {
+        if (!codecId?.startsWith(audioCodecPrefix)) return;
+    } else {
+        if (!codecId) throw new Error('Incomplete Matroska track metadata');
+        // FFmpeg skips subtitle entries whose codec ID does not start with S or D (e.g. B_VOBBTN),
+        // and treats recognized WebVTT metadata tracks as subtitle streams.
+        if (type === trackTypeSubtitle && !codecId.startsWith('S') && !codecId.startsWith('D')) return;
+        if (type === trackTypeMetadata && !isMatroskaWebVttCodec(codecId)) return;
+    }
+
+    let isDefault = true; // Matroska's default when FlagDefault is absent.
+    let language = 'eng'; // Matroska's default when Language is absent.
+    let languageIetf: string | undefined;
+    let title: string | undefined;
+    for (const child of fields) {
+        switch (child.id) {
+            case idFlagDefault:
+                isDefault = (await reader.unsignedInt(child.dataOffset, child.dataSize)) !== 0;
+                break;
+            case idLanguage:
+                language = await reader.utf8(child.dataOffset, child.dataSize);
+                break;
+            case idLanguageIetf:
+                languageIetf = await reader.utf8(child.dataOffset, child.dataSize);
+                break;
+            case idName:
+                title = await reader.utf8(child.dataOffset, child.dataSize);
+                break;
         }
-        offset = child.end;
     }
-    return codecIds;
+    const tag = languageIetf || language;
+    return { codecId, isDefault, language: tag && tag !== 'und' ? tag : undefined, title: title || undefined };
 };
 
-/**
- * Walks Matroska/WebM Segment → Tracks → TrackEntry metadata, selecting audio entries by
- * TrackType and reading their CodecID strings.
- *
- * @returns CodecIDs of the audio tracks in a Matroska/WebM file, in track order.
- */
-export const matroskaAudioCodecIds = async (reader: ByteReader): Promise<string[] | undefined> => {
-    let offset = 0;
-    let limit = reader.size;
-    while (offset < limit) {
-        const element = await readEbmlElement(reader, offset, limit);
-        if (element === undefined) return;
-        if (element.id === idTracks) return readTracks(reader, element);
-        if (element.id === idSegment) {
-            offset = element.dataOffset; // Descend rather than skip - Tracks lives inside Segment.
-            limit = element.end;
+const indexedTracks = async (reader: ByteReader, seekHead: EbmlElement, segment: EbmlElement) => {
+    for (const seek of await children(reader, seekHead, { allowTruncated: true })) {
+        if (seek.id !== idSeek) continue;
+        const fields = await children(reader, seek, { allowTruncated: true });
+        const id = fields.find(({ id }) => id === idSeekId);
+        const position = fields.find(({ id }) => id === idSeekPosition);
+        if (!id || !position || (await reader.unsignedInt(id.dataOffset, id.dataSize)) !== idTracks) continue;
+        const relativeOffset = await reader.unsignedInt(position.dataOffset, position.dataSize);
+        if (
+            relativeOffset === undefined ||
+            !Number.isSafeInteger(relativeOffset) ||
+            relativeOffset >= segment.dataSize
+        ) {
             continue;
+        }
+        const target = await readEbmlElement(reader, segment.dataOffset + relativeOffset, segment.end);
+        if (target?.id === idTracks) return target;
+    }
+};
+
+const trackEntries = async (reader: ByteReader): Promise<EbmlElement[] | undefined> => {
+    let offset = 0;
+    let segment: EbmlElement | undefined;
+    while (offset < (segment?.end ?? reader.size)) {
+        const element = segment
+            ? await readEbmlElement(reader, offset, segment.end)
+            : await readEbmlElement(reader, offset, reader.size, { truncateElementId: idSegment });
+        if (!element) return;
+        if (element.id === idTracks) return (await children(reader, element)).filter(({ id }) => id === idTrackEntry);
+        if (element.id === idSegment && !segment) {
+            segment = element;
+            offset = element.dataOffset;
+            continue;
+        }
+        if (element.id === idSeekHead && segment) {
+            const tracks = await indexedTracks(reader, element, segment);
+            if (tracks) return (await children(reader, tracks)).filter(({ id }) => id === idTrackEntry);
         }
         offset = element.end;
     }
 };
+
+const readTracks = async (reader: ByteReader, kind: 'audio' | 'subtitle'): Promise<MatroskaTrack[] | undefined> => {
+    const entries = await trackEntries(reader);
+    if (!entries) return;
+    const tracks: MatroskaTrack[] = [];
+    for (const entry of entries) {
+        const track = await readTrack(reader, entry, kind);
+        if (track) tracks.push(track);
+    }
+    return tracks;
+};
+
+/** Subtitle track entries in demuxer order. */
+export const matroskaSubtitleTracks = (reader: ByteReader) => readTracks(reader, 'subtitle');
+
+/** Audio track entries in demuxer order. */
+export const matroskaAudioTracks = (reader: ByteReader) => readTracks(reader, 'audio');

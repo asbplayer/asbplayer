@@ -19,7 +19,7 @@ const millisecondsPerSecond = 1000;
 /** Snapshot the single-track WebM our muxer produces, excluding an unfinished cluster. */
 export const snapshotWebmAudio = async (audio: Blob): Promise<{ blob: Blob; durationMs: number } | undefined> => {
     // Only timestamps and element headers are needed; avoid prefetching encoded packet payloads.
-    const reader = new ByteReader(audio, snapshotReadWindowBytes);
+    const reader = new ByteReader(audio, { windowSize: snapshotReadWindowBytes });
     let offset = 0,
         limit = audio.size,
         scale = webmDefaultTimestampScaleNs,
@@ -124,6 +124,8 @@ export const canMineWithAudio = async (source: TranscodedAudioPayload, subtitleE
         case 'idle':
         case 'failed':
             return true; // Keep the required marker on the card: text-only mining must not record the original track.
+        case 'pending':
+            return false;
         case 'transcoding': {
             if (source.audio === undefined) return false;
             const snapshot = await snapshotWebmAudio(source.audio);

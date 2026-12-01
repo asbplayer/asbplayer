@@ -1,4 +1,4 @@
-import { formatAsSignedMs, minimumPlaybackRate, normalizePlaybackRate } from '@project/common/util';
+import { formatAsSignedMs, normalizePlaybackRate } from '@project/common/util';
 import PlaybackModeController, {
     playbackModesFromSettings,
 } from '@project/common/playback/controllers/playback-mode-controller';
@@ -18,6 +18,8 @@ import { activeRecipe, effectiveSettings, defaultSettings, isTrackSeekable } fro
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 
 import { PlayMode } from '@project/common';
+import { indexCuesByKey, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
+import type { SubtitleSourceState, SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
@@ -53,6 +55,7 @@ import { CachedLocalStorage } from '@project/common/app/services/cached-local-st
 const internalSeekWatchdogMs = 10_000;
 const subtitleOffsetStorageKey = 'offset';
 const initialPlaybackSettingsAutoHideDurationMs = 6000;
+const playbackRateMismatchTolerance = 0.01;
 const subtitleOffsetNotificationKey = 'subtitle-offset';
 
 const playbackPlanTraceDetails = <T extends IndexedSubtitleModel>(plan: PlaybackPlan<T>) => ({
@@ -149,7 +152,7 @@ export interface PlaybackEngineCallbacks {
         notificationKey: typeof subtitleOffsetNotificationKey
     ) => void;
     readonly playbackStateChanged: (state: PlaybackState) => void;
-    readonly playbackPositionChanged: (position: number | undefined) => void;
+    readonly playbackPositionChanged: (position: number | undefined, ready: boolean) => void;
     readonly saveSettings: (settings: Partial<AsbplayerSettings>) => void;
     readonly recipeChanged: (name: string | null, transition: PlayModeTransition) => void;
     readonly settingChangeBlocked: (settingLocKey: string) => void;
@@ -163,6 +166,7 @@ export interface PlaybackEngineOptions<T extends IndexedSubtitleModel> {
     readonly appIntegration: boolean;
     readonly autoPauseCorrectionDisabled: boolean;
     readonly subtitles: readonly T[];
+    readonly sources: readonly SubtitleSourceState[];
     readonly playbackModesDisabled: boolean;
     readonly playbackModesSuppressed: boolean;
     readonly playbackPositionKeys: readonly string[];
@@ -205,8 +209,10 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     private readonly appIntegration: boolean;
     private readonly autoPauseCorrectionDisabled: boolean;
     private readonly subtitleOffsetStorage = new CachedLocalStorage();
+    private subtitleOffset = 0;
     private subtitles: readonly T[];
     private lastSubtitleEndMs?: number;
+    private subtitleSources: readonly SubtitleSourceState[];
     private ready: { settings: boolean; subtitles: boolean };
     private playbackModesSuppressed: boolean;
     private plan: PlaybackPlan<T>;
@@ -240,6 +246,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         appIntegration,
         autoPauseCorrectionDisabled,
         subtitles,
+        sources,
         playbackModesDisabled,
         playbackModesSuppressed,
         playbackPositionKeys,
@@ -259,7 +266,8 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.autoPauseCorrectionDisabled = autoPauseCorrectionDisabled;
         this.settingsProvider = settingsProvider;
         this.subtitles = subtitles;
-        this.lastSubtitleEndMs = this.calculateLastSubtitleEndMs(subtitles);
+        this.subtitleSources = sources;
+        this.lastSubtitleEndMs = this.calculateLastSubtitleEndMs();
         this.ready = { settings: false, subtitles: subtitles.length > 0 };
         this.playbackModesSuppressed = playbackModesSuppressed;
         this.playbackModeController = new PlaybackModeController(new Set([PlayMode.normal]), playbackModesDisabled);
@@ -343,7 +351,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                 if (
                     actualPlaybackRate !== undefined &&
                     (!Number.isFinite(actualPlaybackRate) ||
-                        Math.abs(actualPlaybackRate - playbackRate) > minimumPlaybackRate)
+                        Math.abs(actualPlaybackRate - playbackRate) > playbackRateMismatchTolerance)
                 ) {
                     asbWarn('playback/rate', 'Playback rate command was not respected', {
                         requestedPlaybackRate: playbackRate,
@@ -374,6 +382,8 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             playbackPositionKeys,
             currentTimeMs: () => this.timingDriver.currentTimeMs(),
             lastSubtitleEndMs: () => this.lastSubtitleEndMs,
+            subtitlesReadyAt: (timestampMs) => this.subtitlesReadyAt(timestampMs),
+            subtitlesFailed: () => this.playbackPositionSubtitleStatus() === 'failed',
             callbacks: {
                 saveSettings: (settings) => {
                     this.settings = { ...this.settings, ...settings };
@@ -382,7 +392,10 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                 playbackPositionChanged: callbacks.playbackPositionChanged,
                 seek: (timestampMs) => this.seek(timestampMs, { restorePlaybackPosition: true }),
                 play: () => this.play(),
-                showingSubtitlesAt: (timestampMs) => this.executor.showingSubtitlesAt(timestampMs),
+                showingSubtitlesAt: (timestampMs) =>
+                    this.executor
+                        .showingSubtitlesAt(timestampMs)
+                        .filter(({ track }) => !this.subtitleTrackFailed(track)),
                 playbackPositionsChanged: (positions) => {
                     this.settings = { ...this.settings, lastPlaybackPositions: [...positions] };
                 },
@@ -541,6 +554,11 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         }
     }
 
+    /** Uses the live offset during playback and the startup preference before subtitles are bound. */
+    get currentSubtitleOffset(): number {
+        return this.timingDriver.bound ? this.subtitleOffset : this.lastSubtitleOffset;
+    }
+
     get lastSubtitleOffset(): number {
         if (!this.settings.rememberSubtitleOffset) return 0;
         if (this.appIntegration) return this.settings.lastSubtitleOffset;
@@ -602,6 +620,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.rebuildPlan({ initializePlaybackRate: true });
 
         const subtitleOffset = this.lastSubtitleOffset;
+        this.subtitleOffset = subtitleOffset;
         this.callbacks.setSubtitleOffset(subtitleOffset, { notifyPlayer: false }, subtitleOffsetNotificationKey);
         const fastForwarding = this.executor.isFastForwarding;
         const playbackRate = this.executor.playbackRate;
@@ -636,7 +655,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.playbackAudio.unbind();
         this.timingDriver.unbindMedia();
         this.restoreOriginalAudioMuting();
-        this.teardown({ saveSettings: true });
+        this.teardown({ saveSettings: true, preservePendingResume: false });
     }
 
     profileChanged(profile?: string): void {
@@ -645,13 +664,19 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             previousProfile: this.lastProfile,
             profile,
         });
-        this.teardown({ saveSettings: false });
+        this.teardown({ saveSettings: false, preservePendingResume: false });
         this.ready.settings = false;
         ++this.settingsChangedOperationId;
         this.initializeSettings();
     }
 
-    private teardown({ saveSettings }: { readonly saveSettings: boolean }): void {
+    private teardown({
+        saveSettings,
+        preservePendingResume,
+    }: {
+        readonly saveSettings: boolean;
+        readonly preservePendingResume: boolean;
+    }): void {
         const wasBound = this.timingDriver.bound;
         asbTrace('playback/lifecycle', 'Tearing down playback engine', {
             saveSettings,
@@ -664,11 +689,11 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.autoPauseController.cancel();
         this.subtitleVisibilityController.cancel();
         if (!saveSettings) this.playbackPositionController.profileChanged();
+        this.playbackPositionController.unbind({ preservePendingResume });
         if (!this.timingDriver.bound) {
             asbTrace('playback/lifecycle', 'Playback engine teardown finished while already unbound', { saveSettings });
             return;
         }
-        this.playbackPositionController.unbind();
         this.timingDriver.unbind();
         if (!saveSettings) {
             asbTrace('playback/lifecycle', 'Playback engine unbound', { saveSettings });
@@ -690,9 +715,17 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         asbTrace('playback/lifecycle', 'Playback engine unbound', { saveSettings });
     }
 
-    private calculateLastSubtitleEndMs(subtitles: readonly T[]): number | undefined {
-        if (!subtitles.length) return;
-        return Math.max(...subtitles.map((subtitle) => subtitle.end));
+    private subtitleTrackFailed(track: number): boolean {
+        return this.subtitleSources.some((source) => source.track === track && source.status === 'failed');
+    }
+
+    private calculateLastSubtitleEndMs(): number | undefined {
+        if (this.subtitleSources.some(({ status }) => status === 'loading')) return;
+        let endMs: number | undefined;
+        for (const subtitle of this.subtitles) {
+            if (!this.subtitleTrackFailed(subtitle.track)) endMs = Math.max(endMs ?? -Infinity, subtitle.end);
+        }
+        return endMs;
     }
 
     settingsChanged(settings: AsbplayerSettings): void {
@@ -768,16 +801,53 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.playbackPositionController.playbackPositionKeysChanged(playbackPositionKeys, options);
     }
 
+    /** Failed tracks can have partial cues. Only surviving tracks can satisfy resume. */
+    private playbackPositionSubtitleStatus(): SubtitleSourceStatus {
+        if (this.subtitleSources.some(({ status }) => status === 'loading')) return 'loading';
+        if (this.lastSubtitleEndMs === undefined && this.subtitleSources.some(({ status }) => status === 'failed')) {
+            return 'failed';
+        }
+        return 'complete';
+    }
+
+    private subtitlesReadyAt(timestampMs: number): boolean {
+        if (this.playbackPositionSubtitleStatus() === 'failed') return false;
+        const pendingTracks = new Set(
+            this.subtitleSources.filter((source) => source.status === 'loading').map((source) => source.track)
+        );
+        for (let index = this.subtitles.length - 1; index >= 0 && pendingTracks.size; --index) {
+            const cue = this.subtitles[index];
+            if (cue.start <= timestampMs) break;
+            pendingTracks.delete(cue.track);
+        }
+        return pendingTracks.size === 0;
+    }
+
     subtitlesChanged(
         subtitles: readonly T[],
-        { timingChanged = true }: { readonly timingChanged?: boolean } = {}
+        {
+            timingChanged = true,
+            sources,
+        }: {
+            readonly timingChanged?: boolean;
+            readonly sources: readonly SubtitleSourceState[];
+        }
     ): void {
-        this.tokenSelectionController.cancel();
+        const preserveTokenSelection = this.tokenSelectionController.subtitlesChanged(this.subtitles, subtitles);
         const previousSubtitleCount = this.subtitles.length;
         const hadSubtitles = this.ready.subtitles;
-        const snapshotCleared = timingChanged && this.clearAutoPauseTimestamp();
+        const byKey = indexCuesByKey(subtitles);
+        const existingTimingUnchanged =
+            this.subtitles.length > 0 &&
+            this.subtitles.every((old) => {
+                const cue = old.source && byKey.get(subtitleKey(old));
+                return cue && cue.start === old.start && cue.end === old.end;
+            });
+        const snapshotCleared = timingChanged && !existingTimingUnchanged && this.clearAutoPauseTimestamp();
         this.subtitles = subtitles;
-        this.lastSubtitleEndMs = this.calculateLastSubtitleEndMs(subtitles);
+        this.subtitleSources = sources;
+        this.lastSubtitleEndMs = this.calculateLastSubtitleEndMs();
+        const resumeStatus = this.playbackPositionSubtitleStatus();
         asbTrace('playback/subtitles', 'Playback subtitles changed', {
             hadSubtitles,
             newSubtitleCount: subtitles.length,
@@ -789,7 +859,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             this.ready.subtitles = true;
             this.bind();
             if (hadSubtitles) {
-                const planChanged = this.rebuildPlan();
+                const planChanged = this.rebuildPlan({ preserveTokenSelection });
                 if (planChanged && !timingChanged) this.reevaluatePausedSelection();
                 if (!planChanged && snapshotCleared && this.timingDriver.bound) {
                     this.playbackStateController.notify(this.timingDriver.currentTimeMs(), { force: false });
@@ -801,7 +871,15 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                 savePlaybackModes: false,
                 rebuildWhenUnchanged: true,
             }); // Reset to normal while subtitles are unavailable
-            this.teardown({ saveSettings: true }); // Subtitle timing can stop while media and converted audio keep playing.
+            this.teardown({
+                saveSettings: true,
+                preservePendingResume: resumeStatus === 'loading',
+            }); // A reparse can temporarily stop subtitle timing while an accepted resume waits for coverage.
+        }
+        if (resumeStatus === 'failed' || (!subtitles.length && resumeStatus === 'complete')) {
+            this.playbackPositionController.dismissPlaybackPosition();
+        } else {
+            this.playbackPositionController.subtitlesChanged();
         }
     }
 
@@ -945,6 +1023,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             notifyPlayer: options.notifyPlayer,
             offset,
         });
+        this.subtitleOffset = offset;
         if (this.appIntegration) {
             this.settings = { ...this.settings, lastSubtitleOffset: offset };
             this.callbacks.saveSettings({ lastSubtitleOffset: offset });
@@ -1063,7 +1142,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         asbTrace('playback/position', 'Resuming remembered playback position');
         try {
             await this.playbackPositionController.resumePlaybackPosition();
-            asbTrace('playback/position', 'Finished resuming remembered playback position', {
+            asbTrace('playback/position', 'Handled remembered playback position request', {
                 timestampMs: this.timingDriver.currentTimeMs(),
             });
         } catch (error) {
@@ -1132,6 +1211,9 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             : this.playbackModeController.playModes;
 
         return buildPlaybackPlan({
+            sources: this.subtitleSources.filter((source) =>
+                isTrackSeekable(this.settings.seekableTracks, source.track)
+            ),
             subtitles: displaySubtitles.filter((subtitle) =>
                 isTrackSeekable(this.settings.seekableTracks, subtitle.track)
             ),
@@ -1166,7 +1248,9 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
      * the plan or timeline should as rebuilding to update them is always preferred. It also serves to simplify
      * the overall logic by reducing runtime checks.
      */
-    private rebuildPlan(options: { readonly initializePlaybackRate?: boolean } = {}): boolean {
+    private rebuildPlan(
+        options: { readonly initializePlaybackRate?: boolean; readonly preserveTokenSelection?: boolean } = {}
+    ): boolean {
         const plan = this.buildPlan();
         const planChanged = !playbackPlansEqual(this.plan, plan);
         asbTrace('playback/plan', 'Rebuilt playback plan', {
@@ -1191,7 +1275,9 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             this.executor.replacePlan(this.plan, this.timingDriver.currentTimeMs(), {
                 forcePlaybackRate: options.initializePlaybackRate,
             });
-            this.tokenSelectionController.replacePlan(this.plan.tokenSelection);
+            this.tokenSelectionController.replacePlan(this.plan.tokenSelection, {
+                preservePending: options.preserveTokenSelection ?? false,
+            });
             if (this.timingDriver.bound) {
                 this.playbackStateController.notify(this.timingDriver.currentTimeMs(), { force: true });
             }

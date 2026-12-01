@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "현재 재생 위치에 자막을 맞추기 위해 오프셋 조정 (이전/다음 자막 기준)",
         "adjustPlaybackRate": "재생 속도를 ±0.1로 조정",
         "ankiExport": "현재 자막을 추출하고 Anki 대화창 열기",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "현재 자막 추출",
         "decreaseOffset": "자막 타이밍을 100ms 앞으로 이동",
         "decreasePlaybackRate": "재생 속도 줄이기",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "{{extension}} 확장자는 지원되지 않습니다.",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "동영상 프레임에는 파일을 드롭할 수 없습니다. 화면 밖 영역에 드롭해 주세요.",
-        "restoreSessionFailed": "마지막 세션을 복원하지 못했습니다. 파일이 이동되었거나 삭제되었을 수 있습니다."
+        "restoreSessionFailed": "마지막 세션을 복원하지 못했습니다. 파일이 이동되었거나 삭제되었을 수 있습니다.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Coloring strategy",
         "copyOnMine": "추출한 자막을 클립보드에 복사",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "{{origin}}이 AnkiConnect의 webCorsOriginList 항목에 추가되어 있는지 이 <0>영상</0>을 참고하여 확인해 주세요.",
         "customCssField": "CSS: {{styleKey}}",

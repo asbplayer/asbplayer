@@ -4,32 +4,44 @@ import { snapshotWebmAudio } from '@project/common/audio-transcode/mining-audio'
 import { asbWarn } from '@project/common/util/log';
 import type { TranscodedAudioPayload } from '@project/common';
 
-/** Retain a timed-out resume offer until conversion makes its saved position available. */
+/** Retain a timed-out resume offer until audio and subtitles reach its saved position. */
 export const useResumePlaybackSnackbar = ({
     position,
     source,
     conversion,
+    subtitlesReady,
+    blocked,
     onDismiss,
 }: {
     position: number | undefined;
     source: string;
     conversion: TranscodedAudioPayload;
+    subtitlesReady: boolean;
+    blocked: boolean;
     onDismiss: () => void;
 }) => {
-    const [available, setAvailable] = useState<{ source: string; position: number }>();
+    const [available, setAvailable] = useState<{
+        source: string;
+        position: number;
+        conversionId: number;
+    }>();
     const latestAudio = useRef(conversion.audio);
     latestAudio.current = conversion.audio;
     const hasAudio = conversion.audio !== undefined;
     // Only ongoing conversion restricts resuming. Failure/unavailability permits video-only playback;
     // completion also permits resuming into the video's silent tail after audio EOF.
-    const ready =
-        conversion.state !== 'transcoding' || (available?.source === source && available.position === position);
+    const audioReady =
+        (conversion.state !== 'pending' && conversion.state !== 'transcoding') ||
+        (available?.source === source &&
+            available.position === position &&
+            available.conversionId === conversion.conversionId);
+    const ready = audioReady && subtitlesReady;
     const snackbar = useSnackbar({
-        open: position !== undefined,
+        open: position !== undefined && !blocked,
         refreshKey: ready,
         onClose: onDismiss,
         onTimeout: () => {
-            if (ready) onDismiss();
+            if (ready && !blocked) onDismiss();
         },
     });
 
@@ -38,7 +50,7 @@ export const useResumePlaybackSnackbar = ({
             setAvailable(undefined);
             return;
         }
-        if (ready || !hasAudio) return;
+        if (audioReady || !hasAudio) return;
         let cancelled = false;
         let reading = false;
         let checkedAudio: Blob | undefined;
@@ -51,7 +63,7 @@ export const useResumePlaybackSnackbar = ({
                 // Encoded audio can extend beyond MSE's two-minute look-ahead buffer.
                 const snapshot = await snapshotWebmAudio(audio);
                 if (!cancelled && snapshot !== undefined && snapshot.durationMs >= position) {
-                    setAvailable({ source, position });
+                    setAvailable({ source, position, conversionId: conversion.conversionId });
                 }
             } catch (error) {
                 if (!cancelled) asbWarn('audio/playback', 'Could not check converted audio for resuming', { error });
@@ -66,7 +78,7 @@ export const useResumePlaybackSnackbar = ({
             cancelled = true;
             clearInterval(interval);
         };
-    }, [position, source, hasAudio, conversion.state, ready]);
+    }, [position, source, hasAudio, conversion.state, conversion.conversionId, audioReady]);
 
-    return snackbar;
+    return blocked ? { ...snackbar, open: false } : snackbar;
 };

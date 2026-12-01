@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Regola il ritardo dei sottotitoli in modo che il sottotitolo precedente/successivo sia al secondo corrente",
         "adjustPlaybackRate": "Regola la velocità di riproduzione di ±0,1",
         "ankiExport": "Estrai il sottotitolo corrente e apri la finestra di dialogo Anki",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Estrai sottotitolo corrente",
         "decreaseOffset": "Regola il ritardo dei sottotitoli di -100ms",
         "decreasePlaybackRate": "Riduci la velocità di riproduzione",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Estensione non supportata: {{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "Il lettore video non può ricevere file trascinati. Trascina al di fuori del riquadro video.",
-        "restoreSessionFailed": "Failed to restore last session. The files may have been moved or deleted."
+        "restoreSessionFailed": "Failed to restore last session. The files may have been moved or deleted.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Strategia di colorazione",
         "copyOnMine": "Copia i sottotitoli estratti negli appunti",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Assicurati che {{origin}} sia nella webCorsOriginList nelle impostazioni di AnkiConnect come in questo <0>video</0>.",
         "customCssField": "CSS: {{styleKey}}",

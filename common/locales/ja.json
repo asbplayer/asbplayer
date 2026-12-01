@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "前/次の字幕を現在のタイムスタンプに合わせる",
         "adjustPlaybackRate": "再生速度 ±0.1",
         "ankiExport": "現在の字幕をマイニングし、Anki のエクスポートウィンドウを開く",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "現在の字幕をマイニング",
         "decreaseOffset": "字幕の表示タイミング -100ms",
         "decreasePlaybackRate": "再生速度を下げる",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "対応していない拡張子です：{{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "動画プレイヤーはドロップしたファイルを受け取れません。動画のフレーム外にファイルをドロップしてください。",
-        "restoreSessionFailed": "前回のセッションの復元に失敗しました。"
+        "restoreSessionFailed": "前回のセッションの復元に失敗しました。",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "色付け戦略",
         "copyOnMine": "マイニングした字幕をクリップボードにコピー",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "<0>この動画</0>を参考に、{{origin}} が AnkiConnect 設定の webCorsOriginList に入っていることを確認してください。",
         "customCssField": "CSS: {{styleKey}}",

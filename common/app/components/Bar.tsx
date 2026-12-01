@@ -1,8 +1,8 @@
 import project from '@project/common/project';
+import { docsUrl } from '@project/common/util/project';
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
-import clsx from 'clsx';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import BugReportIcon from '@mui/icons-material/BugReport';
@@ -16,7 +16,7 @@ import Toolbar from '@mui/material/Toolbar';
 import type { TooltipProps } from '@mui/material/Tooltip';
 import Tooltip from '@project/common/components/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -28,15 +28,15 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import Popover from '@mui/material/Popover';
 import ErrorIcon from '@mui/icons-material/Error';
 import BarChartIcon from '@mui/icons-material/BarChart';
-import type { FileWithId } from '@project/common/file-selector';
 
 interface BarProps {
     drawerWidth: number;
     drawerOpen: boolean;
     hidden: boolean;
     title: string;
-    subtitleFiles?: FileWithId[];
+    canDownloadSubtitles: boolean;
     lastError?: any;
+    lang: string;
     onFileSelector?: () => void;
     onDownloadSubtitleFilesAsSrt: () => void;
     onDownloadSubtitleTimeline: () => void;
@@ -131,8 +131,9 @@ export default function Bar({
     drawerOpen,
     hidden,
     title,
-    subtitleFiles,
+    canDownloadSubtitles,
     lastError,
+    lang,
     onOpenSettings,
     onOpenCopyHistory,
     onDownloadSubtitleFilesAsSrt,
@@ -141,8 +142,6 @@ export default function Bar({
     onOpenStatistics,
 }: BarProps) {
     const classes = useStyles({ drawerWidth });
-    const canSaveAsSrt =
-        subtitleFiles !== undefined && subtitleFiles.find((f) => !f.file.name.endsWith('.sup')) !== undefined;
     const { t } = useTranslation();
 
     const [downloadMenuAnchorEl, setDownloadMenuAnchorEl] = useState<HTMLElement>();
@@ -154,6 +153,9 @@ export default function Bar({
     const handleDownloadMenuClose = useCallback(() => {
         setDownloadMenuOpen(false);
     }, []);
+    useEffect(() => {
+        if (!canDownloadSubtitles) handleDownloadMenuClose();
+    }, [canDownloadSubtitles, handleDownloadMenuClose]);
     const handleDownloadSrt = useCallback(() => {
         handleDownloadMenuClose();
         onDownloadSubtitleFilesAsSrt();
@@ -193,13 +195,10 @@ export default function Bar({
         <>
             <AppBar
                 position="static"
-                className={clsx(classes.appBar, {
-                    [classes.appBarShift]: drawerOpen,
-                    [classes.hide]: hidden,
-                })}
+                className={`${classes.appBar}${drawerOpen ? ` ${classes.appBarShift}` : ''}${hidden ? ` ${classes.hide}` : ''}`}
             >
                 <Toolbar>
-                    {canSaveAsSrt && (
+                    {canDownloadSubtitles && (
                         <Tooltip title={t('action.downloadSubtitlesAsSrt')}>
                             <IconButton
                                 edge="start"
@@ -227,9 +226,7 @@ export default function Bar({
                             <IconButton
                                 edge="end"
                                 color="inherit"
-                                className={clsx(classes.drawerButton, {
-                                    [classes.drawerButtonShift]: drawerOpen,
-                                })}
+                                className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
                                 onClick={onOpenCopyHistory}
                             >
                                 <HistoryIcon />
@@ -241,9 +238,7 @@ export default function Bar({
                                     edge="end"
                                     color="inherit"
                                     onClick={onOpenStatistics}
-                                    className={clsx(classes.drawerButton, {
-                                        [classes.drawerButtonShift]: drawerOpen,
-                                    })}
+                                    className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
                                 >
                                     <BarChartIcon />
                                 </IconButton>
@@ -253,7 +248,7 @@ export default function Bar({
                 </Toolbar>
             </AppBar>
             <Popover
-                open={downloadMenuOpen}
+                open={downloadMenuOpen && canDownloadSubtitles}
                 anchorEl={downloadMenuAnchorEl}
                 onClose={handleDownloadMenuClose}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
@@ -293,7 +288,7 @@ export default function Bar({
                 }}
             >
                 <List className={classes.menu} onMouseLeave={handleMenuClose} dense>
-                    <Link href={`${project.urls.docs}/docs/intro`}>
+                    <Link href={docsUrl(lang, 'docs/intro')}>
                         <ListItem disablePadding>
                             <ListItemButton>
                                 <ListItemIcon>

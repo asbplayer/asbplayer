@@ -131,6 +131,7 @@
         "adjustOffsetToSubtitle": "Ajustar offset de los subtítulos para que el subtítulo anterior/siguiente esté en el momento actual",
         "adjustPlaybackRate": "Ajustar velocidad de reproducción en ±0.1",
         "ankiExport": "Minar subtítulo actual y abrir ventana de Anki",
+        "copyCurrentSubtitle": "Copy current subtitle",
         "copySubtitle": "Minar subtítulo actual",
         "decreaseOffset": "Ajustar offset de los subtítulos en -100 ms",
         "decreasePlaybackRate": "Reducir velocidad de reproducción",
@@ -233,7 +234,9 @@
         "unsupportedExtension": "Extensión no soportada {{extension}}",
         "audioConversionFailed": "Failed to convert {{codec}} audio",
         "videoPlayerDragAndDropNotAllowed": "El reproductor de video no puede recibir archivos. Arrástralos fuera del cuadro de video.",
-        "restoreSessionFailed": "No se pudo restaurar la última sesión. Es posible que los archivos se hayan movido o eliminado."
+        "restoreSessionFailed": "No se pudo restaurar la última sesión. Es posible que los archivos se hayan movido o eliminado.",
+        "unsupportedFormat": "Unsupported format: {{format}}",
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
     },
     "extension": {
         "settings": {
@@ -438,6 +441,7 @@
         "coloringStrategy": "Estrategia de coloración",
         "copyOnMine": "Copiar subtítulos minados al portapapeles",
         "alwaysUseSubtitleForSentence": "Always use subtitle text for sentence field",
+        "updateLastCardSentenceForSameSubtitle": "When updating last card, also update sentence for cards that have the same subtitle text",
         "updateLastCardForSameSubtitle": "When updating last card, also update image/audio for cards that have the same subtitle text",
         "corsHelperText": "Asegúrate de que {{origin}} esté en webCorsOriginList en tu configuración de AnkiConnect como en este <0>video</0>.",
         "customCssField": "CSS: {{styleKey}}",

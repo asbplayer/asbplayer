@@ -1,6 +1,6 @@
 export function getLocale(language: string): Intl.Locale | undefined {
     try {
-        return new Intl.Locale(language.trim().replace(/_/g, '-'));
+        return new Intl.Locale(language.trim().replaceAll('_', '-'));
     } catch {
         return;
     }
@@ -26,12 +26,16 @@ export function languageDisplayName(language: string, locale: Intl.Locale | unde
 
     try {
         const displayLocale = canonicalLanguageTag(locale);
-        const displayName = new Intl.DisplayNames([displayLocale], {
-            type: 'language',
-            languageDisplay: 'standard',
-            fallback: 'none',
-        }).of(canonical);
-        return displayName === undefined ? language : capitalizeFirstLetter(displayName, displayLocale);
+        // Some browsers only name tags such as ar-001 in their dialect data.
+        for (const languageDisplay of ['standard', 'dialect'] as const) {
+            const displayName = new Intl.DisplayNames([displayLocale], {
+                type: 'language',
+                languageDisplay,
+                fallback: 'none',
+            }).of(canonical);
+            if (displayName) return capitalizeFirstLetter(displayName, displayLocale);
+        }
+        return language;
     } catch {
         return language;
     }
