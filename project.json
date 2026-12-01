@@ -91,55 +91,55 @@
     "languages": [
         {
             "code": "en",
-            "version": 30
+            "version": 31
         },
         {
             "code": "es",
-            "version": 27
+            "version": 28
         },
         {
             "code": "ja",
-            "version": 35
+            "version": 36
         },
         {
             "code": "de",
-            "version": 28
+            "version": 29
         },
         {
             "code": "pl",
-            "version": 28
+            "version": 29
         },
         {
             "code": "pt_BR",
-            "version": 27
+            "version": 28
         },
         {
             "code": "zh_CN",
-            "version": 27
+            "version": 28
         },
         {
             "code": "ru",
-            "version": 26
+            "version": 27
         },
         {
             "code": "fi",
-            "version": 19
+            "version": 20
         },
         {
             "code": "fr",
-            "version": 19
+            "version": 20
         },
         {
             "code": "ko",
-            "version": 19
+            "version": 20
         },
         {
             "code": "id",
-            "version": 18
+            "version": 19
         },
         {
             "code": "it",
-            "version": 9
+            "version": 10
         }
     ]
 }
