@@ -241,26 +241,28 @@ export const computeRichText = (fullText: string, tokenization: Tokenization, ss
     if (!tokenization.tokens.length) return;
 
     const parts: string[] = [];
-    // Each hover variant needs its own history across tokens for attached-particle pitch.
+    const styleStates = [ss];
+    if (ss.hoverAnnotations) {
+        styleStates.push({ ...ss, enabledAnnotations: ss.hoverAnnotations.cue });
+        styleStates.push({ ...ss, enabledAnnotations: ss.hoverAnnotations.token });
+    }
+
+    // Each distinct hover variant needs its own history across tokens for attached-particle pitch.
     const variants: { state: TokenStyleState; pitch: PitchAccentContext }[] = [];
-    const variantIndexes = [
-        ss,
-        ...(ss.hoverAnnotations
-            ? [
-                  { ...ss, enabledAnnotations: ss.hoverAnnotations.cue },
-                  { ...ss, enabledAnnotations: ss.hoverAnnotations.token },
-              ]
-            : []),
-    ].map((state) => {
+    const variantIndexes: number[] = [];
+    for (const state of styleStates) {
         const existing = variants.findIndex(({ state: previous }) =>
             (Object.keys(state.enabledAnnotations) as (keyof EnabledAnnotations)[]).every(
                 (annotation) => state.enabledAnnotations[annotation] === previous.enabledAnnotations[annotation]
             )
         );
-        if (existing >= 0) return existing;
-        variants.push({ state, pitch: {} });
-        return variants.length - 1;
-    });
+        if (existing >= 0) {
+            variantIndexes.push(existing);
+        } else {
+            variants.push({ state, pitch: {} });
+            variantIndexes.push(variants.length - 1);
+        }
+    }
     iterateOverStringInBlocks(
         fullText,
         (_, blockIndex) => tokenization.tokens[blockIndex],

@@ -42,14 +42,13 @@ export default defineContentScript({
     main(ctx) {
         configureExtensionLogProvider();
         const rootsWithVideoStyles = new WeakSet<ShadowRoot>();
-        ctx.onInvalidated(
-            bindNativeTokenSelection(document, () =>
-                shadowRootHosts.flatMap((host) => {
-                    const root = host.shadowRoot;
-                    return root && document.contains(host) && rootsWithVideoStyles.has(root) ? [root] : [];
-                })
-            )
+        const unbindNativeTokenSelection = bindNativeTokenSelection(document, () =>
+            shadowRootHosts.flatMap((host) => {
+                const root = host.shadowRoot;
+                return root && document.contains(host) && rootsWithVideoStyles.has(root) ? [root] : [];
+            })
         );
+        ctx.onInvalidated(unbindNativeTokenSelection);
 
         const extensionSettingsStorage = new ExtensionSettingsStorage();
         const settingsProvider = new SettingsProvider(extensionSettingsStorage);

@@ -69,12 +69,10 @@ export const bindNativeTokenSelection = (
     let binding = nativeSelectionBindingsByDocument.get(document);
     if (!binding) {
         const shadowRootSources = new Set<() => readonly ShadowRoot[]>();
-        binding = {
-            shadowRootSources,
-            dispose: trackNativeTokenSelection(document, () =>
-                Array.from(shadowRootSources).flatMap((roots) => roots())
-            ),
-        };
+        const dispose = trackNativeTokenSelection(document, () =>
+            Array.from(shadowRootSources).flatMap((roots) => roots())
+        );
+        binding = { shadowRootSources, dispose };
         nativeSelectionBindingsByDocument.set(document, binding);
     }
     const source = () => getShadowRoots();
