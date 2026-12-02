@@ -1,13 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        fromSrt(value: string) {
-            const text = value.split(/\r?\n/).slice(2).join('\n');
-            return [{ startTime: 0, endTime: 1, text }];
-        }
-    },
-}));
 import SubtitleReader, { sanitizeSubtitleHtml } from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleHtml } from '@project/common';
 

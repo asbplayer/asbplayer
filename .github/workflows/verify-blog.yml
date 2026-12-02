@@ -1,8 +1,7 @@
 # Verifies blog posts that are newly added in a push or pull request.
 #
-# The script tests (unit fixtures plus a conversion check for each new post) are
-# intentionally non-blocking: a malformed blog post should not prevent the
-# extension from being deployed. Failures surface as a warning annotation.
+# The script tests include unit fixtures plus a conversion check for each new
+# post. A failure fails this workflow.
 #
 # Triggers only when blog content or the blog notification tooling changes.
 
@@ -38,9 +37,6 @@ jobs:
               with:
                   fetch-depth: 0
 
-            - name: Setup Node.js and pnpm
-              uses: ./.github/actions/setup-node-pnpm
-
             - name: Find newly added blog posts
               id: new-posts
               run: |
@@ -50,18 +46,18 @@ jobs:
                   else
                     range="${{ github.event.before }}..${{ github.event.after }}"
                   fi
-                  scripts/added-blog-posts "$range" > "$RUNNER_TEMP/new-blog-posts.txt" || true
+                  scripts/added-blog-posts "$range" > "$RUNNER_TEMP/new-blog-posts.txt"
                   count=$(grep -c . "$RUNNER_TEMP/new-blog-posts.txt" || true)
                   echo "Found $count newly added blog post(s)."
                   echo "count=$count" >> "$GITHUB_OUTPUT"
 
+            - name: Setup Node.js and pnpm
+              uses: ./.github/actions/setup-node-pnpm
+
+            - name: Install dependencies
+              run: pnpm install -w --ignore-scripts --frozen-lockfile
+
             - name: Run blog script tests
-              id: script-tests
-              continue-on-error: true
               env:
                   BLOG_POST_FILES_FILE: ${{ runner.temp }}/new-blog-posts.txt
-              run: pnpm run test:scripts
-
-            - name: Warn on blog script test failure
-              if: steps.script-tests.outcome == 'failure'
-              run: echo "::warning title=Blog script tests failed::Blog/script test failure is non-blocking; see logs."
+              run: pnpm run test:scripts scripts/blog-post-to-discord.test.ts

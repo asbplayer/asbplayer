@@ -41,7 +41,6 @@ export default [
             'no-restricted-syntax': [
                 'error',
                 {
-                    // Only docsUrl() may assemble docs URLs; it appends the user's language to the path.
                     selector:
                         "MemberExpression[property.name='docs'][object.property.name='urls'][object.object.name='project']",
                     message:
@@ -71,7 +70,6 @@ export default [
             'react-hooks': { rules: { ...reactHooks.rules } },
         },
         settings: {
-            ...reactRecommended.settings,
             react: {
                 version: 'detect',
             },

@@ -7,9 +7,6 @@ import { SubtitleStream } from '@project/common/subtitle-reader/subtitle-stream'
 import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
 import { streamSubtitles } from '@project/extension/src/services/progressive-subtitles';
 
-// These tests exercise the real ASS parser; SRT is unrelated to this source.
-vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
-
 const originalFetch = globalThis.fetch;
 const originalDecoder = globalThis.TextDecoder;
 const encoder = new TextEncoder();

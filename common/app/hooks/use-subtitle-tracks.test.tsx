@@ -3,9 +3,6 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The unrelated SRT parser ships as ESM. The tests below use the real WebVTT parser.
-vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
-
 import { SubtitleHtml } from '@project/common';
 import type { DisplaySubtitleModel, LoadableSubtitleTrack, SubtitleSourceMessage } from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
