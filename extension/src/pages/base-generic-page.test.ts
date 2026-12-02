@@ -1,32 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-// Avoid loading ESM-only srt-parser transitively.
-vi.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        toSrt(nodes: readonly { id: string; startTime: number; endTime: number; text: string }[]): string {
-            const timestamp = (milliseconds: number) => {
-                const hours = Math.floor(milliseconds / 3_600_000);
-                const minutes = Math.floor(milliseconds / 60_000) % 60;
-                const seconds = Math.floor(milliseconds / 1000) % 60;
-                const remainder = milliseconds % 1000;
-                return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
-                    .toString()
-                    .padStart(2, '0')},${remainder.toString().padStart(3, '0')}`;
-            };
-            return nodes
-                .map(
-                    (node) =>
-                        `${node.id}\r\n${timestamp(node.startTime)} --> ${timestamp(node.endTime)}\r\n${node.text.replace(
-                            '\n',
-                            '\r\n'
-                        )}\r\n\r\n`
-                )
-                .join('');
-        }
-    },
-}));
-
 import {
     BaseGenericPageDiscovery,
     installBaseGenericPageDiscovery,

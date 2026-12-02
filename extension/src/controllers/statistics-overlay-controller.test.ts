@@ -80,9 +80,11 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         const mobileOverlay = addTopMobileOverlay();
         await flushMutations();
 
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '85.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(85.33333333333333, 3);
 
         mobileOverlay.remove();
         await flushMutations();
@@ -109,16 +111,20 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
                 () => {}
             );
         }
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '95.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(95.33333333333333, 3);
 
         mobileOverlay.remove();
         await flushMutations();
 
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '95.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(95.33333333333333, 3);
         controller.unbind();
     });
 

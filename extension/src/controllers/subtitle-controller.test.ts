@@ -479,6 +479,8 @@ describe('SubtitleController appearance rendering', () => {
         const focusedElement = document.createElement('button');
         document.body.append(focusedElement);
         focusedElement.focus();
+        // jsdom collapses the document selection onto the focused element.
+        controller.selectToken({ subtitleIndex: 0, tokenStart: 0 }, { autoPause, focusContainer: false });
 
         controller.subtitles[0].tokenization!.tokens[0].status = TokenStatus.LEARNING;
         controller.cacheHtml();

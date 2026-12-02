@@ -5,13 +5,7 @@ const root = import.meta.dirname;
 
 export default defineConfig({
     resolve: {
-        alias: [
-            { find: /^@\/(.*)$/, replacement: path.resolve(root, 'src/$1') },
-            {
-                find: '@qgustavor/srt-parser',
-                replacement: path.resolve(root, '../common/node_modules/@qgustavor/srt-parser/src/index.ts'),
-            },
-        ],
+        alias: [{ find: /^@\/(.*)$/, replacement: path.resolve(root, 'src/$1') }],
     },
     test: {
         environment: 'jsdom',

@@ -42,20 +42,6 @@ const bindingOptions = (hasPageScript: boolean, videoSrcChangesIndicateNewVideo:
     videoSrcChangesIndicateNewVideo,
 });
 
-// The tests parse WebVTT and ASS with the real SubtitleReader. Its SRT dependency
-// ships as ESM; the fake handles empty picker placeholders and exposes downloaded cue data.
-vi.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        fromSrt(text: string) {
-            if (text !== '') throw new Error('These tests only parse empty SRT placeholders');
-            return [];
-        }
-        toSrt(cues: unknown[]) {
-            return JSON.stringify(cues);
-        }
-    },
-}));
 vi.mock('@project/extension/src/services/localization-fetcher', () => ({
     fetchLocalization: vi.fn(async () => ({})),
 }));

@@ -1,7 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-// These tests use the real WebVTT reader, not its unrelated ESM-only SRT dependency.
-vi.mock('@qgustavor/srt-parser', () => ({ __esModule: true, default: class {} }));
-
+import { describe, expect, it } from 'vitest';
 import type { MediaSourceFile } from '@project/common/app/services/media-sources';
 import type { ConfirmedVideoDataSubtitleTrack, SerializedSubtitleFile } from '@project/common';
 import { MediaSources, decodeSubtitleSourceFiles } from '@project/common/app/services/media-sources';
