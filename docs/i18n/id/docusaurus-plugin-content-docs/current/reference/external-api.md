@@ -307,6 +307,51 @@ Mengembalikan daftar kosong jika media yang cocok tidak ditemukan atau tidak ada
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Memerlukan ekstensi versi 1.24.0 atau yang lebih baru.
+
+Mengembalikan status pemutaran saat ini dari satu video. Secara default, media di tab aktif yang menjadi sasaran. Untuk memilih media tertentu, berikan `mediaId` yang dikembalikan oleh [`get-bound-media`](#get-bound-media).
+Berbeda dengan `get-bound-media`, status dibaca dari video saat permintaan dibuat, sehingga dapat diperiksa secara berkala.
+`playbackState` tidak ada jika media yang cocok tidak ditemukan. Hanya untuk media streaming.
+
+### Permintaan {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // ID media opsional dari `get-bound-media`. Jika dihilangkan, sasarannya adalah tab aktif.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Respons {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // id yang sama dengan yang diterima dalam permintaan
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Tidak ada jika media yang cocok tidak ditemukan
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Berubah saat subtitle dimuat, diganti, atau dihapus, atau saat waktunya berubah.
+            // Bandingkan hanya untuk memeriksa apakah nilainya sama.
+            "subtitlesRevision": 1795878000000,
+            // Waktu jam (milidetik sejak epoch Unix) saat `currentTimeMs` dibaca
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Mengembalikan informasi klien asbplayer, seperti protokol yang didukung. Versi asbplayer terbaru mendukung JSON-RPC.

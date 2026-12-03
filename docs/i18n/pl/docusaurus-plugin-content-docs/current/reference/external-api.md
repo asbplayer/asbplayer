@@ -307,6 +307,51 @@ Jeśli nie znaleziono pasujących multimediów lub nie wczytano napisów, zwraca
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Wymaga rozszerzenia w wersji 1.24.0 lub nowszej.
+
+Zwraca bieżący stan odtwarzania pojedynczego filmu. Domyślnie dotyczy on multimediów z aktywnej karty. Aby wskazać konkretne multimedia, przekaż `mediaId` zwrócone przez [`get-bound-media`](#get-bound-media).
+W przeciwieństwie do `get-bound-media` stan jest odczytywany z filmu w chwili otrzymania żądania, więc można go odpytywać.
+Pole `playbackState` nie występuje, jeśli nie znaleziono pasujących multimediów. Tylko multimedia strumieniowe.
+
+### Żądanie {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // Opcjonalny identyfikator multimediów z `get-bound-media`. W razie pominięcia dotyczy aktywnej karty.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Odpowiedź {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // To samo id co w żądaniu
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Brak, jeśli nie znaleziono pasujących multimediów
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Zmienia się po wczytaniu, zastąpieniu lub usunięciu napisów albo zmianie ich synchronizacji.
+            // Porównuj wyłącznie pod kątem równości.
+            "subtitlesRevision": 1795878000000,
+            // Czas zegarowy (milisekundy od epoki Uniksa), w którym odczytano `currentTimeMs`
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Zwraca informacje o kliencie asbplayer, takie jak obsługiwane protokoły. Najnowsze wersje asbplayera obsługują JSON-RPC.

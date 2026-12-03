@@ -307,6 +307,51 @@ Palauttaa tyhjän luettelon, jos vastaavaa mediaa ei löydy tai tekstityksiä ei
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Vaatii laajennuksen version 1.24.0 tai uudemman.
+
+Palauttaa yhden videon nykyisen toistotilan. Oletusarvoisesti kohteena on aktiivisen välilehden media. Voit valita tietyn median välittämällä [`get-bound-media`](#get-bound-media)-kutsusta saadun `mediaId`-tunnisteen.
+Toisin kuin `get-bound-media`-kutsussa, tila luetaan videosta pyyntöhetkellä, joten sitä voi kysellä toistuvasti.
+`playbackState` puuttuu, jos vastaavaa mediaa ei löydy. Vain suoratoistomedialle.
+
+### Pyyntö {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // Valinnainen median tunniste `get-bound-media`-kutsusta. Jos se jätetään pois, kohteena on aktiivinen välilehti.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Vastaus {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Sama id kuin pyynnössä
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Puuttuu, jos vastaavaa mediaa ei löydy
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Muuttuu, kun tekstitykset ladataan, korvataan tai tyhjennetään tai niiden ajoitus muuttuu.
+            // Vertaa vain yhtäsuuruuden tarkistamiseksi.
+            "subtitlesRevision": 1795878000000,
+            // Kellonaika (millisekunteina Unix-epookista), jolloin `currentTimeMs` luettiin
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Palauttaa asbplayer-asiakkaan tiedot, kuten tuetut protokollat. asbplayerin uusimmat versiot tukevat JSON-RPC:tä.

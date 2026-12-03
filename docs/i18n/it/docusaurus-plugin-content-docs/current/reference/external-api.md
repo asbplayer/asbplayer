@@ -307,6 +307,51 @@ Restituisce un elenco vuoto se non trova contenuti corrispondenti o se non sono 
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Richiede la versione 1.24.0 o successiva dell’estensione.
+
+Restituisce lo stato di riproduzione corrente di un singolo video. Per impostazione predefinita, riguarda il contenuto multimediale della scheda attiva. Per selezionare un contenuto specifico, passa un `mediaId` restituito da [`get-bound-media`](#get-bound-media).
+A differenza di `get-bound-media`, lo stato viene letto dal video quando viene effettuata la richiesta, quindi può essere interrogato periodicamente.
+`playbackState` è assente se non viene trovato alcun contenuto multimediale corrispondente. Solo per contenuti in streaming.
+
+### Richiesta {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // ID multimediale facoltativo di `get-bound-media`. Se omesso, viene usata la scheda attiva.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Risposta {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Stesso id ricevuto nella richiesta
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Assente se non viene trovato alcun contenuto multimediale corrispondente
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Cambia quando i sottotitoli vengono caricati, sostituiti o cancellati, oppure quando cambia la loro temporizzazione.
+            // Verifica solo se i valori sono uguali.
+            "subtitlesRevision": 1795878000000,
+            // Ora (millisecondi dall’epoca Unix) in cui è stato letto `currentTimeMs`
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Restituisce informazioni sul client asbplayer, ad esempio i protocolli supportati. Le versioni più recenti di asbplayer supportano JSON-RPC.

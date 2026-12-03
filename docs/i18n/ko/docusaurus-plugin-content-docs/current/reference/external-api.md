@@ -307,6 +307,51 @@ asbplayer 마이닝 기록을 조회합니다.
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> 확장 프로그램 v1.24.0 이상이 필요합니다.
+
+단일 동영상의 현재 재생 상태를 반환합니다. 기본적으로 활성 탭의 미디어를 대상으로 합니다. 특정 미디어를 대상으로 하려면 [`get-bound-media`](#get-bound-media)에서 반환된 `mediaId`를 전달하세요.
+`get-bound-media`와 달리 요청이 들어올 때 동영상에서 상태를 읽으므로 주기적으로 조회할 수 있습니다.
+일치하는 미디어를 찾지 못하면 `playbackState`가 없습니다. 스트리밍 미디어만 지원합니다.
+
+### 요청 {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // `get-bound-media`에서 가져온 선택적 미디어 ID입니다. 생략하면 활성 탭을 대상으로 합니다.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### 응답 {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // 요청에서 받은 것과 같은 id
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // 일치하는 미디어를 찾지 못하면 생략됩니다
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // 자막을 불러오거나 교체 또는 지우거나 자막 타이밍이 바뀌면 변경됩니다.
+            // 같은지 여부만 비교하세요.
+            "subtitlesRevision": 1795878000000,
+            // `currentTimeMs`를 읽은 시각(Unix epoch 이후 밀리초)
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 지원 프로토콜과 같은 asbplayer 클라이언트 정보를 반환합니다. 최신 버전의 asbplayer는 JSON-RPC를 지원합니다.

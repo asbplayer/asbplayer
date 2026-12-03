@@ -307,6 +307,51 @@ Wenn kein passendes Medium gefunden wurde oder keine Untertitel geladen sind, wi
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Erfordert Erweiterung v1.24.0 oder höher.
+
+Gibt den aktuellen Wiedergabestatus eines einzelnen Videos zurück. Standardmäßig wird das Medium des aktiven Tabs abgefragt. Um ein bestimmtes Medium abzufragen, übergib eine `mediaId` aus [`get-bound-media`](#get-bound-media).
+Anders als bei `get-bound-media` wird der Status bei Eingang der Anfrage direkt aus dem Video ausgelesen und kann daher regelmäßig abgefragt werden.
+`playbackState` fehlt, wenn kein passendes Medium gefunden wird. Nur für Streaming-Medien.
+
+### Anfrage {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // Optionale Medien-ID aus `get-bound-media`. Ohne Angabe wird der aktive Tab abgefragt.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Antwort {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Dieselbe id wie in der Anfrage
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Fehlt, wenn kein passendes Medium gefunden wird
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Ändert sich, wenn Untertitel geladen, ersetzt oder entfernt werden oder sich ihre Zeitangaben ändern.
+            // Nur auf Gleichheit prüfen.
+            "subtitlesRevision": 1795878000000,
+            // Uhrzeit (Millisekunden seit der Unix-Epoche), zu der `currentTimeMs` ausgelesen wurde
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Gibt Informationen zum asbplayer-Client zurück, etwa die unterstützten Protokolle. Die neuesten asbplayer-Versionen unterstützen JSON-RPC.
