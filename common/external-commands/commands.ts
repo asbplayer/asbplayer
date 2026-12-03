@@ -114,6 +114,26 @@ export interface GetSubtitlesResponseBody {
     subtitles: SubtitleCue[];
 }
 
+export interface GetPlaybackStateCommand {
+    command: 'get-playback-state';
+    messageId: string;
+    body: {
+        mediaId?: string;
+    };
+}
+
+export interface PlaybackState {
+    currentTimeMs: number;
+    paused: boolean;
+    playbackRate: number;
+    subtitlesRevision: number;
+    sampledAt: number;
+}
+
+export interface GetPlaybackStateResponseBody {
+    playbackState?: PlaybackState;
+}
+
 // Also used by the WebSocket servers, which accept the legacy `{command, messageId, body}` framing.
 
 export type ExternalCommand =
@@ -122,7 +142,8 @@ export type ExternalCommand =
     | GetMiningHistoryCommand
     | SeekTimestampCommand
     | GetBoundMediaCommand
-    | GetSubtitlesCommand;
+    | GetSubtitlesCommand
+    | GetPlaybackStateCommand;
 
 export interface ExternalCommandHandlers {
     onMineSubtitle: (command: MineSubtitleCommand) => Promise<boolean>;
@@ -131,4 +152,5 @@ export interface ExternalCommandHandlers {
     onSeekTimestamp: (command: SeekTimestampCommand) => Promise<void>;
     onGetBoundMedia: () => Promise<BoundMedia[]>;
     onGetSubtitles: (mediaId: string | undefined, trackNumbers: number[] | undefined) => Promise<SubtitleCue[]>;
+    onGetPlaybackState: (mediaId: string | undefined) => Promise<PlaybackState | undefined>;
 }

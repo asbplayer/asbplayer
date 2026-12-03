@@ -8,6 +8,9 @@ import type {
     GetMiningHistoryResponseBody,
     GetSubtitlesCommand,
     GetSubtitlesResponseBody,
+    GetPlaybackStateCommand,
+    GetPlaybackStateResponseBody,
+    PlaybackState,
     LoadSubtitlesCommand,
     MineSubtitleCommand,
     MineSubtitleResponseBody,
@@ -270,6 +273,34 @@ export const getSubtitlesResultSchema = z.object({
     subtitles: z.array(subtitleCueSchema).describe('Subtitles currently loaded for the media.'),
 });
 
+export const playbackStateSchema = z.object({
+    currentTimeMs: z.number().describe('Current playback position in milliseconds.'),
+    paused: z.boolean().describe('Whether playback is paused.'),
+    playbackRate: z.number().describe('Current playback rate.'),
+    subtitlesRevision: z
+        .number()
+        .describe(
+            'Opaque value that changes whenever subtitles are loaded, replaced or cleared, or their timing ' +
+                'changes (e.g. offset). Compare for equality only.'
+        ),
+    sampledAt: z
+        .number()
+        .describe('Wall-clock time (milliseconds since the epoch) at which `currentTimeMs` was sampled.'),
+});
+
+export const getPlaybackStateParamsSchema = z.object({
+    mediaId: z
+        .string()
+        .optional()
+        .describe('Optional media id from `get-bound-media`. Defaults to the active tab when omitted.'),
+});
+
+export const getPlaybackStateResultSchema = z.object({
+    playbackState: playbackStateSchema
+        .optional()
+        .describe('Playback state of the media. Absent when no matching media is found.'),
+});
+
 export const getMiningHistoryParamsSchema = z.object({
     filter: z
         .object({
@@ -436,6 +467,21 @@ export const externalApiMethods = {
         resultSchema: getSubtitlesResultSchema,
         resultDescription: 'The loaded subtitle cues.',
     },
+    'get-playback-state': {
+        name: 'get-playback-state',
+        summary: 'Read the playback state of a single video.',
+        description:
+            "Queries a single video for its current playback state. By default it targets the active tab's " +
+            'media; pass a `mediaId` from `get-bound-media` to target specific media. Unlike `get-bound-media`, ' +
+            'the state is read from the video when the request is made, so it is suitable for frequent polling. ' +
+            '`subtitlesRevision` can be used to detect when `get-subtitles` should be called again. ' +
+            '`playbackState` is absent when no matching media is found. Streaming media only.\n\n' +
+            'Requires extension v1.24.0+.',
+        tags: [],
+        paramsSchema: getPlaybackStateParamsSchema,
+        resultSchema: getPlaybackStateResultSchema,
+        resultDescription: 'The playback state of the media, if found.',
+    },
     'get-mining-history': {
         name: 'get-mining-history',
         summary: "List cards stored in asbplayer's mining history",
@@ -558,6 +604,13 @@ export interface ExternalApiSchemaChecks {
     mineSubtitleResult: ExpectTrue<MatchesSchema<typeof mineSubtitleResultSchema, MineSubtitleResponseBody>>;
     getBoundMediaResult: ExpectTrue<MatchesSchema<typeof getBoundMediaResultSchema, GetBoundMediaResponseBody>>;
     getSubtitlesResult: ExpectTrue<MatchesSchema<typeof getSubtitlesResultSchema, GetSubtitlesResponseBody>>;
+    getPlaybackStateParams: ExpectTrue<
+        MatchesSchema<typeof getPlaybackStateParamsSchema, GetPlaybackStateCommand['body']>
+    >;
+    getPlaybackStateResult: ExpectTrue<
+        MatchesSchema<typeof getPlaybackStateResultSchema, GetPlaybackStateResponseBody>
+    >;
+    playbackState: ExpectTrue<MatchesSchema<typeof playbackStateSchema, PlaybackState>>;
     boundMedia: ExpectTrue<MatchesSchema<typeof boundMediaSchema, BoundMedia>>;
     subtitleFile: ExpectTrue<MatchesSchema<typeof subtitleFileSchema, SubtitleFile>>;
     subtitleTrack: ExpectTrue<MatchesSchema<typeof subtitleTrackSchema, SubtitleTrack>>;

@@ -206,6 +206,35 @@ describe('command dispatch', () => {
         expect(socket.sentCommands).toEqual([]);
     });
 
+    it('dispatches get-playback-state with the requested media', async () => {
+        const socket = await connect();
+        const playbackState = {
+            currentTimeMs: 1500,
+            paused: true,
+            playbackRate: 1,
+            subtitlesRevision: 3,
+            sampledAt: 1700000000000,
+        };
+        const onGetPlaybackState = jest.fn(async () => playbackState);
+        client.setHandlers({ onGetPlaybackState });
+
+        await socket.receive(command('get-playback-state', 'p1', { mediaId: 'abc' }));
+
+        expect(onGetPlaybackState).toHaveBeenCalledWith('abc');
+        expect(socket.sentCommands).toEqual([{ command: 'response', messageId: 'p1', body: { playbackState } }]);
+    });
+
+    it('responds without a playback state when no media matches', async () => {
+        const socket = await connect();
+        client.setHandlers({ onGetPlaybackState: jest.fn(async () => undefined) });
+
+        await socket.receive(command('get-playback-state', 'p2'));
+
+        expect(socket.sentCommands).toEqual([
+            { command: 'response', messageId: 'p2', body: { playbackState: undefined } },
+        ]);
+    });
+
     it('ignores unknown commands', async () => {
         const socket = await connect();
 

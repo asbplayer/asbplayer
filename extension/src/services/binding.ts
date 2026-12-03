@@ -94,6 +94,7 @@ import type {
     SubtitleModel,
     SubtitlesToVideoMessage,
     SubtitlesUpdatedFromVideoMessage,
+    RequestPlaybackStateResponse,
     TakeScreenshotFromExtensionMessage,
     VideoDisappearedMessage,
     VideoHeartbeatMessage,
@@ -246,6 +247,8 @@ export default class Binding {
     private _speedChangeStep = 0.1;
     private _lastProfile?: string;
     private _subtitleSource?: SubtitleSource;
+    // Seeded from the clock so that a reloaded page never repeats a revision an external client has seen.
+    private _subtitlesRevision = Date.now();
     private _subtitleRefreshId = 0;
     private recipeSelectionQueue: Promise<void> = Promise.resolve();
 
@@ -453,6 +456,10 @@ export default class Binding {
     }
 
     subtitlesChanged(options?: { readonly timingChanged?: boolean }): void {
+        if (options?.timingChanged !== false) {
+            this._subtitlesRevision++;
+        }
+
         this.playbackEngine.subtitlesChanged(this.subtitleController.subtitles, {
             ...options,
             sources: this.subtitleStream.sourceStates(),
@@ -1142,6 +1149,17 @@ export default class Binding {
                             subtitles: this.subtitleController.subtitles,
                             subtitleFileNames: this.subtitleController.subtitleFileNames ?? [],
                         });
+                        break;
+                    }
+                    case 'request-playback-state': {
+                        const response: RequestPlaybackStateResponse = {
+                            currentTimeMs: this.currentTimeMs,
+                            paused: this.video.paused,
+                            playbackRate: this.video.playbackRate,
+                            subtitlesRevision: this._subtitlesRevision,
+                            sampledAt: Date.now(),
+                        };
+                        sendResponse(response);
                         break;
                     }
                     // This is useful because when we kick off bulk export the side panel needs to know
@@ -2503,6 +2521,7 @@ export default class Binding {
             previousSubtitleCount: this.subtitleController.subtitles.length,
         });
         this.subtitleController.reset();
+        this._subtitlesRevision++;
         this.playbackEngine.playbackPositionKeysChanged([], { isNewSource: true });
         this.playbackEngine.subtitlesChanged([], { sources: [] });
         this.ankiUiSavedState = undefined;

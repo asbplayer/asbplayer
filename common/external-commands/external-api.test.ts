@@ -158,6 +158,16 @@ describe('external API schemas', () => {
         it('rejects invalid media ids in get-subtitles params', () => {
             expect(externalApiMethods['get-subtitles'].paramsSchema.safeParse({ mediaId: 42 }).success).toBe(false);
         });
+
+        it('rejects invalid media ids in get-playback-state params', () => {
+            expect(externalApiMethods['get-playback-state'].paramsSchema.safeParse({ mediaId: 42 }).success).toBe(
+                false
+            );
+        });
+
+        it('accepts a missing playback state in get-playback-state results', () => {
+            expect(externalApiMethods['get-playback-state'].resultSchema.safeParse({}).success).toBe(true);
+        });
     });
 
     describe('OpenRPC document', () => {

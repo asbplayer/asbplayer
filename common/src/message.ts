@@ -540,6 +540,10 @@ export interface RequestSubtitlesMessage extends Message {
     readonly command: 'request-subtitles';
 }
 
+export interface RequestPlaybackStateMessage extends Message {
+    readonly command: 'request-playback-state';
+}
+
 export interface SubtitlesUpdatedFromVideoMessage extends Message {
     readonly command: 'subtitlesUpdated';
     readonly updatedSubtitles: readonly IndexedSubtitleModel[];
@@ -947,6 +951,14 @@ export interface AckMessage extends MessageWithId {
 export interface RequestSubtitlesResponse {
     subtitles: IndexedSubtitleModel[];
     subtitleFileNames: string[];
+}
+
+export interface RequestPlaybackStateResponse {
+    readonly currentTimeMs: number;
+    readonly paused: boolean;
+    readonly playbackRate: number;
+    readonly subtitlesRevision: number;
+    readonly sampledAt: number;
 }
 
 export interface RequestCurrentSubtitleResponse {
