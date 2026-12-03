@@ -578,40 +578,65 @@ Kun tämä on käytössä, osoittimen alla oleva sana korostetaan, mikä auttaa 
 Tämä asetus koskee vain tilannetta, jossa [**Väritä tekstitykset tunnettujen sanojen mukaan**](#colorize-subtitles-based-on-known-words) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen värit ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen värejä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen värejä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen värejä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan lukutapa vain osoittimen alla {#only-display-word-reading-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen lukutavat**](#display-word-readings) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen lukutavat ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen lukutapoja tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen lukutapoja koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen lukutapoja vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan yleisyys vain osoittimen alla {#only-display-word-frequency-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen yleisyys**](#display-word-frequency) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen yleisyys on oletuksena piilossa ja näkyy vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen yleisyyttä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen yleisyyttä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen yleisyyttä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan määritelmä vain osoittimen alla {#only-display-word-definitions-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen määritelmät**](#display-word-definitions) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen määritelmät ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen määritelmiä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen määritelmiä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen määritelmiä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä korkoaksentti vain osoittimen alla {#only-display-pitch-accent-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä korkoaksentti (japani)**](#display-pitch-accent-japanese) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, korkoaksentti on oletuksena piilossa ja näkyy vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää korkoaksenttia tavalliseen tapaan.
+- **Käytössä**: Näyttää korkoaksenttia koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää korkoaksenttia vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Sanan lukutavan koko {#word-reading-size}
 
 Määrittää sanojen lukutapojen (furiganan) koon em-yksikköinä (prosentteina tekstityksen fonttikoosta).

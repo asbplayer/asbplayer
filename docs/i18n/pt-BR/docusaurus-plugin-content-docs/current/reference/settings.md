@@ -578,40 +578,65 @@ Quando ativada, essa opção realça a palavra sob o cursor para ajudar a entend
 Essa configuração se aplica somente se [**Colorir legendas com base nas palavras conhecidas**](#colorize-subtitles-based-on-known-words) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as cores das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as cores das palavras normalmente.
+- **Habilitado**: exibe as cores das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as cores das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir a leitura da palavra somente ao passar o cursor {#only-display-word-reading-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir leituras das palavras**](#display-word-readings) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as leituras das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as leituras das palavras normalmente.
+- **Habilitado**: exibe as leituras das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as leituras das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir a frequência da palavra somente ao passar o cursor {#only-display-word-frequency-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir frequência das palavras**](#display-word-frequency) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, a frequência das palavras fica oculta por padrão e aparece somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe a frequência das palavras normalmente.
+- **Habilitado**: exibe a frequência das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe a frequência das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir as definições das palavras somente ao passar o cursor {#only-display-word-definitions-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir definições das palavras**](#display-word-definitions) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as definições das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as definições das palavras normalmente.
+- **Habilitado**: exibe as definições das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as definições das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir o acento tonal somente ao passar o cursor {#only-display-pitch-accent-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir acento tonal (japonês)**](#display-pitch-accent-japanese) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, o acento tonal fica oculto por padrão e aparece somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe o acento tonal normalmente.
+- **Habilitado**: exibe o acento tonal em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe o acento tonal somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Tamanho da leitura da palavra {#word-reading-size}
 
 Controla o tamanho das leituras das palavras (furigana) em unidades em (% do tamanho da fonte das legendas).

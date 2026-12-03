@@ -578,40 +578,65 @@ Se attiva, la parola viene evidenziata quando ci passi sopra con il puntatore; c
 Questa impostazione si applica solo se è attiva [**Colorare i sottotitoli in base alle parole conosciute**](#colorize-subtitles-based-on-known-words).
 :::
 
-Se attiva per il video o per l’elenco dei sottotitoli, i colori delle parole sono nascosti per impostazione predefinita e appaiono solo quando passi il puntatore sul testo dei sottotitoli nel video o nell’elenco, rispettivamente.
+Scegli un’impostazione separata per il video e per l’elenco dei sottotitoli:
 
+- **Disabilita**: mostra normalmente i colori delle parole.
+- **Abilita**: mostra i colori delle parole su tutta la riga dei sottotitoli quando ci passi sopra con il mouse.
+- **Per parola**: mostra i colori delle parole solo per la parola sotto il cursore o selezionata con la tastiera.
+
+Le regole esistenti di idoneità delle annotazioni continuano ad applicarsi.
 ### Mostrare la lettura delle parole solo al passaggio del puntatore {#only-display-word-reading-on-hover}
 
 :::note
 Questa impostazione si applica solo se è attivo [**Mostrare la lettura delle parole**](#display-word-readings).
 :::
 
-Se attiva per il video o per l’elenco dei sottotitoli, le letture delle parole sono nascoste per impostazione predefinita e appaiono solo quando passi il puntatore sul testo dei sottotitoli nel video o nell’elenco, rispettivamente.
+Scegli un’impostazione separata per il video e per l’elenco dei sottotitoli:
 
+- **Disabilita**: mostra normalmente le letture delle parole.
+- **Abilita**: mostra le letture delle parole su tutta la riga dei sottotitoli quando ci passi sopra con il mouse.
+- **Per parola**: mostra le letture delle parole solo per la parola sotto il cursore o selezionata con la tastiera.
+
+Le regole esistenti di idoneità delle annotazioni continuano ad applicarsi.
 ### Mostrare la frequenza delle parole solo al passaggio del puntatore {#only-display-word-frequency-on-hover}
 
 :::note
 Questa impostazione si applica solo se è attivo [**Mostrare la frequenza delle parole**](#display-word-frequency).
 :::
 
-Se attiva per il video o per l’elenco dei sottotitoli, la frequenza delle parole è nascosta per impostazione predefinita e appare solo quando passi il puntatore sul testo dei sottotitoli nel video o nell’elenco, rispettivamente.
+Scegli un’impostazione separata per il video e per l’elenco dei sottotitoli:
 
+- **Disabilita**: mostra normalmente la frequenza delle parole.
+- **Abilita**: mostra la frequenza delle parole su tutta la riga dei sottotitoli quando ci passi sopra con il mouse.
+- **Per parola**: mostra la frequenza delle parole solo per la parola sotto il cursore o selezionata con la tastiera.
+
+Le regole esistenti di idoneità delle annotazioni continuano ad applicarsi.
 ### Mostrare le definizioni delle parole solo al passaggio del puntatore {#only-display-word-definitions-on-hover}
 
 :::note
 Questa impostazione si applica solo se è attivo [**Mostrare le definizioni delle parole**](#display-word-definitions).
 :::
 
-Se attiva per il video o per l’elenco dei sottotitoli, le definizioni delle parole sono nascoste per impostazione predefinita e appaiono solo quando passi il puntatore sul testo dei sottotitoli nel video o nell’elenco, rispettivamente.
+Scegli un’impostazione separata per il video e per l’elenco dei sottotitoli:
 
+- **Disabilita**: mostra normalmente le definizioni delle parole.
+- **Abilita**: mostra le definizioni delle parole su tutta la riga dei sottotitoli quando ci passi sopra con il mouse.
+- **Per parola**: mostra le definizioni delle parole solo per la parola sotto il cursore o selezionata con la tastiera.
+
+Le regole esistenti di idoneità delle annotazioni continuano ad applicarsi.
 ### Mostrare l’accento tonale solo al passaggio del puntatore {#only-display-pitch-accent-on-hover}
 
 :::note
 Questa impostazione si applica solo se è attivo [**Mostrare l’accento tonale (giapponese)**](#display-pitch-accent-japanese).
 :::
 
-Se attiva per il video o per l’elenco dei sottotitoli, l’accento tonale è nascosto per impostazione predefinita e appare solo quando passi il puntatore sul testo dei sottotitoli nel video o nell’elenco, rispettivamente.
+Scegli un’impostazione separata per il video e per l’elenco dei sottotitoli:
 
+- **Disabilita**: mostra normalmente l’accento tonale.
+- **Abilita**: mostra l’accento tonale su tutta la riga dei sottotitoli quando ci passi sopra con il mouse.
+- **Per parola**: mostra l’accento tonale solo per la parola sotto il cursore o selezionata con la tastiera.
+
+Le regole esistenti di idoneità delle annotazioni continuano ad applicarsi.
 ### Dimensione della lettura delle parole {#word-reading-size}
 
 Determina la dimensione delle letture delle parole (furigana) in unità em (% della dimensione del carattere dei sottotitoli).

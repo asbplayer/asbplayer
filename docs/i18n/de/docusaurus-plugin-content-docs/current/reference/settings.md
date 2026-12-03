@@ -578,40 +578,65 @@ Wenn diese Option aktiviert ist, wird ein Wort beim Darüberfahren hervorgehoben
 Diese Einstellung gilt nur, wenn [**Untertitel anhand bekannter Wörter einfärben**](#colorize-subtitles-based-on-known-words) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortfarben standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortfarben wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortfarben für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortfarben nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Wortlesung nur beim Darüberfahren anzeigen {#only-display-word-reading-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Wortlesungen anzeigen**](#display-word-readings) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortlesungen standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortlesungen wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortlesungen für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortlesungen nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Worthäufigkeit nur beim Darüberfahren anzeigen {#only-display-word-frequency-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Worthäufigkeit anzeigen**](#display-word-frequency) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, ist die Worthäufigkeit standardmäßig ausgeblendet und erscheint erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Worthäufigkeit wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Worthäufigkeit für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Worthäufigkeit nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Wortdefinitionen nur beim Darüberfahren anzeigen {#only-display-word-definitions-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Wortdefinitionen anzeigen**](#display-word-definitions) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortdefinitionen standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortdefinitionen wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortdefinitionen für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortdefinitionen nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Tonhöhenakzent nur beim Darüberfahren anzeigen {#only-display-pitch-accent-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Tonhöhenakzent anzeigen (Japanisch)**](#display-pitch-accent-japanese) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, ist der Tonhöhenakzent standardmäßig ausgeblendet und erscheint erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt den Tonhöhenakzent wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren den Tonhöhenakzent für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt den Tonhöhenakzent nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Größe der Wortlesung {#word-reading-size}
 
 Legt die Größe der Wortlesungen (Furigana) in em-Einheiten fest (in % der Untertitelschriftgröße).

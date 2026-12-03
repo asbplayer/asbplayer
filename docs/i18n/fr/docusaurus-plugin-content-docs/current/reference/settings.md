@@ -578,40 +578,65 @@ Lorsque cette option est activée, le survol d’un mot le met en évidence et v
 Ce paramètre s’applique uniquement si [**Colorer les sous-titres selon les mots connus**](#colorize-subtitles-based-on-known-words) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les couleurs des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche les couleurs des mots normalement.
+- **Activé** : affiche les couleurs des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche les couleurs des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher la lecture des mots uniquement au survol {#only-display-word-reading-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher la lecture des mots**](#display-word-readings) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les lectures des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche la lecture des mots normalement.
+- **Activé** : affiche la lecture des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche la lecture des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher la fréquence des mots uniquement au survol {#only-display-word-frequency-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher la fréquence des mots**](#display-word-frequency) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les fréquences des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche la fréquence des mots normalement.
+- **Activé** : affiche la fréquence des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche la fréquence des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher les définitions des mots uniquement au survol {#only-display-word-definitions-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher les définitions des mots**](#display-word-definitions) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les définitions des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche les définitions des mots normalement.
+- **Activé** : affiche les définitions des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche les définitions des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher l’accent tonal uniquement au survol {#only-display-pitch-accent-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher l’accent tonal (japonais)**](#display-pitch-accent-japanese) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, l’accent tonal est masqué par défaut et ne s’affiche que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche l’accent tonal normalement.
+- **Activé** : affiche l’accent tonal sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche l’accent tonal uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Taille de la lecture des mots {#word-reading-size}
 
 Définit la taille des lectures (furigana) en unités em (% de la taille de la police des sous-titres).
