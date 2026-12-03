@@ -38,11 +38,28 @@ import {
     ASB_READING_CLASS,
     ASB_TOKEN_CLASS,
     ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS,
+    ASB_TOKEN_BASE_CLASS,
     ASB_TOKEN_HIGHLIGHT_CLASS,
+    ASB_TOKEN_HOVER_CLASS,
+    ASB_TOKEN_HOVER_CUE_CLASS,
+    ASB_TOKEN_HOVER_WORD_CLASS,
+    ASB_TOKEN_ON_CUE_HOVER_CLASS,
+    ASB_TOKEN_ON_WORD_HOVER_CLASS,
     ASB_TOKEN_START_ATTRIBUTE,
 } from '@project/common/annotations';
 
-// Subtitles with rich text are ~5KB per subtitle and so is not worth using a render window.
+// Pre-render distinct base, cue-hover, and word-hover variants for each token.
+// CSS switches between them without generating HTML or replacing nodes on hover.
+// Each variant can use a different ruby structure. For example, pitch accent
+// can combine segmented readings into one contiguous reading.
+// Hiding a variant can disrupt native text selection, so selection handling
+// keeps the branches containing the range endpoints visible.
+//
+// Consider toggling individual annotations if profiling shows that rendering
+// or retaining variants is costly and one shared ruby structure per token
+// is acceptable across all hover states.
+
+// Subtitles with rich text are negligible per subtitle and so is not worth using a render window.
 // Having one also negatively affects other extensions such as JPDB Reader which relies on a stable DOM.
 // export const ANNOTATIONS_VIDEO_RENDER_BEHIND_MS = 15000; // Seeking backwards is usually 5-10s
 // export const ANNOTATIONS_VIDEO_RENDER_AHEAD_MS = 60000; // Seeking forward is usually 5-30s
@@ -52,29 +69,28 @@ export interface InternalToken extends Token {
     __usingExternalReadings?: boolean;
 }
 
-export const getAnnotationsHtml = (text: string, richText: string | undefined, richTextOnHover: string | undefined) => {
-    if (!richTextOnHover) return richText ?? text;
-    return `<span class="asbplayer-subtitle-text">${richText ?? text}</span><span class="asbplayer-subtitle-rich">${richTextOnHover}</span>`;
-};
-
 export const getAnnotationsForRender = (dt: DictionaryTrack, target: TokenAnnotationConfigTarget) => {
     const enabledAnnotations = getEnabledAnnotations(dt);
-    const enabledAnnotationsUnhover = getEnabledAnnotationsForHover(enabledAnnotations, dt, target, false);
-    const enabledAnnotationsHover = getEnabledAnnotationsForHover(enabledAnnotations, dt, target, true);
-    const glossSize = dt.dictionaryTokenAnnotationConfig[target].gloss.size;
+    const config = dt.dictionaryTokenAnnotationConfig[target];
+    const hasHoverAnnotations = (Object.keys(enabledAnnotations) as (keyof EnabledAnnotations)[]).some(
+        (annotation) => enabledAnnotations[annotation] && config[annotation].onHoverEnabled
+    );
+    const glossSize = config.gloss.size;
     return {
         dt,
         glossSize,
-        isRichTextEnabled: Object.values(enabledAnnotationsUnhover).some((v) => v),
-        richTextEnabledAnnotations: enabledAnnotationsUnhover, // Hide annotations configured to appear only on hover
-        isRichTextOnHoverEnabled: Object.values(enabledAnnotationsHover).some((v) => v),
-        richTextOnHoverEnabledAnnotations: enabledAnnotations, // Show all enabled annotations on hover
+        enabledAnnotations: getEnabledAnnotationsForHover(enabledAnnotations, dt, target, 'none'),
+        hoverAnnotations: hasHoverAnnotations
+            ? {
+                  cue: getEnabledAnnotationsForHover(enabledAnnotations, dt, target, 'cue'),
+                  token: getEnabledAnnotationsForHover(enabledAnnotations, dt, target, 'token'),
+              }
+            : undefined,
     };
 };
 
 export interface RenderedRichText {
     richText?: string;
-    richTextOnHover?: string;
 }
 
 interface CachedRenderedRichText extends RenderedRichText {
@@ -148,25 +164,12 @@ export const renderRichTextOntoSubtitles = (
             if (!visibility.hideWholeSubtitle) hiddenTokens = visibility.hiddenTokens;
         }
         const richText = computeRichText(subtitle.text, subtitle.tokenization, {
+            ...ta,
             hiddenTokens,
-            dt: ta.dt,
-            enabledAnnotations: ta.richTextEnabledAnnotations,
             allowAsciiReading,
-            glossSize: ta.glossSize,
         });
-        const richTextOnHover = ta.isRichTextOnHoverEnabled
-            ? computeRichText(subtitle.text, subtitle.tokenization, {
-                  dt: ta.dt,
-                  hiddenTokens,
-                  enabledAnnotations: ta.richTextOnHoverEnabledAnnotations,
-                  allowAsciiReading,
-                  glossSize: ta.glossSize,
-              })
-            : undefined;
 
-        if (richText !== undefined || richTextOnHover !== undefined) {
-            rendered.set(subtitle.index, { richText, richTextOnHover });
-        }
+        if (richText !== undefined) rendered.set(subtitle.index, { richText });
     }
 
     return rendered;
@@ -241,6 +244,7 @@ interface TokenStyleState {
     allowAsciiReading: boolean;
     glossSize: number;
     hiddenTokens?: ReadonlySet<Token>;
+    hoverAnnotations?: { cue: EnabledAnnotations; token: EnabledAnnotations };
 }
 
 export const computeRichText = (fullText: string, tokenization: Tokenization, ss: TokenStyleState) => {
@@ -248,16 +252,51 @@ export const computeRichText = (fullText: string, tokenization: Tokenization, ss
     if (!tokenization.tokens.length) return;
 
     const parts: string[] = [];
-    const prevPitch: PitchAccentContext = {}; // Context from the previous token to correctly determine pitch for attached particle
+    const styleStates = [ss];
+    if (ss.hoverAnnotations) {
+        styleStates.push({ ...ss, enabledAnnotations: ss.hoverAnnotations.cue });
+        styleStates.push({ ...ss, enabledAnnotations: ss.hoverAnnotations.token });
+    }
+
+    // Each distinct hover variant needs its own history across tokens for attached-particle pitch.
+    const variants: { state: TokenStyleState; pitch: PitchAccentContext }[] = [];
+    const variantIndexes: number[] = [];
+    for (const state of styleStates) {
+        const existing = variants.findIndex(({ state: previous }) =>
+            (Object.keys(state.enabledAnnotations) as (keyof EnabledAnnotations)[]).every(
+                (annotation) => state.enabledAnnotations[annotation] === previous.enabledAnnotations[annotation]
+            )
+        );
+        if (existing >= 0) {
+            variantIndexes.push(existing);
+        } else {
+            variants.push({ state, pitch: {} });
+            variantIndexes.push(variants.length - 1);
+        }
+    }
     iterateOverStringInBlocks(
         fullText,
         (_, blockIndex) => tokenization.tokens[blockIndex],
         (left, right, token?: Token) => {
-            if (token === undefined) {
-                clearPitchAccentContext(prevPitch);
+            if (!token) {
+                for (const variant of variants) clearPitchAccentContext(variant.pitch);
                 parts.push(fullText.substring(left, right));
             } else {
-                parts.push(applyTokenStyle(fullText, token, prevPitch, ss));
+                const rendered = variants.map(({ state, pitch }) => applyTokenStyle(fullText, token, pitch, state));
+                const [base, cue = base, word = cue] = variantIndexes.map((index) => rendered[index]);
+                if (base === cue && cue === word) {
+                    parts.push(base);
+                } else {
+                    const cueClass = cue !== base ? ` ${ASB_TOKEN_HOVER_CUE_CLASS}` : '';
+                    const wordClass = word !== cue ? ` ${ASB_TOKEN_HOVER_WORD_CLASS}` : '';
+                    parts.push(
+                        `<span class="${ASB_TOKEN_HOVER_CLASS}${cueClass}${wordClass}">` +
+                            `<span class="${ASB_TOKEN_BASE_CLASS}">${base}</span>` +
+                            (cueClass ? `<span class="${ASB_TOKEN_ON_CUE_HOVER_CLASS}">${cue}</span>` : '') +
+                            (wordClass ? `<span class="${ASB_TOKEN_ON_WORD_HOVER_CLASS}">${word}</span>` : '') +
+                            '</span>'
+                    );
+                }
             }
         }
     );
