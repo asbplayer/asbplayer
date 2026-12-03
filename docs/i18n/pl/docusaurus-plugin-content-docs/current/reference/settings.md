@@ -578,40 +578,65 @@ Po włączeniu tej opcji wskazanie słowa kursorem podświetli je, pomagając zr
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Koloruj napisy na podstawie znanych słów**](#colorize-subtitles-based-on-known-words).
 :::
 
-Po włączeniu tej opcji kolory słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla kolory słów normalnie.
+- **Włączone**: wyświetla kolory słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla kolory słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj odczyt słowa tylko po najechaniu kursorem {#only-display-word-reading-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj odczyty słów**](#display-word-readings).
 :::
 
-Po włączeniu tej opcji odczyty słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla odczyty słów normalnie.
+- **Włączone**: wyświetla odczyty słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla odczyty słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj częstotliwość słowa tylko po najechaniu kursorem {#only-display-word-frequency-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj częstotliwość słów**](#display-word-frequency).
 :::
 
-Po włączeniu tej opcji częstotliwość słów jest domyślnie ukryta i pojawia się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla częstotliwość słów normalnie.
+- **Włączone**: wyświetla częstotliwość słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla częstotliwość słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj definicje słów tylko po najechaniu kursorem {#only-display-word-definitions-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj definicje słów**](#display-word-definitions).
 :::
 
-Po włączeniu tej opcji definicje słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla definicje słów normalnie.
+- **Włączone**: wyświetla definicje słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla definicje słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj akcent wyrazowy tylko po najechaniu kursorem {#only-display-pitch-accent-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj akcent wyrazowy (japoński)**](#display-pitch-accent-japanese).
 :::
 
-Po włączeniu tej opcji akcent wyrazowy jest domyślnie ukryty i pojawia się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla akcent wyrazowy normalnie.
+- **Włączone**: wyświetla akcent wyrazowy w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla akcent wyrazowy tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Rozmiar odczytu słów {#word-reading-size}
 
 Określa rozmiar odczytów słów (furigany) w jednostkach em (procent rozmiaru czcionki napisów).

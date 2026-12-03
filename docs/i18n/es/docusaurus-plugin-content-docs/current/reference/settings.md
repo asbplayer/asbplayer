@@ -578,40 +578,65 @@ Si está activado, al señalar una palabra esta se resalta para que puedas ver c
 Este ajuste solo se aplica si está activada la opción [**Colorear subtítulos según las palabras conocidas**](#colorize-subtitles-based-on-known-words).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, los colores de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra los colores de las palabras con normalidad.
+- **Activado**: muestra los colores de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra los colores de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar la lectura de la palabra solo al pasar el cursor {#only-display-word-reading-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar lecturas de palabras**](#display-word-readings).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, las lecturas de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra las lecturas de las palabras con normalidad.
+- **Activado**: muestra las lecturas de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra las lecturas de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar la frecuencia de la palabra solo al pasar el cursor {#only-display-word-frequency-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar frecuencia de palabras**](#display-word-frequency).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, la frecuencia de las palabras se oculta de forma predeterminada y solo aparece al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra la frecuencia de las palabras con normalidad.
+- **Activado**: muestra la frecuencia de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra la frecuencia de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar las definiciones de palabras solo al pasar el cursor {#only-display-word-definitions-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar definiciones de palabras**](#display-word-definitions).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, las definiciones de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra las definiciones de las palabras con normalidad.
+- **Activado**: muestra las definiciones de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra las definiciones de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar el acento tonal solo al pasar el cursor {#only-display-pitch-accent-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar acento tonal (japonés)**](#display-pitch-accent-japanese).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, el acento tonal se oculta de forma predeterminada y solo aparece al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra el acento tonal con normalidad.
+- **Activado**: muestra el acento tonal en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra el acento tonal solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Tamaño de lectura de palabras {#word-reading-size}
 
 Controla el tamaño de las lecturas de palabras (furigana) en unidades em (% del tamaño de fuente de los subtítulos).

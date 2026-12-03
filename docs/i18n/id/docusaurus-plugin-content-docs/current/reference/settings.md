@@ -578,40 +578,65 @@ Jika diaktifkan, mengarahkan kursor ke kata akan menyorotnya sehingga Anda dapat
 This setting only applies if [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words) is enabled.
 :::
 
-Jika diaktifkan untuk video atau daftar takarir, warna kata disembunyikan secara bawaan dan hanya muncul saat kursor diarahkan ke teks takarir di video atau daftar takarir.
+Pilih pengaturan secara terpisah untuk video dan daftar takarir:
 
+- **Nonaktif**: menampilkan warna kata seperti biasa.
+- **Aktif**: menampilkan warna kata di seluruh baris takarir saat kursor diarahkan ke teks.
+- **Per kata**: hanya menampilkan warna kata untuk kata yang disorot atau dipilih dengan papan ketik.
+
+Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan bacaan kata hanya saat diarahkan {#only-display-word-reading-on-hover}
 
 :::note
 This setting only applies if [**Tampilkan bacaan kata**](#display-word-readings) is enabled.
 :::
 
-Jika diaktifkan untuk video atau daftar takarir, bacaan kata disembunyikan secara bawaan dan hanya muncul saat kursor diarahkan ke teks takarir di video atau daftar takarir.
+Pilih pengaturan secara terpisah untuk video dan daftar takarir:
 
+- **Nonaktif**: menampilkan bacaan kata seperti biasa.
+- **Aktif**: menampilkan bacaan kata di seluruh baris takarir saat kursor diarahkan ke teks.
+- **Per kata**: hanya menampilkan bacaan kata untuk kata yang disorot atau dipilih dengan papan ketik.
+
+Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan frekuensi kata hanya saat diarahkan {#only-display-word-frequency-on-hover}
 
 :::note
 This setting only applies if [**Tampilkan frekuensi kata**](#display-word-frequency) is enabled.
 :::
 
-Jika diaktifkan untuk video atau daftar takarir, frekuensi kata disembunyikan secara bawaan dan hanya muncul saat kursor diarahkan ke teks takarir di video atau daftar takarir.
+Pilih pengaturan secara terpisah untuk video dan daftar takarir:
 
+- **Nonaktif**: menampilkan frekuensi kata seperti biasa.
+- **Aktif**: menampilkan frekuensi kata di seluruh baris takarir saat kursor diarahkan ke teks.
+- **Per kata**: hanya menampilkan frekuensi kata untuk kata yang disorot atau dipilih dengan papan ketik.
+
+Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan definisi kata hanya saat diarahkan {#only-display-word-definitions-on-hover}
 
 :::note
 This setting only applies if [**Tampilkan definisi kata**](#display-word-definitions) is enabled.
 :::
 
-Jika diaktifkan untuk video atau daftar takarir, definisi kata disembunyikan secara bawaan dan hanya muncul saat kursor diarahkan ke teks takarir di video atau daftar takarir.
+Pilih pengaturan secara terpisah untuk video dan daftar takarir:
 
+- **Nonaktif**: menampilkan definisi kata seperti biasa.
+- **Aktif**: menampilkan definisi kata di seluruh baris takarir saat kursor diarahkan ke teks.
+- **Per kata**: hanya menampilkan definisi kata untuk kata yang disorot atau dipilih dengan papan ketik.
+
+Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan aksen nada hanya saat diarahkan {#only-display-pitch-accent-on-hover}
 
 :::note
 This setting only applies if [**Tampilkan aksen nada (bahasa Jepang)**](#display-pitch-accent-japanese) is enabled.
 :::
 
-Jika diaktifkan untuk video atau daftar takarir, aksen nada disembunyikan secara bawaan dan hanya muncul saat kursor diarahkan ke teks takarir di video atau daftar takarir.
+Pilih pengaturan secara terpisah untuk video dan daftar takarir:
 
+- **Nonaktif**: menampilkan aksen nada seperti biasa.
+- **Aktif**: menampilkan aksen nada di seluruh baris takarir saat kursor diarahkan ke teks.
+- **Per kata**: hanya menampilkan aksen nada untuk kata yang disorot atau dipilih dengan papan ketik.
+
+Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Ukuran bacaan kata {#word-reading-size}
 
 Mengatur ukuran bacaan kata (furigana) dalam satuan em (% dari ukuran fon takarir).
