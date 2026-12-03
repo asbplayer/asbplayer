@@ -53,6 +53,7 @@ import project from '@site/src/project';
 | iWantTFC | ✓ | |
 | Natural Japanese | ✓ | |
 | Netflix | ✓ | |
+| NPO Start          |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | NRK TV | ✓ | |
 | OK Ru | ✓ | |
 | osnplus | Совместимость с osnplus пока неизвестна. Если у вас есть сведения, сообщите нам. | |

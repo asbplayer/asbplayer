@@ -53,6 +53,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | iWantTFC           | ✓ | |
 | Natural Japanese   | ✓ | |
 | Netflix            | ✓ | |
+| NPO Start          |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | NRK TV             | ✓ | |
 | OK Ru              | ✓ | |
 | osnplus            | Die Kompatibilität mit osnplus ist derzeit unbekannt. Wenn Sie dazu Informationen haben, melden Sie sich bitte. | |
