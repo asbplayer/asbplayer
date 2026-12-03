@@ -307,6 +307,51 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> 需要扩展程序 v1.24.0 或更高版本。
+
+返回单个视频的当前播放状态。默认针对活动标签页中的媒体；传入从 [`get-bound-media`](#get-bound-media) 返回的 `mediaId` 可指定媒体。
+与 `get-bound-media` 不同，此状态会在收到请求时从视频中读取，因此可以轮询。
+找不到匹配的媒体时，不会包含 `playbackState`。仅适用于流媒体。
+
+### 请求 {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // 来自 `get-bound-media` 的可选媒体 ID。省略时默认使用活动标签页。
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### 响应 {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // 与请求中收到的 id 相同
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // 找不到匹配的媒体时不包含此字段
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // 字幕加载、替换或清除，或其时间发生变化时会改变。
+            // 仅比较是否相等。
+            "subtitlesRevision": 1795878000000,
+            // 读取 `currentTimeMs` 时的墙上时钟时间（自 Unix 纪元以来的毫秒数）
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 返回 asbplayer 客户端信息，例如支持的协议。最新版 asbplayer 支持 JSON-RPC。

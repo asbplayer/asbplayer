@@ -307,6 +307,51 @@ Retorna uma lista vazia se nenhuma mídia correspondente for encontrada ou se ne
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Requer a versão 1.24.0 ou posterior da extensão.
+
+Retorna o estado atual de reprodução de um único vídeo. Por padrão, usa a mídia da guia ativa. Para selecionar uma mídia específica, passe um `mediaId` retornado por [`get-bound-media`](#get-bound-media).
+Ao contrário de `get-bound-media`, o estado é lido do vídeo quando a solicitação é feita, então pode ser consultado periodicamente.
+`playbackState` não aparece quando nenhuma mídia correspondente é encontrada. Somente para mídia em streaming.
+
+### Solicitação {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // ID de mídia opcional de `get-bound-media`. Se omitido, usa a guia ativa.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Resposta {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Mesmo id recebido na solicitação
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Ausente quando nenhuma mídia correspondente é encontrada
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Muda quando as legendas são carregadas, substituídas ou removidas, ou quando a sincronização muda.
+            // Compare apenas para verificar igualdade.
+            "subtitlesRevision": 1795878000000,
+            // Horário (milissegundos desde a época Unix) em que `currentTimeMs` foi lido
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Retorna informações do cliente asbplayer, como os protocolos compatíveis. As versões mais recentes do asbplayer aceitam JSON-RPC.

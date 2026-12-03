@@ -307,6 +307,51 @@ Renvoie une liste vide si aucun média correspondant n’est trouvé ou qu’auc
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Nécessite l’extension version 1.24.0 ou ultérieure.
+
+Renvoie l’état de lecture actuel d’une seule vidéo. Par défaut, la requête cible le média de l’onglet actif. Pour cibler un média précis, passez un `mediaId` renvoyé par [`get-bound-media`](#get-bound-media).
+Contrairement à `get-bound-media`, l’état est lu depuis la vidéo au moment de la requête et peut donc être interrogé régulièrement.
+`playbackState` est absent si aucun média correspondant n’est trouvé. Médias en streaming uniquement.
+
+### Requête {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // Identifiant de média facultatif provenant de `get-bound-media`. Par défaut, la requête cible l’onglet actif en l’absence de cet identifiant.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Réponse {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Même id que celui reçu dans la requête
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Absent si aucun média correspondant n’est trouvé
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Change lorsque les sous-titres sont chargés, remplacés ou effacés, ou lorsque leur minutage change.
+            // Comparez uniquement pour vérifier l’égalité.
+            "subtitlesRevision": 1795878000000,
+            // Heure de l’horloge (millisecondes depuis l’époque Unix) à laquelle `currentTimeMs` a été lu
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Renvoie des informations sur le client asbplayer, comme les protocoles pris en charge. Les versions récentes d’asbplayer prennent en charge JSON-RPC.

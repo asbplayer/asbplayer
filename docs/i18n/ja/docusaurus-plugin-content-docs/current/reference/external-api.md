@@ -307,6 +307,51 @@ asbplayerのマイニング履歴を取得します。
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> 拡張機能 v1.24.0 以降が必要です。
+
+単一の動画の現在の再生状態を返します。デフォルトではアクティブなタブのメディアが対象です。特定のメディアを対象にするには、[`get-bound-media`](#get-bound-media) から取得した `mediaId` を渡します。
+`get-bound-media` とは異なり、リクエスト時に動画から状態を読み取るため、ポーリングできます。
+一致するメディアが見つからない場合、`playbackState` は含まれません。ストリーミングメディアのみです。
+
+### リクエスト {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // `get-bound-media` のオプションのメディア ID。省略した場合はアクティブなタブが対象です。
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### レスポンス {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // リクエストで受け取ったものと同じ id
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // 一致するメディアが見つからない場合はありません
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // 字幕の読み込み、置き換え、消去、またはタイミングの変更時に変わります。
+            // 等しいかどうかだけを比較してください。
+            "subtitlesRevision": 1795878000000,
+            // `currentTimeMs` の読み取り時刻（Unix エポックからのミリ秒）
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 サポートされるプロトコルなど、asbplayerクライアントの情報を返します。最新バージョンのasbplayerはJSON-RPCに対応しています。
