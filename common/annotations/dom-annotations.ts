@@ -186,6 +186,7 @@ export class HoveredToken {
             selectedTokenCandidate && (!hoveredScope || (hoveredScope as Node).contains(selectedTokenCandidate))
                 ? selectedTokenCandidate
                 : null;
+        // A hover swap can hide the mouseover target before the browser retargets the event.
         const tokenEl = selectedTokenEl?.classList.contains(ASB_TOKEN_SELECTED_CLASS)
             ? selectedTokenEl
             : (closestCollectableTokenElement(hoveredElement) ?? this._tokenInLiveHoverBranch());
@@ -227,7 +228,6 @@ export class HoveredToken {
         const word = element.closest(hoverWordSelector);
         if (!word?.isConnected) return null;
 
-        // A hover swap can hide the mouseover target before the browser retargets the event.
         const hit = word.ownerDocument.elementFromPoint(x, y);
         const token = closestCollectableTokenElement(hit);
         return token?.closest(hoverWordSelector) === word ? token : null;

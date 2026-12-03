@@ -48,7 +48,18 @@ import {
     ASB_TOKEN_START_ATTRIBUTE,
 } from '@project/common/annotations';
 
-// Subtitles with rich text are ~5KB per subtitle and so is not worth using a render window.
+// Pre-render distinct base, cue-hover, and word-hover variants for each token.
+// CSS switches between them without generating HTML or replacing nodes on hover.
+// Each variant can use a different ruby structure. For example, pitch accent
+// can combine segmented readings into one contiguous reading.
+// Hiding a variant can disrupt native text selection, so selection handling
+// keeps the branches containing the range endpoints visible.
+//
+// Consider toggling individual annotations if profiling shows that rendering
+// or retaining variants is costly and one shared ruby structure per token
+// is acceptable across all hover states.
+
+// Subtitles with rich text are negligible per subtitle and so is not worth using a render window.
 // Having one also negatively affects other extensions such as JPDB Reader which relies on a stable DOM.
 // export const ANNOTATIONS_VIDEO_RENDER_BEHIND_MS = 15000; // Seeking backwards is usually 5-10s
 // export const ANNOTATIONS_VIDEO_RENDER_AHEAD_MS = 60000; // Seeking forward is usually 5-30s
