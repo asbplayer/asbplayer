@@ -361,6 +361,67 @@
             }
         },
         {
+            "name": "get-playback-state",
+            "summary": "Read the playback state of a single video.",
+            "description": "Queries a single video for its current playback state. By default it targets the active tab's media; pass a `mediaId` from `get-bound-media` to target specific media. Unlike `get-bound-media`, the state is read from the video when the request is made, so it is suitable for frequent polling. `subtitlesRevision` can be used to detect when `get-subtitles` should be called again. `playbackState` is absent when no matching media is found. Streaming media only.\n\nRequires extension v1.24.0+.",
+            "tags": [],
+            "paramStructure": "by-name",
+            "params": [
+                {
+                    "name": "mediaId",
+                    "required": false,
+                    "schema": {
+                        "type": "string"
+                    },
+                    "description": "Optional media id from `get-bound-media`. Defaults to the active tab when omitted."
+                }
+            ],
+            "result": {
+                "name": "result",
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "playbackState": {
+                            "description": "Playback state of the media. Absent when no matching media is found.",
+                            "type": "object",
+                            "properties": {
+                                "currentTimeMs": {
+                                    "type": "number",
+                                    "description": "Current playback position in milliseconds."
+                                },
+                                "paused": {
+                                    "type": "boolean",
+                                    "description": "Whether playback is paused."
+                                },
+                                "playbackRate": {
+                                    "type": "number",
+                                    "description": "Current playback rate."
+                                },
+                                "subtitlesRevision": {
+                                    "type": "number",
+                                    "description": "Opaque value that changes whenever subtitles are loaded, replaced or cleared, or their timing changes (e.g. offset). Compare for equality only."
+                                },
+                                "sampledAt": {
+                                    "type": "number",
+                                    "description": "Wall-clock time (milliseconds since the epoch) at which `currentTimeMs` was sampled."
+                                }
+                            },
+                            "required": [
+                                "currentTimeMs",
+                                "paused",
+                                "playbackRate",
+                                "subtitlesRevision",
+                                "sampledAt"
+                            ],
+                            "additionalProperties": false
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "description": "The playback state of the media, if found."
+            }
+        },
+        {
             "name": "get-mining-history",
             "summary": "List cards stored in asbplayer's mining history",
             "description": "Returns cards stored in asbplayer's mining history, subject to optional filtering.\n\nRequires extension v1.24.0+",

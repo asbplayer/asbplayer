@@ -1,6 +1,6 @@
 import '@project/common/copy-history/test-database';
 import { afterEach, describe, expect, it } from '@jest/globals';
-import type { AsbplayerInstance, SubtitleModel, VideoTabModel } from '@project/common';
+import type { AsbplayerInstance, RequestPlaybackStateResponse, SubtitleModel, VideoTabModel } from '@project/common';
 import { PostMineAction } from '@project/common';
 import { SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
@@ -49,6 +49,7 @@ interface HarnessOptions {
     asbplayers?: AsbplayerInstance[];
     activeTabId?: number;
     videoElementSubtitles?: { [tabId: number]: SubtitleModel[] };
+    videoElementPlaybackStates?: { [tabId: number]: RequestPlaybackStateResponse };
     asbplayerSubtitles?: { [asbplayerId: string]: SubtitleModel[] };
     asbplayerPublishes?: boolean;
     asbplayerResponds?: boolean;
@@ -60,6 +61,7 @@ const harness = ({
     asbplayers = [],
     activeTabId,
     videoElementSubtitles = {},
+    videoElementPlaybackStates = {},
     asbplayerSubtitles = {},
     asbplayerPublishes = true,
     asbplayerResponds = true,
@@ -76,9 +78,13 @@ const harness = ({
                 tabIds
                     .map((id) => ({ id, active: id === activeTabId }))
                     .filter((tab) => query.active !== true || tab.active),
-            sendMessage: async (tabId: number) => {
+            sendMessage: async (tabId: number, message: any) => {
                 if (unreachableTabIds.includes(tabId)) {
                     throw new Error('Tab is not reachable');
+                }
+
+                if (message?.message?.command === 'request-playback-state') {
+                    return videoElementPlaybackStates[tabId];
                 }
 
                 return { subtitles: videoElementSubtitles[tabId] };
@@ -660,5 +666,65 @@ describe('get-mining-history', () => {
                 },
             ],
         });
+    });
+});
+
+describe('get-playback-state', () => {
+    const playbackState = (currentTimeMs: number): RequestPlaybackStateResponse => ({
+        currentTimeMs,
+        paused: false,
+        playbackRate: 1.25,
+        subtitlesRevision: 7,
+        sampledAt: 1700000000000,
+    });
+
+    it('queries the video named by an explicit media ID', async () => {
+        const targeted = videoElement(1, 'https://example.com/a.mp4');
+        const { handlers } = harness({
+            videoElements: [targeted, videoElement(2, 'https://example.com/b.mp4')],
+            activeTabId: 2,
+            videoElementPlaybackStates: { 1: playbackState(1000), 2: playbackState(2000) },
+        });
+
+        expect(await handlers.onGetPlaybackState(streamingMediaId(targeted.id, targeted.src))).toEqual(
+            playbackState(1000)
+        );
+    });
+
+    it("defaults to the active tab's video", async () => {
+        const { handlers } = harness({
+            videoElements: [videoElement(1, 'https://example.com/a.mp4'), videoElement(2, 'https://example.com/b.mp4')],
+            activeTabId: 2,
+            videoElementPlaybackStates: { 1: playbackState(1000), 2: playbackState(2000) },
+        });
+
+        expect((await handlers.onGetPlaybackState(undefined))?.currentTimeMs).toBe(2000);
+    });
+
+    it('returns undefined when no media matches', async () => {
+        const { handlers } = harness({
+            videoElements: [videoElement(1, 'https://example.com/a.mp4')],
+            activeTabId: 1,
+            videoElementPlaybackStates: { 1: playbackState(1000) },
+        });
+
+        expect(await handlers.onGetPlaybackState('unknown')).toBeUndefined();
+    });
+
+    it('returns undefined for local media', async () => {
+        const asbplayer = asbplayerInstance('app', 3);
+        const { handlers } = harness({ asbplayers: [asbplayer], activeTabId: 3 });
+
+        expect(await handlers.onGetPlaybackState(localMediaId(asbplayer.id))).toBeUndefined();
+    });
+
+    it('returns undefined when the tab is unreachable', async () => {
+        const { handlers } = harness({
+            videoElements: [videoElement(1, 'https://example.com/a.mp4')],
+            activeTabId: 1,
+            unreachableTabIds: [1],
+        });
+
+        expect(await handlers.onGetPlaybackState(undefined)).toBeUndefined();
     });
 });

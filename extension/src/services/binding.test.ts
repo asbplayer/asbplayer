@@ -15,6 +15,7 @@ import type {
     SubtitleSourceToVideoMessage,
     OffsetToVideoMessage,
     DictionaryRequestStatisticsMineSentencesMessage,
+    RequestPlaybackStateResponse,
 } from '@project/common';
 import { defaultSettings, SubtitleListPreference, TokenStatus } from '@project/common/settings';
 import type { DictionaryTrack } from '@project/common/settings';
@@ -282,6 +283,20 @@ describe('Binding playback mode integration', () => {
             message: { command: 'playMode', playMode },
         };
         for (const listener of runtimeListeners) listener(request, {}, () => undefined);
+    };
+
+    const requestPlaybackState = (binding: Binding) => {
+        let response: RequestPlaybackStateResponse | undefined;
+        const request = {
+            sender: 'asbplayer-extension-to-video',
+            src: binding.registeredVideoSrc,
+            message: { command: 'request-playback-state' },
+        };
+        for (const listener of runtimeListeners) {
+            listener(request, {}, (r) => (response = r));
+        }
+        if (response === undefined) throw new Error('Expected a playback state');
+        return response;
     };
 
     const displayedSubtitleTexts = () =>
@@ -2696,6 +2711,54 @@ describe('Binding playback mode integration', () => {
         expect(video.playbackRate).toBe(1);
 
         await Promise.resolve();
+        binding.unbind();
+    });
+
+    it('reports the playback state of the video on request', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await jest.advanceTimersByTimeAsync(0);
+        video.currentTime = 1.5;
+
+        expect(requestPlaybackState(binding)).toEqual({
+            currentTimeMs: 1500,
+            paused: false,
+            playbackRate: 1,
+            subtitlesRevision: expect.any(Number),
+            sampledAt: Date.now(),
+        });
+        binding.unbind();
+    });
+
+    it('changes the subtitles revision when subtitles are loaded, offset or cleared', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(true, true));
+        binding.bind();
+        await jest.advanceTimersByTimeAsync(0);
+        const revision = () => requestPlaybackState(binding).subtitlesRevision;
+        const initial = revision();
+
+        sendSubtitles(binding, [makeSubtitle()]);
+        const loaded = revision();
+        expect(loaded).not.toBe(initial);
+
+        // Annotation-only updates leave the revision alone.
+        binding.subtitlesChanged({ timingChanged: false });
+        expect(revision()).toBe(loaded);
+
+        binding.subtitleOffsetChanged(1000, { notifyPlayer: true });
+        await flushPlaybackTiming();
+        const offset = revision();
+        expect(offset).not.toBe(loaded);
+
+        // A new video on the same page clears the subtitles.
+        video.src = 'https://example.com/episode-2.mp4';
+        await jest.advanceTimersByTimeAsync(1000);
+        video.dispatchEvent(new Event('loadedmetadata'));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(binding.subtitleController.subtitles).toEqual([]);
+        expect(revision()).not.toBe(offset);
         binding.unbind();
     });
 

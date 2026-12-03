@@ -307,6 +307,51 @@ Returns an empty list when no matching media is found or no subtitles are loaded
 }
 ```
 
+## `get-playback-state` {#get-playback-state}
+
+> Requires extension v1.24.0+
+
+Returns the current playback state of a single video. By default it targets the active tab's media; pass a `mediaId` from [`get-bound-media`](#get-bound-media) to target specific media.
+Unlike `get-bound-media`, the state is read from the video when the request is made, so it can be polled.
+`playbackState` is absent when no matching media is found. Streaming media only.
+
+### Request {#get-playback-state-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "method": "get-playback-state",
+    "params": {
+        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+### Response {#get-playback-state-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Same id received in request
+    "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
+    "result": {
+        // Absent when no matching media is found
+        "playbackState": {
+            "currentTimeMs": 61234,
+            "paused": false,
+            "playbackRate": 1,
+            // Changes when subtitles are loaded, replaced or cleared, or their timing changes.
+            // Compare for equality only.
+            "subtitlesRevision": 1795878000000,
+            // Wall-clock time (milliseconds since the epoch) at which `currentTimeMs` was read
+            "sampledAt": 1795878123456
+        }
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Returns asbplayer client info, such as supported protocols. The latest versions of asbplayer support JSON-RPC.
