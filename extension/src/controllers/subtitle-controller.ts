@@ -34,17 +34,23 @@ import {
     ASB_SUBTITLE_CONTAINER_TOP_CLASS,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
     ASB_PLAYBACK_PAUSED_CLASS,
-    clearTokenSelectionInRoot,
-    currentTokenSelectionLocation,
     renderRichTextOntoSubtitles,
-    selectTokenInRoot,
-    clearAutoPauseTokenSelectionInRoot,
-    restorableTokenSelectionInRoot,
     SubtitleAnnotations,
 } from '@project/common/annotations';
-import type { RestorableTokenSelection, SelectTokenInRootOptions } from '@project/common/annotations/dom-annotations';
+import { registerSubtitleCopyScope } from '@project/common/annotations/dom-native-copy';
+import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
+import {
+    clearAutoPauseTokenSelectionInRoot,
+    clearTokenSelectionInRoot,
+    currentTokenSelectionLocation,
+    restorableTokenSelectionInRoot,
+    selectTokenInRoot,
+} from '@project/common/annotations/dom-token-selection';
+import type {
+    RestorableTokenSelection,
+    SelectTokenInRootOptions,
+} from '@project/common/annotations/dom-token-selection';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
-import { registerSubtitleCopyScope } from '@project/common/annotations/subtitle-copy';
 import {
     arrayEquals,
     computeStyleString,
@@ -147,6 +153,7 @@ export default class SubtitleController {
     dictionaryTrackSettings?: DictionaryTrack[];
     private adaptiveWordVisibilityEnabled = true;
     private playbackPaused = false;
+    private _removeNativeTokenSelection?: () => void;
     onOffsetChange?: (offset: number, previousOffset: number) => Promise<void>;
     onMouseOver?: (event: MouseEvent) => void;
     onMouseOut?: (event: MouseEvent) => void;
@@ -231,11 +238,21 @@ export default class SubtitleController {
             }
         }
         this.refreshCurrentSubtitle = true;
+        if (this.subtitles.length > 0) {
+            this._bindNativeTokenSelection();
+        } else {
+            this._unbindNativeTokenSelection();
+        }
     }
 
     set subtitles(subtitles) {
         this.subtitleSources = [];
         this.subtitleAnnotations.setSubtitles(subtitles, []);
+        if (this.subtitles.length > 0) {
+            this._bindNativeTokenSelection();
+        } else {
+            this._unbindNativeTokenSelection();
+        }
     }
 
     currentTokenSelectionLocation(): TokenSelectionLocation | undefined {
@@ -553,6 +570,27 @@ export default class SubtitleController {
         }
     }
 
+    private _nativeSelectionShadowRoots(): ShadowRoot[] {
+        const roots: ShadowRoot[] = [];
+        for (const container of this._tokenSelectionRoots()) {
+            const root = container.getRootNode();
+            if (root instanceof ShadowRoot && !roots.includes(root)) roots.push(root);
+        }
+        return roots;
+    }
+
+    private _bindNativeTokenSelection(): void {
+        if (this._removeNativeTokenSelection) return;
+        this._removeNativeTokenSelection = bindNativeTokenSelection(this.context.video.ownerDocument, () =>
+            this._nativeSelectionShadowRoots()
+        );
+    }
+
+    private _unbindNativeTokenSelection(): void {
+        this._removeNativeTokenSelection?.();
+        this._removeNativeTokenSelection = undefined;
+    }
+
     bind() {
         this.subtitleAnnotations.bind();
     }
@@ -739,6 +777,7 @@ export default class SubtitleController {
     }
 
     unbind() {
+        this._unbindNativeTokenSelection();
         this.subtitleAnnotations.unbind();
 
         if (this.loadedMessageHideTimeout) clearTimeout(this.loadedMessageHideTimeout);

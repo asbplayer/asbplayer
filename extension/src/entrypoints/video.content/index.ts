@@ -22,7 +22,6 @@ import { incrementallyFindShadowRoots, shadowRootHosts } from '@/services/shadow
 import { isFirefoxBuild } from '@/services/build-flags';
 import { mediaSourceIdentity } from '@/pages/util';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
-import { bindNativeTokenSelection } from '@project/common/annotations';
 
 import './video.css';
 
@@ -39,16 +38,9 @@ export default defineContentScript({
     allFrames: true,
     runAt: 'document_idle',
 
-    main(ctx) {
+    main() {
         configureExtensionLogProvider();
         const rootsWithVideoStyles = new WeakSet<ShadowRoot>();
-        const unbindNativeTokenSelection = bindNativeTokenSelection(document, () =>
-            shadowRootHosts.flatMap((host) => {
-                const root = host.shadowRoot;
-                return root && document.contains(host) && rootsWithVideoStyles.has(root) ? [root] : [];
-            })
-        );
-        ctx.onInvalidated(unbindNativeTokenSelection);
 
         const extensionSettingsStorage = new ExtensionSettingsStorage();
         const settingsProvider = new SettingsProvider(extensionSettingsStorage);
