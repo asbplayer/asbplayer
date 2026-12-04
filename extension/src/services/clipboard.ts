@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import type { Command, WriteClipboardMessage } from '@project/common';
+import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
 import type { ClipboardFallback } from '@project/common/util/clipboard';
 
 const appUrl = new URL(project.urls.app);
@@ -53,9 +53,9 @@ export function isClipboardExtensionOrigin(origin: string): boolean {
  * guaranteed safe from hostile page scripts, so they intentionally have no background clipboard fallback.
  */
 export const extensionClipboardFallback: ClipboardFallback = async (data) => {
-    const command: Command<WriteClipboardMessage> = {
+    const command: Command<ClipboardWriteBackgroundMessage> = {
         sender: 'asbplayer-clipboard-content-script',
-        message: { command: 'clipboard-write', data },
+        message: { command: 'clipboard-write-background', data },
     };
     if ((await browser.runtime.sendMessage(command)) !== true) {
         throw new Error('Extension could not write to the clipboard');

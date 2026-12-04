@@ -61,7 +61,7 @@ import type {
     SidePanelLocation,
     AckTabsMessage,
     BrowserFeatures,
-    WriteClipboardMessage,
+    ClipboardWriteBackgroundMessage,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { ClipboardFallback } from '@project/common/util/clipboard';
@@ -383,9 +383,9 @@ export default class ChromeExtension {
 
     private readonly _backgroundClipboardWrite: ClipboardFallback = async (data) => {
         const messageId = uuidv4();
-        const command: AsbPlayerCommand<WriteClipboardMessage & MessageWithId> = {
+        const command: AsbPlayerCommand<ClipboardWriteBackgroundMessage & MessageWithId> = {
             sender: 'asbplayerv2',
-            message: { command: 'clipboard-write', messageId, data },
+            message: { command: 'clipboard-write-background', messageId, data },
         };
         const response = this._createResponsePromise<boolean>(messageId);
         window.postMessage(command, window.origin);
