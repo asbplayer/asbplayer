@@ -385,6 +385,10 @@ Génère automatiquement les statistiques du média actuel lors de son chargemen
 
 ### Afficher la lecture des mots {#display-word-readings}
 
+:::tip
+Lorsqu’une sélection contient uniquement du contenu de sous-titres asbplayer et inclut le texte de base, la copie omet les annotations. Si vous sélectionnez uniquement des annotations, comme une lecture, un rang de fréquence ou une définition, le navigateur les copie comme d’habitude.
+:::
+
 Affiche au-dessus des mots leur lecture (par exemple, les furigana) selon leur statut et leur état.
 
 ### Afficher la fréquence des mots {#display-word-frequency}
@@ -412,6 +416,10 @@ En règle générale, seuls les kanji reçoivent des furigana. Avec cette option
 :::
 
 ### Afficher les définitions des mots {#display-word-definitions}
+
+:::tip
+Lorsqu’une sélection contient uniquement du contenu de sous-titres asbplayer et inclut le texte de base, la copie omet les annotations. Si vous sélectionnez uniquement des annotations, comme une lecture, un rang de fréquence ou une définition, le navigateur les copie comme d’habitude.
+:::
 
 Détermine si de courtes définitions ou explications sont affichées pour chaque mot selon son statut et son état.
 

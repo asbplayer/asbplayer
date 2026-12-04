@@ -385,6 +385,10 @@ Automatycznie generuje statystyki bieżących multimediów po ich wczytaniu. Wł
 
 ### Wyświetlaj odczyty słów {#display-word-readings}
 
+:::tip
+Jeśli zaznaczenie obejmuje wyłącznie treść napisów asbplayer i zawiera tekst bazowy, kopiowanie pomija adnotacje. Jeśli zaznaczysz tylko adnotacje, takie jak odczyt, ranking częstotliwości lub definicja, przeglądarka skopiuje je jak zwykle.
+:::
+
 Wyświetla nad słowami odczyty (np. furiganę) zależnie od ich statusów i stanów.
 
 ### Wyświetlaj częstotliwość słów {#display-word-frequency}
@@ -412,6 +416,10 @@ Zazwyczaj furiganę otrzymują tylko znaki kanji, ale po włączeniu tej funkcji
 :::
 
 ### Wyświetlaj definicje słów {#display-word-definitions}
+
+:::tip
+Jeśli zaznaczenie obejmuje wyłącznie treść napisów asbplayer i zawiera tekst bazowy, kopiowanie pomija adnotacje. Jeśli zaznaczysz tylko adnotacje, takie jak odczyt, ranking częstotliwości lub definicja, przeglądarka skopiuje je jak zwykle.
+:::
 
 Określa, czy przy każdym słowie wyświetlać krótką definicję lub objaśnienie zależnie od jego statusu i stanów.
 

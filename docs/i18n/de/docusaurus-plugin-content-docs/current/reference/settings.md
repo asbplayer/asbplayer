@@ -385,6 +385,10 @@ Erstellt beim Laden automatisch Statistiken für das aktuelle Medium. Dadurch wi
 
 ### Wortlesungen anzeigen {#display-word-readings}
 
+:::tip
+Wenn eine Auswahl nur Untertitelinhalte von asbplayer enthält und den Grundtext einschließt, werden die Annotationen beim Kopieren ausgelassen. Wenn Sie nur Annotationen auswählen, etwa eine Lesung, einen Häufigkeitsrang oder eine Definition, kopiert der Browser sie wie gewohnt.
+:::
+
 Zeigt abhängig von Wortstatus und Wortzuständen Lesungen (z. B. Furigana) über Wörtern an.
 
 ### Worthäufigkeit anzeigen {#display-word-frequency}
@@ -412,6 +416,10 @@ Normalerweise erhalten nur Kanji Furigana-Lesungen. Wenn diese Funktion aktivier
 :::
 
 ### Wortdefinitionen anzeigen {#display-word-definitions}
+
+:::tip
+Wenn eine Auswahl nur Untertitelinhalte von asbplayer enthält und den Grundtext einschließt, werden die Annotationen beim Kopieren ausgelassen. Wenn Sie nur Annotationen auswählen, etwa eine Lesung, einen Häufigkeitsrang oder eine Definition, kopiert der Browser sie wie gewohnt.
+:::
 
 Legt anhand des Wortstatus und der Wortzustände fest, ob kurze Definitionen oder Erklärungen für Wörter angezeigt werden.
 

@@ -385,6 +385,10 @@ Gera automaticamente estatísticas da mídia atual ao carregá-la. Isso também 
 
 ### Exibir leituras das palavras {#display-word-readings}
 
+:::tip
+Quando uma seleção contém apenas conteúdo de legendas do asbplayer e inclui o texto base, a cópia omite as anotações. Se você selecionar apenas anotações, como uma leitura, uma classificação de frequência ou uma definição, o navegador as copia normalmente.
+:::
+
 Exibe leituras (por exemplo, furigana) acima das palavras com base no estado e nas condições da palavra.
 
 ### Exibir frequência das palavras {#display-word-frequency}
@@ -412,6 +416,10 @@ Normalmente, somente os kanji recebem leituras em furigana, mas com esse recurso
 :::
 
 ### Exibir definições das palavras {#display-word-definitions}
+
+:::tip
+Quando uma seleção contém apenas conteúdo de legendas do asbplayer e inclui o texto base, a cópia omite as anotações. Se você selecionar apenas anotações, como uma leitura, uma classificação de frequência ou uma definição, o navegador as copia normalmente.
+:::
 
 Controla se definições ou explicações breves serão exibidas para cada palavra, de acordo com seu estado e condições.
 
