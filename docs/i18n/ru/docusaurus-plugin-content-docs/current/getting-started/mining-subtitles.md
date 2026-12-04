@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. Если вы майните по видеофайлам, добавьте <code>{appOrigin}</code> в `webCorsOriginList` в настройках AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   В настройках AnkiConnect используется формат JSON: каждый элемент `webCorsOriginList`, кроме последнего, должен заканчиваться запятой (`,`), а после последнего элемента запятую ставить нельзя.
+   :::
 
 4. Добавьте **колоду**.
 5. Добавьте **тип заметки**.
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## Настройка asbplayer {#configure-asbplayer}
 
 1. Откройте <a href={new URL('?view=settings', project.urls.app).href}>настройки asbplayer</a>.
-2. Выберите созданные **колоду** и **тип заметки**.
-3. Для каждого поля — **Предложение**, **Определение**, **Слово**, **Аудио**, **Изображение**, **Источник** и **URL** — выберите соответствующее поле типа заметки.
+2. Задайте [**URL Anki Connect**](../reference/settings.md#ankiconnect-url), соответствующий значениям `webBindAddress` и `webBindPort` в настройках AnkiConnect (по умолчанию — <code>{ankiConnectUrl}</code>). Если настроен `apiKey`, задайте и [**ключ API Anki Connect**](../reference/settings.md#ankiconnect-api-key).
+3. Выберите созданные **колоду** и **тип заметки**.
+4. Для каждого поля — **Предложение**, **Определение**, **Слово**, **Аудио**, **Изображение**, **Источник** и **URL** — выберите соответствующее поле типа заметки.
 
 ## Установка словарного приложения {#install-a-dictionary-app}
 

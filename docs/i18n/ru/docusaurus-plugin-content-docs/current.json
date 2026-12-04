@@ -18,5 +18,21 @@
   "sidebar.tutorialSidebar.link.Contributing": {
     "message": "Участие в проекте",
     "description": "The label for link 'Contributing' in sidebar 'tutorialSidebar', linking to 'https://github.com/asbplayer/asbplayer/blob/main/CONTRIBUTING.md'"
+  },
+  "sidebar.tutorialSidebar.category.Media": {
+    "message": "Медиа",
+    "description": "The label for category 'Media' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Study": {
+    "message": "Обучение",
+    "description": "The label for category 'Study' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Mobile": {
+    "message": "Мобильные устройства",
+    "description": "The label for category 'Mobile' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Integrations": {
+    "message": "Интеграции",
+    "description": "The label for category 'Integrations' in sidebar 'tutorialSidebar'"
   }
 }

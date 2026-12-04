@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. Jos louhit kortteja videotiedostoista, lisää <code>{appOrigin}</code> AnkiConnectin asetusten `webCorsOriginList`-luetteloon:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   AnkiConnectin asetuksissa käytetään JSON-muotoa: jokaisen `webCorsOriginList`-kohdan viimeistä lukuun ottamatta on päätyttävä pilkkuun (`,`), eikä viimeisen kohdan perässä saa olla pilkkua.
+   :::
 
 4. Lisää **pakka**.
 5. Lisää **muistiinpanotyyppi**.
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## asbplayerin määrittäminen {#configure-asbplayer}
 
 1. Avaa <a href={new URL('?view=settings', project.urls.app).href}>asbplayerin asetukset</a>.
-2. Valitse juuri luomasi **pakka** ja **muistiinpanotyyppi**.
-3. Valitse muistiinpanotyypistä vastaava kenttä kullekin **lauseen**, **määritelmän**, **sanan**, **äänen**, **kuvan**, **lähteen** ja **URL-osoitteen** kentälle.
+2. Aseta [**"Anki Connect" URL**](../reference/settings.md#ankiconnect-url) vastaamaan AnkiConnect-asetusten arvoja `webBindAddress` ja `webBindPort` (oletusarvo on <code>{ankiConnectUrl}</code>) ja aseta [**Anki Connect -API-avain**](../reference/settings.md#ankiconnect-api-key), jos `apiKey` on määritetty.
+3. Valitse juuri luomasi **pakka** ja **muistiinpanotyyppi**.
+4. Valitse muistiinpanotyypistä vastaava kenttä kullekin **lauseen**, **määritelmän**, **sanan**, **äänen**, **kuvan**, **lähteen** ja **URL-osoitteen** kentälle.
 
 ## Sanakirjasovelluksen asentaminen {#install-a-dictionary-app}
 

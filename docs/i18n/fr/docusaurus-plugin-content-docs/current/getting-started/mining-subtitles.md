@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ Le **sentence mining** consiste à créer des cartes mémoire à partir de phras
 3. Si vous faites du mining à partir de fichiers vidéo, ajoutez <code>{appOrigin}</code> à `webCorsOriginList` dans les paramètres d’AnkiConnect :
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   Les paramètres d’AnkiConnect utilisent le format JSON : chaque entrée de `webCorsOriginList`, sauf la dernière, doit se terminer par une virgule (`,`), et la dernière ne doit pas avoir de virgule finale.
+   :::
 
 4. Ajoutez un **paquet**.
 5. Ajoutez un **type de note**.
@@ -67,8 +66,9 @@ Le **sentence mining** consiste à créer des cartes mémoire à partir de phras
 ## Configurer asbplayer {#configure-asbplayer}
 
 1. Ouvrez les <a href={new URL('?view=settings', project.urls.app).href}>paramètres d’asbplayer</a>.
-2. Sélectionnez le **paquet** et le **type de note** que vous venez de créer.
-3. Pour chacun des champs **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** et **URL**, sélectionnez le champ correspondant dans le type de note.
+2. Réglez l’[**URL de connexion Anki**](../reference/settings.md#ankiconnect-url) sur les valeurs de `webBindAddress` et `webBindPort` dans la configuration d’AnkiConnect (par défaut : <code>{ankiConnectUrl}</code>), puis renseignez la [**clé API Anki Connect**](../reference/settings.md#ankiconnect-api-key) si `apiKey` est configurée.
+3. Sélectionnez le **paquet** et le **type de note** que vous venez de créer.
+4. Pour chacun des champs **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** et **URL**, sélectionnez le champ correspondant dans le type de note.
 
 ## Installer une application de dictionnaire {#install-a-dictionary-app}
 
