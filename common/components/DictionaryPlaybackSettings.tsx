@@ -83,6 +83,8 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                 SelectProps={{
                     multiple: true,
                     displayEmpty: true,
+                    // Allows wrapping. Prevents long status label string from widening the container.
+                    SelectDisplayProps: { style: { whiteSpace: 'normal' } },
                     renderValue: (values) => {
                         const selectedValues = optionValues(values);
                         const statusLabels = tokenStatusSelectionLabels(
