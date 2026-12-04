@@ -385,6 +385,10 @@ Automatically generate statistics for the current media upon load. This will als
 
 ### Tampilkan bacaan kata {#display-word-readings}
 
+:::tip
+Jika pilihan hanya berisi konten subtitle asbplayer dan menyertakan teks dasar, proses penyalinan akan menghilangkan anotasi. Jika Anda hanya memilih anotasi, seperti bacaan, peringkat frekuensi, atau definisi, browser akan menyalinnya seperti biasa.
+:::
+
 Menampilkan bacaan (misalnya furigana) di atas kata berdasarkan status dan keadaannya.
 
 ### Tampilkan frekuensi kata {#display-word-frequency}
@@ -412,6 +416,10 @@ Biasanya hanya kanji yang diberi bacaan furigana, tetapi jika fitur ini diaktifk
 :::
 
 ### Tampilkan definisi kata {#display-word-definitions}
+
+:::tip
+Jika pilihan hanya berisi konten subtitle asbplayer dan menyertakan teks dasar, proses penyalinan akan menghilangkan anotasi. Jika Anda hanya memilih anotasi, seperti bacaan, peringkat frekuensi, atau definisi, browser akan menyalinnya seperti biasa.
+:::
 
 Mengatur apakah definisi atau penjelasan singkat ditampilkan untuk setiap kata berdasarkan status dan keadaannya.
 

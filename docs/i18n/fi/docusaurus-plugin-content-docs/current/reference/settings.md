@@ -385,6 +385,10 @@ Luo nykyisestä mediasta tilastot automaattisesti latauksen yhteydessä. Tämä 
 
 ### Näytä sanojen lukutavat {#display-word-readings}
 
+:::tip
+Jos valinta sisältää vain asbplayerin tekstityssisältöä ja mukana on perustekstiä, kopioitaessa annotaatiot jätetään pois. Jos valitset vain annotaatioita, kuten lukutavan, yleisyysjärjestyksen tai määritelmän, selain kopioi ne tavalliseen tapaan.
+:::
+
 Näyttää sanojen yläpuolella lukutavat (esimerkiksi furiganan) sanan tilan ja tilamerkintöjen perusteella.
 
 ### Näytä sanojen yleisyys {#display-word-frequency}
@@ -412,6 +416,10 @@ Tavallisesti furigana lisätään vain kanjeihin, mutta tämän ominaisuuden oll
 :::
 
 ### Näytä sanojen määritelmät {#display-word-definitions}
+
+:::tip
+Jos valinta sisältää vain asbplayerin tekstityssisältöä ja mukana on perustekstiä, kopioitaessa annotaatiot jätetään pois. Jos valitset vain annotaatioita, kuten lukutavan, yleisyysjärjestyksen tai määritelmän, selain kopioi ne tavalliseen tapaan.
+:::
 
 Määrittää, näytetäänkö kunkin sanan lyhyt määritelmä tai selitys sanan tilan ja tilamerkintöjen perusteella.
 

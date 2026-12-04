@@ -385,6 +385,10 @@ Genera automaticamente le statistiche per il contenuto corrente al caricamento. 
 
 ### Mostrare la lettura delle parole {#display-word-readings}
 
+:::tip
+Quando una selezione contiene solo contenuti dei sottotitoli di asbplayer e include il testo di base, la copia omette le annotazioni. Se selezioni solo annotazioni, come una lettura, un rango di frequenza o una definizione, il browser le copia normalmente.
+:::
+
 Mostra sopra le parole le letture (ad es. i furigana) in base al loro stato.
 
 ### Mostrare la frequenza delle parole {#display-word-frequency}
@@ -412,6 +416,10 @@ Di solito i furigana vengono mostrati solo sui kanji, ma con questa funzione att
 :::
 
 ### Mostrare le definizioni delle parole {#display-word-definitions}
+
+:::tip
+Quando una selezione contiene solo contenuti dei sottotitoli di asbplayer e include il testo di base, la copia omette le annotazioni. Se selezioni solo annotazioni, come una lettura, un rango di frequenza o una definizione, il browser le copia normalmente.
+:::
 
 Determina se mostrare brevi definizioni o spiegazioni per ogni parola in base al suo stato.
 
