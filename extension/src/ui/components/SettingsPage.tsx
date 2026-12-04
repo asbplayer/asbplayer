@@ -26,6 +26,7 @@ import { openExtensionShortcuts } from '@/services/extension-shortcuts';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import { useLocationHash } from '@project/common/hooks/use-location-hash';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
 const useStyles = makeStyles<Theme>((theme) => ({
     root: {
@@ -41,6 +42,8 @@ const useStyles = makeStyles<Theme>((theme) => ({
         paddingRight: theme.spacing(4),
     },
 }));
+
+const noOp = () => {};
 
 interface Props {
     dictionaryProvider: DictionaryProvider;
@@ -100,6 +103,7 @@ const SettingsPage = ({
     const { supportedLanguages } = useSupportedLanguages();
 
     const { hash: scrollToId } = useLocationHash();
+    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
     if (!settings || !anki || !commands || !i18nInitialized) {
         return null;
@@ -107,7 +111,7 @@ const SettingsPage = ({
 
     return (
         <Paper square style={{ height: '100dvh' }}>
-            <Dialog open={true} maxWidth="md" fullWidth className={classes.root} onClose={() => {}}>
+            <Dialog open fullScreen={fullScreen} maxWidth="md" fullWidth className={classes.root} onClose={noOp}>
                 <DialogTitle>{t('settings.title')}</DialogTitle>
                 <DialogContent className={classes.content}>
                     <SettingsForm

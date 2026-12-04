@@ -16,6 +16,8 @@ import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import CloseIcon from '@mui/icons-material/Close';
 import type { Theme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import { useAnnotationTutorial } from '@project/common/hooks/use-annotation-tutorial';
@@ -78,6 +80,8 @@ export default function SettingsDialog({
 }: Props) {
     const { t } = useTranslation();
     const classes = useStyles();
+    const theme = useTheme();
+    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
     const {
         updateLocalFontsPermission,
@@ -94,7 +98,7 @@ export default function SettingsDialog({
     const { inAnnotationTutorial, handleAnnotationTutorialSeen } = useAnnotationTutorial({ globalStateProvider });
 
     return (
-        <Dialog open={open} maxWidth="md" fullWidth className={classes.root} onClose={onClose}>
+        <Dialog open={open} maxWidth="md" fullWidth fullScreen={fullScreen} className={classes.root} onClose={onClose}>
             <Toolbar>
                 <Typography variant="h6" className={classes.title}>
                     {t('settings.title')}

@@ -1303,6 +1303,8 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                         }
                                         SelectProps={{
                                             multiple: true,
+                                            // Allows wrapping. Prevents long status label string from widening the container.
+                                            SelectDisplayProps: { style: { whiteSpace: 'normal' } },
                                             renderValue: (selected) => {
                                                 const selectedValues = tokenAnnotationOptionValues(selected);
                                                 const selection =
@@ -2125,14 +2127,13 @@ const DictionarySettingsTab: React.FC<Props> = ({
                             direction="row"
                             spacing={1}
                             sx={{
-                                display: 'flex',
                                 alignItems: 'center',
                                 width: '100%',
+                                minWidth: 0,
                             }}
                         >
-                            <Typography sx={{ minWidth: 'min(50%,110px)' }}>{t(labelKey)}</Typography>
-                            <div style={{ flexGrow: 1 }} />
-                            <div style={{ width: 'min(50%,110px)', flexShrink: 0 }}>
+                            <Typography sx={{ flex: 1, minWidth: 0 }}>{t(labelKey)}</Typography>
+                            <Box sx={{ flexShrink: 0, width: 'min(50%, 110px)' }}>
                                 <NumericSettingInput
                                     size="small"
                                     value={
@@ -2153,7 +2154,7 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                         },
                                     }}
                                 />
-                            </div>
+                            </Box>
                         </Stack>
                     ))}
                 </SettingsGroups>
