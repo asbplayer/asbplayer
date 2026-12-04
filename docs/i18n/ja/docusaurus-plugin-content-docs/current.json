@@ -18,5 +18,21 @@
   "sidebar.tutorialSidebar.link.Contributing": {
     "message": "貢献",
     "description": "The label for link 'Contributing' in sidebar 'tutorialSidebar', linking to 'https://github.com/asbplayer/asbplayer/blob/main/CONTRIBUTING.md'"
+  },
+  "sidebar.tutorialSidebar.category.Media": {
+    "message": "メディア",
+    "description": "The label for category 'Media' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Study": {
+    "message": "学習",
+    "description": "The label for category 'Study' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Mobile": {
+    "message": "モバイル",
+    "description": "The label for category 'Mobile' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Integrations": {
+    "message": "連携",
+    "description": "The label for category 'Integrations' in sidebar 'tutorialSidebar'"
   }
 }

@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. Jeśli tworzysz fiszki z plików wideo, dodaj <code>{appOrigin}</code> do pola `webCorsOriginList` w ustawieniach AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   Ustawienia AnkiConnect używają formatu JSON: każdy element `webCorsOriginList` poza ostatnim musi kończyć się przecinkiem (`,`), a ostatni nie może mieć przecinka na końcu.
+   :::
 
 4. Dodaj **talię**.
 5. Dodaj **typ notatki**.
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## Konfiguracja asbplayera {#configure-asbplayer}
 
 1. Otwórz <a href={new URL('?view=settings', project.urls.app).href}>ustawienia asbplayera</a>.
-2. Wybierz utworzoną **talię** i **typ notatki**.
-3. Dla pól **Zdanie**, **Definicja**, **Słowo**, **Dźwięk**, **Obraz**, **Źródło** i **URL** wybierz odpowiadające im pola w typie notatki.
+2. Ustaw [**URL Anki Connect**](../reference/settings.md#ankiconnect-url) zgodny z wartościami `webBindAddress` i `webBindPort` w konfiguracji AnkiConnect (domyślnie <code>{ankiConnectUrl}</code>), a jeśli skonfigurowano `apiKey`, ustaw także [**klucz API Anki Connect**](../reference/settings.md#ankiconnect-api-key).
+3. Wybierz utworzoną **talię** i **typ notatki**.
+4. Dla pól **Zdanie**, **Definicja**, **Słowo**, **Dźwięk**, **Obraz**, **Źródło** i **URL** wybierz odpowiadające im pola w typie notatki.
 
 ## Instalacja aplikacji słownikowej {#install-a-dictionary-app}
 

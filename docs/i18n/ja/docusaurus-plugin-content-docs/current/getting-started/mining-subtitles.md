@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. 動画ファイルからカードをマイニングする場合は、AnkiConnectの設定で`webCorsOriginList`に<code>{appOrigin}</code>を追加します。
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   AnkiConnect の設定は JSON 形式です。`webCorsOriginList` の最後以外の各項目はカンマ（`,`）で終わり、最後の項目には末尾のカンマを付けないでください。
+   :::
 
 4. **デッキ**を追加します。
 5. **ノートタイプ**を追加します。
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## asbplayerの設定 {#configure-asbplayer}
 
 1. <a href={new URL('?view=settings', project.urls.app).href}>asbplayerの設定</a>を開きます。
-2. 先ほど作成した**デッキ**と**ノートタイプ**を選択します。
-3. **文**、**定義**、**単語**、**音声**、**画像**、**ソース**、**URL**の各フィールドに、ノートタイプの対応するフィールドを選択します。
+2. [**AnkiConnect の URL**](../reference/settings.md#ankiconnect-url) を AnkiConnect の設定にある `webBindAddress` と `webBindPort` に合わせます（デフォルトは <code>{ankiConnectUrl}</code>）。`apiKey` を設定している場合は、[**Anki Connect の API キー**](../reference/settings.md#ankiconnect-api-key) も設定します。
+3. 先ほど作成した**デッキ**と**ノートタイプ**を選択します。
+4. **文**、**定義**、**単語**、**音声**、**画像**、**ソース**、**URL**の各フィールドに、ノートタイプの対応するフィールドを選択します。
 
 ## 辞書アプリのインストール {#install-a-dictionary-app}
 

@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,16 +21,15 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. Jika menambang dari berkas video, tambahkan <code>{appOrigin}</code> ke `webCorsOriginList` dalam pengaturan AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
 
-4. Tambahkan sebuah **Deck**.
-5. Tambahkan sebuah **Note type**.
+   :::warning
+   Pengaturan AnkiConnect menggunakan format JSON: setiap entri dalam `webCorsOriginList` kecuali entri terakhir harus diakhiri koma (`,`), dan entri terakhir tidak boleh diakhiri koma.
+   :::
+
+4. Tambahkan sebuah **Dek**.
+5. Tambahkan sebuah **Jenis Catatan**.
    Sebaiknya buat jenis catatan sendiri atau gunakan yang sudah tersedia. Jika ingin langsung mulai, ikuti langkah berikut untuk membuat jenis catatan dasar:
    1. Klik Alat → Kelola Jenis Catatan.
    2. Tambahkan jenis catatan "Basic".
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## Mengonfigurasi asbplayer {#configure-asbplayer}
 
 1. Buka <a href={new URL('?view=settings', project.urls.app).href}>pengaturan asbplayer</a>.
-2. Pilih **Deck** dan **Note type** yang baru saja Anda buat.
-3. Untuk setiap kolom **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source**, dan **URL**, pilih kolom yang sesuai pada jenis catatan.
+2. Atur [**URL Anki Connect**](../reference/settings.md#ankiconnect-url) agar sesuai dengan `webBindAddress` dan `webBindPort` di konfigurasi AnkiConnect (nilai bawaan <code>{ankiConnectUrl}</code>), lalu atur [**kunci API Anki Connect**](../reference/settings.md#ankiconnect-api-key) jika `apiKey` dikonfigurasi.
+3. Pilih **Dek** dan **Jenis Catatan** yang baru saja Anda buat.
+4. Untuk setiap kolom **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source**, dan **URL**, pilih kolom yang sesuai pada jenis catatan.
 
 ## Memasang aplikasi kamus {#install-a-dictionary-app}
 
