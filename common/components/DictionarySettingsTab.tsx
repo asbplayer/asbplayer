@@ -2247,7 +2247,7 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                             width: '100%',
                                             ...tokenAnnotationStyleValues(previewAnnotationConfig),
                                             [`& .${ASB_TOKEN_HIGHLIGHT_CLASS}:hover`]: {
-                                                backgroundColor: 'rgb(0, 123, 255)', // Necessary so highlight works without focus
+                                                backgroundColor: 'rgb(0, 123, 255) !important', // Necessary so highlight works without focus
                                             },
                                         }}
                                         spacing={1}
@@ -2260,42 +2260,51 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                                     alignItems: 'center',
                                                     width: '100%',
                                                     height: '100%',
+                                                    pointerEvents: 'none',
                                                 }}
                                             >
                                                 <div style={{ flexGrow: 1 }} />
-                                                <ColorPickerField
-                                                    value={colorWithAlpha}
-                                                    showAlpha
-                                                    disabled={!display}
-                                                    onChange={(hex) => {
-                                                        const rgba = hexToRgba(hex);
-                                                        updateTokenStatusConfig({
-                                                            ...selectedDictionary.dictionaryTokenStatusConfig[
-                                                                tokenStatus
-                                                            ],
-                                                            color: rgbToHex(rgba), // Strips alpha value
-                                                            alpha: percentToHex2(rgba.a), // Extracts alpha value
-                                                        });
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        pointerEvents: 'auto',
                                                     }}
-                                                    sx={{
-                                                        width: isSmallScreen ? 50 : 150,
-                                                        backgroundColor: alpha(theme.palette.background.paper, 0.5),
-                                                    }}
-                                                    textFieldProps={{
-                                                        size: 'small',
-                                                    }}
-                                                />
-                                                <Switch
-                                                    checked={display}
-                                                    onChange={(e) =>
-                                                        updateTokenStatusConfig({
-                                                            ...selectedDictionary.dictionaryTokenStatusConfig[
-                                                                tokenStatus
-                                                            ],
-                                                            display: e.target.checked,
-                                                        })
-                                                    }
-                                                />
+                                                >
+                                                    <ColorPickerField
+                                                        value={colorWithAlpha}
+                                                        showAlpha
+                                                        disabled={!display}
+                                                        onChange={(hex) => {
+                                                            const rgba = hexToRgba(hex);
+                                                            updateTokenStatusConfig({
+                                                                ...selectedDictionary.dictionaryTokenStatusConfig[
+                                                                    tokenStatus
+                                                                ],
+                                                                color: rgbToHex(rgba), // Strips alpha value
+                                                                alpha: percentToHex2(rgba.a), // Extracts alpha value
+                                                            });
+                                                        }}
+                                                        sx={{
+                                                            width: isSmallScreen ? 50 : 150,
+                                                            backgroundColor: alpha(theme.palette.background.paper, 0.5),
+                                                        }}
+                                                        textFieldProps={{
+                                                            size: 'small',
+                                                        }}
+                                                    />
+                                                    <Switch
+                                                        checked={display}
+                                                        onChange={(e) =>
+                                                            updateTokenStatusConfig({
+                                                                ...selectedDictionary.dictionaryTokenStatusConfig[
+                                                                    tokenStatus
+                                                                ],
+                                                                display: e.target.checked,
+                                                            })
+                                                        }
+                                                    />
+                                                </div>
                                             </div>
                                             <div
                                                 style={{

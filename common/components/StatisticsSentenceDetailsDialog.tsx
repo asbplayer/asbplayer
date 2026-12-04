@@ -123,7 +123,7 @@ const SentenceTableRow = ({
                         highlighted ? alpha(theme.palette.primary.main, 0.24) : theme.palette.action.hover,
                 },
                 [`& .${ASB_TOKEN_HIGHLIGHT_CLASS}:hover`]: {
-                    backgroundColor: 'rgb(0, 123, 255)',
+                    backgroundColor: 'rgb(0, 123, 255) !important',
                 },
             }}
             onClick={(event) => {
