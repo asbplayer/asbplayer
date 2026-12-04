@@ -1493,7 +1493,7 @@ function App({
         }
     }, [sources.videoFile, alert, alertSeverity, alertOpen]);
 
-    const handleCopyToClipboard = useCallback((blob: Blob) => {
+    const handleCopyImageToClipboard = useCallback((blob: Blob) => {
         void clipboardWrite(blob).catch((error) => asbError('app/clipboard', error));
     }, []);
 
@@ -1664,7 +1664,7 @@ function App({
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
-                                    onCopyToClipboard={handleCopyToClipboard}
+                                    onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
@@ -1713,7 +1713,7 @@ function App({
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onOpenSettings={handleOpenSettings}
-                                    onCopyToClipboard={handleCopyToClipboard}
+                                    onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}

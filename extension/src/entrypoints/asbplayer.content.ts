@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/util/log';
 import { isClipboardText } from '@project/common/util/clipboard';
 import type {
     AddProfileMessage,
@@ -81,7 +81,7 @@ export default defineContentScript({
 
                 if (command?.sender === 'asbplayer' || command?.sender === 'asbplayerv2') {
                     switch (command.message.command) {
-                        case 'clipboard-write': {
+                        case 'clipboard-write-background': {
                             const { messageId, data } = command.message;
                             const authorizedOrigin =
                                 event.origin === window.origin &&
@@ -96,12 +96,12 @@ export default defineContentScript({
                                 !authorizedOrigin ||
                                 typeof messageId !== 'string'
                             ) {
-                                asbTrace('content/clipboard', 'Rejected unauthorized clipboard request');
+                                asbWarn('content/clipboard', 'Rejected unauthorized clipboard request');
                                 return;
                             }
 
                             if (!isClipboardText(data)) {
-                                asbTrace('content/clipboard', 'Rejected invalid clipboard payload');
+                                asbError('content/clipboard', 'Rejected invalid clipboard payload');
                                 sendMessageToPlayer({ response: false, messageId });
                                 return;
                             }
@@ -111,7 +111,7 @@ export default defineContentScript({
                                 written =
                                     (await browser.runtime.sendMessage({
                                         sender: 'asbplayerv2',
-                                        message: { command: 'clipboard-write', data },
+                                        message: { command: 'clipboard-write-background', data },
                                     })) === true;
                             } catch (error) {
                                 asbError('content/clipboard', error);

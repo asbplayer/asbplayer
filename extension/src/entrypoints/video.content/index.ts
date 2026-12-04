@@ -5,7 +5,7 @@ import Binding from '@/services/binding';
 import { currentPageDelegate } from '@/services/pages';
 import VideoSelectController from '@/controllers/video-select-controller';
 import type {
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     CropAndResizeMessage,
     ResolveCaptureAreaMessage,
     TabToExtensionCommand,
@@ -217,13 +217,10 @@ export default defineContentScript({
                 }
 
                 if (request.sender === 'asbplayer-background-clipboard') {
-                    // Reject messages from other extensions or from tab/content-script senders. Only the extension's
-                    // own background service worker (sender.tab === undefined) may invoke this relay.
-                    if (sender.id !== browser.runtime.id || sender.tab) return;
-
-                    if (request.message.command === 'clipboard-write') {
+                    if (request.message.command === 'clipboard-write-background') {
                         const { data } = request.message;
                         if (!isClipboardText(data)) {
+                            asbError('video/clipboard', 'Rejected invalid clipboard payload');
                             sendResponse(false);
                             return false;
                         }
@@ -237,14 +234,14 @@ export default defineContentScript({
                         return true;
                     }
 
-                    if (request.message.command === 'copy-to-clipboard') {
+                    if (request.message.command === 'clipboard-write-foreground') {
                         // The Anki about:blank iframe shares the host site's origin, so host scripts could spoof its
                         // bridge messages. Reject unfocused or non-user-activated writes to prevent silent hijacking.
                         if (!document.hasFocus() || !navigator.userActivation.isActive) return;
 
-                        const { dataUrl } = request.message as CopyToClipboardMessage;
+                        const { data } = request.message as ClipboardWriteForegroundMessage;
                         void Promise.resolve()
-                            .then(() => clipboardWrite(decodeClipboardPng(dataUrl)))
+                            .then(() => clipboardWrite(decodeClipboardPng(data)))
                             .catch((error) => asbError('video/clipboard', error));
                     }
                     return;

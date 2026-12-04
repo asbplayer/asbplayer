@@ -12,7 +12,7 @@ import type {
     AnkiUiBridgeRerecordMessage,
     AnkiUiBridgeResumeMessage,
     AnkiUiBridgeRewindMessage,
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     Message,
     UpdateStateMessage,
     FileModel,
@@ -262,12 +262,12 @@ export default function AnkiUi({ bridge }: Props) {
         }
     }, []);
 
-    const handleCopyToClipboard = useCallback(
+    const handleCopyImageToClipboard = useCallback(
         async (blob: Blob) => {
             try {
-                const message: CopyToClipboardMessage = {
-                    command: 'copy-to-clipboard',
-                    dataUrl: await encodeClipboardPng(blob),
+                const message: ClipboardWriteForegroundMessage = {
+                    command: 'clipboard-write-foreground',
+                    data: await encodeClipboardPng(blob),
                 };
                 bridge.sendMessageFromServer(message);
             } catch (error) {
@@ -382,7 +382,7 @@ export default function AnkiUi({ bridge }: Props) {
                         onRerecord={canRerecord ? handleRerecord : undefined}
                         onCancel={handleCancel}
                         onOpenSettings={handleOpenSettings}
-                        onCopyToClipboard={handleCopyToClipboard}
+                        onCopyImageToClipboard={handleCopyImageToClipboard}
                         source={source}
                         initialTimestampInterval={initialTimestampInterval}
                         timestampBoundaryInterval={timestampBoundaryInterval}

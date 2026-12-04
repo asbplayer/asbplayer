@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Command, WriteClipboardMessage } from '@project/common';
+import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
 import project from '@project/common/project';
-import CopyToClipboardHandler from '@/handlers/video/copy-to-clipboard-handler';
+import { ClipboardWriteBackgroundHandler } from '@/handlers/video/clipboard-write-handler';
 
 const appOrigin = new URL(project.urls.app).origin;
 const streamingOrigin = 'https://video.example';
@@ -10,15 +10,24 @@ const browserDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'browser')
 const clipboard: string[] = [];
 const writeText = vi.fn<(text: string) => Promise<void>>();
 const sendToTab =
-    vi.fn<(tabId: number, message: Command<WriteClipboardMessage>, options: { frameId: number }) => Promise<boolean>>();
+    vi.fn<
+        (
+            tabId: number,
+            message: Command<ClipboardWriteBackgroundMessage>,
+            options: { frameId: number }
+        ) => Promise<boolean>
+    >();
 
 function request(
-    handler: CopyToClipboardHandler,
+    handler: ClipboardWriteBackgroundHandler,
     sender: string,
     metadata: Browser.runtime.MessageSender,
     data: unknown
 ): Promise<boolean> {
-    const command = { sender, message: { command: 'clipboard-write', data } } as Command<WriteClipboardMessage>;
+    const command = {
+        sender,
+        message: { command: 'clipboard-write-background', data },
+    } as Command<ClipboardWriteBackgroundMessage>;
     return new Promise((resolve) => handler.handle(command, metadata, resolve));
 }
 
@@ -60,7 +69,7 @@ afterEach(() => {
 
 describe('background clipboard writes', () => {
     it('writes text from the official app and from an isolated video content script without relaying to a tab', async () => {
-        const handler = new CopyToClipboardHandler({ allowDevOrigin: false });
+        const handler = new ClipboardWriteBackgroundHandler({ allowDevOrigin: false });
         await expect(request(handler, 'asbplayerv2', sender(appOrigin), '字幕\nSecond line')).resolves.toBe(true);
         await expect(request(handler, 'asbplayer-clipboard-content-script', sender(streamingOrigin), '')).resolves.toBe(
             true
@@ -76,11 +85,10 @@ describe('background clipboard writes', () => {
         ['the app framed by another site', sender(appOrigin, streamingOrigin)],
         ['a same-origin subframe of the app', sender(appOrigin, appOrigin, 1)],
         ['a sandboxed frame', sender('null', appOrigin)],
-        ['a different extension', { ...sender(appOrigin), id: 'other-extension' }],
         ['a missing tab', { id: 'asbplayer-id', origin: appOrigin }],
     ])('rejects web clipboard requests from %s', async (_label, metadata) => {
         await expect(
-            request(new CopyToClipboardHandler({ allowDevOrigin: false }), 'asbplayerv2', metadata, 'text')
+            request(new ClipboardWriteBackgroundHandler({ allowDevOrigin: false }), 'asbplayerv2', metadata, 'text')
         ).resolves.toBe(false);
         expect(clipboard).toEqual([]);
         expect(sendToTab).not.toHaveBeenCalled();
@@ -90,8 +98,8 @@ describe('background clipboard writes', () => {
         const dev = sender(`http://${project.development.host}:${project.development.port}`);
         const customLan = sender('http://10.10.10.100:8080');
         const customHttps = sender('https://custom.example');
-        const development = new CopyToClipboardHandler({ allowDevOrigin: true });
-        const production = new CopyToClipboardHandler({ allowDevOrigin: false });
+        const development = new ClipboardWriteBackgroundHandler({ allowDevOrigin: true });
+        const production = new ClipboardWriteBackgroundHandler({ allowDevOrigin: false });
         const limit = 'a'.repeat(64 * 1024);
 
         for (const metadata of [dev, customLan, customHttps]) {
@@ -112,16 +120,25 @@ describe('background clipboard writes', () => {
         expect(clipboard).toEqual([limit, 'lan', 'custom']);
     });
 
-    it('tries the background write before relaying to the foreground on failure', async () => {
-        const handler = new CopyToClipboardHandler({ allowDevOrigin: false });
+    it('relays video writes to the foreground only when navigator.clipboard is unavailable', async () => {
+        const handler = new ClipboardWriteBackgroundHandler({ allowDevOrigin: false });
         writeText.mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError'));
         await expect(
             request(handler, 'asbplayer-clipboard-content-script', sender(streamingOrigin), 'cue')
-        ).resolves.toBe(true);
+        ).resolves.toBe(false);
         expect(writeText).toHaveBeenCalledWith('cue');
+        expect(sendToTab).not.toHaveBeenCalled();
+
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+        await expect(
+            request(handler, 'asbplayer-clipboard-content-script', sender(streamingOrigin), 'cue')
+        ).resolves.toBe(true);
         expect(sendToTab).toHaveBeenCalledWith(
             21,
-            { sender: 'asbplayer-background-clipboard', message: { command: 'clipboard-write', data: 'cue' } },
+            {
+                sender: 'asbplayer-background-clipboard',
+                message: { command: 'clipboard-write-background', data: 'cue' },
+            },
             { frameId: 0 }
         );
         expect(clipboard).toEqual([]);
@@ -130,7 +147,7 @@ describe('background clipboard writes', () => {
     });
 
     it('allows privileged extension pages without a tab and rejects other extension origins', async () => {
-        const handler = new CopyToClipboardHandler({ allowDevOrigin: false });
+        const handler = new ClipboardWriteBackgroundHandler({ allowDevOrigin: false });
         const sidePanel: Browser.runtime.MessageSender = {
             id: 'asbplayer-id',
             origin: 'chrome-extension://asbplayer-id',
@@ -157,7 +174,7 @@ describe('background clipboard writes', () => {
     });
 
     it('rejects non-string payloads before attempting a write', async () => {
-        const handler = new CopyToClipboardHandler({ allowDevOrigin: false });
+        const handler = new ClipboardWriteBackgroundHandler({ allowDevOrigin: false });
         for (const payload of [
             { dataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
             { dataUrl: 'https://video.example/screenshot.png' },

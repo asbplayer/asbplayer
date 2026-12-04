@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Command, WriteClipboardMessage } from '@project/common';
+import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
 import { ASB_TOKEN_SELECTED_CLASS } from '@project/common/annotations';
 import {
     makeDictionaryTrack,
@@ -68,7 +68,7 @@ describe('SubtitleController appearance rendering', () => {
         const context = { synced: true, subtitleController } as unknown as Binding;
         const bindings = new KeyBindings();
         const sendMessage = vi
-            .fn<(command: Command<WriteClipboardMessage>) => Promise<boolean>>()
+            .fn<(command: Command<ClipboardWriteBackgroundMessage>) => Promise<boolean>>()
             .mockResolvedValue(true);
         const originalBrowser = Object.getOwnPropertyDescriptor(globalThis, 'browser');
         Object.defineProperty(globalThis, 'browser', { configurable: true, value: { runtime: { sendMessage } } });
@@ -106,7 +106,7 @@ describe('SubtitleController appearance rendering', () => {
 
             expect(subtitleController.copyCurrentSubtitle()).toBe(true);
             expect(copiedText()).toEqual(['字幕\n次の行\n\nTranslation & notes']);
-            expect(sendMessage.mock.calls[0][0].message.command).toBe('clipboard-write');
+            expect(sendMessage.mock.calls[0][0].message.command).toBe('clipboard-write-background');
 
             subtitleController.disabledSubtitleTracks[1] = true;
             subtitleController.refreshShowingSubtitles();
@@ -139,7 +139,7 @@ describe('SubtitleController appearance rendering', () => {
             makeSubtitle({ index: 3, track: 0, text: 'Hidden cue', originalText: 'Hidden cue' }),
         ];
         vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-        const sendMessage = vi.fn<(command: Command<WriteClipboardMessage>) => Promise<boolean>>();
+        const sendMessage = vi.fn<(command: Command<ClipboardWriteBackgroundMessage>) => Promise<boolean>>();
         sendMessage.mockResolvedValue(true);
         const originalBrowser = Object.getOwnPropertyDescriptor(globalThis, 'browser');
         Object.defineProperty(globalThis, 'browser', { configurable: true, value: { runtime: { sendMessage } } });

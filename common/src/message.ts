@@ -843,13 +843,13 @@ export interface CaptureVisibleTabMessage extends Message {
     readonly command: 'capture-visible-tab';
 }
 
-export interface CopyToClipboardMessage extends Message {
-    readonly command: 'copy-to-clipboard';
-    readonly dataUrl: string;
+export interface ClipboardWriteForegroundMessage extends Message {
+    readonly command: 'clipboard-write-foreground';
+    readonly data: string;
 }
 
-export interface WriteClipboardMessage extends Message {
-    readonly command: 'clipboard-write';
+export interface ClipboardWriteBackgroundMessage extends Message {
+    readonly command: 'clipboard-write-background';
     readonly data: string;
 }
 
