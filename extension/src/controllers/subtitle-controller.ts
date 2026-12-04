@@ -32,12 +32,12 @@ import type { SubtitleCollectionOptions } from '@project/common/subtitle-collect
 import {
     ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS,
     ASB_SUBTITLE_CONTAINER_TOP_CLASS,
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
     ASB_PLAYBACK_PAUSED_CLASS,
     renderRichTextOntoSubtitles,
     SubtitleAnnotations,
 } from '@project/common/annotations';
-import { registerSubtitleCopyScope } from '@project/common/annotations/dom-native-copy';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import {
     clearAutoPauseTokenSelectionInRoot,
@@ -471,10 +471,6 @@ export default class SubtitleController {
     }
 
     private _elementOverlayParams() {
-        const configureSubtitleContainer = (container: HTMLElement) => {
-            registerSubtitleCopyScope(container, `[${ASB_SUBTITLE_INDEX_ATTRIBUTE}]`);
-            container.classList.toggle(ASB_PLAYBACK_PAUSED_CLASS, this.playbackPaused);
-        };
         const subtitleOverlayParams: ElementOverlayParams = {
             targetElement: this.context.video,
             nonFullscreenContainerClassName: ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS,
@@ -483,7 +479,8 @@ export default class SubtitleController {
             fullscreenContentClassName: 'asbplayer-fullscreen-subtitles',
             offsetAnchor: OffsetAnchor.bottom,
             contentWidth: -1,
-            onContainerStyles: configureSubtitleContainer,
+            onContainerStyles: (container) =>
+                container.classList.toggle(ASB_PLAYBACK_PAUSED_CLASS, this.playbackPaused),
             onMouseOver: (event: MouseEvent) => this.onMouseOver?.(event),
             onMouseOut: (event: MouseEvent) => this.onMouseOut?.(event),
         };
@@ -495,7 +492,8 @@ export default class SubtitleController {
             fullscreenContentClassName: 'asbplayer-fullscreen-subtitles',
             offsetAnchor: OffsetAnchor.top,
             contentWidth: -1,
-            onContainerStyles: configureSubtitleContainer,
+            onContainerStyles: (container) =>
+                container.classList.toggle(ASB_PLAYBACK_PAUSED_CLASS, this.playbackPaused),
             onMouseOver: (event: MouseEvent) => this.onMouseOver?.(event),
             onMouseOut: (event: MouseEvent) => this.onMouseOut?.(event),
         };
@@ -770,8 +768,11 @@ export default class SubtitleController {
     }
 
     private _buildTextHtml(text: string, track?: number, richText?: string, subtitleIndex?: number) {
-        const indexAttribute = subtitleIndex === undefined ? '' : ` ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitleIndex}"`;
-        return `<span data-track="${track ?? 0}"${indexAttribute} class="${this._subtitleClasses(
+        const cueAttributes =
+            subtitleIndex === undefined
+                ? ''
+                : ` ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitleIndex}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}`;
+        return `<span data-track="${track ?? 0}"${cueAttributes} class="${this._subtitleClasses(
             track
         )}" style="${this._subtitleStyles(track)}">${richText ?? text}</span>`;
     }

@@ -93,7 +93,12 @@ import {
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import DictionaryImport from '@project/common/components/DictionaryImport';
 import type { InternalToken } from '@project/common/annotations';
-import { ASB_TOKEN_HIGHLIGHT_CLASS, computeRichText, getAnnotationsForRender } from '@project/common/annotations';
+import {
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
+    ASB_TOKEN_HIGHLIGHT_CLASS,
+    computeRichText,
+    getAnnotationsForRender,
+} from '@project/common/annotations';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import WordBrowserDialog from '@project/common/components/WordBrowserDialog';
 import '@project/common/app/components/subtitles.css';
@@ -2307,6 +2312,7 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                                 }}
                                             >
                                                 <div
+                                                    {...{ [ASB_SUBTITLE_COPY_CUE_ATTRIBUTE]: '' }}
                                                     style={{
                                                         padding: theme.spacing(1),
                                                         flexGrow: 1,

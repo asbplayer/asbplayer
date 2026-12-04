@@ -24,9 +24,9 @@ import {
     sortDictionaryStatisticsSentenceBucketEntries,
 } from '@project/common/dictionary-statistics';
 import type { RichTextWindow, RenderedRichText } from '@project/common/annotations';
-import { registerSubtitleCopyScope } from '@project/common/annotations/dom-native-copy';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import {
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_TOKEN_HIGHLIGHT_CLASS,
     renderRichTextWindow,
     emptyRichTextWindow,
@@ -208,7 +208,7 @@ const SentenceRowCells = React.memo(function SentenceRowCells({
                 }}
             >
                 <span
-                    ref={registerSubtitleCopyScope}
+                    {...{ [ASB_SUBTITLE_COPY_CUE_ATTRIBUTE]: '' }}
                     style={tokenAnnotationStyleValues(tokenAnnotationConfig)}
                     dangerouslySetInnerHTML={{
                         __html: rendered?.richText ?? sentence.text,

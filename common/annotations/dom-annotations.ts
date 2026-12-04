@@ -13,6 +13,7 @@ export const ASB_TOKEN_AUTO_PAUSE_SELECTED_CLASS = 'asb-token-auto-pause-selecte
 export const ASB_TOKEN_NATIVE_SELECTION_CLASS = 'asb-token-native-selection';
 export const ASB_SUBTITLE_TOKEN_SELECTED_CLASS = 'asb-subtitle-token-selected';
 export const ASB_SUBTITLE_INDEX_ATTRIBUTE = 'data-asb-subtitle-index';
+export const ASB_SUBTITLE_COPY_CUE_ATTRIBUTE = 'data-asb-subtitle-copy-cue';
 export const ASB_TOKEN_START_ATTRIBUTE = 'data-asb-token-start';
 export const ASB_READING_CLASS = 'asb-reading';
 export const ASB_FREQUENCY_CLASS = 'asb-frequency';

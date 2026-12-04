@@ -1,20 +1,6 @@
-const cueSelectorByScope = new WeakMap<Element, string | null>();
+import { ASB_SUBTITLE_COPY_CUE_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
 
-/** Register a cue itself, or a container with a selector for its cues. */
-export const registerSubtitleCopyScope = (element: HTMLElement | null, cueSelector: string | null = null) => {
-    if (element) cueSelectorByScope.set(element, cueSelector);
-};
-
-/** Returns the registered subtitle cue element containing `element`, or `undefined` if outside any registered cue. */
-const subtitleCueFor = (element: Element) => {
-    for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
-        const selector = cueSelectorByScope.get(ancestor);
-        if (selector === undefined) continue;
-        if (selector === null) return ancestor;
-        const cue = element.closest(selector);
-        return cue && ancestor.contains(cue) ? cue : undefined;
-    }
-};
+const subtitleCopyCueSelector = `[${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}]`;
 
 type Fragment = Text | HTMLBRElement;
 
@@ -81,7 +67,7 @@ const selectedSubtitleText = (document: Document, selection: AbstractRange) => {
         const end = fragment === endContainer ? endOffset : text.length;
         if (start >= end) continue;
 
-        const cue = subtitleCueFor(element);
+        const cue = element.closest(subtitleCopyCueSelector);
         if (!cue) {
             if (fragment instanceof HTMLBRElement) continue; // Structural separators between cues.
             return; // A selection containing non-subtitle text belongs to the browser.
@@ -97,7 +83,7 @@ const selectedSubtitleText = (document: Document, selection: AbstractRange) => {
 
 /**
  * Creates a `copy` event listener that writes plain subtitle text to the clipboard when the active selection belongs
- * exclusively to registered subtitle cues, and otherwise defers to the browser's default copy behavior.
+ * exclusively to marked subtitle cues, and otherwise defers to the browser's default copy behavior.
  */
 export const createSubtitleCopyHandler = (document: Document, getRange: () => AbstractRange | undefined) => {
     return (event: ClipboardEvent) => {

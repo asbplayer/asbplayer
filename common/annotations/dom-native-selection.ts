@@ -23,7 +23,7 @@ const nativeSelectionBindingsByDocument = new WeakMap<
 
 /**
  * Pins active hover branches during native text selection so mouse movement cannot hide selection endpoints,
- * and copies plain subtitle text without annotations for registered subtitle copy scopes.
+ * and copies plain subtitle text without annotations for marked subtitle cues.
  * @returns an unsubscribe callback.
  */
 export const bindNativeTokenSelection = (
