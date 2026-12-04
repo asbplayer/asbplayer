@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. If mining from video files, add <code>{appOrigin}</code> to the `webCorsOriginList` in AnkiConnect's settings:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   AnkiConnect's settings use JSON format: each entry in `webCorsOriginList` except the last must end with a comma (`,`), and the last entry must not have a trailing comma.
+   :::
 
 4. Add a **Deck**.
 5. Add a **Note Type**.
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## Configure asbplayer {#configure-asbplayer}
 
 1. Open <a href={new URL('?view=settings', project.urls.app).href}>asbplayer's settings</a>.
-2. Select the **Deck** and **Note Type** you just created.
-3. For each of the **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source**, and **URL** fields, select the corresponding field in the note type.
+2. Set [**AnkiConnect URL**](../reference/settings.md#ankiconnect-url) to match `webBindAddress` and `webBindPort` in AnkiConnect's config (defaults to <code>{ankiConnectUrl}</code>), and set [**AnkiConnect API Key**](../reference/settings.md#ankiconnect-api-key) if `apiKey` is configured.
+3. Select the **Deck** and **Note Type** you just created.
+4. For each of the **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source**, and **URL** fields, select the corresponding field in the note type.
 
 ## Install a dictionary app {#install-a-dictionary-app}
 

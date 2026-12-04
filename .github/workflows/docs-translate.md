@@ -11,6 +11,7 @@ on:
       - docs/docs/**
       - docs/src/pages/**
       - docs/docusaurus.config.ts
+      - docs/sidebars.ts
   workflow_dispatch:
     inputs:
       locales:
