@@ -27,7 +27,10 @@ import OpenExtensionShortcutsHandler from '@/handlers/asbplayerv2/open-extension
 import ExtensionCommandsHandler from '@/handlers/asbplayerv2/extension-commands-handler';
 import OpenAsbplayerSettingsHandler from '@/handlers/video/open-asbplayer-settings-handler';
 import CaptureVisibleTabHandler from '@/handlers/foreground/capture-visible-tab-handler';
-import CopyToClipboardHandler from '@/handlers/video/copy-to-clipboard-handler';
+import {
+    ClipboardWriteBackgroundHandler,
+    ClipboardWriteForegroundHandler,
+} from '@/handlers/video/clipboard-write-handler';
 import SettingsUpdatedHandler from '@/handlers/asbplayerv2/settings-updated-handler';
 import type {
     Command,
@@ -207,7 +210,8 @@ export default defineBackground(() => {
         new OpenStatisticsHandler(tabRegistry),
         new OpenStatisticsOverlayHandler(tabRegistry),
         new OpenAsbplayerSettingsHandler(),
-        new CopyToClipboardHandler(),
+        new ClipboardWriteBackgroundHandler({ allowDevOrigin: import.meta.env.DEV }),
+        new ClipboardWriteForegroundHandler(),
         new EncodeMp3Handler(),
         new DictionaryHandler(dictionaryDB, tabRegistry),
         new VideoDisappearedHandler(tabRegistry),

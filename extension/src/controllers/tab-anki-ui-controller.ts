@@ -4,7 +4,7 @@ import { sourceString } from '@project/common/util';
 import type {
     AnkiUiInitialState,
     OpenAsbplayerSettingsMessage,
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     TabToExtensionCommand,
     CardModel,
     EncodeMp3Message,
@@ -135,16 +135,16 @@ export class TabAnkiUiController {
                             void browser.runtime.sendMessage(openSettingsCommand);
                             return;
                         }
-                        case 'copy-to-clipboard': {
-                            const copyToClipboardMessage = message as CopyToClipboardMessage;
-                            const copyToClipboardCommand: TabToExtensionCommand<CopyToClipboardMessage> = {
+                        case 'clipboard-write-foreground': {
+                            const clipboardWriteMessage = message as ClipboardWriteForegroundMessage;
+                            const clipboardWriteCommand: TabToExtensionCommand<ClipboardWriteForegroundMessage> = {
                                 sender: 'asbplayer-video-tab',
                                 message: {
-                                    command: 'copy-to-clipboard',
-                                    dataUrl: copyToClipboardMessage.dataUrl,
+                                    command: 'clipboard-write-foreground',
+                                    data: clipboardWriteMessage.data,
                                 },
                             };
-                            void browser.runtime.sendMessage(copyToClipboardCommand);
+                            void browser.runtime.sendMessage(clipboardWriteCommand);
                             return;
                         }
                         case 'encode-mp3': {
