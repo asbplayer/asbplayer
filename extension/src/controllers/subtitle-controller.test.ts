@@ -761,4 +761,53 @@ describe('SubtitleController appearance rendering', () => {
     it('caps the subtitle width at the viewport width', () => {
         expect(containerWidthFor(2000, 'px')).toBe(`${Math.min(window.innerWidth, 2000)}px`);
     });
+
+    it('binds native token selection only while subtitles are loaded', () => {
+        const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
+        const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
+        const addCopyListeners = () => addEventListenerSpy.mock.calls.filter(([type]) => type === 'copy').length;
+        const removeCopyListeners = () => removeEventListenerSpy.mock.calls.filter(([type]) => type === 'copy').length;
+
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings(defaultSettings);
+        expect(addCopyListeners()).toBe(0);
+
+        const dispatchCopy = (target: EventTarget) => {
+            const event = new Event('copy', { bubbles: true, cancelable: true, composed: true });
+            const clipboard = new Map<string, string>();
+            Object.defineProperty(event, 'clipboardData', {
+                value: { setData: (type: string, value: string) => clipboard.set(type, value) },
+            });
+            target.dispatchEvent(event);
+            return { handled: event.defaultPrevented, text: clipboard.get('text/plain') };
+        };
+
+        const subtitle = () =>
+            makeSubtitle({
+                index: 0,
+                text: '<ruby>字幕<rt>じまく</rt></ruby>',
+                originalText: '<ruby>字幕<rt>じまく</rt></ruby>',
+            });
+
+        controller.subtitles = [subtitle()];
+        expect(addCopyListeners()).toBe(1);
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: true });
+
+        const container = () => document.querySelector<HTMLElement>('.asb-subtitles-container-bottom')!;
+        const selection = document.getSelection()!;
+        selection.selectAllChildren(container().querySelector('ruby')!);
+        expect(dispatchCopy(container())).toEqual({ handled: true, text: '字幕' });
+
+        controller.reset();
+        expect(removeCopyListeners()).toBe(1);
+
+        controller.subtitles = [subtitle()];
+        expect(addCopyListeners()).toBe(2);
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: true });
+        selection.selectAllChildren(container().querySelector('ruby')!);
+        expect(dispatchCopy(container())).toEqual({ handled: true, text: '字幕' });
+
+        controller.unbind();
+        expect(removeCopyListeners()).toBe(2);
+    });
 });

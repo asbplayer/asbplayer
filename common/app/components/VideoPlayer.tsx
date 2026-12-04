@@ -73,14 +73,15 @@ import type {
 
 import { asbTrace } from '@project/common/util/log';
 import {
-    bindNativeTokenSelection,
-    HoveredToken,
     mergeSubtitleAnnotations,
     renderRichTextOntoSubtitles,
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
     ASB_PLAYBACK_PAUSED_CLASS,
     ASB_TOKEN_CONTAINER_CLASS,
 } from '@project/common/annotations';
+import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
+import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import type { TokenJumpMatch } from '@project/common/annotations/token-navigation';
 import Clock from '@project/common/playback/media/clock';
 
@@ -224,7 +225,7 @@ const showingSubtitleHtml = (
     const rendered = renderRichTextOntoSubtitles([subtitle], 'video', dictionaryTracks, {
         adaptiveWordVisibilityEnabled,
     })?.get(subtitle.index);
-    return `<span class="${allSubtitleClasses}" style="${subtitleStyles}" data-track="${subtitle.track}" ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitle.index}">${rendered?.richText ?? subtitle.text}</span>`;
+    return `<span class="${allSubtitleClasses}" style="${subtitleStyles}" data-track="${subtitle.track}" ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitle.index}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}>${rendered?.richText ?? subtitle.text}</span>`;
 };
 
 interface CachedShowingSubtitleProps {
@@ -2255,7 +2256,8 @@ export default function VideoPlayer({
     const isPausedDueToHoverRef = useRef<boolean>(undefined);
 
     const hoveredToken = useMemo(() => new HoveredToken(), []);
-    useEffect(() => bindNativeTokenSelection(document), []);
+    const hasSubtitles = subtitles.length > 0;
+    useEffect(() => (hasSubtitles ? bindNativeTokenSelection(document) : undefined), [hasSubtitles]);
 
     const handleSubtitleMouseOver = useCallback(
         (e: React.MouseEvent) => {

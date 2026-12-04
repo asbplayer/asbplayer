@@ -24,9 +24,10 @@ import {
     sortDictionaryStatisticsSentenceBucketEntries,
 } from '@project/common/dictionary-statistics';
 import type { RichTextWindow, RenderedRichText } from '@project/common/annotations';
+import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import {
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_TOKEN_HIGHLIGHT_CLASS,
-    bindNativeTokenSelection,
     renderRichTextWindow,
     emptyRichTextWindow,
     renderRichTextForSubtitle,
@@ -122,7 +123,7 @@ const SentenceTableRow = ({
                         highlighted ? alpha(theme.palette.primary.main, 0.24) : theme.palette.action.hover,
                 },
                 [`& .${ASB_TOKEN_HIGHLIGHT_CLASS}:hover`]: {
-                    backgroundColor: 'rgb(0, 123, 255)',
+                    backgroundColor: 'rgb(0, 123, 255) !important',
                 },
             }}
             onClick={(event) => {
@@ -207,6 +208,7 @@ const SentenceRowCells = React.memo(function SentenceRowCells({
                 }}
             >
                 <span
+                    {...{ [ASB_SUBTITLE_COPY_CUE_ATTRIBUTE]: '' }}
                     style={tokenAnnotationStyleValues(tokenAnnotationConfig)}
                     dangerouslySetInnerHTML={{
                         __html: rendered?.richText ?? sentence.text,

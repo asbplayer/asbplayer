@@ -49,6 +49,7 @@ import {
     renderRichTextWindow,
     emptyRichTextWindow,
     renderRichTextForSubtitle,
+    ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
     ASB_TOKEN_CONTAINER_CLASS,
 } from '@project/common/annotations';
@@ -459,7 +460,10 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
                 __html: rendered?.richText ?? subtitle.text,
             }}
             data-track={subtitle.track}
-            {...{ [ASB_SUBTITLE_INDEX_ATTRIBUTE]: subtitle.index }}
+            {...{
+                [ASB_SUBTITLE_INDEX_ATTRIBUTE]: subtitle.index,
+                [ASB_SUBTITLE_COPY_CUE_ATTRIBUTE]: '',
+            }}
             style={tokenAnnotationStyleValues(tokenAnnotationConfig)}
             onMouseOver={onMouseOver}
             onMouseOut={onMouseOut}

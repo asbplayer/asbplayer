@@ -46,7 +46,7 @@ import {
     ASB_TOKEN_ON_CUE_HOVER_CLASS,
     ASB_TOKEN_ON_WORD_HOVER_CLASS,
     ASB_TOKEN_START_ATTRIBUTE,
-} from '@project/common/annotations';
+} from '@project/common/annotations/dom-annotations';
 
 // Pre-render distinct base, cue-hover, and word-hover variants for each token.
 // CSS switches between them without generating HTML or replacing nodes on hover.
