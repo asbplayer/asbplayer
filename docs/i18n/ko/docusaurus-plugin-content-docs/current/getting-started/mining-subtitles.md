@@ -66,7 +66,7 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## asbplayer 설정하기 {#configure-asbplayer}
 
 1. <a href={new URL('?view=settings', project.urls.app).href}>asbplayer 설정</a>을 엽니다.
-2. AnkiConnect 설정의 `webBindAddress` 및 `webBindPort`와 일치하도록 [**Anki 연결 URL**](../reference/settings.md#ankiconnect-url)을 설정합니다 (기본값: <code>{ankiConnectUrl}</code). `apiKey`를 구성한 경우 [**Anki Connect API 키**](../reference/settings.md#ankiconnect-api-key)도 설정합니다.
+2. AnkiConnect 설정의 `webBindAddress` 및 `webBindPort`와 일치하도록 [**Anki 연결 URL**](../reference/settings.md#ankiconnect-url)을 설정합니다 (기본값: <code>{ankiConnectUrl}</code>). `apiKey`를 구성한 경우 [**Anki Connect API 키**](../reference/settings.md#ankiconnect-api-key)도 설정합니다.
 3. 방금 만든 **덱**과 **노트 유형**을 선택합니다.
 4. **문장**, **정의**, **단어**, **오디오**, **이미지**, **출처**, **URL** 필드마다 노트 유형의 해당 필드를 선택합니다.
 
