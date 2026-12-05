@@ -756,7 +756,11 @@ export default function SubtitlePlayer({
     externalCommands,
 }: SubtitlePlayerProps) {
     useRecipeKeyBindings(keyBinder, settings, onSettingsChanged, disableKeyEvents, subtitles);
-    const playbackSettings = useMemo(() => effectiveSettings(settings), [settings]);
+    const hasSubtitles = !!subtitles?.length;
+    const playbackSettings = useMemo(
+        () => (hasSubtitles ? effectiveSettings(settings) : settings),
+        [hasSubtitles, settings]
+    );
     const { t } = useTranslation();
     const clockRef = useRef<Clock>(clock);
     clockRef.current = clock;
@@ -1044,9 +1048,9 @@ export default function SubtitlePlayer({
                 event.stopPropagation();
                 onOffsetChange(0);
             },
-            () => disableKeyEvents
+            () => disableKeyEvents || !subtitles?.length
         );
-    }, [keyBinder, onOffsetChange, disableKeyEvents]);
+    }, [keyBinder, onOffsetChange, disableKeyEvents, subtitles?.length]);
 
     useEffect(() => {
         return keyBinder.bindOffsetToSubtitle(
@@ -1359,9 +1363,9 @@ export default function SubtitlePlayer({
                 event.stopPropagation();
                 onToggleSubtitleTrack(track);
             },
-            () => disableKeyEvents
+            () => disableKeyEvents || !subtitles?.length
         );
-    }, [keyBinder, disableKeyEvents, onToggleSubtitleTrack]);
+    }, [keyBinder, disableKeyEvents, onToggleSubtitleTrack, subtitles?.length]);
 
     const mineCard = useCallback(
         (event: KeyboardEvent, postMineAction: PostMineAction) => {

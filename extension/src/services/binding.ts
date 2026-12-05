@@ -265,7 +265,6 @@ export default class Binding {
     recordMedia: boolean;
 
     private seekedListener?: EventListener;
-    private recordingPauseListener?: EventListener;
     private videoChangeListener?: EventListener;
     private canPlayListener?: EventListener;
     private mouseMoveListener?: (event: MouseEvent) => void;
@@ -397,7 +396,9 @@ export default class Binding {
     }
 
     private async _selectRecipe(action: RecipeShortcut): Promise<void> {
+        if (!this.synced || this.subtitleController.subtitles.length === 0) return;
         const settings = await this.settings.getAll();
+        if (!this.synced || this.subtitleController.subtitles.length === 0) return;
         const activeRecipeId = recipeIdForShortcut(settings, action);
         if (activeRecipeId === undefined) return;
         await this.settings.set({ activeRecipeId });
@@ -564,6 +565,9 @@ export default class Binding {
                         this.pausedDueToHover = false;
                     },
                     onPause: () => {
+                        if (this.recordingMedia && this.recordingPostMineAction !== undefined) {
+                            void this._toggleRecordingMedia(this.recordingPostMineAction, this.recordingCardId);
+                        }
                         const command: VideoToExtensionCommand<PauseFromVideoMessage> = {
                             sender: 'asbplayer-video',
                             message: {
@@ -574,7 +578,10 @@ export default class Binding {
                         };
                         void browser.runtime.sendMessage(command);
                     },
-                    onSeeked: () => this.seekedListener?.(new Event('seeked')),
+                    onEnded: () => {},
+                    onSeeked: () => {
+                        if (!this._pageBehavior.externalSeekEvents) this.seekedListener?.(new Event('seeked'));
+                    },
                     onPlaybackRateChanged: (playbackRate) => {
                         this._pageBehavior.onPlaybackRateChanged(playbackRate);
                         this._notifyPlaybackRateChanged(playbackRate);
@@ -670,7 +677,9 @@ export default class Binding {
                         playbackRate: settings.playbackRate,
                         playbackModes: [...settings.playbackModeTransition.modes],
                     });
-                    this._notifySubtitleOffset(settings.subtitleOffset);
+                    if (this.subtitleController.subtitles.length > 0) {
+                        this._notifySubtitleOffset(settings.subtitleOffset);
+                    }
                     const notifications = settings.notifications.offsetAndRate.map((notification) =>
                         notification.type === 'message'
                             ? notification.message
@@ -793,7 +802,6 @@ export default class Binding {
                 asbError('video/binding', 'Failed to refresh settings while binding video:', error);
             });
         this.subtitleController.bind();
-        this.playbackEngine.bind();
         this.dragController.bind(this);
         this.mobileGestureController.bind();
         this.bulkExportController.bind();
@@ -843,14 +851,6 @@ export default class Binding {
     }
 
     _subscribe() {
-        // Recording must respond to pauses even when no subtitles are loaded and
-        // the playback engine's timing driver is unbound.
-        this.recordingPauseListener = () => {
-            if (!this.recordingMedia || this.recordingPostMineAction === undefined) return;
-            void this._toggleRecordingMedia(this.recordingPostMineAction, this.recordingCardId);
-        };
-        this.video.addEventListener('pause', this.recordingPauseListener);
-
         this.seekedListener = () => {
             const currentTimeCommand: VideoToExtensionCommand<CurrentTimeFromVideoMessage> = {
                 sender: 'asbplayer-video',
@@ -1160,6 +1160,7 @@ export default class Binding {
                             | CardExportedMessage
                             | CardSavedMessage;
                         let locKey: string;
+                        let replacements: Record<string, string> = { result: request.message.cardName };
                         switch (cardMessage.command) {
                             case 'card-updated':
                                 locKey = 'info.updatedCard';
@@ -1170,12 +1171,17 @@ export default class Binding {
                                 this.subtitleController.subtitleAnnotations.ankiCardWasModified();
                                 break;
                             case 'card-saved':
-                                locKey = 'info.copiedSubtitle2';
+                                if (this.copyToClipboardOnMine) {
+                                    locKey = 'info.copiedSubtitle2';
+                                } else {
+                                    locKey = 'info.savedTimestamp';
+                                    replacements = { timestamp: request.message.cardName };
+                                }
                                 break;
                         }
                         this.subtitleController.notification({
                             locKey,
-                            replacements: { result: request.message.cardName },
+                            replacements,
                         });
                         this.ankiUiSavedState = {
                             ...cardMessage,
@@ -1570,11 +1576,6 @@ export default class Binding {
         if (this.canPlayListener) {
             this.video.removeEventListener('canplay', this.canPlayListener);
             this.canPlayListener = undefined;
-        }
-
-        if (this.recordingPauseListener) {
-            this.video.removeEventListener('pause', this.recordingPauseListener);
-            this.recordingPauseListener = undefined;
         }
 
         this._pageBehavior.unbind();
@@ -2165,21 +2166,31 @@ export default class Binding {
         const names = subtitleSourceNames(snapshot.tracks);
         this.subtitleController.subtitleFileNames = names;
         const initialized = update.type === 'start' || update.type === 'snapshot';
-        if (initialized && isNewSource) this.playbackEngine.dismissPlaybackPosition(); // Cancel the previous resume before new cues can satisfy it, then evaluate the new source's bounds
+        const replacingSource = initialized && isNewSource;
+        if (replacingSource) this.playbackEngine.dismissPlaybackPosition();
+        let playbackPositionKeys: string[] | undefined;
+        if (initialized || update.type === 'complete' || update.type === 'failed') {
+            const nonEmptyTracks = new Set(this._nonEmptyTrackIndexes(subtitles));
+            const positionTracks = snapshot.tracks
+                .filter(({ track, status }) => status === 'loading' || nonEmptyTracks.has(track))
+                .map(({ track }) => track);
+            playbackPositionKeys = this._playbackPositionKeys(positionTracks, names);
+        }
+        // A queued resume must be cancelled before a completed empty track can make it ready.
+        if (playbackPositionKeys?.length === 0) {
+            this.playbackEngine.playbackPositionKeysChanged(playbackPositionKeys, { isNewSource: replacingSource });
+        }
         this.subtitlesChanged();
+        if (playbackPositionKeys?.length) {
+            this.playbackEngine.playbackPositionKeysChanged(playbackPositionKeys, { isNewSource: replacingSource });
+        }
         if (initialized) {
-            this.playbackEngine.playbackPositionKeysChanged(
-                this._playbackPositionKeys(
-                    snapshot.tracks.map((track) => track.track),
-                    names
-                ),
-                { isNewSource }
-            );
             this.ankiUiSavedState = undefined;
             this._syncedTimestamp = Date.now();
             this._lastSyncedLocation = window.location.href;
         }
         this._synced = true;
+        this.playbackEngine.bind();
         if (update.type === 'failed') {
             asbError('playback/subtitles', 'Progressive subtitle source failed', {
                 track: update.track,
@@ -2221,6 +2232,7 @@ export default class Binding {
         this._synced = true;
         this._syncedTimestamp = Date.now();
         this._lastSyncedLocation = window.location.href;
+        this.playbackEngine.bind();
 
         if (this.video.paused) {
             this.mobileVideoOverlayController.show();
@@ -2254,7 +2266,7 @@ export default class Binding {
     }
 
     private _playbackPositionKeys(nonEmptyTrackIndexes: number[], subtitleFileNames: string[]): string[] {
-        return nonEmptyTrackIndexes.map((track) => subtitleFileNames[track]).filter((fileName) => fileName);
+        return nonEmptyTrackIndexes.map((track) => subtitleFileNames[track]).filter((fileName) => fileName?.trim());
     }
 
     private _nonEmptyTrackIndexes(subtitles: IndexedSubtitleModel[]): number[] {
@@ -2275,6 +2287,7 @@ export default class Binding {
         this._subtitlesRevision++;
         this.playbackEngine.playbackPositionKeysChanged([], { isNewSource: true });
         this.playbackEngine.subtitlesChanged([], { sources: [] });
+        this.playbackEngine.unbind();
         this.ankiUiSavedState = undefined;
         this._synced = false;
         this._syncedTimestamp = undefined;

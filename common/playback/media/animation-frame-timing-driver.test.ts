@@ -103,6 +103,7 @@ describe('AnimationFrameTimingDriver', () => {
         );
         setDocumentHidden(true);
         driver.bind();
+        driver.setFrameTimingEnabled(true);
         clock.start();
 
         nowMs = 250;
@@ -139,6 +140,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
 
         clock.start();
 
@@ -177,6 +179,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
         clock.start();
         await flush();
 
@@ -207,6 +210,7 @@ describe('AnimationFrameTimingDriver', () => {
         clock.setTime(2000, { paused: !clock.running });
         clock.start();
         driver.bind();
+        driver.setFrameTimingEnabled(true);
 
         expect(discontinuities).toEqual([2000]);
         driver.unbind();
@@ -243,6 +247,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
         clock.start();
 
         nowMs = 4500;
@@ -270,6 +275,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
         clock.start();
         await flush();
         clock.setTime(5000, { paused: !clock.running });
@@ -294,6 +300,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
 
         clock.setTime(3000, { paused: !clock.running });
         animationFrames.present();
@@ -316,6 +323,7 @@ describe('AnimationFrameTimingDriver', () => {
         );
         setDocumentHidden(true);
         driver.bind();
+        driver.setFrameTimingEnabled(true);
 
         clock.setTime(3000, { paused: true });
         animationFrames.timeUpdate();
@@ -378,6 +386,7 @@ describe('AnimationFrameTimingDriver', () => {
             animationFrames
         );
         driver.bind();
+        driver.setFrameTimingEnabled(true);
         clock.start();
 
         nowMs = 1000;

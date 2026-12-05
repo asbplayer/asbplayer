@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { AutoPausePreference, PlayMode, PostMineAction, SubtitleHtml, VideoDataUiOpenReason } from '@project/common';
 import type {
+    AnkiDialogSettings,
     ExtensionSyncMessage,
     ConfirmedVideoDataSubtitleTrack,
     Message,
@@ -72,7 +73,11 @@ vi.mock('@project/extension/src/services/build-flags', () => ({
 vi.mock('@project/extension/src/controllers/anki-ui-controller', () => ({
     __esModule: true,
     default: class AnkiUiController {
-        updateSettings() {}
+        settings?: AnkiDialogSettings;
+
+        updateSettings(settings: AnkiDialogSettings) {
+            this.settings = settings;
+        }
     },
 }));
 vi.mock('@project/extension/src/controllers/controls-controller', () => ({
@@ -924,6 +929,29 @@ describe('Binding playback mode integration', () => {
         }
     );
 
+    it('cancels an accepted streaming resume when the final track completes without cues', async () => {
+        await storage.set({ lastPlaybackPositions: [{ fileName: 'empty.srt', position: 63_000 }] });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        try {
+            await flushPlaybackTiming();
+            const track = { track: 0, loadId: 'empty', name: 'empty.srt' };
+            binding.updateSubtitleSource({ type: 'start', ...track });
+            expect(binding.notificationController.onAction).toBeDefined();
+            binding.notificationController.onAction?.();
+            expect(video.currentTime).toBe(0);
+
+            binding.updateSubtitleSource({ type: 'complete', ...track });
+            await flushPlaybackTiming();
+
+            expect(video.currentTime).toBe(0);
+            expect(binding.notificationController.onAction).toBeUndefined();
+        } finally {
+            binding.unbind();
+        }
+    });
+
     it.each(['timeout', 'dismiss'] as const)('handles a progressive resume offer after %s', async (action) => {
         await storage.set({
             lastPlaybackPositions: [{ fileName: 'progressive.srt', position: 63_000 }],
@@ -1653,6 +1681,7 @@ describe('Binding playback mode integration', () => {
                 lastPlaybackPositions: [{ fileName: 'episode.vtt', position: 63_000 }],
             });
             const video = createVideo();
+            Object.defineProperty(video, 'duration', { value: 65 });
             const binding = new Binding(video, bindingOptions(false, false));
             binding.bind();
             await flushPlaybackTiming();
@@ -2730,6 +2759,40 @@ describe('Binding playback mode integration', () => {
         binding.unbind();
     });
 
+    it('stops recording once with the original card ID when an empty-track video pauses', async () => {
+        await storage.set({ streamingRecordMedia: true, streamingTakeScreenshot: false });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        try {
+            await flushPlaybackTiming();
+            sendSubtitles(binding, [], ['Empty.srt']);
+            const id = 'card-id';
+            for (const message of [
+                { command: 'copy-subtitle', postMineAction: PostMineAction.none, id },
+                { command: 'recording-started' },
+            ]) {
+                for (const listener of runtimeListeners) {
+                    listener(
+                        { sender: 'asbplayer-extension-to-video', src: binding.registeredVideoSrc, message },
+                        {},
+                        () => undefined
+                    );
+                }
+            }
+
+            video.currentTime = 10;
+            Object.defineProperty(video, 'paused', { value: true });
+            video.dispatchEvent(new Event('pause'));
+            const stopMessages = (sendRuntimeMessage.mock.calls as unknown as [{ message: Message }][])
+                .map(([{ message }]) => message)
+                .filter(({ command }) => command === 'stop-recording-media');
+            expect(stopMessages).toMatchObject([{ id, endTimestamp: 10_000 }]);
+        } finally {
+            binding.unbind();
+        }
+    });
+
     it('uses normal playback while recording', async () => {
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
@@ -3002,6 +3065,39 @@ describe('Binding playback mode integration', () => {
             binding.unbind();
         }
     );
+
+    it('applies playback rate only after an empty-track streaming session is synced', async () => {
+        const lastPlaybackPositions = [{ fileName: 'other.srt', position: 45_000 }];
+        await storage.set({ playbackRate: 1.25, rememberPlaybackRate: true, lastPlaybackPositions });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(true, true));
+        binding.bind();
+        try {
+            await flushPlaybackTiming();
+            expect(video.playbackRate).toBe(1);
+            sendPlaybackRate(binding, 1.5);
+            binding.adjustPlaybackRate(0.1);
+            expect(video.playbackRate).toBe(1);
+
+            sendSubtitles(binding, [], ['Empty.srt']);
+            expect(video.playbackRate).toBe(1.25);
+            binding.adjustPlaybackRate(0.1);
+            expect(video.playbackRate).toBe(1.35);
+            video.currentTime = 63;
+            video.dispatchEvent(new Event('pause'));
+            await advancePlaybackTimers(10_000);
+            expect((await storage.get('lastPlaybackPositions')).lastPlaybackPositions).toEqual(lastPlaybackPositions);
+
+            video.src = 'https://example.com/episode-2.mp4';
+            video.dispatchEvent(new Event('loadedmetadata'));
+            await flushPlaybackTiming();
+            expect(binding.synced).toBe(false);
+            binding.adjustPlaybackRate(0.1);
+            expect(video.playbackRate).toBe(1.35);
+        } finally {
+            binding.unbind();
+        }
+    });
 
     it('applies the latest incoming playback rate', async () => {
         const video = createVideo();
