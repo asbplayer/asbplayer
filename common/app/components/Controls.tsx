@@ -739,6 +739,7 @@ export default function Controls({
     const [audioTrackSelectorAnchorEl, setAudioTrackSelectorAnchorEl] = useState<Element>();
     const [tabSelectorOpen, setTabSelectorOpen] = useState<boolean>(false);
     const [tabSelectorAnchorEl, setTabSelectorAnchorEl] = useState<Element>();
+    const playModeSelectorAvailable = playModeEnabled || (!!recipes?.length && !!onRecipeSelect);
     const [playModeSelectorOpen, setPlayModeSelectorOpen] = useState<boolean>(false);
     const [playModeSelectorAnchorEl, setPlayModeSelectorAnchorEl] = useState<Element>();
     const [showVolumeBar, setShowVolumeBar] = useState<boolean>(false);
@@ -1209,7 +1210,7 @@ export default function Controls({
                                             </IconButton>
                                         </Tooltip>
                                     )}
-                                    {(playModeEnabled || (!!recipes?.length && onRecipeSelect)) && (
+                                    {playModeSelectorAvailable && (
                                         <PlaybackModeButton
                                             color="inherit"
                                             className={classes.button}
@@ -1268,7 +1269,7 @@ export default function Controls({
                     onAudioTrackSelected={handleAudioTrackSelected}
                 />
                 <PlayModeSelector
-                    open={playModeSelectorOpen && show}
+                    open={playModeSelectorOpen && show && playModeSelectorAvailable}
                     anchorEl={playModeSelectorAnchorEl}
                     selectedPlayModes={playModes || new Set()}
                     onClose={handlePlayModeSelectorClosed}

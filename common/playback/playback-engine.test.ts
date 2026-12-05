@@ -63,9 +63,11 @@ class FakeTimingDriver implements TimingDriver {
         this.callbacks = callbacks;
     }
 
-    bindMedia(): void {}
+    frameTimingEnabled = false;
 
-    unbindMedia(): void {}
+    setFrameTimingEnabled(enabled: boolean): void {
+        this.frameTimingEnabled = enabled;
+    }
 
     mediaState() {
         return {
@@ -188,6 +190,7 @@ async function makePlaybackEngine(
         durationMs?: number;
         settings: Partial<AsbplayerSettings>;
         settingsReady: boolean;
+        bind: boolean;
         emitInitialDiscontinuity?: boolean;
         appIntegration?: boolean;
         autoPauseCorrectionDisabled?: boolean;
@@ -313,7 +316,8 @@ async function makePlaybackEngine(
             onError: (error) => errors.push(error),
         },
     });
-    if (overrides.settingsReady ?? true) await Promise.resolve();
+    if (overrides.bind ?? overrides.settingsReady !== false) playbackEngine.bind();
+    if (overrides.settingsReady ?? true) await flushPlaybackInitialization();
     return {
         playbackEngine,
         driver,
@@ -1336,7 +1340,7 @@ describe('PlaybackEngine', () => {
         ]);
     });
 
-    it('does not reset remembered playback state for an initial empty subtitle update', async () => {
+    it('applies and announces remembered fast-forward when subtitles arrive', async () => {
         const harness = await makePlaybackEngine([PlayMode.fastForward], {
             timestampMs: 0,
             subtitles: [],
@@ -1351,14 +1355,26 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.subtitlesChanged([], { sources: [] });
 
         expect(harness.playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
-        expect(harness.playbackRates).toEqual([]);
+        expect(harness.playbackRates).toEqual([1.4]);
 
         harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
-
-        expect(harness.playbackRates).not.toContain(1.4);
         expect(harness.playbackRates.at(-1)).toBe(2.7);
         expect(harness.playbackEngine.playbackModes).toEqual(new Set([PlayMode.fastForward]));
-        expect(harness.initialPlaybackSettings.at(-1)?.subtitleOffset).toBe(375);
+        expect(harness.initialPlaybackSettings.at(-1)).toMatchObject({
+            subtitleOffset: 375,
+            notifications: {
+                offsetAndRate: [
+                    { type: 'message', message: '+375 ms' },
+                    {
+                        type: 'translation',
+                        notification: {
+                            locKey: 'info.fastForwardPlaybackRate',
+                            replacements: { rate: '2.7' },
+                        },
+                    },
+                ],
+            },
+        });
     });
 
     it('publishes the active fast-forward rate when binding', async () => {
@@ -1433,9 +1449,10 @@ describe('PlaybackEngine', () => {
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(harness.driver.bindCalls).toBe(0);
+        expect(harness.driver.bindCalls).toBe(1);
         expect(harness.driver.bound).toBe(false);
         expect(harness.initialPlaybackSettings).toEqual([]);
+        expect(harness.savedSettings).toEqual([]);
     });
 
     it('reinitializes settings when binding again after an invalidated settings load', async () => {
@@ -1454,7 +1471,7 @@ describe('PlaybackEngine', () => {
         await flushPlaybackInitialization();
 
         expect(harness.driver.bound).toBe(true);
-        expect(harness.driver.bindCalls).toBe(1);
+        expect(harness.driver.bindCalls).toBe(2);
     });
 
     it('starts from the current time when binding after time has elapsed', async () => {
@@ -1481,6 +1498,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             durationMs: 70_000,
             settingsReady: false,
+            bind: true,
             settings: { rememberPlaybackModes: false, lastPlaybackPositions: [] },
             playbackPositionKeys: ['video.mp4'],
         });
@@ -1578,61 +1596,50 @@ describe('PlaybackEngine', () => {
         expect(harness.modeChanges).toEqual([]);
     });
 
-    it('does not bind timing without subtitles', async () => {
-        const driver = new FakeTimingDriver();
-        const settings = playbackSettings();
-        const playbackEngine = new PlaybackEngine<IndexedSubtitleModel>({
-            settingsProvider: {
-                getAll: async () => settings,
-                getSingle: async () => settings.lastPlaybackPositions,
-                activeProfile: async () => undefined,
-            } as unknown as SettingsProvider,
-            appIntegration: true,
-            autoPauseCorrectionDisabled: false,
+    it('keeps the session inactive until its owner binds it', async () => {
+        const harness = await makePlaybackEngine([PlayMode.repeat], {
             subtitles: [],
-            sources: [],
-            playbackModesDisabled: false,
-            playbackModesSuppressed: false,
-            playbackPositionKeys: [],
-            timingDriver: driver,
-            callbacks: {
-                selectToken: () => false,
-                clearAutoPauseTokenSelection: () => {},
-                pause: () => {},
-                play: async () => {},
-                seek: async () => {},
-                setMuted: () => {},
-                setPlaybackRate: () => {},
-                setSubtitleOffset: () => {},
-                playbackStateChanged: () => {},
-                playbackPositionChanged: () => {},
-                saveSettings: () => {},
-                recipeChanged: () => {},
-                settingChangeBlocked: () => {},
-                playbackModesChanged: () => {},
-                initialPlaybackSettingsChanged: () => {},
-                onError: () => {},
-            },
+            bind: false,
+            settings: { playbackRate: 1.25 },
         });
+        harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
+        harness.playbackEngine.settingsChanged({ ...harness.settings, playbackRate: 1.4 });
 
-        playbackEngine.bind();
-        playbackEngine.bind();
-        expect(driver.bound).toBe(false);
-        expect(driver.bindCalls).toBe(0);
-        expect(playbackEngine.playbackRateChanged(1.5)).toBeUndefined();
-        expect(playbackEngine.adjustPlaybackRate(0.1)).toBeUndefined();
-        playbackEngine.subtitleOffsetChanged(250, { notifyPlayer: false });
+        expect(harness.driver.bound).toBe(false);
+        expect(harness.playbackRates).toEqual([]);
+        expect(harness.playbackEngine.adjustPlaybackRate(0.1)).toBeUndefined();
+
+        harness.playbackEngine.bind();
+        expect(harness.driver.frameTimingEnabled).toBe(true);
+        expect(harness.playbackRates.at(-1)).toBe(1.4);
+        harness.playbackEngine.unbind();
+        harness.playbackEngine.settingsChanged(harness.settings);
+        expect(harness.driver.bound).toBe(false);
+    });
+
+    it('keeps rate and seek completion available while subtitles come and go', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], { subtitles: [] });
+        const { playbackEngine, driver } = harness;
+        expect(driver.frameTimingEnabled).toBe(false);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.25);
+        await playbackEngine.seek(2_000);
+        expect(harness.seeks).toEqual([2_000]);
+        expect(driver.expectedInternalSeekCalls).toBe(1);
         playbackEngine.togglePlaybackMode(PlayMode.repeat);
         expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
 
-        await flushPlaybackInitialization();
-        playbackEngine.durationChanged(6000);
         playbackEngine.subtitlesChanged([subtitle], { sources: [] });
-        expect(driver.bound).toBe(true);
+        expect(driver.frameTimingEnabled).toBe(true);
+        expect(driver.playbackRate()).toBe(1.25);
+        expect(harness.initialPlaybackSettings.at(-1)?.notifications.offsetAndRate).toEqual([]);
+        playbackEngine.togglePlaybackMode(PlayMode.repeat);
+        playbackEngine.subtitlesChanged([], { sources: [] });
+        expect(driver.frameTimingEnabled).toBe(false);
+        expect(driver.unbindCalls).toBe(0);
         expect(driver.bindCalls).toBe(1);
-
-        playbackEngine.bind();
-        expect(driver.bindCalls).toBe(1);
+        expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.5);
+        playbackEngine.unbind();
     });
 
     it('does not report a playback-mode reset when subtitles were already empty', async () => {
@@ -1674,7 +1681,7 @@ describe('PlaybackEngine', () => {
         expect(plan.playbackRate).toBe(harness.settings.playbackRate);
     });
 
-    it('does not bind until settings are ready', async () => {
+    it('binds media immediately and enables subtitle timing once settings are ready', async () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [subtitle],
@@ -1683,15 +1690,17 @@ describe('PlaybackEngine', () => {
 
         harness.playbackEngine.bind();
 
-        expect(harness.driver.bound).toBe(false);
-        expect(harness.driver.bindCalls).toBe(0);
+        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(false);
+        expect(harness.playbackRates).toEqual([]);
 
         harness.playbackEngine.settingsChanged(harness.settings);
         harness.resolveSettings(harness.settings);
         await flushPlaybackInitialization();
 
-        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(true);
         expect(harness.driver.bindCalls).toBe(1);
+        harness.playbackEngine.unbind();
     });
 
     it('retries the settings read when an update arrives during initialization', async () => {
@@ -1699,6 +1708,7 @@ describe('PlaybackEngine', () => {
             timestampMs: 0,
             subtitles: [subtitle],
             settingsReady: false,
+            bind: true,
         });
 
         harness.playbackEngine.settingsChanged({ ...harness.settings, playbackRate: 1.5 });
@@ -1713,6 +1723,7 @@ describe('PlaybackEngine', () => {
             timestampMs: 0,
             subtitles: [subtitle],
             settingsReady: false,
+            bind: true,
             profile: 'old-profile',
         });
 
@@ -1731,6 +1742,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             durationMs: 70_000,
             settingsReady: false,
+            bind: true,
             playbackPositionKeys: ['video.mp4'],
             settings: { lastPlaybackPositions: [] },
         });
@@ -1771,13 +1783,15 @@ describe('PlaybackEngine', () => {
         harness.driver.discontinuity(62_000);
         harness.setProfile('new-profile');
         harness.playbackEngine.profileChanged('new-profile');
+        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(false);
         await flushPlaybackSaves();
 
         expect(harness.savedSettings).toEqual([]);
         expect(harness.playbackPositionChanges).toEqual([61_000, undefined, 61_000]);
         expect(harness.driver.bound).toBe(true);
-        expect(harness.driver.bindCalls).toBe(2);
-        expect(harness.driver.unbindCalls).toBe(1);
+        expect(harness.driver.bindCalls).toBe(1);
+        expect(harness.driver.unbindCalls).toBe(0);
     });
 
     it('applies a zero subtitle offset when rebinding', async () => {
@@ -1800,6 +1814,31 @@ describe('PlaybackEngine', () => {
         await flushPlaybackInitialization();
 
         expect(harness.subtitleOffsets.at(-1)).toBe(0);
+    });
+
+    it('clears a pending repeat across a profile change when the new profile also repeats', async () => {
+        const harness = await makePlaybackEngine([PlayMode.autoPause, PlayMode.repeat], {
+            timestampMs: 0,
+            subtitles: [subtitle],
+            profile: 'old-profile',
+            settings: {
+                autoPausePreference: AutoPausePreference.atEnd,
+                rememberPlaybackModes: true,
+                lastPlaybackModes: [PlayMode.autoPause, PlayMode.repeat],
+                repeatCountPreference: 2,
+            },
+        });
+
+        await harness.driver.time(subtitle.end);
+        expect(harness.pauses).toEqual([subtitle.end]);
+        const seeksBeforeProfileChange = [...harness.seeks];
+
+        harness.setProfile('new-profile');
+        harness.playbackEngine.profileChanged('new-profile');
+        await flushPlaybackInitialization();
+
+        await harness.driver.start();
+        expect(harness.seeks).toEqual(seeksBeforeProfileChange);
     });
 
     it('publishes the current playback settings when unbinding', async () => {
@@ -2640,7 +2679,9 @@ describe('PlaybackEngine', () => {
         });
 
         expect(harness.modeChanges).toEqual([]);
-        expect(harness.initialPlaybackSettings).toEqual([]);
+        expect(harness.initialPlaybackSettings.at(-1)?.playbackModeTransition.modes).toEqual(
+            new Set([PlayMode.normal])
+        );
 
         harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
 
@@ -2656,7 +2697,7 @@ describe('PlaybackEngine', () => {
         resetHarness.playbackEngine.settingsChanged({ ...resetHarness.settings, rememberPlaybackModes: false });
         resetHarness.playbackEngine.subtitlesChanged([], { sources: [] });
 
-        expect(resetHarness.savedSettings.at(-1)?.lastPlaybackModes).toEqual([PlayMode.repeat]);
+        expect(resetHarness.savedSettings).toEqual([]);
 
         const unloadingHarness = await makePlaybackEngine([PlayMode.normal]);
         unloadingHarness.playbackEngine.togglePlaybackMode(PlayMode.repeat);
@@ -2725,7 +2766,7 @@ describe('PlaybackEngine', () => {
         expect(setPlaybackRate).not.toHaveBeenCalled();
         setPlaybackRate.mockClear();
         await flushPlaybackInitialization();
-        rebound.settingsChanged(harness.settings);
+        rebound.bind();
         expect(setPlaybackRate).toHaveBeenCalledWith(harness.settings.playbackRate);
     });
 
@@ -3023,6 +3064,7 @@ describe('PlaybackEngine', () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [],
+            bind: false,
             durationMs: 70_000,
             playbackPositionKeys: ['video.mp4'],
             settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
@@ -3030,6 +3072,7 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.subtitlesChanged([subtitle], {
             sources: [{ track: 0, loadId: 'stream', name: 'stream.ass', status: 'loading' }],
         });
+        harness.playbackEngine.bind();
         await flushPlaybackSaves();
         expect(harness.savedSettings).toEqual([]);
         expect(harness.playbackPositionChanges).toEqual([63_000]);
@@ -3090,6 +3133,7 @@ describe('PlaybackEngine', () => {
                 timestampMs: 0,
                 paused: true,
                 subtitles: [],
+                bind: false,
                 durationMs: 90_000,
                 playbackPositionKeys: ['video.mp4'],
                 settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
@@ -3098,6 +3142,7 @@ describe('PlaybackEngine', () => {
             const failing = { track: 1, loadId: 'external', name: 'external.srt', status: 'loading' as const };
             const failedCue = { ...subtitle, track: 1, start: 61_000, end: 68_000, index: 1 };
             harness.playbackEngine.subtitlesChanged([subtitle, failedCue], { sources: [surviving, failing] });
+            harness.playbackEngine.bind();
             await harness.playbackEngine.resumePlaybackPosition();
             expect(harness.seeks).toEqual([]);
 
@@ -3149,8 +3194,9 @@ describe('PlaybackEngine', () => {
                 sources: [{ ...source, loadId: 'reparsed' }],
             });
             await flushPlaybackSaves();
-            expect(harness.seeks).toEqual(event === 'coverage' ? [63_000] : []);
-            expect(harness.plays).toHaveLength(event === 'coverage' ? 1 : 0);
+            const shouldResume = event === 'coverage' || event === 'clear';
+            expect(harness.seeks).toEqual(shouldResume ? [63_000] : []);
+            expect(harness.plays).toHaveLength(shouldResume ? 1 : 0);
             harness.playbackEngine.unbind();
         }
     );
@@ -3201,11 +3247,35 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.unbind();
     });
 
-    it('removes a remembered position at or beyond the last subtitle end', async () => {
+    it.each(['no subtitle source', 'empty track', 'removed track'] as const)(
+        'restores a local video at the saved media time with %s',
+        async (source) => {
+            const harness = await makePlaybackEngine([PlayMode.normal], {
+                subtitles: [],
+                durationMs: 120_000,
+                playbackPositionKeys: ['video.mp4'],
+                settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
+            });
+            const track = { track: 0, loadId: 'file', name: 'subtitle.srt', status: 'complete' as const };
+            if (source === 'removed track') {
+                harness.playbackEngine.subtitlesChanged([subtitle], { sources: [track] });
+            }
+            harness.playbackEngine.subtitlesChanged([], { sources: source === 'empty track' ? [track] : [] });
+            expect(harness.playbackPositionChanges).toEqual([63_000]);
+
+            await harness.playbackEngine.resumePlaybackPosition();
+
+            expect(harness.seeks).toEqual([63_000]);
+            expect(harness.plays).toEqual([63_000]);
+            harness.playbackEngine.unbind();
+        }
+    );
+
+    it('removes a remembered position past 95% and the last subtitle end', async () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [subtitle],
-            durationMs: 70_000,
+            durationMs: 65_000,
             playbackPositionKeys: ['video.mp4'],
             settings: {
                 lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }],
@@ -3248,6 +3318,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             playbackPositionKeys: ['video.mp4'],
             settingsReady: false,
+            bind: true,
             emitInitialDiscontinuity: true,
         });
 
@@ -3290,6 +3361,7 @@ describe('PlaybackEngine', () => {
             durationMs: 70_000,
             playbackPositionKeys: ['video.mp4'],
             settingsReady: false,
+            bind: true,
             emitInitialDiscontinuity: true,
         });
         harness.resolveSettings(harness.settings);
@@ -3772,6 +3844,28 @@ describe('progressive gap actions', () => {
 describe('recipe playback', () => {
     const recipe = { name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } };
 
+    it('applies a selected recipe only while the session has cues', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], {
+            subtitles: [],
+            settings: { recipes: [recipe], activeRecipeId: 0, playbackRate: 1.25 },
+        });
+        const { playbackEngine, driver } = harness;
+
+        expect(harness.initialPlaybackSettings.at(-1)?.recipeName).toBeNull();
+        expect(driver.playbackRate()).toBe(1.25);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.5);
+
+        playbackEngine.subtitlesChanged([subtitle], { sources: [] });
+        expect(harness.initialPlaybackSettings.at(-1)?.recipeName).toBe(recipe.name);
+        expect(driver.playbackRate()).toBe(0.8);
+
+        playbackEngine.subtitlesChanged([], { sources: [] });
+        expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
+        expect(driver.playbackRate()).toBe(1.5);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.75);
+        playbackEngine.unbind();
+    });
+
     it('uses recipe pause selection and restores the underlying selection when disabled', async () => {
         vi.useFakeTimers();
         const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
@@ -4041,13 +4135,15 @@ describe('external audio playback', () => {
     let initialized: boolean;
     let onPlaybackError: Mock<(error: unknown) => void>;
     let requestPlayback: ((paused: boolean) => void) | undefined;
-    const createEngine = () =>
+    const createEngine = (
+        getAll: SettingsProvider['getAll'] = async () => ({
+            ...defaultSettings,
+            lastPlaybackPositions: [{ fileName: 'video.mp4', position: 61_000 }],
+        })
+    ) =>
         new PlaybackEngine<IndexedSubtitleModel>({
             settingsProvider: {
-                getAll: async () => ({
-                    ...defaultSettings,
-                    lastPlaybackPositions: [{ fileName: 'video.mp4', position: 61_000 }],
-                }),
+                getAll,
                 getSingle: async () => [],
                 activeProfile: async () => undefined,
             } as unknown as SettingsProvider,
@@ -4085,6 +4181,7 @@ describe('external audio playback', () => {
                 {
                     onPlay: () => {},
                     onPause: () => {},
+                    onEnded: () => {},
                     onSeeked: () => {},
                     onPlaybackRateChanged: () => {},
                     onDurationChanged: () => {},
@@ -4187,6 +4284,44 @@ describe('external audio playback', () => {
         ready = HTMLMediaElement.HAVE_FUTURE_DATA;
         await settle(async () => audio.dispatchEvent(new Event('canplay')));
     };
+
+    it('accepts playback requests and cleans up converted audio while settings load', async () => {
+        let resolveSettings!: (settings: AsbplayerSettings) => void;
+        const settings = new Promise<AsbplayerSettings>((resolve) => {
+            resolveSettings = resolve;
+        });
+        engine = createEngine(() => settings);
+        initialized = true;
+        videoPaused = true;
+        ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
+        duration = 120;
+        engine.externalAudioChanged({
+            element: audio,
+            source: 'blob:audio',
+            active: true,
+            streaming: false,
+            onError: onPlaybackError,
+        });
+        expect(video.muted).toBe(false);
+
+        engine.bind();
+        expect(video.muted).toBe(true);
+        expect(audio.getAttribute('src')).toBe('blob:audio');
+        expect(requestPlayback).toBeDefined();
+        await settle(() => requestPlayback?.(false));
+        expect(videoPaused).toBe(false);
+        await settle(() => requestPlayback?.(true));
+        expect(videoPaused).toBe(true);
+
+        engine.unbind();
+        expect(video.muted).toBe(false);
+        expect(audio.getAttribute('src')).toBeNull();
+        expect(requestPlayback).toBeUndefined();
+
+        await settle(() => resolveSettings(defaultSettings));
+        expect(requestPlayback).toBeUndefined();
+        expect(video.muted).toBe(false);
+    });
 
     it('holds video during startup, resumes with audio, and holds both during an audio stall', async () => {
         await render();
