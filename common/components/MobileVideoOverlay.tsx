@@ -441,7 +441,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                         </Tooltip>
                     </Grid>
                 )}
-                {(!model.emptySubtitleTrack || (!!recipes?.length && onRecipeSelected)) && (
+                {!model.emptySubtitleTrack && (
                     <Grid item>
                         <PlaybackModeSelector
                             selectedPlayModes={new Set(model.playModes)}

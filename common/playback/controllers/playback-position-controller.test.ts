@@ -24,20 +24,22 @@ const makeController = ({
     settings = {},
     playbackPositionKeys = ['video.mp4'],
     currentTimeMs = 65_000,
-    lastSubtitleEndMs = 120_000,
+    lastSubtitleEndMs,
+    durationMs = 125_000,
     showingSubtitlesAt = () => [],
 }: {
     settings?: Partial<AsbplayerSettings>;
     playbackPositionKeys?: readonly string[];
     currentTimeMs?: number;
     lastSubtitleEndMs?: number;
+    durationMs?: number;
     showingSubtitlesAt?: (timestampMs: number) => readonly IndexedSubtitleModel[];
 } = {}) => {
     const savedSettings: Partial<AsbplayerSettings>[] = [];
     const playbackPositionChanges: (number | undefined)[] = [];
     const seekCalls: number[] = [];
     const playCalls: number[] = [];
-    const state = { currentTimeMs, lastSubtitleEndMs, subtitlesReady: true, subtitlesFailed: false };
+    const state = { currentTimeMs, durationMs, lastSubtitleEndMs, subtitlesReady: true, subtitlesFailed: false };
     const resumeReadiness: boolean[] = [];
     let providerPositions = [...(settings.lastPlaybackPositions ?? defaultSettings.lastPlaybackPositions)];
     let providerReadPromise: Promise<AsbplayerSettings['lastPlaybackPositions']> | undefined;
@@ -53,8 +55,10 @@ const makeController = ({
         playbackPositionKeys,
         currentTimeMs: () => state.currentTimeMs,
         lastSubtitleEndMs: () => state.lastSubtitleEndMs,
+        durationMs: () => state.durationMs,
+        subtitlesLoading: () => !state.subtitlesReady && !state.subtitlesFailed,
         subtitlesReadyAt: () => state.subtitlesReady,
-        subtitlesFailed: () => state.subtitlesFailed,
+        subtitlesFailedAt: () => state.subtitlesFailed,
         settingsProvider,
         callbacks: {
             saveSettings: (updatedSettings) => {
@@ -74,11 +78,10 @@ const makeController = ({
                 playCalls.push(1);
             },
             showingSubtitlesAt,
-            playbackPositionsChanged: () => {},
             onError: () => {},
         },
     });
-    controller.setSettings({ ...defaultSettings, ...settings });
+    controller.settingsChanged({ ...defaultSettings, ...settings });
 
     return {
         controller,
@@ -180,7 +183,7 @@ describe('PlaybackPositionController', () => {
         expect(harness.seekCalls).toEqual([subtitle.start]);
         expect(harness.playCalls).toEqual([1]);
         expect(harness.playbackPositionChanges).toEqual([61_000, undefined]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('announces readiness without automatically resuming an unrequested offer', () => {
@@ -195,7 +198,7 @@ describe('PlaybackPositionController', () => {
         expect(harness.resumeReadiness).toEqual([false, true]);
         expect(harness.playbackPositionChanges).toEqual([61_000, 61_000]);
         expect(harness.seekCalls).toEqual([]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('preserves a saved position while stopped at the start with a pending resume offer', async () => {
@@ -208,7 +211,7 @@ describe('PlaybackPositionController', () => {
         expect(harness.savedSettings).toEqual([]);
         await harness.controller.resumePlaybackPosition();
         expect(harness.seekCalls).toEqual([61_000]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it.each(['dismiss', 'unbind', 'replace'] as const)('cancels a queued resume on %s', async (action) => {
@@ -219,14 +222,14 @@ describe('PlaybackPositionController', () => {
         harness.controller.bind();
         await harness.controller.resumePlaybackPosition();
         if (action === 'dismiss') harness.controller.dismissPlaybackPosition();
-        else if (action === 'unbind') harness.controller.unbind({ preservePendingResume: false });
+        else if (action === 'unbind') harness.controller.unbind();
         else harness.controller.playbackPositionKeysChanged(['video.mp4'], { isNewSource: true });
         harness.state.subtitlesReady = true;
         harness.controller.subtitlesChanged();
         await flushSave();
         expect(harness.seekCalls).toEqual([]);
         expect(harness.playCalls).toEqual([]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('respects the minimum when saving and restoring, removing positions below it', async () => {
@@ -272,7 +275,7 @@ describe('PlaybackPositionController', () => {
                 lastPlaybackPositions: [{ fileName: 'other.mp4', position: 10_000 }],
             },
         ]);
-        restoreHarness.controller.unbind({ preservePendingResume: false });
+        restoreHarness.controller.unbind();
     });
 
     it('restores a position at the minimum boundary', () => {
@@ -285,30 +288,41 @@ describe('PlaybackPositionController', () => {
         harness.controller.bind();
 
         expect(harness.playbackPositionChanges).toEqual([minimumPlaybackPositionMs]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
-    it('does not save a position at or beyond the last subtitle end', async () => {
-        const harness = makeController({
-            lastSubtitleEndMs: 120_000,
-            settings: {
-                lastPlaybackPositions: [
-                    { fileName: 'video.mp4', position: 90_000 },
-                    { fileName: 'other.mp4', position: 130_000 },
-                ],
-            },
-        });
+    it.each([
+        { durationMs: 125_000, lastSubtitleEndMs: undefined, timestampMs: 118_749, completed: false },
+        { durationMs: 125_000, lastSubtitleEndMs: undefined, timestampMs: 118_750, completed: true },
+        { durationMs: 125_000, lastSubtitleEndMs: 100_000, timestampMs: 110_000, completed: false },
+        { durationMs: 125_000, lastSubtitleEndMs: 120_000, timestampMs: 119_000, completed: false },
+        { durationMs: 125_000, lastSubtitleEndMs: 120_000, timestampMs: 120_000, completed: true },
+        { durationMs: Infinity, lastSubtitleEndMs: 120_000, timestampMs: 120_001, completed: false },
+    ])(
+        'saves a position according to duration and subtitle end ($durationMs, $lastSubtitleEndMs, $timestampMs)',
+        async ({ durationMs, lastSubtitleEndMs, timestampMs, completed }) => {
+            const otherPosition = { fileName: 'other.mp4', position: 130_000 };
+            const harness = makeController({
+                durationMs,
+                lastSubtitleEndMs,
+                settings: {
+                    lastPlaybackPositions: [{ fileName: 'video.mp4', position: 90_000 }, otherPosition],
+                },
+            });
 
-        await harness.controller.savePlaybackPosition(120_001);
+            await harness.controller.savePlaybackPosition(timestampMs);
 
-        expect(harness.savedSettings).toEqual([
-            {
-                lastPlaybackPositions: [{ fileName: 'other.mp4', position: 130_000 }],
-            },
-        ]);
-    });
+            expect(harness.savedSettings).toEqual([
+                {
+                    lastPlaybackPositions: completed
+                        ? [otherPosition]
+                        : [{ fileName: 'video.mp4', position: timestampMs }, otherPosition],
+                },
+            ]);
+        }
+    );
 
-    it('removes a remembered position at or beyond the last subtitle end', async () => {
+    it('discards a remembered position past both completion thresholds', async () => {
         const harness = makeController({
             lastSubtitleEndMs: 120_000,
             settings: {
@@ -328,7 +342,7 @@ describe('PlaybackPositionController', () => {
                 lastPlaybackPositions: [{ fileName: 'other.mp4', position: 130_000 }],
             },
         ]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('does nothing when playback position keys change to the same normalized keys', () => {
@@ -344,7 +358,7 @@ describe('PlaybackPositionController', () => {
 
         expect(harness.playbackPositionChanges).toEqual([61_000]);
         expect(harness.savedSettings).toEqual([]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('offers a restore position only once across later settings changes', () => {
@@ -361,7 +375,7 @@ describe('PlaybackPositionController', () => {
         });
 
         expect(harness.playbackPositionChanges).toEqual([61_000]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('uses the provider array when updating a remembered position', async () => {
@@ -465,7 +479,7 @@ describe('PlaybackPositionController', () => {
         await flushSave();
 
         expect(harness.playbackPositionChanges).toEqual([61_000, undefined, 62_000]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('does not restore while unbound', () => {
@@ -500,7 +514,7 @@ describe('PlaybackPositionController', () => {
 
         expect(harness.seekCalls).toEqual([subtitle.start]);
         expect(harness.playCalls).toEqual([1]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('does not save for invalid keys, timestamps, or a repeated timestamp', async () => {
@@ -554,7 +568,7 @@ describe('PlaybackPositionController', () => {
         await flushSave();
         expect(harness.savedSettings).toHaveLength(1);
 
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
         harness.controller.bind();
         harness.controller.discontinuity(63_000);
         expect(harness.savedSettings).toHaveLength(1);
@@ -562,7 +576,7 @@ describe('PlaybackPositionController', () => {
         harness.controller.discontinuity(64_000);
         await flushSave();
         expect(harness.savedSettings).toHaveLength(2);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('saves on pause, at intervals, and after a seek discontinuity', async () => {
@@ -583,7 +597,7 @@ describe('PlaybackPositionController', () => {
             { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 66_000 }] },
             { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 67_000 }] },
         ]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 
     it('does not offer a stuck resume prompt when binding after subtitles already failed, and offers once recovered', () => {
@@ -604,6 +618,6 @@ describe('PlaybackPositionController', () => {
         harness.controller.subtitlesChanged();
         expect(harness.playbackPositionChanges).toEqual([61_000]);
         expect(harness.resumeReadiness).toEqual([true]);
-        harness.controller.unbind({ preservePendingResume: false });
+        harness.controller.unbind();
     });
 });
