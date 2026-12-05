@@ -15,6 +15,7 @@ export interface TimingDriverCallbacks {
 export interface TimingDriverEventCallbacks {
     onPlay(): void;
     onPause(): void;
+    onEnded(): void;
     onSeeked(timestampMs: number): void;
     onPlaybackRateChanged(playbackRate: number): void;
     onDurationChanged(durationMs: number): void;
@@ -24,7 +25,8 @@ export interface TimingDriverEventCallbacks {
 export type InternalSeekCompletion = 'completed' | 'cancelled';
 
 export interface TimingDriver {
-    bind(): void;
+    bind(onMediaEvent: (event: VideoPlaybackEvent) => void): void;
+    setFrameTimingEnabled(enabled: boolean): void;
     readonly bound: boolean;
     /** True when a non-native owner supplies seeking lifecycle events. */
     readonly externalSeekEvents?: boolean;
@@ -41,9 +43,6 @@ export interface TimingDriver {
     durationMs(): number;
     onDurationChange: () => void;
     paused(): boolean;
-    /** Browser media observation stays active independently of subtitle timing. */
-    bindMedia(onEvent: (event: VideoPlaybackEvent) => void): void;
-    unbindMedia(): void;
     mediaState(): VideoPlaybackState;
 }
 
