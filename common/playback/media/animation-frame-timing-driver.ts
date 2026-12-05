@@ -25,6 +25,7 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
     private readonly clock: AnimationFrameTimingSource;
     private callbacks: TimingDriverCallbacks;
     private _bound = false;
+    private frameTimingEnabled = false;
     private frameHandle?: number;
     private discontinuityPending = false;
     private expectedInternalSeek = false;
@@ -43,7 +44,7 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
             onError: () => {},
         };
         this.updates = new TimingUpdateQueue(
-            { active: () => this._bound && !this.clock.paused() },
+            { active: () => this.frameTimingEnabled && !this.clock.paused() },
             {
                 onTime: async (timestampMs, options) => {
                     await this.callbacks.onTime(timestampMs, options);
@@ -65,10 +66,6 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
     setCallbacks(callbacks: TimingDriverCallbacks): void {
         this.callbacks = callbacks;
     }
-
-    bindMedia(): void {}
-
-    unbindMedia(): void {}
 
     mediaState(): VideoPlaybackState {
         return {
@@ -120,9 +117,24 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
         this.clock.addEventListener('play', this.onStart);
         this.clock.addEventListener('pause', this.onStop);
         this.clock.addEventListener('seeked', this.onSetTime);
-        document.addEventListener('visibilitychange', this.onVisibilityChange);
         this.reset();
-        this.onVisibilityChange();
+    }
+
+    setFrameTimingEnabled(enabled: boolean): void {
+        if (!this._bound || this.frameTimingEnabled === enabled) return;
+        this.frameTimingEnabled = enabled;
+        if (enabled) {
+            document.addEventListener('visibilitychange', this.onVisibilityChange);
+            this.onVisibilityChange();
+            return;
+        }
+
+        if (this.timeUpdatesBound) this.clock.removeEventListener('timeupdate', this.onTimeUpdate);
+        this.timeUpdatesBound = false;
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        this.cancelScheduledUpdate();
+        this.updates.clear({ preserveExpectedDiscontinuity: this.expectedInternalSeek });
+        if (this.discontinuityPending) this.reset();
     }
 
     get bound(): boolean {
@@ -134,14 +146,11 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
         asbTrace('playback/timing', 'Unbinding animation-frame timing driver', {
             timestampMs: this.currentTimeMs(),
         });
+        this.setFrameTimingEnabled(false);
         this._bound = false;
         this.clock.removeEventListener('play', this.onStart);
         this.clock.removeEventListener('pause', this.onStop);
         this.clock.removeEventListener('seeked', this.onSetTime);
-        if (this.timeUpdatesBound) this.clock.removeEventListener('timeupdate', this.onTimeUpdate);
-        this.timeUpdatesBound = false;
-        document.removeEventListener('visibilitychange', this.onVisibilityChange);
-        this.cancelScheduledUpdate();
         this.updates.clear({ preserveExpectedDiscontinuity: false });
         this.discontinuityPending = false;
         this.expectedInternalSeek = false;
@@ -168,6 +177,10 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
         const preserveExpectedDiscontinuity = this.expectedInternalSeek;
         this.expectedInternalSeek = false;
         this.updates.clear({ preserveExpectedDiscontinuity });
+        if (!this.frameTimingEnabled) {
+            this.reset();
+            return;
+        }
         this.discontinuityPending = true;
         this.schedule();
     };
@@ -207,7 +220,7 @@ export default class AnimationFrameTimingDriver implements TimingDriver {
     };
 
     private schedule(): void {
-        if (!this._bound) return;
+        if (!this.frameTimingEnabled) return;
         if (document.hidden) return; // Browser will not fire rAF events when hidden, see onVisibilityChange
         if (this.clock.paused() && !this.discontinuityPending) return;
         if (this.frameHandle !== undefined) return;

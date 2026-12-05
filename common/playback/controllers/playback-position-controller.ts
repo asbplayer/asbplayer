@@ -3,6 +3,7 @@ import type { AsbplayerSettings, SettingsProvider, PlaybackPosition } from '@pro
 import { asbTrace } from '@project/common/util/log';
 
 export const minimumPlaybackPositionMs = 30_000;
+const playbackCompletionFraction = 0.95;
 export const playbackPositionSaveIntervalMs = 10_000;
 export const maxPlaybackPositions = 25;
 
@@ -44,16 +45,17 @@ export interface PlaybackPositionControllerCallbacks<T extends IndexedSubtitleMo
     readonly seek: (timestampMs: number) => Promise<void>;
     readonly play: () => Promise<void>;
     readonly showingSubtitlesAt: (timestampMs: number) => readonly T[];
-    readonly playbackPositionsChanged: (positions: readonly PlaybackPosition[]) => void;
     readonly onError: (error: unknown) => void;
 }
 
 export interface PlaybackPositionControllerOptions<T extends IndexedSubtitleModel> {
     readonly playbackPositionKeys: readonly string[];
     readonly currentTimeMs: () => number;
+    readonly durationMs: () => number;
+    readonly subtitlesLoading: () => boolean;
     readonly lastSubtitleEndMs: () => number | undefined;
     readonly subtitlesReadyAt: (timestampMs: number) => boolean;
-    readonly subtitlesFailed: () => boolean;
+    readonly subtitlesFailedAt: (timestampMs: number) => boolean;
     readonly settingsProvider: SettingsProvider;
     readonly callbacks: PlaybackPositionControllerCallbacks<T>;
 }
@@ -62,9 +64,11 @@ export interface PlaybackPositionControllerOptions<T extends IndexedSubtitleMode
 export default class PlaybackPositionController<T extends IndexedSubtitleModel> {
     private settings?: AsbplayerSettings;
     private readonly currentTimeMs: () => number;
+    private readonly durationMs: () => number;
+    private readonly subtitlesLoading: () => boolean;
     private readonly lastSubtitleEndMs: () => number | undefined;
     private readonly subtitlesReadyAt: (timestampMs: number) => boolean;
-    private readonly subtitlesFailed: () => boolean;
+    private readonly subtitlesFailedAt: (timestampMs: number) => boolean;
     private readonly settingsProvider: SettingsProvider;
     private readonly callbacks: PlaybackPositionControllerCallbacks<T>;
     private restoreKeys: readonly string[];
@@ -75,6 +79,7 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
     private resumeReady = true; // Last announced readiness; repeated cue batches must not reopen the offer.
     private resumeOperationId = 0;
     private skipInitialDiscontinuity = true;
+    private bound = false;
     private playbackPositionSaveTimer?: ReturnType<typeof setInterval>;
     private saveOperation: Promise<void> = Promise.resolve();
     private saveOperationId = 0;
@@ -82,39 +87,50 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
     constructor({
         playbackPositionKeys,
         currentTimeMs,
+        durationMs,
+        subtitlesLoading,
         lastSubtitleEndMs,
         subtitlesReadyAt,
-        subtitlesFailed,
+        subtitlesFailedAt,
         settingsProvider,
         callbacks,
     }: PlaybackPositionControllerOptions<T>) {
         this.restoreKeys = this.normalizePlaybackPositionKeys(playbackPositionKeys);
         this.currentTimeMs = currentTimeMs;
+        this.durationMs = durationMs;
+        this.subtitlesLoading = subtitlesLoading;
         this.lastSubtitleEndMs = lastSubtitleEndMs;
         this.subtitlesReadyAt = subtitlesReadyAt;
-        this.subtitlesFailed = subtitlesFailed;
+        this.subtitlesFailedAt = subtitlesFailedAt;
         this.settingsProvider = settingsProvider;
         this.callbacks = callbacks;
     }
 
     bind(): void {
-        if (this.playbackPositionSaveTimer !== undefined) return;
-        asbTrace('playback/position', 'Bound playback position controller', {
-            restoreKeyCount: this.restoreKeys.length,
-        });
-        this.playbackPositionSaveTimer = setInterval(() => {
-            void this.savePlaybackPosition(this.currentTimeMs());
-        }, playbackPositionSaveIntervalMs);
+        if (this.bound) return;
+        this.bound = true;
+        this.updateSaveTimer();
         this.restorePlaybackPosition();
     }
 
-    unbind({ preservePendingResume }: { preservePendingResume: boolean }): void {
-        if (!preservePendingResume) this.dismissPlaybackPosition();
-        if (this.playbackPositionSaveTimer === undefined) return;
-        asbTrace('playback/position', 'Unbound playback position controller');
-        clearInterval(this.playbackPositionSaveTimer);
-        this.playbackPositionSaveTimer = undefined;
+    unbind(): void {
+        this.bound = false;
+        this.updateSaveTimer();
+        this.dismissPlaybackPosition();
+        this.hasOfferedRestorePosition = false;
+        this.lastSavedTimestampMs = undefined;
         this.skipInitialDiscontinuity = true;
+    }
+
+    private updateSaveTimer(): void {
+        if (this.bound && this.settings && this.restoreKeys.length > 0) {
+            this.playbackPositionSaveTimer ??= setInterval(() => {
+                void this.savePlaybackPosition(this.currentTimeMs());
+            }, playbackPositionSaveIntervalMs);
+        } else if (this.playbackPositionSaveTimer !== undefined) {
+            clearInterval(this.playbackPositionSaveTimer);
+            this.playbackPositionSaveTimer = undefined;
+        }
     }
 
     cancelPendingSaves(): void {
@@ -124,18 +140,16 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
     profileChanged(): void {
         asbTrace('playback/position', 'Resetting playback position controller for profile change');
         this.cancelPendingSaves();
+        this.settings = undefined;
+        this.updateSaveTimer();
         this.dismissPlaybackPosition();
         this.hasOfferedRestorePosition = false;
         this.lastSavedTimestampMs = undefined;
     }
 
-    setSettings(settings: AsbplayerSettings): void {
-        this.settings = settings;
-        asbTrace('playback/position', 'Initialized playback position settings');
-    }
-
     settingsChanged(settings: AsbplayerSettings): void {
         this.settings = settings;
+        this.updateSaveTimer();
         asbTrace('playback/position', 'Updated playback position settings');
         this.restorePlaybackPosition();
     }
@@ -155,11 +169,12 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
             isNewSource,
             keyCount: restoreKeys.length,
         });
-        if (isNewSource) {
+        if (isNewSource || !restoreKeys.length) {
             this.dismissPlaybackPosition();
             this.hasOfferedRestorePosition = false;
         }
         this.restoreKeys = restoreKeys;
+        this.updateSaveTimer();
         this.lastSavedTimestampMs = undefined;
         this.restorePlaybackPosition();
     }
@@ -179,20 +194,18 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
     savePlaybackPosition(timestampMs: number): Promise<void> {
         if (!this.settings) return Promise.resolve();
         const restoreKeys = this.restoreKeys;
-        if (!restoreKeys.length || !Number.isFinite(timestampMs) || this.lastSavedTimestampMs === timestampMs) {
+        if (!restoreKeys.length || !Number.isFinite(timestampMs)) {
             return Promise.resolve();
         }
 
-        if (timestampMs < minimumPlaybackPositionMs) {
-            if (this.pendingTimestampMs !== undefined) return Promise.resolve();
-            this.lastSavedTimestampMs = timestampMs;
-            return this.removeRememberedPlaybackPositions();
-        }
-        if (this.isAtOrBeyondLastSubtitleEnd(timestampMs)) {
+        const belowMinimum = timestampMs < minimumPlaybackPositionMs;
+        if (belowMinimum && this.pendingTimestampMs !== undefined) return Promise.resolve();
+        if (belowMinimum || this.playbackCompletedAt(timestampMs)) {
             this.lastSavedTimestampMs = timestampMs;
             return this.removeRememberedPlaybackPositions();
         }
 
+        if (this.lastSavedTimestampMs === timestampMs) return Promise.resolve();
         this.lastSavedTimestampMs = timestampMs;
         this.settings = {
             ...this.settings,
@@ -202,7 +215,6 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
                 Math.max(0, timestampMs)
             ),
         };
-        this.callbacks.playbackPositionsChanged(this.settings.lastPlaybackPositions);
         return this.enqueueLastPlaybackPositions((lastPlaybackPositions) =>
             upsertPlaybackPositions(lastPlaybackPositions, restoreKeys, Math.max(0, timestampMs))
         );
@@ -225,8 +237,13 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
             this.restorePlaybackPosition();
             return;
         }
-        if (this.isAtOrBeyondLastSubtitleEnd(position)) {
+        if (this.subtitlesFailedAt(position)) {
             this.dismissPlaybackPosition();
+            return;
+        }
+        if (this.playbackCompletedAt(position)) {
+            this.dismissPlaybackPosition();
+            void this.removeRememberedPlaybackPositions();
             return;
         }
         const ready = this.subtitlesReadyAt(position);
@@ -280,7 +297,6 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
             ...this.settings,
             lastPlaybackPositions,
         };
-        this.callbacks.playbackPositionsChanged(this.settings.lastPlaybackPositions);
         return this.enqueueLastPlaybackPositions((lastPlaybackPositions) =>
             lastPlaybackPositions.filter(({ fileName }) => !restoreKeys.includes(fileName)).length ===
             lastPlaybackPositions.length
@@ -313,7 +329,6 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
                     return;
                 }
                 this.settings = { ...this.settings, lastPlaybackPositions };
-                this.callbacks.playbackPositionsChanged(lastPlaybackPositions);
                 this.callbacks.saveSettings({ lastPlaybackPositions });
             });
         void this.saveOperation.catch((error) => {
@@ -325,16 +340,12 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
 
     private restorePlaybackPosition(): void {
         if (!this.settings) return;
-        if (
-            !this.restoreKeys.length ||
-            this.playbackPositionSaveTimer === undefined ||
-            this.hasOfferedRestorePosition ||
-            this.subtitlesFailed()
-        ) {
+        if (!this.restoreKeys.length || !this.bound || this.hasOfferedRestorePosition) {
             return;
         }
 
         const position = playbackPositionFromSettings(this.settings, this.restoreKeys);
+        if (position !== undefined && this.subtitlesFailedAt(position)) return;
         this.hasOfferedRestorePosition = true;
         if (position === undefined) {
             asbTrace('playback/position', 'No remembered playback position found', {
@@ -349,8 +360,8 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
             void this.removeRememberedPlaybackPositions();
             return;
         }
-        if (this.isAtOrBeyondLastSubtitleEnd(position)) {
-            asbTrace('playback/position', 'Discarding remembered playback position at subtitle end', { position });
+        if (this.playbackCompletedAt(position)) {
+            asbTrace('playback/position', 'Discarding remembered position near playback end', { position });
             void this.removeRememberedPlaybackPositions();
             return;
         }
@@ -361,12 +372,13 @@ export default class PlaybackPositionController<T extends IndexedSubtitleModel> 
         this.callbacks.playbackPositionChanged(position, this.resumeReady);
     }
 
-    private isAtOrBeyondLastSubtitleEnd(timestampMs: number): boolean {
+    private playbackCompletedAt(timestampMs: number): boolean {
+        const durationMs = this.durationMs();
+        if (!Number.isFinite(durationMs) || durationMs <= 0 || timestampMs < durationMs * playbackCompletionFraction) {
+            return false;
+        }
+        if (this.subtitlesLoading()) return false;
         const lastSubtitleEndMs = this.lastSubtitleEndMs();
-        return (
-            typeof lastSubtitleEndMs === 'number' &&
-            Number.isFinite(lastSubtitleEndMs) &&
-            timestampMs >= lastSubtitleEndMs
-        );
+        return lastSubtitleEndMs === undefined || timestampMs >= lastSubtitleEndMs;
     }
 }

@@ -117,6 +117,7 @@ const timingDriver = (
     const eventCallbacks: TimingDriverEventCallbacks = {
         onPlay: () => {},
         onPause: () => {},
+        onEnded: () => {},
         onSeeked: () => {},
         onPlaybackRateChanged: () => {},
         onDurationChanged: () => {},
@@ -134,7 +135,8 @@ describe('VideoFrameTimingDriver', () => {
         const driver = timingDriver(videoSource(video), {
             onSeekStarted: (cause) => seekStarts.push(cause),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const internalSeeked = driver.beginInternalSeek();
         video.seek(3);
@@ -148,7 +150,8 @@ describe('VideoFrameTimingDriver', () => {
     it('resolves internal seek completion from the native seeked event', async () => {
         const video = new FakeVideo();
         const driver = timingDriver(videoSource(video), {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const seeked = driver.beginInternalSeek();
         video.seek(3);
@@ -161,7 +164,8 @@ describe('VideoFrameTimingDriver', () => {
     it('rejects a pending seek when the media owner reports an error', async () => {
         const video = new FakeVideo();
         const driver = timingDriver(videoSource(video), {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const seeked = driver.beginInternalSeek();
         video.dispatchEvent(new Event('error'));
@@ -173,7 +177,8 @@ describe('VideoFrameTimingDriver', () => {
     it('settles a pending seek when unbound before the owner finishes loading', async () => {
         const video = new FakeVideo();
         const driver = timingDriver(videoSource(video), {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const seeked = driver.beginInternalSeek();
         driver.unbind();
@@ -188,7 +193,8 @@ describe('VideoFrameTimingDriver', () => {
             { ...videoSource(video), externalSeekEvents: true },
             { onDiscontinuity: (timestampMs) => timestamps.push(timestampMs) }
         );
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const seeked = driver.beginInternalSeek();
         video.dispatchEvent(new Event('seeking'));
@@ -204,7 +210,8 @@ describe('VideoFrameTimingDriver', () => {
     it('reports a cancelled owner-supplied seek distinctly from a completed seek', async () => {
         const video = new FakeVideo();
         const driver = timingDriver({ ...videoSource(video), externalSeekEvents: true }, {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         const seeked = driver.beginInternalSeek();
         driver.externalSeekStarted();
@@ -220,7 +227,8 @@ describe('VideoFrameTimingDriver', () => {
         const driver = timingDriver(videoSource(video), {
             onCancel: ({ preserveExpectedDiscontinuity }) => cancellations.push(preserveExpectedDiscontinuity),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         void driver.beginInternalSeek();
         video.dispatchEvent(new Event('seeking'));
@@ -236,12 +244,14 @@ describe('VideoFrameTimingDriver', () => {
         const driver = new VideoFrameTimingDriver(videoSource(video), {
             onPlay: () => events.push('play'),
             onPause: () => events.push('pause'),
+            onEnded: () => events.push('ended'),
             onSeeked: (timestampMs) => events.push(`seeked:${timestampMs}`),
             onPlaybackRateChanged: (rate) => events.push(`rate:${rate}`),
             onDurationChanged: () => events.push('duration'),
             onError: () => events.push('error'),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         await flush();
@@ -252,14 +262,16 @@ describe('VideoFrameTimingDriver', () => {
         video.dispatchEvent(new Event('timeupdate'));
         video.seek(3);
         video.pause();
+        video.dispatchEvent(new Event('ended'));
         video.dispatchEvent(new Event('error'));
 
-        expect(events).toEqual(['play', 'rate:1.5', 'duration', 'seeked:3000', 'pause', 'error']);
+        expect(events).toEqual(['play', 'rate:1.5', 'duration', 'seeked:3000', 'pause', 'ended', 'error']);
         driver.unbind();
 
         video.play();
         video.pause();
-        expect(events).toEqual(['play', 'rate:1.5', 'duration', 'seeked:3000', 'pause', 'error']);
+        video.dispatchEvent(new Event('ended'));
+        expect(events).toEqual(['play', 'rate:1.5', 'duration', 'seeked:3000', 'pause', 'ended', 'error']);
     });
 
     it('ignores playback-rate changes to 0 while seeking', () => {
@@ -268,12 +280,14 @@ describe('VideoFrameTimingDriver', () => {
         const driver = new VideoFrameTimingDriver(videoSource(video), {
             onPlay: () => {},
             onPause: () => {},
+            onEnded: () => {},
             onSeeked: () => {},
             onPlaybackRateChanged: (playbackRate) => playbackRates.push(playbackRate),
             onDurationChanged: () => {},
             onError: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.dispatchEvent(new Event('seeking'));
         video.playbackRate = 0;
@@ -300,7 +314,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         video.present(100);
@@ -328,7 +343,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         await flush();
 
@@ -359,7 +375,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: (timestampMs) => events.push(`discontinuity:${timestampMs}`),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         await flush();
 
@@ -384,7 +401,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         video.present(9000, 0.25);
@@ -411,7 +429,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: () => {},
             }
         );
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         video.present(9000, 0.25);
@@ -428,7 +447,8 @@ describe('VideoFrameTimingDriver', () => {
         const video = new FakeVideo();
         video.playbackRate = 1.5;
         const driver = timingDriver(videoSource(video), {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         expect(driver.frameTimeMs()).toBeCloseTo(1000 / 60);
         driver.unbind();
@@ -444,7 +464,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         await flush();
 
@@ -470,7 +491,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: () => {},
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         video.currentTime = 0.25;
@@ -501,7 +523,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: () => {},
             });
 
-            driver.bind();
+            driver.bind(() => {});
+            driver.setFrameTimingEnabled(true);
             video.play();
 
             video.currentTime = 0.05;
@@ -551,7 +574,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: () => {},
             });
 
-            driver.bind();
+            driver.bind(() => {});
+            driver.setFrameTimingEnabled(true);
             video.play();
             expect(video.requestVideoFrameCallbackCalls).toBe(1);
 
@@ -581,7 +605,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: () => {},
             });
 
-            driver.bind();
+            driver.bind(() => {});
+            driver.setFrameTimingEnabled(true);
             video.play();
             vi.advanceTimersByTime(1000);
             video.currentTime = 1;
@@ -623,7 +648,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: () => {},
             });
 
-            driver.bind();
+            driver.bind(() => {});
+            driver.setFrameTimingEnabled(true);
             video.play();
             video.pause();
             video.currentTime = 1;
@@ -641,7 +667,8 @@ describe('VideoFrameTimingDriver', () => {
         const video = new FakeVideo();
         video.playbackRate = 2;
         const driver = timingDriver(videoSource(video), {});
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         video.present(1000, 1, 1000, 1);
@@ -675,7 +702,8 @@ describe('VideoFrameTimingDriver', () => {
             onDiscontinuity: (timestampMs) => cursor.reset(timestampMs, { includeAtTimestamp: true }),
         });
         video.currentTime = 0.5;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         video.present(4500);
@@ -695,7 +723,8 @@ describe('VideoFrameTimingDriver', () => {
             },
             onDiscontinuity: (timestampMs) => discontinuities.push(timestampMs),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         video.dispatchEvent(new Event('seeking'));
         video.currentTime = 5;
@@ -714,7 +743,8 @@ describe('VideoFrameTimingDriver', () => {
             onTime: async () => {},
             onDiscontinuity: (timestampMs) => discontinuities.push(timestampMs),
         });
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.seek(5);
         await flush();
@@ -783,7 +813,8 @@ describe('VideoFrameTimingDriver', () => {
             onPlaybackStarted: () => executor.playbackStarted(),
         });
         driverRef.current = driver;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         video.present(2100);
@@ -870,7 +901,8 @@ describe('VideoFrameTimingDriver', () => {
             onPlaybackStarted: () => executor.playbackStarted(),
         });
         driverRef.current = driver;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         video.present(4000);
@@ -969,7 +1001,8 @@ describe('VideoFrameTimingDriver', () => {
             onPlaybackStarted: () => executor.playbackStarted(),
         });
         driverRef.current = driver;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         await flushAll();
@@ -1053,7 +1086,8 @@ describe('VideoFrameTimingDriver', () => {
             onPlaybackStarted: () => executor.playbackStarted(),
         });
         driverRef.current = driver;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         video.present(2100);
@@ -1145,7 +1179,8 @@ describe('VideoFrameTimingDriver', () => {
             onPlaybackStarted: () => executor.playbackStarted(),
         });
         driverRef.current = driver;
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
 
         video.play();
         video.present(2100);
@@ -1184,7 +1219,8 @@ describe('VideoFrameTimingDriver', () => {
             }
         );
         setDocumentHidden(true);
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         document.dispatchEvent(new Event('visibilitychange'));
         document.dispatchEvent(new Event('visibilitychange'));
         expect(timeupdateAdds).toBe(1);
@@ -1222,7 +1258,8 @@ describe('VideoFrameTimingDriver', () => {
             onDiscontinuity: () => {},
         });
 
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         video.currentTime = 0.25;
         video.dispatchEvent(new Event('timeupdate'));
@@ -1263,7 +1300,8 @@ describe('VideoFrameTimingDriver', () => {
         const driver = timingDriver(source, {});
 
         expect(hasVideoTrackCalls).toBe(0);
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         expect(hasVideoTrackCalls).toBe(1);
 
         document.dispatchEvent(new Event('visibilitychange'));
@@ -1290,7 +1328,8 @@ describe('VideoFrameTimingDriver', () => {
             onDiscontinuity: () => {},
         });
 
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
         expect(video.requestVideoFrameCallbackCalls).toBe(1);
 
@@ -1318,7 +1357,8 @@ describe('VideoFrameTimingDriver', () => {
                 onDiscontinuity: (timestampMs) => discontinuities.push(timestampMs),
             }
         );
-        driver.bind();
+        driver.bind(() => {});
+        driver.setFrameTimingEnabled(true);
         video.play();
 
         expect(discontinuities).toEqual([2345]);
@@ -1348,7 +1388,7 @@ describe('video media observation', () => {
         });
     });
 
-    it('observes media and playback requests through timing bind and unbind, with independent cleanup', () => {
+    it('observes media and playback requests with frame timing disabled, until unbound', () => {
         const video = new FakeVideo();
         let request: ((paused: boolean) => void) | undefined;
         const driver = timingDriver(
@@ -1364,19 +1404,23 @@ describe('video media observation', () => {
             {}
         );
         const observed: string[] = [];
-        driver.bindMedia((event) => observed.push(event));
-        driver.bindMedia((event) => observed.push(event));
+        driver.bind((event) => observed.push(event));
+        video.play();
+        expect(video.requestVideoFrameCallbackCalls).toBe(0);
         video.dispatchEvent(new Event('waiting'));
-        driver.bind();
-        driver.unbind();
+        driver.setFrameTimingEnabled(true);
+        expect(video.requestVideoFrameCallbackCalls).toBe(1);
+        driver.setFrameTimingEnabled(false);
+        video.present(3000);
+        expect(video.requestVideoFrameCallbackCalls).toBe(1);
         video.dispatchEvent(new Event('canplay'));
         video.dispatchEvent(new Event('volumechange'));
         request!(true);
         request!(false);
-        expect(observed).toEqual(['waiting', 'canplay', 'volumechange', 'pause-requested', 'play-requested']);
-        driver.unbindMedia();
+        expect(observed).toEqual(['play', 'waiting', 'canplay', 'volumechange', 'pause-requested', 'play-requested']);
+        driver.unbind();
         video.dispatchEvent(new Event('waiting'));
-        expect(observed).toHaveLength(5);
+        expect(observed).toHaveLength(6);
         expect(request).toBeUndefined();
     });
 });
