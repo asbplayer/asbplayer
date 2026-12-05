@@ -3,6 +3,7 @@ import { useMediaSources } from '@project/common/app/hooks/use-media-sources';
 import type { SourcesAppliedEvent } from '@project/common/app/services/media-sources-controller';
 import project from '@project/common/project';
 import { asbError, asbWarn } from '@project/common/util/log';
+import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import { humanReadableTime, download, extractText, timeDurationDisplay } from '@project/common/util';
 import type { ComponentProps } from 'react';
@@ -615,7 +616,9 @@ function App({
     const handleCopy = useCallback(
         async (card: CardModel, postMineAction?: PostMineAction, forceCapture?: ForceCaptureKind[]) => {
             if (card.subtitle && settingsRef.current.copyToClipboardOnMine) {
-                void navigator.clipboard.writeText(card.subtitle.text);
+                void clipboardWrite(card.subtitle.text, extension.clipboardWriteFallback).catch((error) =>
+                    asbError('app/clipboard', error)
+                );
             }
 
             const newCard = {
@@ -696,6 +699,7 @@ function App({
             saveCopyHistoryItemWithForcedCapture,
             handleAnkiDialogProceed,
             handleAnkiDialogRequest,
+            extension,
             t,
         ]
     );
@@ -1489,10 +1493,8 @@ function App({
         }
     }, [sources.videoFile, alert, alertSeverity, alertOpen]);
 
-    const handleCopyToClipboard = useCallback((blob: Blob) => {
-        navigator.clipboard
-            .write([new ClipboardItem({ [blob.type]: blob })])
-            .catch((error) => asbError('app/clipboard', error));
+    const handleCopyImageToClipboard = useCallback((blob: Blob) => {
+        void clipboardWrite(blob).catch((error) => asbError('app/clipboard', error));
     }, []);
 
     useEffect(() => {
@@ -1662,7 +1664,7 @@ function App({
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
-                                    onCopyToClipboard={handleCopyToClipboard}
+                                    onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
@@ -1711,7 +1713,7 @@ function App({
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onOpenSettings={handleOpenSettings}
-                                    onCopyToClipboard={handleCopyToClipboard}
+                                    onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}

@@ -201,7 +201,7 @@ interface AnkiDialogProps {
     onRerecord?: () => void;
     onCancel: () => void;
     onOpenSettings?: () => void;
-    onCopyToClipboard: (blob: Blob) => void;
+    onCopyImageToClipboard: (blob: Blob) => void;
     settings: AnkiSettings;
     anki: Anki;
     source?: string;
@@ -231,7 +231,7 @@ const AnkiDialog = ({
     onCancel,
     onOpenSettings,
     onRerecord,
-    onCopyToClipboard,
+    onCopyImageToClipboard,
     settings,
     anki,
     source: initialSource,
@@ -708,9 +708,9 @@ const AnkiDialog = ({
                 return;
             }
 
-            onCopyToClipboard(await image.pngBlob());
+            onCopyImageToClipboard(await image.pngBlob());
         },
-        [image, onCopyToClipboard]
+        [image, onCopyImageToClipboard]
     );
 
     const disableApplyTextSelection = card.surroundingSubtitles.filter((s) => s.text.trim() !== '').length === 0;

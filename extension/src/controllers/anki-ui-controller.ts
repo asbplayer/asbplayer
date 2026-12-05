@@ -14,7 +14,7 @@ import type {
     AnkiUiSavedState,
     CardExportedDialogMessage,
     CardUpdatedDialogMessage,
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     EncodeMp3InServiceWorkerMessage,
     EncodeMp3Message,
     OpenAsbplayerSettingsMessage,
@@ -275,17 +275,17 @@ export default class AnkiUiController {
                             void browser.runtime.sendMessage(openSettingsCommand);
                             return;
                         }
-                        case 'copy-to-clipboard': {
-                            const copyToClipboardMessage = message as CopyToClipboardMessage;
-                            const copyToClipboardCommand: VideoToExtensionCommand<CopyToClipboardMessage> = {
+                        case 'clipboard-write-foreground': {
+                            const clipboardWriteMessage = message as ClipboardWriteForegroundMessage;
+                            const clipboardWriteCommand: VideoToExtensionCommand<ClipboardWriteForegroundMessage> = {
                                 sender: 'asbplayer-video',
                                 message: {
-                                    command: 'copy-to-clipboard',
-                                    dataUrl: copyToClipboardMessage.dataUrl,
+                                    command: 'clipboard-write-foreground',
+                                    data: clipboardWriteMessage.data,
                                 },
                                 src: context.registeredVideoSrc,
                             };
-                            void browser.runtime.sendMessage(copyToClipboardCommand);
+                            void browser.runtime.sendMessage(clipboardWriteCommand);
                             return;
                         }
                         case 'encode-mp3': {
