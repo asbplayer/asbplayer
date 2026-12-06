@@ -147,6 +147,23 @@ describe('VideoChannel playback intents', () => {
         expect(received).toEqual([true]);
     });
 
+    it('tracks first-frame readiness separately from the metadata handshake and later buffering', () => {
+        const protocol = new TestVideoProtocol();
+        const channel = new VideoChannel(protocol);
+        protocol.receive({ command: 'ready', duration: 100, currentTime: 0, paused: true, playbackRate: 1 });
+        expect(channel.isReady).toBe(true);
+        expect(channel.firstFrameLoaded).toBe(false);
+
+        protocol.receive({ command: 'readyState', value: HTMLMediaElement.HAVE_CURRENT_DATA });
+        expect(channel.firstFrameLoaded).toBe(true);
+
+        protocol.receive({ command: 'readyState', value: HTMLMediaElement.HAVE_METADATA });
+        expect(channel.firstFrameLoaded).toBe(true);
+
+        channel.close();
+        expect(channel.firstFrameLoaded).toBe(false);
+    });
+
     it('updates duration and notifies duration subscribers', () => {
         const protocol = new TestVideoProtocol();
         const channel = new VideoChannel(protocol);

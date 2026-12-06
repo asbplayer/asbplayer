@@ -201,7 +201,6 @@
         "subtitleAlignment": "字幕位置",
         "toggleSubtitles": "显示/隐藏字幕",
         "playbackMode": "播放模式",
-        "unloadVideo": "关闭视频",
         "selectAudioTrack": "选择音轨",
         "selectVideoElement": "选择视频元素",
         "popOut": "画中画",
@@ -372,6 +371,7 @@
         "cta": "拖放字幕与媒体文件至此，或点击 <1>浏览</1>。",
         "extensionNotInstalled": "需安装 <1>浏览器扩展</1> 才能同步在线视频字幕。",
         "extensionUpdateAvailable": "发现新的 <1>扩展更新</1>。",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app on mobile.",
         "noSubtitles": "无字幕",
         "videoElementsDetected": "为视频加载字幕以开始使用。",
         "noVideoElementsDetected": "未检测到视频元素。",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "分析句子结构以评估挖掘制卡的难易度。",
             "projectedRewatch": "假设您在上次观看时已将所有 i+1 句子挖掘掌握的推演结果。"
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "长按并拖动以框选多条字幕进行挖掘"
     },
     "app": {
         "pwaUpdatePromptTitle": "应用版本更新",

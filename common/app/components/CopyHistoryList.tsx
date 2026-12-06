@@ -27,6 +27,7 @@ import type { MediaSources } from '@project/common/app/services/media-sources';
 
 interface CopyHistoryListProps {
     open: boolean;
+    elevation?: number;
     forceShowDownloadOptions?: boolean;
     items: CopyHistoryItem[];
     sources?: MediaSources;
@@ -245,6 +246,7 @@ function Menu({
 
 export default function CopyHistoryList({
     open,
+    elevation,
     items,
     forceShowDownloadOptions,
     sources,
@@ -429,7 +431,7 @@ export default function CopyHistoryList({
         }
 
         content = (
-            <Paper square className={classes.listContainer} ref={listContainerRef}>
+            <Paper square elevation={elevation} className={classes.listContainer} ref={listContainerRef}>
                 <List className={classes.list}>{elements}</List>
                 <Button
                     variant="contained"
@@ -444,7 +446,7 @@ export default function CopyHistoryList({
         );
     } else {
         content = (
-            <Paper square className={classes.emptyState}>
+            <Paper square elevation={elevation} className={classes.emptyState}>
                 <Typography variant="h6">{t('copyHistory.miningHistoryEmpty')}</Typography>
             </Paper>
         );

@@ -201,7 +201,6 @@
         "subtitleAlignment": "Alinhamento da legenda",
         "toggleSubtitles": "Ativar/Desativar legendas",
         "playbackMode": "Modo de reprodução",
-        "unloadVideo": "Descarregar vídeo",
         "selectAudioTrack": "Selecionar faixa de áudio",
         "selectVideoElement": "Selecionar Elemento de Vídeo de Streaming",
         "popOut": "Destacar",
@@ -370,8 +369,9 @@
     },
     "landing": {
         "cta": "Arraste e solte arquivos de mídia e legenda, ou <1>procure</1>.",
-        "extensionNotInstalled": "Instale a  <1>Extensão para o chrome</1> para sincronizar as legendas com o streaming de vídeo.",
+        "extensionNotInstalled": "Instale a <1>extensão</1> para sincronizar as legendas com o streaming de vídeo.",
         "extensionUpdateAvailable": "Uma <1>atualização</1>  para a extensão está disponível.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app on mobile.",
         "noSubtitles": "Sem legendas",
         "videoElementsDetected": "Carregar legendas em um vídeo para começar a usar o asbplayer.",
         "noVideoElementsDetected": "Nenhum vídeo detectado.",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Clique, segure e arraste para minerar múltiplas legendas"
     },
     "app": {
         "pwaUpdatePromptTitle": "Atualização do aplicativo",

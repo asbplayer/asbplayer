@@ -48,6 +48,8 @@ import ImageDialog from '@project/common/components/ImageDialog';
 import MiniProfileSelector from '@project/common/components/MiniProfileSelector';
 import Alert from '@mui/material/Alert';
 import { isMacOs } from '@project/common/device-detection/mac';
+import { isMobile } from 'react-device-detect';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import AnkiDialogButton from '@project/common/components/AnkiDialogButton';
 import type { Theme } from '@mui/material/styles';
 import TutorialBubble from '@project/common/components/TutorialBubble';
@@ -837,7 +839,16 @@ const AnkiDialog = ({
 
     return (
         <>
-            <Dialog open={open} disableRestoreFocus disableEnforceFocus fullWidth maxWidth="sm" onClose={onCancel}>
+            <Dialog
+                open={open}
+                disableRestoreFocus
+                disableEnforceFocus
+                fullWidth
+                maxWidth="sm"
+                fullScreen={isMobile}
+                slotProps={fullScreenDialogSlotProps(isMobile)}
+                onClose={onCancel}
+            >
                 <Toolbar>
                     <AnkiDialogTutorialBubble
                         disabled={!effectiveInTutorial}

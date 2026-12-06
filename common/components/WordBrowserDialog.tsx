@@ -6,6 +6,7 @@ import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
@@ -1700,6 +1701,7 @@ export default function WordBrowserDialog({
                 fullScreen={fullScreen}
                 fullWidth
                 maxWidth="xl"
+                slotProps={fullScreenDialogSlotProps(fullScreen)}
             >
                 <Toolbar>
                     <Typography variant="h6" sx={{ flexGrow: 1 }}>

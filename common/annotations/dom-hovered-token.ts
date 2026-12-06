@@ -22,6 +22,41 @@ const tokenSelectionScopeFor = (element: Element): Element | Document =>
 const closestCollectableTokenElement = (node: Node | null): HTMLElement | null =>
     elementForNode(node)?.closest<HTMLElement>(`.${ASB_TOKEN_CLASS}`) ?? null;
 
+const extractTokenFromNode = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+    let token = '';
+    const el = node as HTMLElement;
+    if (el.tagName === 'RUBY') {
+        for (const child of el.childNodes) {
+            if (child.nodeType === Node.ELEMENT_NODE && (child as HTMLElement).tagName === 'RT') continue;
+            token += extractTokenFromNode(child);
+        }
+        return token;
+    }
+
+    for (const child of el.childNodes) token += extractTokenFromNode(child);
+    return token;
+};
+
+/** Parses the collectable token text and subtitle track index from a DOM node inside a rendered subtitle cue. */
+export const parseTokenFromElement = (node: Node | null): { token: string; track: number } | null => {
+    const tokenEl = closestCollectableTokenElement(node);
+    if (!tokenEl) return null;
+
+    const trackStr = tokenEl.closest('[data-track]')?.getAttribute('data-track');
+    if (!trackStr) return null;
+
+    let token = '';
+    for (const child of tokenEl.childNodes) token += extractTokenFromNode(child);
+    token = token.trim();
+    if (!token) return null;
+
+    const track = parseInt(trackStr);
+    return Number.isNaN(track) ? null : { token, track };
+};
+
 export class HoveredToken {
     private _hover: { readonly element: HTMLElement; readonly x: number; readonly y: number } | null = null;
 
@@ -60,29 +95,15 @@ export class HoveredToken {
             return null;
         }
 
-        const trackStr = tokenEl.closest('[data-track]')?.getAttribute('data-track');
-        if (!trackStr) {
-            asbTrace('annotations/parse', 'Failed to parse track from hovered token element', {
+        const parsed = parseTokenFromElement(tokenEl);
+        if (!parsed) {
+            asbTrace('annotations/parse', 'Failed to parse token or track from hovered token element', {
                 tagName: tokenEl.tagName,
             });
             return null;
         }
-
-        let token = '';
-        for (const child of tokenEl.childNodes) token += this._extractTokenFromNode(child);
-        token = token.trim();
-        if (!token) {
-            asbTrace('annotations/parse', 'Failed to parse token from hovered token element', {
-                tagName: tokenEl.tagName,
-            });
-            return null;
-        }
-        const track = parseInt(trackStr);
-        asbTrace('annotations/parse', 'Parsed token and track from hovered token element', {
-            token,
-            track,
-        });
-        return { token, track };
+        asbTrace('annotations/parse', 'Parsed token and track from hovered token element', parsed);
+        return parsed;
     }
 
     private _tokenInLiveHoverBranch(): HTMLElement | null {
@@ -94,23 +115,5 @@ export class HoveredToken {
         const hit = word.ownerDocument.elementFromPoint(x, y);
         const token = closestCollectableTokenElement(hit);
         return token?.closest(hoverWordSelector) === word ? token : null;
-    }
-
-    private _extractTokenFromNode(node: Node): string {
-        if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
-        if (node.nodeType !== Node.ELEMENT_NODE) return '';
-
-        let token = '';
-        const el = node as HTMLElement;
-        if (el.tagName === 'RUBY') {
-            for (const child of el.childNodes) {
-                if (child.nodeType === Node.ELEMENT_NODE && (child as HTMLElement).tagName === 'RT') continue;
-                token += this._extractTokenFromNode(child);
-            }
-            return token;
-        }
-
-        for (const child of el.childNodes) token += this._extractTokenFromNode(child);
-        return token;
     }
 }
