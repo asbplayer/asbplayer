@@ -7,6 +7,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import { useAppBarHeight } from '@project/common/hooks/use-app-bar-height';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 
 interface Props extends DrawerProps {
     children: React.ReactNode;
@@ -32,7 +33,12 @@ const Drawer: React.FC<Props> = ({ children, showBackButton, label, onClose, dra
                 left: 0,
             }}
             slotProps={{
-                paper: { sx: { width } },
+                paper: {
+                    sx: {
+                        width,
+                        paddingBottom: 'env(safe-area-inset-bottom)',
+                    },
+                },
             }}
             {...rest}
         >
@@ -41,11 +47,13 @@ const Drawer: React.FC<Props> = ({ children, showBackButton, label, onClose, dra
                     <Paper
                         square
                         sx={{
-                            height: appBarHeight === 0 ? 52 : appBarHeight,
+                            minHeight: appBarHeight === 0 ? `calc(52px + ${iosStatusBarClearanceTop})` : appBarHeight,
                             flexShrink: 0,
                             display: 'flex',
                             alignItems: 'center',
-                            px: 1,
+                            paddingTop: iosStatusBarClearanceTop,
+                            paddingLeft: 'max(8px, env(safe-area-inset-left))',
+                            paddingRight: 'max(8px, env(safe-area-inset-right))',
                         }}
                     >
                         {showBackButton && (

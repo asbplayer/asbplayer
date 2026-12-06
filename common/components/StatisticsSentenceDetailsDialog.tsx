@@ -50,6 +50,8 @@ import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import { alpha, useTheme } from '@mui/material/styles';
 import Tooltip from '@project/common/components/Tooltip';
 import { useTranslation } from 'react-i18next';
+import { isMobile } from 'react-device-detect';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import ButtonGroup from '@mui/material/ButtonGroup';
 import SortIcon from '@mui/icons-material/Sort';
@@ -74,7 +76,7 @@ interface Props {
 }
 
 const Subtitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-    <Typography noWrap variant={'subtitle2'}>
+    <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
         {children}
     </Typography>
 );
@@ -377,14 +379,6 @@ export default function StatisticsSentenceDetailsDialog({
         { sort: 'occurrences', label: t('statistics.occurrences') },
     ];
 
-    const [bottomOffset, setBottomOffset] = useState<number>(0);
-    const handleCaptionBoxRef = useCallback((div: HTMLDivElement | null) => {
-        if (!div) {
-            setBottomOffset(0);
-            return;
-        }
-        setBottomOffset(div.getBoundingClientRect().height);
-    }, []);
     const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
     const theme = useTheme();
     const smallScreen = useMediaQuery(theme.breakpoints.down(450));
@@ -427,8 +421,15 @@ export default function StatisticsSentenceDetailsDialog({
     );
 
     return (
-        <Dialog fullWidth maxWidth="md" open={open} onClose={onClose}>
-            <Toolbar>
+        <Dialog
+            fullWidth
+            maxWidth="md"
+            fullScreen={isMobile}
+            slotProps={fullScreenDialogSlotProps(isMobile, { height: '100dvh' })}
+            open={open}
+            onClose={onClose}
+        >
+            <Toolbar sx={{ flexShrink: 0 }}>
                 <div style={{ flexGrow: 1 }}>
                     <Typography variant="h6">{title}</Typography>
                 </div>
@@ -437,97 +438,74 @@ export default function StatisticsSentenceDetailsDialog({
                 </IconButton>
             </Toolbar>
 
-            <DialogContent ref={setScrollParent}>
-                <Box
-                    ref={handleCaptionBoxRef}
-                    sx={{
-                        position: 'absolute',
-                        bottom: 0,
-                        left: 0,
-                        width: '100%',
-                        p: 1.5,
-                    }}
-                >
-                    <Box
-                        sx={{
-                            position: 'relative',
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            width: '100%',
-                            gap: 1.5,
-                            zIndex: (theme) => theme.zIndex.modal + 1,
-                            p: 1.5,
-                            borderRadius: 1,
-                            background: (theme) => alpha(theme.palette.background.paper, 0.7),
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                flexGrow: 1,
-                            }}
-                        >
-                            {subtitles.length > 0 && (
-                                <Box sx={{ display: 'flex', direction: 'row', flexWrap: 'wrap' }}>
-                                    {subtitles.map((subtitle, i) => {
-                                        if (i === subtitles.length - 1) {
-                                            return <Subtitle key={i}>{subtitle}</Subtitle>;
-                                        }
-                                        return <Subtitle key={i}>{subtitle}&nbsp;·&nbsp;</Subtitle>;
-                                    })}
-                                </Box>
-                            )}
-                            <Typography noWrap variant="caption" color="text.secondary">
-                                {t('statistics.matchingSentences', { number: `${entries.length}/${totalSentences}` })}
-                            </Typography>
-                        </Box>
-                        <Box sx={{ display: 'flex', justifyContent: 'end', minWidth: 200, flexGrow: 1 }}>
-                            <ButtonGroup fullWidth>
-                                <Button
-                                    size="small"
-                                    variant="contained"
-                                    color="primary"
-                                    startIcon={<SortIcon fontSize="small" />}
-                                    fullWidth
-                                    onClick={() => setSortState(nextDictionaryStatisticsSentenceSortCategory)}
-                                >
-                                    {sortLabel}
-                                </Button>
-                                <Button
-                                    size="small"
-                                    variant="contained"
-                                    sx={{ '& .MuiButton-startIcon': { margin: 0 }, maxWidth: 48 }}
-                                    startIcon={<ArrowIcon fontSize="small" />}
-                                    onClick={() => setSortState(nextDictionaryStatisticsSentenceSortDirection)}
-                                />
-                            </ButtonGroup>
-                        </Box>
-                    </Box>
-                </Box>
+            <DialogContent ref={setScrollParent} sx={{ minHeight: 0, overscrollBehaviorY: 'contain' }}>
                 {sortedEntries.length === 0 ? (
                     <Typography color="text.secondary">{t('statistics.sentenceDetailsEmpty')}</Typography>
                 ) : (
                     scrollParent && (
-                        <>
-                            <TableVirtuoso
-                                ref={virtuosoRef}
-                                customScrollParent={scrollParent}
-                                data={sortedEntries}
-                                context={listContext}
-                                components={sentenceTableComponents}
-                                computeItemKey={computeSentenceItemKey}
-                                itemContent={renderSentence}
-                                rangeChanged={handleRangeChanged}
-                                increaseViewportBy={{ top: window.innerHeight, bottom: window.innerHeight }} // pre-load for fast scrolling
-                            />
-                            <Box sx={{ height: bottomOffset }} />
-                        </>
+                        <TableVirtuoso
+                            ref={virtuosoRef}
+                            customScrollParent={scrollParent}
+                            data={sortedEntries}
+                            context={listContext}
+                            components={sentenceTableComponents}
+                            computeItemKey={computeSentenceItemKey}
+                            itemContent={renderSentence}
+                            rangeChanged={handleRangeChanged}
+                            increaseViewportBy={{ top: window.innerHeight, bottom: window.innerHeight }} // pre-load for fast scrolling
+                        />
                     )
                 )}
             </DialogContent>
+            <Box
+                component="footer"
+                sx={{
+                    display: 'flex',
+                    flexShrink: 0,
+                    flexWrap: 'wrap',
+                    gap: 1.5,
+                    alignItems: 'center',
+                    px: 3,
+                    py: 1.5,
+                    borderTop: 1,
+                    borderColor: 'divider',
+                }}
+            >
+                <Box sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 120px', minWidth: 0 }}>
+                    {subtitles.length > 0 && (
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
+                            {subtitles.map((subtitle, i) => (
+                                <Subtitle key={i}>
+                                    {subtitle}
+                                    {i < subtitles.length - 1 && <>&nbsp;·&nbsp;</>}
+                                </Subtitle>
+                            ))}
+                        </Box>
+                    )}
+                    <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                        {t('statistics.matchingSentences', { number: `${entries.length}/${totalSentences}` })}
+                    </Typography>
+                </Box>
+                <ButtonGroup fullWidth sx={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <Button
+                        size="small"
+                        variant="contained"
+                        color="primary"
+                        startIcon={<SortIcon fontSize="small" />}
+                        fullWidth
+                        onClick={() => setSortState(nextDictionaryStatisticsSentenceSortCategory)}
+                    >
+                        {sortLabel}
+                    </Button>
+                    <Button
+                        size="small"
+                        variant="contained"
+                        sx={{ '& .MuiButton-startIcon': { margin: 0 }, maxWidth: 48 }}
+                        startIcon={<ArrowIcon fontSize="small" />}
+                        onClick={() => setSortState(nextDictionaryStatisticsSentenceSortDirection)}
+                    />
+                </ButtonGroup>
+            </Box>
         </Dialog>
     );
 }

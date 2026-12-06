@@ -411,6 +411,8 @@ export interface ReadyFromVideoMessage extends Message {
     readonly audioTracks?: AudioTrackModel[];
     readonly selectedAudioTrack?: string;
     readonly playbackRate: number;
+    readonly videoWidth?: number;
+    readonly videoHeight?: number;
 }
 
 export interface DurationFromVideoMessage extends Message {
@@ -1287,6 +1289,11 @@ export interface SaveTokenLocalToVideoMessage extends Message {
     readonly status: TokenStatus | null;
     readonly states: TokenState[];
     readonly applyStates: ApplyStrategy;
+}
+
+export interface LoadFilesFromVideoMessage extends Message {
+    readonly command: 'loadFiles';
+    readonly files?: File[];
 }
 
 export interface DictionaryGetAllTokensMessage extends MessageWithId {

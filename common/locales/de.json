@@ -201,7 +201,6 @@
         "subtitleAlignment": "Subtitle Alignment",
         "toggleSubtitles": "Toggle Subtitles",
         "playbackMode": "Playback Mode",
-        "unloadVideo": "Unload Video",
         "selectAudioTrack": "Select Audio Track",
         "selectVideoElement": "Select Video Element",
         "popOut": "Pop Out",
@@ -370,8 +369,9 @@
     },
     "landing": {
         "cta": "Untertitel und Medien hierher ziehen oder <1>suchen</1>",
-        "extensionNotInstalled": "Installiere die <1>Chrome-Erweiterung</1>",
+        "extensionNotInstalled": "Installiere die <1>Erweiterung</1>",
         "extensionUpdateAvailable": "Ein <1>Update</1> ist verfügbar",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app on mobile.",
         "noSubtitles": "No subtitles",
         "videoElementsDetected": "Load subtitles onto a video to start using asbplayer.",
         "noVideoElementsDetected": "No videos detected.",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Click, hold, and drag to mine multiple subtitles"
     },
     "app": {
         "pwaUpdatePromptTitle": "App update",

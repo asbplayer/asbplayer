@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 
 export type Direction = 'left' | 'right';
 
 interface Touch {
     x: number;
+    y: number;
     timestamp: number;
 }
 
@@ -12,13 +13,15 @@ export const useSwipe = ({
     rect,
     distance,
     ms,
+    enabled = true,
 }: {
     onSwipe: (direction: Direction) => void;
     rect?: DOMRect;
     distance: number;
     ms: number;
+    enabled?: boolean;
 }) => {
-    const [start, setStart] = useState<Touch>();
+    const startRef = useRef<Touch | undefined>(undefined);
     const insideRect = useCallback(
         (x: number, y: number) => {
             if (rect === undefined) {
@@ -31,40 +34,47 @@ export const useSwipe = ({
     );
 
     useEffect(() => {
+        if (!enabled) {
+            startRef.current = undefined;
+            return;
+        }
+
         const onTouchStart = (e: TouchEvent) => {
             const x = e.changedTouches[0].clientX;
             const y = e.changedTouches[0].clientY;
 
             if (insideRect(x, y)) {
-                setStart({ x, timestamp: Date.now() });
+                startRef.current = { x, y, timestamp: Date.now() };
             }
         };
 
-        document.addEventListener('touchstart', onTouchStart);
-        return () => document.removeEventListener('touchstart', onTouchStart);
-    }, [insideRect]);
-
-    useEffect(() => {
-        if (start === undefined) {
-            return;
-        }
-
         const onTouchEnd = (e: TouchEvent) => {
+            const start = startRef.current;
+            if (start === undefined) {
+                return;
+            }
+
             const x = e.changedTouches[0].clientX;
             const y = e.changedTouches[0].clientY;
+            const dx = x - start.x;
+            const dy = y - start.y;
 
-            if (insideRect(x, y) && Date.now() - start.timestamp <= ms) {
-                if (start.x >= x + distance) {
+            if (insideRect(x, y) && Date.now() - start.timestamp <= ms && Math.abs(dx) > Math.abs(dy)) {
+                if (dx <= -distance) {
                     onSwipe('left');
-                } else if (start.x <= x - distance) {
+                } else if (dx >= distance) {
                     onSwipe('right');
                 }
             }
 
-            setStart(undefined);
+            startRef.current = undefined;
         };
 
+        document.addEventListener('touchstart', onTouchStart);
         document.addEventListener('touchend', onTouchEnd);
-        return () => document.removeEventListener('touchend', onTouchEnd);
-    }, [start, distance, ms, onSwipe, insideRect]);
+        return () => {
+            document.removeEventListener('touchstart', onTouchStart);
+            document.removeEventListener('touchend', onTouchEnd);
+        };
+    }, [distance, enabled, ms, onSwipe, insideRect]);
 };
