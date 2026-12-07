@@ -1473,7 +1473,15 @@ function PlayerComponent(
 
     const handleAutoCopySubtitles = useCallback(
         (subtitles: SubtitleModel[]) => {
-            if (!settings.autoCopyCurrentSubtitle || tab || (videoFileUrl && videoPopOut)) return; // A streaming tab or popped-out player copies its own cues. The app owns embedded playback.
+            if (!settings.autoCopyCurrentSubtitle) return;
+            // A streaming tab or popped-out player copies its own cues when background writes are supported;
+            // otherwise fall back to copying while the app tab has focus (e.g. older extensions or no extension).
+            if (
+                (tab || (videoFileUrl && videoPopOut)) &&
+                (extension.supportsBackgroundClipboardWrite || !document.hasFocus())
+            ) {
+                return;
+            }
             autoCopySubtitleText(
                 subtitles,
                 settings.autoCopyableTracks,

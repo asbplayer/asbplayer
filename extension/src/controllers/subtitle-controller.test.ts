@@ -129,7 +129,7 @@ describe('SubtitleController appearance rendering', () => {
         }
     });
 
-    it('auto-copies eligible visible cues while the video document is unfocused only when enabled', () => {
+    it('auto-copies eligible cues while unfocused regardless of track or cue visibility only when enabled', () => {
         const controller = controllerForVideo();
         controller.setSubtitleSettings(defaultSettings);
         controller.subtitles = [
@@ -138,6 +138,7 @@ describe('SubtitleController appearance rendering', () => {
             makeSubtitle({ index: 2, track: 1, text: 'Not eligible', originalText: 'Not eligible' }),
             makeSubtitle({ index: 3, track: 0, text: 'Hidden cue', originalText: 'Hidden cue' }),
         ];
+        controller.disabledSubtitleTracks[0] = true;
         vi.spyOn(document, 'hasFocus').mockReturnValue(false);
         const sendMessage = vi.fn<(command: Command<ClipboardWriteBackgroundMessage>) => Promise<boolean>>();
         sendMessage.mockResolvedValue(true);
@@ -158,7 +159,7 @@ describe('SubtitleController appearance rendering', () => {
 
             controller.autoCopyCurrentSubtitle = true;
             showSubtitles([]);
-            showSubtitles([2, 3]);
+            showSubtitles([2]);
             expect(sendMessage).not.toHaveBeenCalled();
 
             showSubtitles([0]);
@@ -166,7 +167,7 @@ describe('SubtitleController appearance rendering', () => {
             showSubtitles([0, 1, 2, 3]);
             expect(sendMessage.mock.calls.map(([request]) => request.message.data)).toEqual([
                 'First cue',
-                'First cue\nSecond cue',
+                'First cue\nSecond cue\nHidden cue',
             ]);
         } finally {
             if (originalBrowser) Object.defineProperty(globalThis, 'browser', originalBrowser);

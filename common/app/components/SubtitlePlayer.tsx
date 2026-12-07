@@ -943,12 +943,11 @@ export default function SubtitlePlayer({
         const showingSubtitles = playbackState.showingSubtitleIndexes
             .map((index) => subtitleListRef.current[index])
             .filter((subtitle): subtitle is DisplaySubtitleModel => subtitle !== undefined);
-        const hiddenSubtitleIndexes = playbackState.hiddenSubtitleIndexes ?? [];
         updateShowingSubtitles({
             highlighted: showingSubtitles.length
                 ? showingSubtitles
                 : (subtitleCollectionRef.current.subtitlesAt(playbackState.timestampMs).lastShown ?? []),
-            autoCopy: showingSubtitles.filter((subtitle) => !hiddenSubtitleIndexes.includes(subtitle.index)),
+            autoCopy: showingSubtitles,
         });
     }, [playbackState, subtitles, updateShowingSubtitles]);
 

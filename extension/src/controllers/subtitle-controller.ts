@@ -57,6 +57,7 @@ import {
     formatAsSignedMs,
     imageSubtitleHtml,
     mapSubtitlesForDisplay,
+    setsEqual,
     surroundingSubtitles,
 } from '@project/common/util';
 import i18n from 'i18next';
@@ -119,6 +120,7 @@ export default class SubtitleController {
     private invisibleSubtitles?: IndexedSubtitleModel[];
     private timelineShowingSubtitles: readonly IndexedSubtitleModel[] = [];
     private timelineInvisibleSubtitles: readonly IndexedSubtitleModel[] = [];
+    private autoCopySubtitleIndexes: ReadonlySet<number> = new Set();
     private subtitleSources: readonly SubtitleSourceState[] = [];
     private lastOffsetChangeTimestamp: number;
     private showingOffset?: number;
@@ -313,6 +315,7 @@ export default class SubtitleController {
         this.subtitleFileNames = undefined;
         this.timelineShowingSubtitles = [];
         this.timelineInvisibleSubtitles = [];
+        this.autoCopySubtitleIndexes = new Set();
         this.showingSubtitles = undefined;
         this.invisibleSubtitles = undefined;
         this.showingLoadedMessage = false;
@@ -594,14 +597,21 @@ export default class SubtitleController {
 
     playbackStateChanged(state: PlaybackState): void {
         const hiddenSubtitleIndexes = state.hiddenSubtitleIndexes ?? [];
-        this.timelineShowingSubtitles = state.showingSubtitleIndexes
-            .filter((index) => !hiddenSubtitleIndexes.includes(index))
+        const activeSubtitles = state.showingSubtitleIndexes
             .map((index) => this.subtitles[index])
             .filter((subtitle): subtitle is IndexedSubtitleModel => subtitle !== undefined);
+        this.timelineShowingSubtitles = activeSubtitles.filter(
+            (subtitle) => !hiddenSubtitleIndexes.includes(subtitle.index)
+        );
         this.timelineInvisibleSubtitles = (state.invisibleSubtitleIndexes ?? [])
             .filter((index) => !hiddenSubtitleIndexes.includes(index))
             .map((index) => this.subtitles[index])
             .filter((subtitle): subtitle is IndexedSubtitleModel => subtitle !== undefined);
+        const autoCopySubtitleIndexes = new Set(activeSubtitles.map((subtitle) => subtitle.index));
+        if (!setsEqual(autoCopySubtitleIndexes, this.autoCopySubtitleIndexes)) {
+            this.autoCopySubtitleIndexes = autoCopySubtitleIndexes;
+            this._autoCopyToClipboard(activeSubtitles);
+        }
         this.refreshShowingSubtitles();
     }
 
@@ -624,10 +634,7 @@ export default class SubtitleController {
             !arrayEquals(invisibleSubtitles, this.invisibleSubtitles, (left, right) => left.index === right.index);
         const subtitlesAreNew = showingSubtitlesAreNew || invisibleSubtitlesAreNew;
 
-        if (showingSubtitlesAreNew) {
-            this.showingSubtitles = showingSubtitles;
-            this._autoCopyToClipboard(showingSubtitles);
-        }
+        if (showingSubtitlesAreNew) this.showingSubtitles = showingSubtitles;
         if (invisibleSubtitlesAreNew) this.invisibleSubtitles = invisibleSubtitles;
 
         const showOffset = this.lastOffsetChangeTimestamp > 0 && Date.now() - this.lastOffsetChangeTimestamp < 1000;
