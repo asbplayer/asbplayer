@@ -1,7 +1,6 @@
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
 import { diffCues, sameSubtitleAppearance, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import type {
-    CopyToClipboardMessage,
     OffsetFromVideoMessage,
     SubtitlesUpdatedFromVideoMessage,
     SubtitleModel,
@@ -12,7 +11,6 @@ import type {
     PlaybackState,
 } from '@project/common';
 import { SubtitleHtml } from '@project/common';
-import { asbError } from '@project/common/util/log';
 import type {
     AutoCopyableTracks,
     DictionaryTrack,
@@ -25,7 +23,6 @@ import type {
 import {
     allTextSubtitleSettings,
     calculateAutoCopyableTracksValue,
-    isTrackAutoCopyable,
     tokenAnnotationStyleValues,
 } from '@project/common/settings';
 import type { SubtitleCollectionOptions } from '@project/common/subtitle-collection';
@@ -53,12 +50,14 @@ import type {
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import {
     arrayEquals,
+    autoCopySubtitleText,
     computeStyleString,
     copySubtitleText,
     enabledSubtitlesInDisplayOrder,
     formatAsSignedMs,
     imageSubtitleHtml,
     mapSubtitlesForDisplay,
+    setsEqual,
     surroundingSubtitles,
 } from '@project/common/util';
 import i18n from 'i18next';
@@ -67,6 +66,7 @@ import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/serv
 import { v4 as uuidv4 } from 'uuid';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type Binding from '@/services/binding';
+import { extensionBackgroundClipboardWrite } from '@/services/clipboard';
 
 const BOUNDING_BOX_PADDING = 25;
 
@@ -120,6 +120,7 @@ export default class SubtitleController {
     private invisibleSubtitles?: IndexedSubtitleModel[];
     private timelineShowingSubtitles: readonly IndexedSubtitleModel[] = [];
     private timelineInvisibleSubtitles: readonly IndexedSubtitleModel[] = [];
+    private autoCopySubtitleIndexes: ReadonlySet<number> = new Set();
     private subtitleSources: readonly SubtitleSourceState[] = [];
     private lastOffsetChangeTimestamp: number;
     private showingOffset?: number;
@@ -314,6 +315,7 @@ export default class SubtitleController {
         this.subtitleFileNames = undefined;
         this.timelineShowingSubtitles = [];
         this.timelineInvisibleSubtitles = [];
+        this.autoCopySubtitleIndexes = new Set();
         this.showingSubtitles = undefined;
         this.invisibleSubtitles = undefined;
         this.showingLoadedMessage = false;
@@ -595,14 +597,21 @@ export default class SubtitleController {
 
     playbackStateChanged(state: PlaybackState): void {
         const hiddenSubtitleIndexes = state.hiddenSubtitleIndexes ?? [];
-        this.timelineShowingSubtitles = state.showingSubtitleIndexes
-            .filter((index) => !hiddenSubtitleIndexes.includes(index))
+        const activeSubtitles = state.showingSubtitleIndexes
             .map((index) => this.subtitles[index])
             .filter((subtitle): subtitle is IndexedSubtitleModel => subtitle !== undefined);
+        this.timelineShowingSubtitles = activeSubtitles.filter(
+            (subtitle) => !hiddenSubtitleIndexes.includes(subtitle.index)
+        );
         this.timelineInvisibleSubtitles = (state.invisibleSubtitleIndexes ?? [])
             .filter((index) => !hiddenSubtitleIndexes.includes(index))
             .map((index) => this.subtitles[index])
             .filter((subtitle): subtitle is IndexedSubtitleModel => subtitle !== undefined);
+        const autoCopySubtitleIndexes = new Set(activeSubtitles.map((subtitle) => subtitle.index));
+        if (!setsEqual(autoCopySubtitleIndexes, this.autoCopySubtitleIndexes)) {
+            this.autoCopySubtitleIndexes = autoCopySubtitleIndexes;
+            this._autoCopyToClipboard(activeSubtitles);
+        }
         this.refreshShowingSubtitles();
     }
 
@@ -625,10 +634,7 @@ export default class SubtitleController {
             !arrayEquals(invisibleSubtitles, this.invisibleSubtitles, (left, right) => left.index === right.index);
         const subtitlesAreNew = showingSubtitlesAreNew || invisibleSubtitlesAreNew;
 
-        if (showingSubtitlesAreNew) {
-            this.showingSubtitles = showingSubtitles;
-            this._autoCopyToClipboard(showingSubtitles);
-        }
+        if (showingSubtitlesAreNew) this.showingSubtitles = showingSubtitles;
         if (invisibleSubtitlesAreNew) this.invisibleSubtitles = invisibleSubtitles;
 
         const showOffset = this.lastOffsetChangeTimestamp > 0 && Date.now() - this.lastOffsetChangeTimestamp < 1000;
@@ -711,37 +717,17 @@ export default class SubtitleController {
         this.unblurredSubtitleTracks = {};
     }
 
-    private _autoCopyToClipboard(subtitles: SubtitleModel[]) {
-        if (this.autoCopyCurrentSubtitle && subtitles.length > 0 && document.hasFocus()) {
-            const text = subtitles
-                .filter((s) => isTrackAutoCopyable(this.autoCopyableTracks, s.track))
-                .map((s) => s.text)
-                .filter((text) => text !== '')
-                .join('\n');
-
-            if (text) void this._writeTextToClipboard(text).catch((error) => asbError('video/clipboard', error));
-        }
+    private _autoCopyToClipboard(subtitles: readonly SubtitleModel[]) {
+        if (!this.autoCopyCurrentSubtitle || !subtitles.length) return;
+        autoCopySubtitleText(subtitles, this.autoCopyableTracks, extensionBackgroundClipboardWrite, 'video/clipboard');
     }
 
     /** @returns whether non-empty subtitle text was copied. */
     copyCurrentSubtitle(): boolean {
         return copySubtitleText(
             enabledSubtitlesInDisplayOrder(this.timelineShowingSubtitles, this.disabledSubtitleTracks),
-            (text) => this._writeTextToClipboard(text)
+            extensionBackgroundClipboardWrite
         );
-    }
-
-    private async _writeTextToClipboard(text: string) {
-        const command: VideoToExtensionCommand<CopyToClipboardMessage> = {
-            sender: 'asbplayer-video',
-            message: {
-                command: 'copy-to-clipboard',
-                dataUrl: `data:text/plain,${encodeURIComponent(text)}`,
-            },
-            src: this.context.registeredVideoSrc,
-        };
-
-        await browser.runtime.sendMessage(command);
     }
 
     private _buildSubtitlesHtml(subtitles: readonly IndexedSubtitleModel[]) {

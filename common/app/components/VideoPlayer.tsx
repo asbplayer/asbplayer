@@ -44,9 +44,11 @@ import type {
 import {
     adjacentSubtitle,
     arrayEquals,
+    autoCopySubtitleText,
     copySubtitleText,
     enabledSubtitlesInDisplayOrder,
     seekWithNudge,
+    setsEqual,
     surroundingSubtitles,
     mockSurroundingSubtitles,
     surroundingSubtitlesAroundInterval,
@@ -525,6 +527,7 @@ export default function VideoPlayer({
     invisibleSubtitlesRef.current = invisibleSubtitles;
     const showingSubtitleIndexesRef = useRef<readonly number[]>([]);
     const invisibleSubtitleIndexesRef = useRef<readonly number[]>([]);
+    const autoCopySubtitleIndexesRef = useRef<ReadonlySet<number>>(new Set());
     const playbackStateChangedRef = useRef<(state: PlaybackState) => void>(() => {});
     const clock = useMemo<Clock>(() => new Clock(() => performance.now()), []);
     const mousePositionRef = useRef<Point | undefined>(undefined);
@@ -1343,18 +1346,6 @@ export default function VideoPlayer({
                 invisibleSubtitlesRef.current = nextInvisibleSubtitles;
                 setInvisibleSubtitles(nextInvisibleSubtitles);
             }
-            if (
-                showingChanged &&
-                showingSubtitles.length > 0 &&
-                miscSettingsRef.current.autoCopyCurrentSubtitle &&
-                document.hasFocus()
-            ) {
-                navigator.clipboard
-                    .writeText(showingSubtitles.map((subtitle) => subtitle.text).join('\n'))
-                    .catch(() => {
-                        // ignore
-                    });
-            }
         },
         []
     );
@@ -1370,6 +1361,22 @@ export default function VideoPlayer({
         );
         invisibleSubtitleIndexesRef.current = invisibleSubtitleIndexes;
         updateShowingSubtitles(visibleSubtitleIndexes, invisibleSubtitleIndexes);
+
+        const autoCopySubtitles = state.showingSubtitleIndexes
+            .map((index) => subtitlesRef.current[index])
+            .filter((subtitle): subtitle is IndexedSubtitleModel => subtitle !== undefined);
+        const autoCopySubtitleIndexes = new Set(autoCopySubtitles.map((subtitle) => subtitle.index));
+        if (!setsEqual(autoCopySubtitleIndexes, autoCopySubtitleIndexesRef.current)) {
+            autoCopySubtitleIndexesRef.current = autoCopySubtitleIndexes;
+            if (autoCopySubtitles.length && miscSettingsRef.current.autoCopyCurrentSubtitle && popOut) {
+                autoCopySubtitleText(
+                    autoCopySubtitles,
+                    miscSettingsRef.current.autoCopyableTracks,
+                    extension.backgroundClipboardWrite,
+                    'app/clipboard'
+                );
+            }
+        }
     };
 
     useEffect(() => {

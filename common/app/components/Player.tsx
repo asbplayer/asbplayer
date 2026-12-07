@@ -27,7 +27,7 @@ import type {
     TranscodedAudioPayload,
 } from '@project/common';
 
-import { ApplyStrategy, isTrackAutoCopyable, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
+import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 
 import type { DictionaryProvider } from '@project/common/dictionary-db';
@@ -39,6 +39,7 @@ import type { SubtitleReader } from '@project/common/subtitle-reader';
 import type { KeyBinder } from '@project/common/key-binder';
 import { asbTrace } from '@project/common/util/log';
 import {
+    autoCopySubtitleText,
     clampMediaTimestamp,
     download,
     formatAsSignedMs,
@@ -1470,24 +1471,25 @@ function PlayerComponent(
         []
     );
 
-    const handleSubtitlesHighlighted = useCallback(
+    const handleAutoCopySubtitles = useCallback(
         (subtitles: SubtitleModel[]) => {
-            if (subtitles.length === 0 || !settings.autoCopyCurrentSubtitle || !document.hasFocus()) {
+            if (!settings.autoCopyCurrentSubtitle) return;
+            // A streaming tab or popped-out player copies its own cues when background writes are supported;
+            // otherwise fall back to copying while the app tab has focus (e.g. older extensions or no extension).
+            if (
+                (tab || (videoFileUrl && videoPopOut)) &&
+                (extension.supportsBackgroundClipboardWrite || !document.hasFocus())
+            ) {
                 return;
             }
-
-            const text = subtitles
-                .filter((s) => isTrackAutoCopyable(settings.autoCopyableTracks, s.track))
-                .map((s) => s.text)
-                .join('\n');
-
-            if (text) {
-                navigator.clipboard.writeText(text).catch(() => {
-                    // ignore
-                });
-            }
+            autoCopySubtitleText(
+                subtitles,
+                settings.autoCopyableTracks,
+                extension.backgroundClipboardWrite,
+                'app/clipboard'
+            );
         },
-        [settings.autoCopyCurrentSubtitle, settings.autoCopyableTracks]
+        [extension, settings.autoCopyCurrentSubtitle, settings.autoCopyableTracks, tab, videoFileUrl, videoPopOut]
     );
 
     useEffect(() => {
@@ -1853,7 +1855,7 @@ function PlayerComponent(
                         onMouseOut={handleMouseOut}
                         onOffsetChange={handleOffsetChange}
                         onToggleSubtitleTrack={handleToggleSubtitleTrack}
-                        onSubtitlesHighlighted={handleSubtitlesHighlighted}
+                        onAutoCopySubtitles={handleAutoCopySubtitles}
                         onResizeStart={handleSubtitlePlayerResizeStart}
                         onResizeEnd={handleSubtitlePlayerResizeEnd}
                         maxResizeWidth={subtitlePlayerMaxResizeWidth}
