@@ -22,6 +22,14 @@ import { defaultSettings, SubtitleListPreference, TokenStatus } from '@project/c
 import type { DictionaryTrack } from '@project/common/settings';
 import Binding from '@project/extension/src/services/binding';
 import type { BindingOptions } from '@project/extension/src/services/binding';
+import {
+    CrunchyrollBindingBehavior,
+    DisneyPlusBindingBehavior,
+    HboMaxBindingBehavior,
+    NetflixBindingBehavior,
+    YouTubeBindingBehavior,
+} from '@project/extension/src/services/binding-behaviors';
+import type { PageBindingBehavior } from '@project/extension/src/services/binding-behaviors';
 import type ActualVideoDataSyncController from '@project/extension/src/controllers/video-data-sync-controller';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import { uiFrameForHtml } from '@project/extension/src/services/ui-frame';
@@ -37,9 +45,14 @@ const syncControllerMock = vi.hoisted(() => ({
     actualController: undefined as typeof ActualVideoDataSyncController | undefined,
 }));
 
-const bindingOptions = (hasPageScript: boolean, videoSrcChangesIndicateNewVideo: boolean): BindingOptions => ({
+const bindingOptions = (
+    hasPageScript: boolean,
+    videoSrcChangesIndicateNewVideo: boolean,
+    pageBehavior?: PageBindingBehavior
+): BindingOptions => ({
     hasPageScript,
     videoSrcChangesIndicateNewVideo,
+    pageBehavior,
 });
 
 vi.mock('@project/extension/src/services/localization-fetcher', () => ({
@@ -2497,7 +2510,6 @@ describe('Binding playback mode integration', () => {
     });
 
     it('routes playback-engine seeks through the Netflix page adapter', async () => {
-        document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
         const netflixSeeks: number[] = [];
         const onNetflixSeek = (event: Event) => {
             const timestampMs = (event as CustomEvent<number>).detail;
@@ -2508,10 +2520,11 @@ describe('Binding playback mode integration', () => {
         };
         document.addEventListener('asbplayer-netflix-seek', onNetflixSeek);
         const video = createVideo();
-        const binding = new Binding(video, bindingOptions(false, false));
+        const binding = new Binding(video, bindingOptions(false, false, new NetflixBindingBehavior()));
 
         try {
             binding.bind();
+            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
             await vi.advanceTimersByTimeAsync(0);
             sendSubtitles(binding, [makeSubtitle({ start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000 })]);
             binding.togglePlayMode(PlayMode.repeat);
@@ -2528,31 +2541,30 @@ describe('Binding playback mode integration', () => {
         } finally {
             binding.unbind();
             document.removeEventListener('asbplayer-netflix-seek', onNetflixSeek);
-            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: false }));
         }
     });
 
     it('resolves a Netflix play request when the owner is already playing', async () => {
         const video = createVideo();
-        const binding = new Binding(video, bindingOptions(false, false));
+        const binding = new Binding(video, bindingOptions(false, false, new NetflixBindingBehavior()));
         const onPlay = () => {
             Object.defineProperty(video, 'paused', { configurable: true, value: false, writable: true });
         };
         document.addEventListener('asbplayer-netflix-play', onPlay);
-        document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
 
         try {
+            binding.bind();
+            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
             await expect(binding.play()).resolves.toBeUndefined();
         } finally {
+            binding.unbind();
             document.removeEventListener('asbplayer-netflix-play', onPlay);
-            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: false }));
         }
     });
 
     it('cancels an unavailable Netflix seek without persisting its target and continues timing', async () => {
-        document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
         const video = createVideo();
-        const binding = new Binding(video, bindingOptions(false, false));
+        const binding = new Binding(video, bindingOptions(false, false, new NetflixBindingBehavior()));
         const netflixSeeks: number[] = [];
         const onNetflixSeek = (event: Event) => {
             netflixSeeks.push((event as CustomEvent<number>).detail);
@@ -2562,6 +2574,7 @@ describe('Binding playback mode integration', () => {
 
         try {
             binding.bind();
+            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: true }));
             await vi.advanceTimersByTimeAsync(0);
             sendSubtitles(binding, [makeSubtitle({ start: 61_000, end: 62_000 })]);
             binding.togglePlayMode(PlayMode.repeat);
@@ -2577,7 +2590,115 @@ describe('Binding playback mode integration', () => {
         } finally {
             binding.unbind();
             document.removeEventListener('asbplayer-netflix-seek', onNetflixSeek);
-            document.dispatchEvent(new CustomEvent('asbplayer-netflix-enabled', { detail: false }));
+        }
+    });
+
+    it('drives PlaybackEngine external seek events, interpolated time, and loadedmetadata debounce with DisneyPlusBindingBehavior', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(true, true, new DisneyPlusBindingBehavior()));
+        const requestSubtitles = vi.spyOn(binding.videoDataSyncController, 'requestSubtitles');
+        const disneySeeks: { requestId: string; timestampMs: number }[] = [];
+        const onDisneySeek = (event: Event) => {
+            const detail = (event as CustomEvent<{ requestId: string; timestampMs: number }>).detail;
+            disneySeeks.push(detail);
+            document.dispatchEvent(
+                new CustomEvent('asbplayer-disney-plus-seek-started', {
+                    detail: { timestampMs: detail.timestampMs, advancing: false, requestId: detail.requestId },
+                })
+            );
+            document.dispatchEvent(
+                new CustomEvent('asbplayer-disney-plus-seeked', {
+                    detail: { timestampMs: detail.timestampMs, advancing: true, requestId: detail.requestId },
+                })
+            );
+        };
+        document.addEventListener('asbplayer-disney-plus-seek', onDisneySeek);
+
+        try {
+            binding.bind();
+            await vi.advanceTimersByTimeAsync(0);
+            requestSubtitles.mockClear();
+
+            sendSubtitles(binding, [
+                makeSubtitle({ start: 10_000, end: 11_000, originalStart: 10_000, originalEnd: 11_000 }),
+            ]);
+            binding.togglePlayMode(PlayMode.repeat);
+
+            // Anchor Disney+ content clock independently of video.currentTime.
+            document.dispatchEvent(
+                new CustomEvent('asbplayer-disney-plus-time', {
+                    detail: { timestampMs: 10_999, advancing: false },
+                })
+            );
+            expect(binding.currentTimeMs).toBe(10_999);
+
+            // Present a frame whose raw video.currentTime is 0; Disney+ frameTimestampMs overrides it.
+            video.presentFrame(0);
+            await flushPlaybackTiming();
+
+            expect(disneySeeks).toHaveLength(1);
+            expect(disneySeeks[0].timestampMs).toBe(10_000);
+            expect(binding.currentTimeMs).toBe(10_000);
+
+            // Verify 1000ms loadedmetadata debounce and clock reset on video change.
+            video.src = 'https://example.com/disney-episode-2.mp4';
+            video.dispatchEvent(new Event('loadedmetadata'));
+            expect(binding.currentTimeMs).toBe(0);
+
+            await vi.advanceTimersByTimeAsync(999);
+            expect(requestSubtitles).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(requestSubtitles).toHaveBeenCalledWith({ kind: 'reload', videoChanged: true });
+        } finally {
+            binding.unbind();
+            document.removeEventListener('asbplayer-disney-plus-seek', onDisneySeek);
+        }
+    });
+
+    it('delegates Binding.seek() and Binding.url() to injected Crunchyroll, HBO Max, and YouTube behaviors', async () => {
+        const video = createVideo();
+        document.body.appendChild(video);
+
+        const crunchyrollSeeks: number[] = [];
+        const onCrunchyrollSeek = (event: Event) => {
+            crunchyrollSeeks.push((event as CustomEvent<number>).detail);
+            event.preventDefault();
+        };
+        document.addEventListener('asbplayer-crunchyroll-seek', onCrunchyrollSeek);
+
+        const hboSeeks: number[] = [];
+        const onHboSeek = (event: Event) => {
+            hboSeeks.push((event as CustomEvent<number>).detail);
+            event.preventDefault();
+        };
+        document.addEventListener('asbplayer-hbo-max-seek', onHboSeek);
+
+        const crunchyrollBinding = new Binding(video, bindingOptions(false, false, new CrunchyrollBindingBehavior()));
+        const hboBinding = new Binding(video, bindingOptions(false, false, new HboMaxBindingBehavior()));
+        const youtubeBinding = new Binding(video, bindingOptions(false, false, new YouTubeBindingBehavior()));
+
+        try {
+            await crunchyrollBinding.seek(15_500);
+            expect(crunchyrollSeeks).toEqual([15.5]);
+            expect(video.currentTime).toBe(0);
+
+            await hboBinding.seek(24_000);
+            expect(hboSeeks).toEqual([24_000]);
+            expect(video.currentTime).toBe(0);
+
+            window.history.replaceState({}, '', 'http://localhost/watch?v=abc123XYZ');
+            expect(youtubeBinding.url(12_300, 19_800)).toBe(
+                'https://www.youtube.com/embed/abc123XYZ?start=12&autoplay=1&end=19'
+            );
+        } finally {
+            crunchyrollBinding.unbind();
+            hboBinding.unbind();
+            youtubeBinding.unbind();
+            document.removeEventListener('asbplayer-crunchyroll-seek', onCrunchyrollSeek);
+            document.removeEventListener('asbplayer-hbo-max-seek', onHboSeek);
+            window.history.replaceState({}, '', 'http://localhost/');
+            video.remove();
         }
     });
 
