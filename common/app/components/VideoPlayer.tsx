@@ -1353,7 +1353,7 @@ export default function VideoPlayer({
                 autoCopySubtitleText(
                     showingSubtitles,
                     miscSettingsRef.current.autoCopyableTracks,
-                    extension.clipboardWriteFallback,
+                    extension.backgroundClipboardWrite,
                     'app/clipboard'
                 );
             }

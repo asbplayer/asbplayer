@@ -687,7 +687,7 @@ interface SubtitlePlayerProps {
     ) => void;
     onOffsetChange: (offset: number) => void;
     onToggleSubtitleTrack: (track: number) => void;
-    onSubtitlesHighlighted: (subtitles: SubtitleModel[]) => void;
+    onAutoCopySubtitles: (subtitles: SubtitleModel[]) => void;
     onMouseOver: (e: React.MouseEvent) => void;
     onMouseOut: (e: React.MouseEvent) => void;
     onResizeStart?: () => void;
@@ -726,7 +726,7 @@ export default function SubtitlePlayer({
     onCopy,
     onOffsetChange,
     onToggleSubtitleTrack,
-    onSubtitlesHighlighted,
+    onAutoCopySubtitles,
     onMouseOver,
     onMouseOut,
     onResizeStart,
@@ -831,8 +831,8 @@ export default function SubtitlePlayer({
     drawerOpenRef.current = drawerOpen;
     const appBarHeight = useAppBarHeight();
     const classes = useSubtitlePlayerStyles({ resizable, appBarHidden, appBarHeight });
-    const onSubtitlesHighlightedRef = useRef<(subtitles: SubtitleModel[]) => void>(undefined);
-    onSubtitlesHighlightedRef.current = onSubtitlesHighlighted;
+    const onAutoCopySubtitlesRef = useRef<(subtitles: SubtitleModel[]) => void>(undefined);
+    onAutoCopySubtitlesRef.current = onAutoCopySubtitles;
     const tokenSelectionCurrentTime = useCallback(() => clock.time({ maxMs: length }), [clock, length]);
     const tokenSelectionSeekableTracks = useCallback(() => settingsRef.current.seekableTracks, []);
     const tokenSelectionDisabled = useCallback(() => disableKeyEvents, [disableKeyEvents]);
@@ -931,7 +931,7 @@ export default function SubtitlePlayer({
             const autoCopySubtitleIndexes = new Set(autoCopy.map((subtitle) => subtitle.index));
             if (!setsEqual(autoCopySubtitleIndexes, autoCopySubtitleIndexesRef.current)) {
                 autoCopySubtitleIndexesRef.current = autoCopySubtitleIndexes;
-                if (autoCopy.length) onSubtitlesHighlightedRef.current?.([...autoCopy]);
+                if (autoCopy.length) onAutoCopySubtitlesRef.current?.([...autoCopy]);
             }
         },
         []

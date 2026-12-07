@@ -155,12 +155,13 @@ describe('autoCopySubtitleText', () => {
         else Reflect.deleteProperty(navigator, 'clipboard');
     });
 
-    it('filters to auto-copyable tracks and falls back when the local clipboard fails', async () => {
+    it('filters to auto-copyable tracks and prefers the background clipboard writer', async () => {
+        const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
-            value: { writeText: () => Promise.reject(new DOMException('Not focused', 'NotAllowedError')) },
+            value: { writeText },
         });
-        const fallback = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+        const backgroundWrite = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
         const cues = [
             subtitle('Track 1', 0, 1000, 0, 0),
             subtitle('Track 2 skipped', 0, 1000, 1, 0),
@@ -168,19 +169,20 @@ describe('autoCopySubtitleText', () => {
         ];
         const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([1]), fallback)).toBe(true);
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([1]), backgroundWrite)).toBe(true);
         await flush();
-        expect(fallback).toHaveBeenLastCalledWith('Track 2 skipped');
+        expect(backgroundWrite).toHaveBeenLastCalledWith('Track 2 skipped');
+        expect(writeText).not.toHaveBeenCalled();
 
-        fallback.mockClear();
-        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([0, 2]), fallback)).toBe(true);
+        backgroundWrite.mockClear();
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([0, 2]), backgroundWrite)).toBe(true);
         await flush();
-        expect(fallback).toHaveBeenLastCalledWith('Track 1\n\nTrack 3');
+        expect(backgroundWrite).toHaveBeenLastCalledWith('Track 1\n\nTrack 3');
 
-        fallback.mockClear();
-        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([3]), fallback)).toBe(false);
+        backgroundWrite.mockClear();
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([3]), backgroundWrite)).toBe(false);
         await flush();
-        expect(fallback).not.toHaveBeenCalled();
+        expect(backgroundWrite).not.toHaveBeenCalled();
     });
 });
 

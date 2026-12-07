@@ -65,7 +65,7 @@ import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/serv
 import { v4 as uuidv4 } from 'uuid';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type Binding from '@/services/binding';
-import { extensionClipboardFallback } from '@/services/clipboard';
+import { extensionBackgroundClipboardWrite } from '@/services/clipboard';
 
 const BOUNDING_BOX_PADDING = 25;
 
@@ -712,14 +712,14 @@ export default class SubtitleController {
 
     private _autoCopyToClipboard(subtitles: readonly SubtitleModel[]) {
         if (!this.autoCopyCurrentSubtitle || !subtitles.length) return;
-        autoCopySubtitleText(subtitles, this.autoCopyableTracks, extensionClipboardFallback, 'video/clipboard');
+        autoCopySubtitleText(subtitles, this.autoCopyableTracks, extensionBackgroundClipboardWrite, 'video/clipboard');
     }
 
     /** @returns whether non-empty subtitle text was copied. */
     copyCurrentSubtitle(): boolean {
         return copySubtitleText(
             enabledSubtitlesInDisplayOrder(this.timelineShowingSubtitles, this.disabledSubtitleTracks),
-            extensionClipboardFallback
+            extensionBackgroundClipboardWrite
         );
     }
 

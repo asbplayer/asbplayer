@@ -1,6 +1,6 @@
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
-import type { ClipboardFallback } from '@project/common/util/clipboard';
+import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 import sanitize from 'sanitize-filename';
 export { arrayEquals } from '@project/common/util/array-equals'; // Necessary to break an import cycle between settings and util
 import { arrayEquals } from '@project/common/util/array-equals';
@@ -120,10 +120,13 @@ export const formatSubtitlesForClipboard = (subtitles: readonly SubtitleModel[])
  * Copies the formatted subtitle text to the clipboard.
  * @returns `true` if there was non-empty text to copy.
  */
-export const copySubtitleText = (subtitles: readonly SubtitleModel[], fallback?: ClipboardFallback): boolean => {
+export const copySubtitleText = (
+    subtitles: readonly SubtitleModel[],
+    backgroundWrite?: ClipboardBackgroundWriter
+): boolean => {
     const text = formatSubtitlesForClipboard(subtitles);
     if (!text) return false;
-    void clipboardWrite(text, fallback).catch((error) =>
+    void clipboardWrite(text, backgroundWrite).catch((error) =>
         asbError('subtitles/clipboard', 'Could not copy subtitle text', error)
     );
     return true;
@@ -136,14 +139,14 @@ export const copySubtitleText = (subtitles: readonly SubtitleModel[], fallback?:
 export const autoCopySubtitleText = (
     subtitles: readonly SubtitleModel[],
     autoCopyableTracks: AutoCopyableTracks,
-    fallback?: ClipboardFallback,
+    backgroundWrite?: ClipboardBackgroundWriter,
     logLabel = 'subtitles/clipboard'
 ): boolean => {
     const text = formatSubtitlesForClipboard(
         subtitles.filter((subtitle) => isTrackAutoCopyable(autoCopyableTracks, subtitle.track))
     );
     if (!text) return false;
-    void clipboardWrite(text, fallback).catch((error) => asbTrace(logLabel, error));
+    void clipboardWrite(text, backgroundWrite).catch((error) => asbTrace(logLabel, error));
     return true;
 };
 

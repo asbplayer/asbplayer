@@ -1,6 +1,6 @@
 import project from '@project/common/project';
 import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
-import type { ClipboardFallback } from '@project/common/util/clipboard';
+import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 
 const appUrl = new URL(project.urls.app);
 const appOrigin = appUrl.origin;
@@ -31,6 +31,8 @@ export function originOf(url: string | undefined): string | undefined {
 
 /**
  * Checks whether an origin is allowed to request web-app clipboard writes.
+ * Intentionally uses `project.urls.app` rather than the `streamingAppUrl` setting to match `asbplayer.content.ts`'s
+ * static manifest `matches` and keep this check synchronous and independent of user-editable settings.
  * Production builds only allow the official app origin; dev builds also allow other concrete `http:`/`https:`
  * origins (scoped by the content script's manifest `matches`) while still pinning the official host to HTTPS.
  */
@@ -47,12 +49,12 @@ export function isClipboardExtensionOrigin(origin: string): boolean {
 }
 
 /**
- * Fallback that relays clipboard writes to the extension background script.
+ * Relays clipboard writes to the extension background script.
  * Only callable from isolated extension contexts (content scripts and privileged extension pages).
  * Injected `about:blank` UI iframes and MAIN-world page scripts share the host site's origin and cannot be
- * guaranteed safe from hostile page scripts, so they intentionally have no background clipboard fallback.
+ * guaranteed safe from hostile page scripts, so they intentionally have no background clipboard access.
  */
-export const extensionClipboardFallback: ClipboardFallback = async (data) => {
+export const extensionBackgroundClipboardWrite: ClipboardBackgroundWriter = async (data) => {
     const command: Command<ClipboardWriteBackgroundMessage> = {
         sender: 'asbplayer-clipboard-content-script',
         message: { command: 'clipboard-write-background', data },

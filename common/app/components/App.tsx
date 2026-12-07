@@ -616,7 +616,7 @@ function App({
     const handleCopy = useCallback(
         async (card: CardModel, postMineAction?: PostMineAction, forceCapture?: ForceCaptureKind[]) => {
             if (card.subtitle && settingsRef.current.copyToClipboardOnMine) {
-                void clipboardWrite(card.subtitle.text, extension.clipboardWriteFallback).catch((error) =>
+                void clipboardWrite(card.subtitle.text, extension.backgroundClipboardWrite).catch((error) =>
                     asbError('app/clipboard', error)
                 );
             }

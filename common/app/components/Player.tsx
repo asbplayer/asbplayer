@@ -1471,13 +1471,13 @@ function PlayerComponent(
         []
     );
 
-    const handleSubtitlesHighlighted = useCallback(
+    const handleAutoCopySubtitles = useCallback(
         (subtitles: SubtitleModel[]) => {
             if (!settings.autoCopyCurrentSubtitle || tab || (videoFileUrl && videoPopOut)) return; // A streaming tab or popped-out player copies its own cues. The app owns embedded playback.
             autoCopySubtitleText(
                 subtitles,
                 settings.autoCopyableTracks,
-                extension.clipboardWriteFallback,
+                extension.backgroundClipboardWrite,
                 'app/clipboard'
             );
         },
@@ -1847,7 +1847,7 @@ function PlayerComponent(
                         onMouseOut={handleMouseOut}
                         onOffsetChange={handleOffsetChange}
                         onToggleSubtitleTrack={handleToggleSubtitleTrack}
-                        onSubtitlesHighlighted={handleSubtitlesHighlighted}
+                        onAutoCopySubtitles={handleAutoCopySubtitles}
                         onResizeStart={handleSubtitlePlayerResizeStart}
                         onResizeEnd={handleSubtitlePlayerResizeEnd}
                         maxResizeWidth={subtitlePlayerMaxResizeWidth}

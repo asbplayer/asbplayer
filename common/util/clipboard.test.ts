@@ -13,31 +13,43 @@ function setClipboard(value: Pick<Clipboard, 'writeText'> | undefined) {
 }
 
 describe('clipboardWrite', () => {
-    it('uses the document clipboard when it succeeds', async () => {
+    it('prefers the background writer without touching the document clipboard when it succeeds', async () => {
         const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
-        const fallback = vi.fn<() => Promise<void>>();
+        const backgroundWrite = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
         setClipboard({ writeText });
 
-        await clipboardWrite('字幕', fallback);
+        await clipboardWrite('字幕', backgroundWrite);
 
-        expect(writeText).toHaveBeenCalledWith('字幕');
-        expect(fallback).not.toHaveBeenCalled();
+        expect(backgroundWrite).toHaveBeenCalledWith('字幕');
+        expect(writeText).not.toHaveBeenCalled();
     });
 
-    it('retries the same text through the fallback when the document is unfocused', async () => {
+    it('falls back to the document clipboard when the background writer fails', async () => {
+        const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+        const backgroundWrite = vi
+            .fn<(text: string) => Promise<void>>()
+            .mockRejectedValue(new Error('Background clipboard unavailable'));
+        setClipboard({ writeText });
+
+        await clipboardWrite('字幕\ntranslation', backgroundWrite);
+
+        expect(backgroundWrite).toHaveBeenCalledWith('字幕\ntranslation');
+        expect(writeText).toHaveBeenCalledWith('字幕\ntranslation');
+    });
+
+    it('surfaces the background error when both background and local clipboard writes fail', async () => {
         const notFocused = new DOMException('Document is not focused', 'NotAllowedError');
         setClipboard({ writeText: () => Promise.reject(notFocused) });
-        const fallback = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
-
-        await clipboardWrite('字幕\ntranslation', fallback);
-
-        expect(fallback).toHaveBeenCalledWith('字幕\ntranslation');
-        await expect(clipboardWrite('字幕')).rejects.toBe(notFocused);
-    });
-
-    it('uses the fallback when there is no local clipboard API and surfaces its failure', async () => {
-        setClipboard(undefined);
         const notWritten = new Error('Background clipboard unavailable');
+
+        await expect(
+            clipboardWrite('subtitle', async () => {
+                throw notWritten;
+            })
+        ).rejects.toBe(notWritten);
+        await expect(clipboardWrite('字幕')).rejects.toBe(notFocused);
+
+        setClipboard(undefined);
         await expect(
             clipboardWrite('subtitle', async () => {
                 throw notWritten;
@@ -52,21 +64,19 @@ describe('clipboardWrite', () => {
         expect(() => decodeClipboardPng('data:text/html;base64,YQ==')).toThrow('Invalid clipboard PNG');
     });
 
-    it('allows large local text writes, rejects oversized text before fallback, and rejects unsupported image types up front', async () => {
+    it('skips the background writer for oversized text, allows large local writes, and rejects unsupported image types', async () => {
         const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
-        const fallback = vi.fn<(text: string) => Promise<void>>();
+        const backgroundWrite = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
         setClipboard({ writeText });
 
         const largeText = 'x'.repeat(64 * 1024 + 1);
-        await clipboardWrite(largeText, fallback);
+        await clipboardWrite(largeText, backgroundWrite);
         expect(writeText).toHaveBeenCalledWith(largeText);
-        expect(fallback).not.toHaveBeenCalled();
+        expect(backgroundWrite).not.toHaveBeenCalled();
 
         writeText.mockClear();
-        setClipboard(undefined);
-        await expect(clipboardWrite(largeText, fallback)).rejects.toThrow('size limit');
         await expect(clipboardWrite(new Blob(['test'], { type: 'text/html' }))).rejects.toThrow('PNG');
         expect(writeText).not.toHaveBeenCalled();
-        expect(fallback).not.toHaveBeenCalled();
+        expect(backgroundWrite).not.toHaveBeenCalled();
     });
 });

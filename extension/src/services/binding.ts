@@ -35,7 +35,7 @@ import type { RecipeShortcut } from '@project/common/key-binder/key-binder';
 
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
-import { extensionClipboardFallback } from '@/services/clipboard';
+import { extensionBackgroundClipboardWrite } from '@/services/clipboard';
 import {
     cropAndResize,
     PostMineAction,
@@ -1792,7 +1792,7 @@ export default class Binding {
         }
 
         if (this.copyToClipboardOnMine) {
-            void clipboardWrite(subtitle.text, extensionClipboardFallback).catch((error) =>
+            void clipboardWrite(subtitle.text, extensionBackgroundClipboardWrite).catch((error) =>
                 asbError('video/clipboard', 'Could not copy mined subtitle', error)
             );
         }

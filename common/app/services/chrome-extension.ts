@@ -64,7 +64,7 @@ import type {
     ClipboardWriteBackgroundMessage,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
-import type { ClipboardFallback } from '@project/common/util/clipboard';
+import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 import { buildSubtitleTracks } from '@project/common/util';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type {
@@ -381,7 +381,7 @@ export default class ChromeExtension {
         return id;
     }
 
-    private readonly _backgroundClipboardWrite: ClipboardFallback = async (data) => {
+    private readonly _backgroundClipboardWrite: ClipboardBackgroundWriter = async (data) => {
         const messageId = uuidv4();
         const command: AsbPlayerCommand<ClipboardWriteBackgroundMessage & MessageWithId> = {
             sender: 'asbplayerv2',
@@ -392,7 +392,7 @@ export default class ChromeExtension {
         if ((await response) !== true) throw new Error('Extension could not write to the clipboard');
     };
 
-    get clipboardWriteFallback(): ClipboardFallback | undefined {
+    get backgroundClipboardWrite(): ClipboardBackgroundWriter | undefined {
         return this.supportsBackgroundClipboardWrite ? this._backgroundClipboardWrite : undefined;
     }
 
