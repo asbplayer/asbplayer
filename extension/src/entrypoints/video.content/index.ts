@@ -2,6 +2,7 @@ import project from '@project/common/project';
 import { asbError, asbTrace } from '@project/common/util/log';
 import { clipboardWrite, decodeClipboardPng, isClipboardText } from '@project/common/util/clipboard';
 import Binding from '@/services/binding';
+import { createPageBindingBehavior } from '@/services/binding-behaviors';
 import { currentPageDelegate } from '@/services/pages';
 import VideoSelectController from '@/controllers/video-select-controller';
 import type {
@@ -147,6 +148,7 @@ export default defineContentScript({
                             hasPageScript,
                             frameId: frameInfoBroadcaster?.frameId,
                             videoSrcChangesIndicateNewVideo: page.config.videoSrcChangesIndicateNewVideo ?? false,
+                            pageBehavior: createPageBindingBehavior(page.config.key),
                         });
                         binding.bind();
                         bindings.push(binding);

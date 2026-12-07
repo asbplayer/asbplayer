@@ -15,7 +15,6 @@ import {
     clampMediaTimestamp,
     errorMessageFromVideo,
     extractText,
-    seekWithNudge,
     sourceString,
     subtitleTimestampWithDelay,
     surroundingSubtitlesAroundInterval,
@@ -148,33 +147,10 @@ import { v4 as uuidv4 } from 'uuid';
 import { debounced } from '@project/extension/src/services/debounced';
 
 import VideoFrameTimingDriver from '@project/common/playback/media/video-frame-timing-driver';
-import InterpolatedContentClock from '@project/extension/src/services/interpolated-content-clock';
+import { DefaultPageBindingBehavior } from '@project/extension/src/services/binding-behaviors/page-binding-behavior';
+import type { PageBindingBehavior } from '@project/extension/src/services/binding-behaviors/page-binding-behavior';
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
-
-let netflix = false;
-document.addEventListener('asbplayer-netflix-enabled', (e) => {
-    netflix = (e as CustomEvent).detail;
-});
-document.dispatchEvent(new CustomEvent('asbplayer-query-netflix'));
-
-const youtube = /(m|www)\.youtube\.com/.test(window.location.host);
-const disneyPlus = /www\.disneyplus\..+/.test(window.location.host);
-const crunchyroll = /(www\.)?crunchyroll\.com/.test(window.location.host);
-const isHboMax = /(^|\.)(hbo)?max\.com$/.test(window.location.hostname);
-
-interface DisneyPlaybackEventDetail {
-    readonly timestampMs: number;
-    readonly advancing?: boolean;
-    readonly requestId?: string;
-}
-
-interface DisneyPendingSeek {
-    readonly requestId: string;
-    readonly resolve: () => void;
-}
-
-const disneyPlusSeekTimeoutMs = 10_000;
 
 enum RecordingState {
     requested,
@@ -203,6 +179,7 @@ export interface BindingOptions {
     readonly hasPageScript: boolean;
     readonly frameId?: string;
     readonly videoSrcChangesIndicateNewVideo: boolean;
+    readonly pageBehavior?: PageBindingBehavior;
 }
 
 const subtitleParsingSettingsKeys = [
@@ -300,14 +277,7 @@ export default class Binding {
     private heartbeatInterval?: ReturnType<typeof setInterval>;
     private playbackEngine: PlaybackEngine<IndexedSubtitleModel>;
     private _registeredVideoSrc: string;
-
-    private disneyPlusTimeListener?: EventListener;
-    private disneyPlusSeekStartedListener?: EventListener;
-    private disneyPlusSeekedListener?: EventListener;
-    private disneyPlusSeekCancelledListener?: EventListener;
-    private netflixSeekCancelledListener?: EventListener;
-    private readonly disneyPlusClock = new InterpolatedContentClock();
-    private readonly disneyPlusPendingSeeks = new Map<string, DisneyPendingSeek>();
+    private readonly _pageBehavior: PageBindingBehavior;
 
     // In the case of firefox, we need to avoid capturing the audio stream more than once,
     // so we keep a reference to the first one we capture here.
@@ -326,6 +296,7 @@ export default class Binding {
         this._lastLoadedMetadataMediaIdentity = mediaSourceIdentity(video);
         this.hasPageScript = options.hasPageScript;
         this._videoSrcChangesIndicateNewVideo = options.videoSrcChangesIndicateNewVideo;
+        this._pageBehavior = options.pageBehavior ?? new DefaultPageBindingBehavior();
         this.dictionary = new DictionaryProvider(new ExtensionDictionaryStorage());
         this.settings = new SettingsProvider(new ExtensionSettingsStorage());
         this.subtitleController = new SubtitleController(this, this.dictionary, this.settings);
@@ -369,6 +340,7 @@ export default class Binding {
             videoSrcChangesIndicateNewVideo: this._videoSrcChangesIndicateNewVideo,
             hasVideoSrc: video.src.length > 0,
             readyState: video.readyState,
+            pageBehavior: this._pageBehavior.name,
         });
     }
 
@@ -408,14 +380,7 @@ export default class Binding {
     }
 
     get currentTimeMs(): number {
-        if (disneyPlus) return this._disneyPlusTimeAt(performance.now());
-        return this.video.currentTime * 1000;
-    }
-
-    private _disneyPlusTimeAt(performanceTime: number): number {
-        return this.disneyPlusClock.hasAnchor
-            ? this.disneyPlusClock.timeAt(performanceTime)
-            : this.video.currentTime * 1000;
+        return this._pageBehavior.currentTimeMs(this.video);
     }
 
     disablePauseOnHover(): () => void {
@@ -548,14 +513,13 @@ export default class Binding {
         asbTrace('playback/binding', 'Creating media playback owner', {
             subtitleCount: subtitles.length,
             appIntegration: true,
-            externalSeekEvents: disneyPlus,
-            netflix,
-            disneyPlus,
+            externalSeekEvents: this._pageBehavior.externalSeekEvents,
+            pageBehavior: this._pageBehavior.name,
         });
         return new PlaybackEngine({
             settingsProvider: this.settings,
             appIntegration: true,
-            autoPauseCorrectionDisabled: disneyPlus,
+            autoPauseCorrectionDisabled: this._pageBehavior.autoPauseCorrectionDisabled,
             subtitles,
             sources: this.subtitleStream.sourceStates(),
             playbackModesDisabled: false,
@@ -579,8 +543,8 @@ export default class Binding {
                         video.readyState >= HTMLMediaElement.HAVE_METADATA &&
                         video.videoWidth > 0 &&
                         video.videoHeight > 0,
-                    frameTimestampMs: disneyPlus ? (now) => this._disneyPlusTimeAt(now) : () => undefined,
-                    externalSeekEvents: disneyPlus,
+                    frameTimestampMs: (now) => this._pageBehavior.frameTimestampMs(this.video, now),
+                    externalSeekEvents: this._pageBehavior.externalSeekEvents,
                     requestVideoFrameCallback: (callback) => video.requestVideoFrameCallback(callback),
                     cancelVideoFrameCallback: (handle) => video.cancelVideoFrameCallback(handle),
                     addEventListener: (type, listener) => this.video.addEventListener(type, listener),
@@ -612,7 +576,7 @@ export default class Binding {
                     },
                     onSeeked: () => this.seekedListener?.(new Event('seeked')),
                     onPlaybackRateChanged: (playbackRate) => {
-                        if (disneyPlus) this.disneyPlusClock.updateRate(playbackRate, performance.now());
+                        this._pageBehavior.onPlaybackRateChanged(playbackRate);
                         this._notifyPlaybackRateChanged(playbackRate);
 
                         this.notifyPlaybackRate(this.playbackEngine.playbackRateChanged(playbackRate));
@@ -910,67 +874,14 @@ export default class Binding {
             void browser.runtime.sendMessage(readyStateCommand);
         };
 
-        if (disneyPlus) {
-            this.disneyPlusTimeListener = (e: Event) => {
-                const detail = (e as CustomEvent<DisneyPlaybackEventDetail>).detail;
-                if (detail === undefined || !Number.isFinite(detail.timestampMs)) return;
-                const now = performance.now();
-                this.disneyPlusClock.updateAnchor(detail.timestampMs, now);
-                if (detail.advancing !== undefined) this.disneyPlusClock.updateAdvancing(detail.advancing, now);
-            };
-            document.addEventListener('asbplayer-disney-plus-time', this.disneyPlusTimeListener);
-
-            this.disneyPlusSeekStartedListener = (e: Event) => {
-                const detail = (e as CustomEvent<DisneyPlaybackEventDetail>).detail;
-                if (detail === undefined || !Number.isFinite(detail.timestampMs)) return;
-                this.disneyPlusTimeListener?.(new CustomEvent('asbplayer-disney-plus-time', { detail }));
-                asbTrace('playback/binding', 'Observed Disney+ seek start', {
-                    timestampMs: detail.timestampMs,
-                    hasRequestId: detail.requestId !== undefined,
-                });
-                this.playbackEngine.seekStarted();
-            };
-            document.addEventListener('asbplayer-disney-plus-seek-started', this.disneyPlusSeekStartedListener);
-
-            this.disneyPlusSeekedListener = (e: Event) => {
-                const detail = (e as CustomEvent<DisneyPlaybackEventDetail>).detail;
-                if (detail === undefined || !Number.isFinite(detail.timestampMs)) return;
-                this.disneyPlusTimeListener?.(new CustomEvent('asbplayer-disney-plus-time', { detail }));
-                asbTrace('playback/binding', 'Observed Disney+ seek completion', {
-                    timestampMs: detail.timestampMs,
-                    hasRequestId: detail.requestId !== undefined,
-                });
-                this.playbackEngine.seeked(detail.timestampMs);
-                if (detail.requestId !== undefined) {
-                    const pending = this.disneyPlusPendingSeeks.get(detail.requestId);
-                    if (pending !== undefined) {
-                        this.disneyPlusPendingSeeks.delete(detail.requestId);
-                        pending.resolve();
-                    }
-                }
+        this._pageBehavior.bind({
+            onSeekStarted: () => this.playbackEngine.seekStarted(),
+            onSeeked: (timestampMs) => {
+                this.playbackEngine.seeked(timestampMs);
                 this.seekedListener?.(new Event('seeked'));
-            };
-            document.addEventListener('asbplayer-disney-plus-seeked', this.disneyPlusSeekedListener);
-
-            this.disneyPlusSeekCancelledListener = (e: Event) => {
-                const requestId = (e as CustomEvent<string>).detail;
-                const pending = this.disneyPlusPendingSeeks.get(requestId);
-                if (pending === undefined) return;
-                asbTrace('playback/binding', 'Cancelled pending Disney+ seek', { hasRequestId: true });
-                this.playbackEngine.seekCanceled();
-                this.disneyPlusPendingSeeks.delete(requestId);
-                pending.resolve();
-            };
-            document.addEventListener('asbplayer-disney-plus-seek-cancelled', this.disneyPlusSeekCancelledListener);
-        }
-
-        if (netflix) {
-            this.netflixSeekCancelledListener = () => {
-                asbTrace('playback/binding', 'Observed Netflix seek cancellation');
-                this.playbackEngine.seekCanceled();
-            };
-            document.addEventListener('asbplayer-netflix-seek-cancelled', this.netflixSeekCancelledListener);
-        }
+            },
+            onSeekCanceled: () => this.playbackEngine.seekCanceled(),
+        });
 
         this.subtitleController.onMouseOver = (mouseEvent: MouseEvent) => {
             if (
@@ -1003,13 +914,10 @@ export default class Binding {
         this.subtitleController.onMouseOut = (mouseEvent: MouseEvent) => this.hoveredToken.handleMouseOut(mouseEvent);
 
         if (this.hasPageScript) {
-            const debouncedChangeListener = debounced(
-                (videoChanged: boolean) => {
-                    void this.videoDataSyncController.requestSubtitles({ kind: 'reload', videoChanged });
-                    this._resetSubtitles();
-                },
-                disneyPlus ? 1000 : 0
-            );
+            const debouncedChangeListener = debounced((videoChanged: boolean) => {
+                void this.videoDataSyncController.requestSubtitles({ kind: 'reload', videoChanged });
+                this._resetSubtitles();
+            }, this._pageBehavior.videoChangeDebounceMs);
             this.videoChangeListener = () => {
                 const mediaIdentity = mediaSourceIdentity(this.video);
                 const sourceChanged = !Object.is(mediaIdentity, this._lastLoadedMetadataMediaIdentity);
@@ -1041,7 +949,7 @@ export default class Binding {
                 }
 
                 debouncedChangeListener(sameLocationVideoChanged);
-                if (disneyPlus) this.disneyPlusClock.reset();
+                this._pageBehavior.onVideoChanged();
             };
             this.video.addEventListener('loadedmetadata', this.videoChangeListener);
         }
@@ -1657,7 +1565,7 @@ export default class Binding {
         this._subtitleSource = undefined;
         asbTrace('playback/binding', 'Unbinding media owner', {
             subscribed: this.subscribed,
-            pendingDisneyPlusSeeks: this.disneyPlusPendingSeeks.size,
+            pageBehavior: this._pageBehavior.name,
         });
         if (this.canPlayListener) {
             this.video.removeEventListener('canplay', this.canPlayListener);
@@ -1669,30 +1577,7 @@ export default class Binding {
             this.recordingPauseListener = undefined;
         }
 
-        if (this.disneyPlusTimeListener) {
-            document.removeEventListener('asbplayer-disney-plus-time', this.disneyPlusTimeListener);
-            this.disneyPlusTimeListener = undefined;
-        }
-
-        if (this.disneyPlusSeekStartedListener) {
-            document.removeEventListener('asbplayer-disney-plus-seek-started', this.disneyPlusSeekStartedListener);
-            this.disneyPlusSeekStartedListener = undefined;
-        }
-
-        if (this.disneyPlusSeekedListener) {
-            document.removeEventListener('asbplayer-disney-plus-seeked', this.disneyPlusSeekedListener);
-            this.disneyPlusSeekedListener = undefined;
-        }
-
-        if (this.disneyPlusSeekCancelledListener) {
-            document.removeEventListener('asbplayer-disney-plus-seek-cancelled', this.disneyPlusSeekCancelledListener);
-            this.disneyPlusSeekCancelledListener = undefined;
-        }
-        if (this.netflixSeekCancelledListener) {
-            document.removeEventListener('asbplayer-netflix-seek-cancelled', this.netflixSeekCancelledListener);
-            this.netflixSeekCancelledListener = undefined;
-        }
-        this._cancelDisneyPlusSeeks();
+        this._pageBehavior.unbind();
 
         if (this.videoChangeListener) {
             this.video.removeEventListener('loadedmetadata', this.videoChangeListener);
@@ -2001,168 +1886,30 @@ export default class Binding {
         asbTrace('playback/binding', 'Seeking media owner', {
             requestedTimestampMs: timestampMs,
             clampedTimestampMs,
-            route: netflix ? 'netflix' : disneyPlus ? 'disney-plus' : isHboMax ? 'hbo-player-api' : 'video-element',
+            route: this._pageBehavior.seekRoute,
         });
 
-        if (netflix) {
-            document.dispatchEvent(
-                new CustomEvent('asbplayer-netflix-seek', {
-                    detail: clampedTimestampMs,
-                })
-            );
-        } else if (disneyPlus) {
-            // Disney+ ignores direct video.currentTime writes; drive the player API
-            // instead. detail is absolute content time in milliseconds.
-            const requestId = uuidv4();
-            await new Promise<void>((resolve) => {
-                const timeout = setTimeout(() => {
-                    const pending = this.disneyPlusPendingSeeks.get(requestId);
-                    if (pending === undefined) return;
-                    this.disneyPlusPendingSeeks.delete(requestId);
-                    document.dispatchEvent(
-                        new CustomEvent('asbplayer-disney-plus-seek-cancelled', { detail: requestId })
-                    );
-                    asbTrace('playback/binding', 'Disney+ seek timed out', { clampedTimestampMs });
-                    resolve();
-                }, disneyPlusSeekTimeoutMs);
-                this.disneyPlusPendingSeeks.set(requestId, {
-                    requestId,
-                    resolve: () => {
-                        clearTimeout(timeout);
-                        resolve();
-                    },
-                });
-                document.dispatchEvent(
-                    new CustomEvent('asbplayer-disney-plus-seek', {
-                        detail: { requestId, timestampMs: clampedTimestampMs },
-                    })
-                );
-            });
-        } else if (!(crunchyroll && this._seekCrunchyroll(clampedTimestampMs / 1000))) {
-            if (isHboMax) {
-                const handled = !this.video.dispatchEvent(
-                    new CustomEvent('asbplayer-hbo-max-seek', {
-                        detail: clampedTimestampMs,
-                        bubbles: true,
-                        composed: true,
-                        cancelable: true,
-                    })
-                );
-                if (!handled) this.video.currentTime = clampedTimestampMs / 1000; // Avoid the extra nudge seek on HBO even when the player API is unavailable.
-            } else {
-                seekWithNudge(this.video, clampedTimestampMs / 1000);
-            }
-        }
-    }
-
-    private _seekCrunchyroll(timestampSeconds: number) {
-        // Crunchyroll stalls on backward video.currentTime writes. The page script cancels the event if it seeked.
-        return !document.dispatchEvent(
-            new CustomEvent('asbplayer-crunchyroll-seek', { detail: timestampSeconds, cancelable: true })
-        );
+        await this._pageBehavior.seek(this.video, clampedTimestampMs);
     }
 
     async play() {
         asbTrace('playback/binding', 'Requesting media playback', {
             currentTimeMs: this.currentTimeMs,
             paused: this.video.paused,
-            route: netflix ? 'netflix' : disneyPlus ? 'disney-plus' : 'video-element',
+            route: this._pageBehavior.playbackRoute,
         });
-        if (netflix) {
-            await this._playNetflix();
-            return;
-        }
 
-        if (disneyPlus) {
-            await this._playDisneyPlus();
-            return;
-        }
-
-        try {
-            await this.video.play();
-        } catch {
-            // Ignore exception
-
-            if (this.video.readyState !== HTMLMediaElement.HAVE_ENOUGH_DATA) {
-                // Deal with Amazon Prime player pausing in the middle of play, without loss of generality
-                return new Promise((resolve, reject) => {
-                    const listener = () => {
-                        void (async () => {
-                            const retries = 3;
-
-                            for (let i = 0; i < retries; ++i) {
-                                try {
-                                    await this.video.play();
-                                    break;
-                                } catch (ex2) {
-                                    asbError('video/binding', ex2);
-                                }
-                            }
-
-                            resolve(undefined);
-                            this.video.removeEventListener('canplay', listener);
-                        })().catch(reject);
-                    };
-
-                    this.video.addEventListener('canplay', listener);
-                });
-            }
-        }
-    }
-
-    _playNetflix() {
-        return new Promise((resolve) => {
-            const listener = () => {
-                this.video.removeEventListener('play', listener);
-                this.video.removeEventListener('playing', listener);
-                resolve(undefined);
-            };
-
-            this.video.addEventListener('play', listener);
-            this.video.addEventListener('playing', listener);
-            document.dispatchEvent(new CustomEvent('asbplayer-netflix-play'));
-            if (!this.video.paused) listener();
-        });
-    }
-
-    _playDisneyPlus() {
-        document.dispatchEvent(new CustomEvent('asbplayer-disney-plus-play'));
-
-        // If already playing, the play/playing events won't fire, so resolve immediately
-        // to avoid hanging (e.g. during mining where the video is already playing).
-        if (!this.video.paused) {
-            return Promise.resolve(undefined);
-        }
-
-        return new Promise((resolve) => {
-            const listener = () => {
-                this.video.removeEventListener('play', listener);
-                this.video.removeEventListener('playing', listener);
-                resolve(undefined);
-            };
-
-            this.video.addEventListener('play', listener);
-            this.video.addEventListener('playing', listener);
-        });
+        await this._pageBehavior.play(this.video);
     }
 
     pause() {
         asbTrace('playback/binding', 'Requesting media pause', {
             currentTimeMs: this.currentTimeMs,
             paused: this.video.paused,
-            route: netflix ? 'netflix' : disneyPlus ? 'disney-plus' : 'video-element',
+            route: this._pageBehavior.playbackRoute,
         });
-        if (netflix) {
-            document.dispatchEvent(new CustomEvent('asbplayer-netflix-pause'));
-            return;
-        }
 
-        if (disneyPlus) {
-            document.dispatchEvent(new CustomEvent('asbplayer-disney-plus-pause'));
-            return;
-        }
-
-        this.video.pause();
+        this._pageBehavior.pause(this.video);
     }
 
     showVideoDataDialog(openedFromMiningCommand: boolean, fromAsbplayerId?: string) {
@@ -2560,13 +2307,6 @@ export default class Binding {
         void browser.runtime.sendMessage(command);
     }
 
-    private _cancelDisneyPlusSeeks(): void {
-        for (const [requestId, pending] of this.disneyPlusPendingSeeks) {
-            document.dispatchEvent(new CustomEvent('asbplayer-disney-plus-seek-cancelled', { detail: requestId }));
-            if (this.disneyPlusPendingSeeks.delete(requestId)) pending.resolve();
-        }
-    }
-
     private _captureStream(): Promise<MediaStream> {
         return new Promise((resolve, reject) => {
             const existingStream = this._existingActiveAudioStream();
@@ -2711,16 +2451,6 @@ export default class Binding {
     }
 
     url(start: number, end?: number) {
-        if (youtube) {
-            const toSeconds = (ms: number) => Math.floor(ms / 1000);
-            const videoId = new URLSearchParams(window.location.search).get('v');
-
-            if (videoId !== null) {
-                const embedUrl = `https://www.youtube.com/embed/${videoId}?start=${toSeconds(start)}&autoplay=1`;
-                return end === undefined ? embedUrl : `${embedUrl}&end=${toSeconds(end)}`;
-            }
-        }
-
-        return window.location !== window.parent.location ? document.referrer : document.location.href;
+        return this._pageBehavior.url(start, end);
     }
 }
