@@ -44,7 +44,7 @@ asbplayerin käytön ensimmäinen vaihe on tekstitysten lataaminen videolähtees
 
 ### Android {#android}
 
-Katso [Android-opas](../guides/android.md).
+Katso [Android-opas](../guides/mobile.md#android).
 
 ## Videotiedostot {#video-files}
 

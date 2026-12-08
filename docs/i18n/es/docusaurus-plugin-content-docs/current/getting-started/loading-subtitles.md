@@ -44,7 +44,7 @@ El primer paso para usar asbplayer es cargar subtítulos en una fuente de vídeo
 
 ### Android {#android}
 
-Consulta la [guía de Android](../guides/android.md).
+Consulta la [guía de Android](../guides/mobile.md#android).
 
 ## Archivos de vídeo {#video-files}
 

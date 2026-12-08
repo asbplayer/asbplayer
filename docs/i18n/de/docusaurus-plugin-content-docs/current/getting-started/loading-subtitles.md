@@ -44,7 +44,7 @@ Der erste Schritt zur Verwendung von asbplayer ist, Untertitel für eine Videoqu
 
 ### Android {#android}
 
-Siehe den [Android-Leitfaden](../guides/android.md).
+Siehe den [Android-Leitfaden](../guides/mobile.md#android).
 
 ## Videodateien {#video-files}
 

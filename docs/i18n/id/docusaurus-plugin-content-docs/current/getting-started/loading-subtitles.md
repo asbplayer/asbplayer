@@ -44,7 +44,7 @@ Langkah pertama menggunakan asbplayer adalah memuat takarir ke sumber video.
 
 ### Android {#android}
 
-Lihat [panduan Android](../guides/android.md).
+Lihat [panduan Android](../guides/mobile.md#android).
 
 ## Berkas video {#video-files}
 

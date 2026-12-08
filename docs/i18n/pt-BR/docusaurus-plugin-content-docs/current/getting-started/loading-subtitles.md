@@ -44,7 +44,7 @@ O primeiro passo para usar o asbplayer é carregar legendas em uma fonte de víd
 
 ### Android {#android}
 
-Consulte o [guia para Android](../guides/android.md).
+Consulte o [guia para Android](../guides/mobile.md#android).
 
 ## Arquivos de vídeo {#video-files}
 

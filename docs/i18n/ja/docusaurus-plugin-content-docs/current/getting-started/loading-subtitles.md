@@ -44,7 +44,7 @@ asbplayerを使うには、まず動画ソースに字幕を読み込みます�
 
 ### Android {#android}
 
-[Androidガイド](../guides/android.md)を参照してください。
+[Androidガイド](../guides/mobile.md#android)を参照してください。
 
 ## 動画ファイル {#video-files}
 
