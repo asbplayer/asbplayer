@@ -7,7 +7,6 @@ const dirname = fileURLToPath(new URL('.', import.meta.url));
 const commonLocalesPath = join(dirname, '../../common/locales');
 const extensionLocalesPath = join(dirname, '../../extension/public/_locales');
 const externalLocalesPath = join(dirname, '../../loc/external');
-const untranslatedPath = join(dirname, '../../loc/untranslated');
 const notesPath = join(dirname, '../../loc/notes.json');
 
 export const merge = (a, b) => {
@@ -42,50 +41,21 @@ export async function flattenedLocJsonByNamespace(locale) {
     return { common: flatten(common), extension: flatten(extension), external: flatten(external) };
 }
 
-async function updateWithFlattenedJson(path, locale, namespace, json) {
+async function updateWithFlattenedJson(path, json) {
     const existing = await readJson(path);
     const update = unflatten(json);
-    const untranslated = await readFlattenedUntranslatedKeysByNamespace(locale);
-
-    for (const key of Object.keys(json)) {
-        delete untranslated[namespace][key];
-    }
-
     await writeFile(path, JSON.stringify(merge(existing, update), null, 4) + '\n');
-    await writeFile(`${untranslatedPath}/${locale}.json`, JSON.stringify(untranslated, null, 4) + '\n');
 }
 
 export async function updateWithFlattenedLocJsonByNamespace(locale, flattenedLocJsonByNamespace) {
-    await updateWithFlattenedJson(
-        `${commonLocalesPath}/${locale}.json`,
-        locale,
-        'common',
-        flattenedLocJsonByNamespace.common
-    );
+    await updateWithFlattenedJson(`${commonLocalesPath}/${locale}.json`, flattenedLocJsonByNamespace.common);
     await updateWithFlattenedJson(
         `${extensionLocalesPath}/${locale}/messages.json`,
-        locale,
-        'extension',
         flattenedLocJsonByNamespace.extension
     );
-    await updateWithFlattenedJson(
-        `${externalLocalesPath}/${locale}.json`,
-        locale,
-        'external',
-        flattenedLocJsonByNamespace.external
-    );
+    await updateWithFlattenedJson(`${externalLocalesPath}/${locale}.json`, flattenedLocJsonByNamespace.external);
 }
 
 export async function flattenedNotesJsonByNamespace() {
     return await readJson(notesPath);
-}
-
-export async function readFlattenedUntranslatedKeysByNamespace(locale) {
-    return JSON.parse(await readFile(`${untranslatedPath}/${locale}.json`));
-}
-
-export async function updateFlattenedUntranslatedKeys(locale, namespace, untranslated) {
-    const current = await readFlattenedUntranslatedKeysByNamespace(locale);
-    const updated = { ...current, [namespace]: { ...current[namespace], ...untranslated } };
-    await writeFile(`${untranslatedPath}/${locale}.json`, JSON.stringify(updated, null, 4) + '\n');
 }

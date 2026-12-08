@@ -157,61 +157,26 @@ function readOptional(path: string): string | undefined {
     }
 }
 
-function flattenStrings(value: Record<string, unknown>, prefix = ''): Record<string, unknown> {
-    const result: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value)) {
-        const path = prefix ? `${prefix}.${key}` : key;
-        if (child !== null && typeof child === 'object') {
-            Object.assign(result, flattenStrings(child as Record<string, unknown>, path));
-        } else {
-            result[path] = child;
-        }
-    }
-    return result;
-}
-
-/** Seed missing locale resources; existing translations and untranslated markers belong to the localization tools. */
+/** Seed missing locale resources from English; translations belong to the localization tools. */
 function missingLanguageFiles(root: string, languages: Project['languages']): Record<string, string> {
     const generated: Record<string, string> = {};
     for (const { code } of languages) {
-        const paths = {
-            common: (language: string) => `common/locales/${language}.json`,
-            extension: (language: string) => `extension/public/_locales/${language}/messages.json`,
-            external: (language: string) => `loc/external/${language}.json`,
-        };
-        const trackingPath = `loc/untranslated/${code}.json`;
-        const existingTracking = readOptional(join(root, trackingPath));
-        const untranslated: Record<string, Record<string, unknown>> = existingTracking === undefined
-            ? {}
-            : JSON.parse(existingTracking);
-        let trackingChanged = existingTracking === undefined;
-        for (const [namespace, localePath] of Object.entries(paths)) {
+        const paths = [
+            (language: string) => `common/locales/${language}.json`,
+            (language: string) => `extension/public/_locales/${language}/messages.json`,
+            (language: string) => `loc/external/${language}.json`,
+        ];
+        for (const localePath of paths) {
             const path = localePath(code);
-            const existing = readOptional(join(root, path));
-            if (existing !== undefined && existingTracking !== undefined) continue;
-            const english = readFileSync(join(root, localePath('en')), 'utf8');
-            if (existing === undefined) {
-                generated[path] = english;
-                untranslated[namespace] = flattenStrings(JSON.parse(english));
-                trackingChanged = true;
-            } else {
-                const source = flattenStrings(JSON.parse(english));
-                untranslated[namespace] = Object.fromEntries(
-                    Object.entries(flattenStrings(JSON.parse(existing))).filter(([key, value]) => value === source[key])
-                );
+            if (readOptional(join(root, path)) === undefined) {
+                generated[path] = readFileSync(join(root, localePath('en')), 'utf8');
             }
         }
-        if (trackingChanged) generated[trackingPath] = json(untranslated);
     }
     return generated;
 }
 
-/**
- * Seed the docs locale trees for every configured language: copy docs/docs
- * verbatim as untranslated English for any file missing from a locale tree.
- * Seed-when-missing only: existing (translated) files are never overwritten,
- * like missingLanguageFiles above.
- */
+/** Seed a docs locale tree only when a configured language has none yet. */
 function seedDocsLocaleTrees(root: string, languages: Project['languages']): Record<string, string> {
     const sourceDir = join(root, DOCS_SOURCE_DIR);
     const sourceFiles = walkFiles(sourceDir) ?? [];
@@ -219,9 +184,10 @@ function seedDocsLocaleTrees(root: string, languages: Project['languages']): Rec
     for (const language of languages) {
         if (language.code === 'en') continue;
         const treeDir = localeTreeDir(docsLocale(language.code));
+        const treeMissing = walkFiles(join(root, treeDir)) === undefined;
         for (const file of sourceFiles) {
             const contents = readOptional(join(sourceDir, file))!;
-            if (file.endsWith('.json') || readOptional(join(root, treeDir, file)) === undefined) {
+            if (treeMissing || (file.endsWith('.json') && readOptional(join(root, treeDir, file)) !== contents)) {
                 generated[`${treeDir}/${file}`] = contents;
             }
         }
