@@ -107,7 +107,7 @@ import type {
 } from '@project/common';
 
 import {
-    effectiveSettings,
+    settingsWithActiveRecipe,
     recipeIdForShortcut,
     calculateSeekableTracksValue,
     extractAnkiSettings,
@@ -1454,7 +1454,7 @@ export default class Binding {
         this._lastProfile = activeProfile;
         this.playbackEngine.profileChanged(activeProfile);
         const underlyingSettings = await this.settings.getAll();
-        const currentSettings = effectiveSettings(underlyingSettings);
+        const currentSettings = settingsWithActiveRecipe(underlyingSettings);
         this.playbackEngine.settingsChanged(underlyingSettings);
         this._seekDurationMs = currentSettings.seekDuration * 1000;
         this._speedChangeStep = currentSettings.speedChangeStep;

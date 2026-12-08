@@ -3,7 +3,7 @@ import {
     maximumRecipeNameLength,
     activeRecipe,
     deleteRecipe,
-    effectiveSettings,
+    settingsWithActiveRecipe,
     moveRecipe,
     normalizeRecipe,
     recipeFromSettings,
@@ -131,7 +131,7 @@ export default function RecipeSettings({ settings, onSettingsChanged, children }
     };
     const selected = activeRecipe(settings);
     const readOnly = !!selected && !draft;
-    const renderedSettings = draft ? settingsWithRecipe(settings, draft) : effectiveSettings(settings);
+    const renderedSettings = draft ? settingsWithRecipe(settings, draft) : settingsWithActiveRecipe(settings);
     const change = (update: Partial<AsbplayerSettings>) => {
         if (!draft) {
             if (!readOnly) onSettingsChanged(update);

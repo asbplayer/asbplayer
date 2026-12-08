@@ -14,7 +14,7 @@ import type { PlayModeTransition } from '@project/common/playback/controllers/pl
 import type { AutoPauseResumeModeNotification } from '@project/common/playback/controllers/auto-pause-controller';
 import type { SubtitleVisibilityNotification } from '@project/common/playback/controllers/subtitle-visibility-controller';
 
-import { activeRecipe, effectiveSettings, defaultSettings, isTrackSeekable } from '@project/common/settings';
+import { activeRecipe, settingsWithActiveRecipe, defaultSettings, isTrackSeekable } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 
 import { PlayMode } from '@project/common';
@@ -620,7 +620,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     }
 
     private initializePlaybackSettings({ sessionStart }: { readonly sessionStart: boolean }): void {
-        if (this.subtitleFeaturesEnabled) this.settings = effectiveSettings(this.underlyingSettings);
+        if (this.subtitleFeaturesEnabled) this.settings = settingsWithActiveRecipe(this.underlyingSettings);
         const recipe = this.recipe;
         const playbackModeTransition = this.playbackModeController.setModes(this.recipePlaybackModes());
         const previousPlaybackRate = this.executor.playbackRate;
@@ -763,7 +763,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             ...(this.appIntegration ? { lastSubtitleOffset: this.settings.lastSubtitleOffset } : {}),
         };
         this.settings = this.subtitleFeaturesEnabled
-            ? effectiveSettings(this.underlyingSettings)
+            ? settingsWithActiveRecipe(this.underlyingSettings)
             : this.underlyingSettings;
         const recipe = this.recipe;
         const recipeChanged = JSON.stringify(previousRecipe) !== JSON.stringify(recipe);

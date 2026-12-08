@@ -5,7 +5,7 @@ import { AutoPausePreference, PlayMode } from '@project/common';
 import {
     defaultSettings,
     deleteRecipe,
-    effectiveSettings,
+    settingsWithActiveRecipe,
     ensureRecipeConsistency,
     moveRecipe,
     cycleRecipeId,
@@ -64,7 +64,7 @@ describe('recipe imports and normalization', () => {
         expect(normalizeRecipe(recipe)).toEqual(recipe);
         expect(recipeFromImportUrl(new URL(recipeImportUrl(recipe)))).toEqual(recipe);
         expect(
-            effectiveSettings({ ...defaultSettings, recipes: [recipe], activeRecipeId: 0 }).dictionaryTracks[0]
+            settingsWithActiveRecipe({ ...defaultSettings, recipes: [recipe], activeRecipeId: 0 }).dictionaryTracks[0]
                 .dictionaryPlaybackConfig.fastForward.rateByComprehension
         ).toEqual({ enabled: true, minimumPercent });
     });
@@ -86,7 +86,7 @@ describe('recipe imports and normalization', () => {
         };
         expect(normalizeRecipe(recipe)).toEqual(recipe);
         expect(
-            effectiveSettings({ ...defaultSettings, recipes: [recipe], activeRecipeId: 0 }).dictionaryTracks[0]
+            settingsWithActiveRecipe({ ...defaultSettings, recipes: [recipe], activeRecipeId: 0 }).dictionaryTracks[0]
                 .dictionaryPlaybackConfig.fastForward.rateByComprehension
         ).toEqual({ enabled: false, minimumPercent: 80 });
     });
@@ -319,7 +319,7 @@ describe('recipe imports and normalization', () => {
         const imported = recipeFromImportUrl(new URL(recipeImportUrl(recipe)))!;
         expect(imported).toEqual(recipe);
         expect(validateSettings(settingsForExport({ ...settings, recipes: [recipe] })).recipes).toEqual([recipe]);
-        const effective = effectiveSettings({ ...defaultSettings, recipes: [imported], activeRecipeId: 0 });
+        const effective = settingsWithActiveRecipe({ ...defaultSettings, recipes: [imported], activeRecipeId: 0 });
         expect(effective.dictionaryTracks.map((track) => track.dictionaryPlaybackConfig.selectOnPause)).toEqual(
             settings.dictionaryTracks.map((track) => track.dictionaryPlaybackConfig.selectOnPause)
         );
@@ -421,7 +421,7 @@ describe('effective recipe settings and partial drafts', () => {
             },
         };
         const base = { ...defaultSettings, playbackRate: 1.2, recipes: [recipe], activeRecipeId: 0 };
-        const effective = effectiveSettings(base);
+        const effective = settingsWithActiveRecipe(base);
         expect(effective.playbackRate).toBe(0.8);
         expect(effective.autoPauseResumeMode).toBe(base.autoPauseResumeMode);
         expect(effective.dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.rules.minWords).toBe(2);
@@ -429,12 +429,12 @@ describe('effective recipe settings and partial drafts', () => {
         expect(effective.dictionaryTracks[1]).toEqual(base.dictionaryTracks[1]);
         expect(base.playbackRate).toBe(1.2);
         expect(base.dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.rules.minWords).toBe(0);
-        expect(effectiveSettings({ ...base, activeRecipeId: null }).playbackRate).toBe(1.2);
+        expect(settingsWithActiveRecipe({ ...base, activeRecipeId: null }).playbackRate).toBe(1.2);
     });
 
     it('editing one inherited dictionary leaf adds only that leaf to a partial draft', () => {
         const draft = { ...reading, settings: { playbackRate: 0.8 } };
-        const rendered = effectiveSettings({ ...defaultSettings, recipes: [draft], activeRecipeId: 0 });
+        const rendered = settingsWithActiveRecipe({ ...defaultSettings, recipes: [draft], activeRecipeId: 0 });
         const tracks = JSON.parse(JSON.stringify(rendered.dictionaryTracks));
         tracks[1].dictionaryPlaybackConfig.repeat.rules.minWords = 3;
         const edited = updateRecipeDraft(draft, rendered, { dictionaryTracks: tracks });

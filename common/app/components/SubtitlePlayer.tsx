@@ -1,5 +1,5 @@
 import { subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
-import { effectiveSettings } from '@project/common/settings/settings-recipes';
+import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
 import type { ForwardedRef, ReactNode, Ref } from 'react';
 import React, { useCallback, useEffect, useMemo, useState, useRef, useImperativeHandle } from 'react';
 import { makeStyles } from '@mui/styles';
@@ -758,7 +758,7 @@ export default function SubtitlePlayer({
     useRecipeKeyBindings(keyBinder, settings, onSettingsChanged, disableKeyEvents, subtitles);
     const hasSubtitles = !!subtitles?.length;
     const playbackSettings = useMemo(
-        () => (hasSubtitles ? effectiveSettings(settings) : settings),
+        () => (hasSubtitles ? settingsWithActiveRecipe(settings) : settings),
         [hasSubtitles, settings]
     );
     const { t } = useTranslation();

@@ -1,6 +1,6 @@
 import { resolveSubtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceProducer, SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
-import { effectiveSettings } from '@project/common/settings/settings-recipes';
+import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
 import { AudioClip } from '@project/common/audio-clip';
 import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
 import React, { useEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
@@ -317,7 +317,7 @@ function PlayerComponent(
     const { t } = useTranslation();
     const hasSubtitles = Boolean(subtitles?.length);
     const playbackSettings = useMemo(
-        () => (hasSubtitles ? effectiveSettings(settings) : settings),
+        () => (hasSubtitles ? settingsWithActiveRecipe(settings) : settings),
         [hasSubtitles, settings]
     );
     const [playModes, setPlayModes] = useState<Set<PlayMode>>(() => new Set([PlayMode.normal]));

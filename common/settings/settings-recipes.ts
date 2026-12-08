@@ -278,7 +278,7 @@ export const settingsWithRecipe = (base: AsbplayerSettings, recipe: Recipe | und
     };
 };
 
-export const effectiveSettings = (settings: AsbplayerSettings): AsbplayerSettings =>
+export const settingsWithActiveRecipe = (settings: AsbplayerSettings): AsbplayerSettings =>
     settingsWithRecipe(settings, activeRecipe(settings));
 
 const changedPartial = (before: unknown, after: unknown): unknown => {

@@ -21,7 +21,7 @@ import type {
 } from '@project/common';
 
 import {
-    effectiveSettings,
+    settingsWithActiveRecipe,
     changeForTextSubtitleSetting,
     subtitlesWidthCssValue,
     textSubtitleSettingsForTrack,
@@ -492,7 +492,7 @@ export default function VideoPlayer({
     const [miscSettings, setMiscSettings] = useState<MiscSettings>(settings);
     const playbackSettings = useMemo(() => {
         const baseSettings = { ...settings, ...miscSettings };
-        return hasSubtitles ? effectiveSettings(baseSettings) : baseSettings;
+        return hasSubtitles ? settingsWithActiveRecipe(baseSettings) : baseSettings;
     }, [settings, miscSettings, hasSubtitles]);
     const miscSettingsRef = useRef(miscSettings);
     miscSettingsRef.current = miscSettings;
