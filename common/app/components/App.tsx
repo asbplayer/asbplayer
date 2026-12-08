@@ -632,15 +632,17 @@ function App({
             void saveCopyHistoryItemWithForcedCapture(newCard, forceCapture).catch(handleError);
 
             switch (postMineAction ?? PostMineAction.none) {
-                case PostMineAction.none:
+                case PostMineAction.none: {
+                    const savedText = card.subtitle.text || humanReadableTime(card.subtitle.start);
                     setAlertSeverity('success');
                     setAlert(
-                        card.subtitle.text === ''
-                            ? t('info.savedTimestamp', { timestamp: humanReadableTime(card.subtitle.start) })
-                            : t('info.copiedSubtitle2', { result: card.subtitle.text })
+                        card.subtitle.text && settingsRef.current.copyToClipboardOnMine
+                            ? t('info.copiedSubtitle2', { result: savedText })
+                            : t('info.savedTimestamp', { timestamp: savedText })
                     );
                     setAlertOpen(true);
                     break;
+                }
                 case PostMineAction.showAnkiDialog:
                     handleAnkiDialogRequest(newCard);
                     break;

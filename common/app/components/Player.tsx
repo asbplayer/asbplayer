@@ -1,6 +1,6 @@
 import { resolveSubtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceProducer, SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
-import { effectiveSettings } from '@project/common/settings/settings-recipes';
+import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
 import { AudioClip } from '@project/common/audio-clip';
 import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
 import React, { useEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
@@ -315,7 +315,11 @@ function PlayerComponent(
     ref: React.ForwardedRef<PlayerRef>
 ) {
     const { t } = useTranslation();
-    const playbackSettings = useMemo(() => effectiveSettings(settings), [settings]);
+    const hasSubtitles = Boolean(subtitles?.length);
+    const playbackSettings = useMemo(
+        () => (hasSubtitles ? settingsWithActiveRecipe(settings) : settings),
+        [hasSubtitles, settings]
+    );
     const [playModes, setPlayModes] = useState<Set<PlayMode>>(() => new Set([PlayMode.normal]));
     const playModesRef = useRef<Set<PlayMode>>(playModes);
     playModesRef.current = playModes;
@@ -341,7 +345,7 @@ function PlayerComponent(
     const failAudioConversion = transcodedAudio.fail;
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
-    const syntheticPlayback = videoFileUrl === undefined && tab === undefined;
+    const syntheticPlayback = videoFileUrl === undefined && tab === undefined && !!subtitleTracks?.length;
     const playModeEnabled = subtitles && subtitles.length > 0 && Boolean(videoFileUrl);
     const [subtitlePlayerResizing, setSubtitlePlayerResizing] = useState<boolean>(false);
     const [lastJumpToTopTimestamp, setLastJumpToTopTimestamp] = useState<number>(0);
@@ -972,7 +976,6 @@ function PlayerComponent(
     }, [channel, extension, tab, onSubtitles]);
 
     const hoveredToken = useMemo(() => new HoveredToken(), []);
-    const hasSubtitles = Boolean(subtitles?.length);
     useEffect(() => (hasSubtitles ? bindNativeTokenSelection(document) : undefined), [hasSubtitles]);
 
     const handleMouseOver = useCallback(
@@ -1553,30 +1556,30 @@ function PlayerComponent(
     useEffect(() => {
         return keyBinder.bindAutoPause(
             (event) => togglePlayMode(event, PlayMode.autoPause),
-            () => disableKeyEvents
+            () => disableKeyEvents || !playModeEnabled
         );
-    }, [togglePlayMode, keyBinder, disableKeyEvents]);
+    }, [togglePlayMode, keyBinder, disableKeyEvents, playModeEnabled]);
 
     useEffect(() => {
         return keyBinder.bindCondensedPlayback(
             (event) => togglePlayMode(event, PlayMode.condensed),
-            () => disableKeyEvents
+            () => disableKeyEvents || !playModeEnabled
         );
-    }, [togglePlayMode, keyBinder, disableKeyEvents]);
+    }, [togglePlayMode, keyBinder, disableKeyEvents, playModeEnabled]);
 
     useEffect(() => {
         return keyBinder.bindFastForwardPlayback(
             (event) => togglePlayMode(event, PlayMode.fastForward),
-            () => disableKeyEvents
+            () => disableKeyEvents || !playModeEnabled
         );
-    }, [togglePlayMode, keyBinder, disableKeyEvents]);
+    }, [togglePlayMode, keyBinder, disableKeyEvents, playModeEnabled]);
 
     useEffect(() => {
         return keyBinder.bindToggleRepeat(
             (event) => togglePlayMode(event, PlayMode.repeat),
-            () => disableKeyEvents
+            () => disableKeyEvents || !playModeEnabled
         );
-    }, [keyBinder, disableKeyEvents, togglePlayMode]);
+    }, [keyBinder, disableKeyEvents, togglePlayMode, playModeEnabled]);
 
     useEffect(() => {
         return keyBinder.bindCycleAutoPauseResumeMode(
@@ -1801,7 +1804,7 @@ function PlayerComponent(
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}
                             selectedTab={tab}
-                            offsetEnabled={true}
+                            offsetEnabled={!!subtitles?.length}
                             offset={offset}
                             playbackRate={playbackRate}
                             playbackRateEnabled={!tab || extension.supportsPlaybackRateMessage}
@@ -1814,7 +1817,11 @@ function PlayerComponent(
                             onAudioTrackSelected={handleAudioTrackSelected}
                             onTabSelected={onTabSelected}
                             onOffsetChange={handleOffsetChange}
-                            recipes={supportsDictionaryPlayback && !syntheticPlayback ? settings.recipes : undefined}
+                            recipes={
+                                subtitles?.length && supportsDictionaryPlayback && !syntheticPlayback
+                                    ? settings.recipes
+                                    : undefined
+                            }
                             activeRecipeId={settings.activeRecipeId}
                             onRecipeSelect={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                             onPlayMode={handlePlayMode}

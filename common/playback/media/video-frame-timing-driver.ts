@@ -59,7 +59,7 @@ export interface VideoFrameTimingSource {
 export default class VideoFrameTimingDriver implements TimingDriver {
     private readonly video: VideoFrameTimingSource;
     private callbacks: TimingDriverCallbacks;
-    private _bound = false;
+    private frameTimingEnabled = false;
     private seeking = false;
     private expectedInternalSeek = false;
     private timeUpdatesBound = false;
@@ -97,7 +97,7 @@ export default class VideoFrameTimingDriver implements TimingDriver {
             onError: () => {},
         };
         this.updates = new TimingUpdateQueue(
-            { active: () => this._bound && !this.seeking && !this.video.paused() },
+            { active: () => this.shouldProcess() },
             {
                 onTime: async (timestampMs, options) => {
                     await this.callbacks.onTime(timestampMs, options);
@@ -132,36 +132,6 @@ export default class VideoFrameTimingDriver implements TimingDriver {
         };
     }
 
-    bindMedia(onEvent: (event: VideoPlaybackEvent) => void): void {
-        if (this.unbindMediaEvents) return;
-        const types = [
-            'play',
-            'playing',
-            'pause',
-            'seeking',
-            'seeked',
-            'waiting',
-            'canplay',
-            'ended',
-            'ratechange',
-            'volumechange',
-        ] as const;
-        const listener = (event: Event) => onEvent(event.type as VideoPlaybackEvent);
-        for (const type of types) this.video.addEventListener(type, listener);
-        const unsubscribeRequests = this.video.subscribePlaybackRequests((paused) =>
-            onEvent(paused ? 'pause-requested' : 'play-requested')
-        );
-        this.unbindMediaEvents = () => {
-            for (const type of types) this.video.removeEventListener(type, listener);
-            unsubscribeRequests();
-        };
-    }
-
-    unbindMedia(): void {
-        this.unbindMediaEvents?.();
-        this.unbindMediaEvents = undefined;
-    }
-
     beginInternalSeek(): Promise<InternalSeekCompletion> {
         this.completePendingSeek('cancelled');
         this.expectedInternalSeek = true;
@@ -185,19 +155,19 @@ export default class VideoFrameTimingDriver implements TimingDriver {
     }
 
     externalSeekStarted(): void {
-        if (!this._bound || !this.externalSeekEvents) return;
+        if (!this.bound || !this.externalSeekEvents) return;
         asbTrace('playback/seek', 'Video-frame external seek started');
         this.onSeeking();
     }
 
     externalSeeked(timestampMs: number): void {
-        if (!this._bound || !this.externalSeekEvents) return;
+        if (!this.bound || !this.externalSeekEvents) return;
         asbTrace('playback/seek', 'Video-frame external seek completed', { timestampMs });
         this.handleSeeked(timestampMs);
     }
 
     externalSeekCanceled(): void {
-        if (!this._bound || !this.externalSeekEvents) return;
+        if (!this.bound || !this.externalSeekEvents) return;
         asbTrace('playback/seek', 'Video-frame external seek cancelled');
         this.seeking = false;
         this.expectedInternalSeek = false;
@@ -228,64 +198,93 @@ export default class VideoFrameTimingDriver implements TimingDriver {
         return this.video.paused();
     }
 
-    bind(): void {
-        if (this._bound) return;
+    bind(onMediaEvent: (event: VideoPlaybackEvent) => void): void {
+        if (this.bound) return;
         asbTrace('playback/timing', 'Binding video-frame timing driver', {
             externalSeekEvents: this.externalSeekEvents,
             timestampMs: this.currentTimeMs(),
         });
-        this._bound = true;
-        this.video.addEventListener('play', this.onPlay);
-        this.video.addEventListener('pause', this.onPause);
-        if (!this.externalSeekEvents) {
-            this.video.addEventListener('seeking', this.onSeeking);
-            this.video.addEventListener('seeked', this.onSeeked);
-        }
-        this.video.addEventListener('ratechange', this.onRateChange);
+        const mediaEvents = [
+            'play',
+            'playing',
+            'pause',
+            'seeking',
+            'seeked',
+            'waiting',
+            'canplay',
+            'ended',
+            'ratechange',
+            'volumechange',
+        ] as const satisfies readonly VideoPlaybackEvent[];
+        const playbackListeners: Partial<Record<VideoPlaybackEvent, () => void>> = {
+            play: this.onPlay,
+            pause: this.onPause,
+            seeking: this.externalSeekEvents ? undefined : this.onSeeking,
+            seeked: this.externalSeekEvents ? undefined : this.onSeeked,
+            ratechange: this.onRateChange,
+            ended: () => this.eventCallbacks.onEnded(),
+        };
+        const listener = (event: Event) => {
+            const type = event.type as VideoPlaybackEvent;
+            onMediaEvent(type);
+            playbackListeners[type]?.();
+        };
+        for (const type of mediaEvents) this.video.addEventListener(type, listener);
         this.video.addEventListener('durationchange', this.onDurationChange);
-        this.video.addEventListener('loadedmetadata', this.onMetadataChange);
-        this.video.addEventListener('resize', this.onMetadataChange);
-        this.video.addEventListener('emptied', this.onMetadataChange);
         this.video.addEventListener('error', this.onError);
-        document.addEventListener('visibilitychange', this.onMetadataChange);
-        this.lastRequestVideoFrameCallbackTime = undefined;
-        this.lastCheckedRequestVideoFrameCallbackTime = undefined;
-        this.startVideoFrameCallbackHealthCheck();
+        const unsubscribeRequests = this.video.subscribePlaybackRequests((paused) =>
+            onMediaEvent(paused ? 'pause-requested' : 'play-requested')
+        );
+        this.unbindMediaEvents = () => {
+            for (const type of mediaEvents) this.video.removeEventListener(type, listener);
+            this.video.removeEventListener('durationchange', this.onDurationChange);
+            this.video.removeEventListener('error', this.onError);
+            unsubscribeRequests();
+        };
         this.reset();
-        this.onMetadataChange();
     }
 
-    get bound(): boolean {
-        return this._bound;
-    }
-
-    unbind(): void {
-        if (!this._bound) return;
-        asbTrace('playback/timing', 'Unbinding video-frame timing driver', {
-            timestampMs: this.currentTimeMs(),
-        });
-        this._bound = false;
-        this.video.removeEventListener('play', this.onPlay);
-        this.video.removeEventListener('pause', this.onPause);
-        if (!this.externalSeekEvents) {
-            this.video.removeEventListener('seeking', this.onSeeking);
-            this.video.removeEventListener('seeked', this.onSeeked);
+    setFrameTimingEnabled(enabled: boolean): void {
+        if (!this.bound || this.frameTimingEnabled === enabled) return;
+        this.frameTimingEnabled = enabled;
+        if (enabled) {
+            this.video.addEventListener('loadedmetadata', this.onMetadataChange);
+            this.video.addEventListener('resize', this.onMetadataChange);
+            this.video.addEventListener('emptied', this.onMetadataChange);
+            document.addEventListener('visibilitychange', this.onMetadataChange);
+            this.startVideoFrameCallbackHealthCheck();
+            this.onMetadataChange();
+            return;
         }
-        this.video.removeEventListener('ratechange', this.onRateChange);
-        this.video.removeEventListener('durationchange', this.onDurationChange);
+
         this.video.removeEventListener('loadedmetadata', this.onMetadataChange);
         this.video.removeEventListener('resize', this.onMetadataChange);
         this.video.removeEventListener('emptied', this.onMetadataChange);
-        this.video.removeEventListener('error', this.onError);
+        document.removeEventListener('visibilitychange', this.onMetadataChange);
         this.stopTimeUpdateFallback();
         this.stopVideoFrameCallbackHealthCheck();
+        this.cancelScheduledUpdate();
         this.videoFrameCallbacksEligible = false;
         this.lastRequestVideoFrameCallbackTime = undefined;
         this.lastCheckedRequestVideoFrameCallbackTime = undefined;
-        document.removeEventListener('visibilitychange', this.onMetadataChange);
-        this.cancelScheduledUpdate();
-        this.updates.clear({ preserveExpectedDiscontinuity: false });
         this.previousFrame = undefined;
+        this.lastFrameTimeMs = undefined;
+        this.updates.clear({ preserveExpectedDiscontinuity: this.pendingSeekCompletion !== undefined });
+    }
+
+    get bound(): boolean {
+        return this.unbindMediaEvents !== undefined;
+    }
+
+    unbind(): void {
+        if (!this.bound) return;
+        asbTrace('playback/timing', 'Unbinding video-frame timing driver', {
+            timestampMs: this.currentTimeMs(),
+        });
+        this.setFrameTimingEnabled(false);
+        this.unbindMediaEvents?.();
+        this.unbindMediaEvents = undefined;
+        this.updates.clear({ preserveExpectedDiscontinuity: false });
         this.seeking = false;
         this.expectedInternalSeek = false;
         this.completePendingSeek('cancelled');
@@ -393,7 +392,7 @@ export default class VideoFrameTimingDriver implements TimingDriver {
     };
 
     private shouldProcess(): boolean {
-        if (!this._bound) return false;
+        if (!this.frameTimingEnabled) return false;
         if (this.seeking || this.video.paused()) return false;
         return true;
     }
