@@ -19,6 +19,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import type { Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { isMobile } from 'react-device-detect';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import { useAnnotationTutorial } from '@project/common/hooks/use-annotation-tutorial';
@@ -82,7 +83,8 @@ export default function SettingsDialog({
     const { t } = useTranslation();
     const classes = useStyles();
     const theme = useTheme();
-    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const smallScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const fullScreen = isMobile || smallScreen;
 
     const {
         updateLocalFontsPermission,

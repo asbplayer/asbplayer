@@ -425,7 +425,7 @@ export default function StatisticsSentenceDetailsDialog({
             fullWidth
             maxWidth="md"
             fullScreen={isMobile}
-            slotProps={fullScreenDialogSlotProps(isMobile, { height: '100dvh' })}
+            slotProps={fullScreenDialogSlotProps(isMobile)}
             open={open}
             onClose={onClose}
         >

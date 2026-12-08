@@ -469,12 +469,21 @@ export class CachingElementOverlay implements ElementOverlay {
             this.layoutAnimationFrame = undefined;
         }
 
-        this.defaultContentElement?.remove();
-        this.defaultContentElement = undefined;
-        this.nonFullscreenContainerElement?.remove();
-        this.nonFullscreenContainerElement = undefined;
-        this.fullscreenContainerElement?.remove();
-        this.fullscreenContainerElement = undefined;
+        if (this.defaultContentElement) {
+            clearTouchHoverInRoot(this.defaultContentElement);
+            this.defaultContentElement.remove();
+            this.defaultContentElement = undefined;
+        }
+        if (this.nonFullscreenContainerElement) {
+            clearTouchHoverInRoot(this.nonFullscreenContainerElement);
+            this.nonFullscreenContainerElement.remove();
+            this.nonFullscreenContainerElement = undefined;
+        }
+        if (this.fullscreenContainerElement) {
+            clearTouchHoverInRoot(this.fullscreenContainerElement);
+            this.fullscreenContainerElement.remove();
+            this.fullscreenContainerElement = undefined;
+        }
     }
 
     private _refreshContainerStylesAfterLayout(container: HTMLElement, options: ApplyContainerStylesOptions) {
