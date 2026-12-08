@@ -1,7 +1,7 @@
 import project from '@project/common/project';
 import { arrayEquals } from '@project/common/util/array-equals';
-import { compareField, fieldsEqual } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 
 export enum DictionaryTokenSource {

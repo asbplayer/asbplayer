@@ -1,4 +1,5 @@
-export { default as MediaFragment, CancelledMediaFragmentDataRenderingError } from './src/media-fragment';
+export { default as MediaFragment } from './src/media-fragment';
+export * from './src/media-fragment-base';
 export * from './src/image-transformer';
 export * from './src/webp-muxer';
 export * from './src/media-fragment';

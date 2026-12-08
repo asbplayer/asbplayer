@@ -113,7 +113,7 @@ import { useDoubleTapSeek } from '@project/common/app/hooks/use-double-tap-seek'
 import { useSwipe } from '@project/common/app/hooks/use-swipe';
 import type { Direction } from '@project/common/app/hooks/use-swipe';
 
-import '@project/common/app/components/subtitles.css';
+import '@project/common/components/subtitles.css';
 import i18n from 'i18next';
 import type { TFunction } from 'i18next';
 
@@ -128,7 +128,7 @@ import MobileVideoOverlay from '@project/common/components/MobileVideoOverlay';
 import { useTouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
 import BlurOverlay from '@project/common/app/components/BlurOverlay';
 import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
-import { CachedLocalStorage } from '@project/common/app/services/cached-local-storage';
+import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
 import useLastScrollableControlType from '@project/common/hooks/use-last-scrollable-control-type';
 import type { Theme } from '@mui/material/styles';
 

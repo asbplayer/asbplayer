@@ -1,5 +1,6 @@
 import { asbError, asbWarn } from '@project/common/util/log';
-import { getTokenStatus, HAS_LETTER_REGEX, normalizeToken } from '@project/common/util';
+import { HAS_LETTER_REGEX, normalizeToken } from '@project/common/util';
+import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import type { DictionaryBuildAnkiCacheState, DictionaryBuildWaniKaniCacheState } from '@project/common';
 import type {
     AsbplayerSettings,
@@ -21,7 +22,6 @@ import {
 import type { WaniKaniAssignment, WaniKaniSpacedRepetitionSystem, WaniKaniSubject } from '@project/common/wanikani';
 import type { Yomitan } from '@project/common/yomitan';
 import Dexie from 'dexie';
-import { buildAnkiCachePipeline, buildWaniKaniCachePipeline } from '@project/common/dictionary-db';
 import type { CardInfo } from '@project/common/anki';
 
 /**
@@ -276,11 +276,29 @@ export interface DictionaryRecordDeleteResult {
     deletedTokens: DictionaryTokenKey[];
 }
 
+export interface DictionaryCachePipelines {
+    readonly buildAnkiCache: (
+        db: _DictionaryDatabase,
+        profile: string,
+        settings: AsbplayerSettings,
+        statusUpdates: (state: DictionaryBuildAnkiCacheState) => void
+    ) => Promise<void>;
+    readonly buildWaniKaniCache: (
+        db: _DictionaryDatabase,
+        profile: string,
+        settings: AsbplayerSettings,
+        statusUpdates: (state: DictionaryBuildWaniKaniCacheState) => void
+    ) => Promise<void>;
+}
+
 export class DictionaryDB {
     private readonly db: DictionaryDatabase;
     private readonly settingsProvider: SettingsProvider;
 
-    constructor(settingsProvider: SettingsProvider) {
+    constructor(
+        settingsProvider: SettingsProvider,
+        private readonly pipelines: DictionaryCachePipelines
+    ) {
         this.db = new DictionaryDatabase();
         this.settingsProvider = settingsProvider;
     }
@@ -290,7 +308,7 @@ export class DictionaryDB {
         statusUpdates: (state: DictionaryBuildAnkiCacheState) => void
     ): Promise<void> {
         const settings = await this.settingsProvider.getAll();
-        return buildAnkiCachePipeline(this.db, this._getProfile(inputProfile), settings, statusUpdates);
+        return this.pipelines.buildAnkiCache(this.db, this._getProfile(inputProfile), settings, statusUpdates);
     }
 
     async buildWaniKaniCache(
@@ -298,7 +316,7 @@ export class DictionaryDB {
         statusUpdates: (state: DictionaryBuildWaniKaniCacheState) => void
     ): Promise<void> {
         const settings = await this.settingsProvider.getAll();
-        return buildWaniKaniCachePipeline(this.db, this._getProfile(inputProfile), settings, statusUpdates);
+        return this.pipelines.buildWaniKaniCache(this.db, this._getProfile(inputProfile), settings, statusUpdates);
     }
 
     private _getProfile(inputProfile: string | undefined): string {

@@ -58,7 +58,7 @@ import SortIcon from '@mui/icons-material/Sort';
 import Toolbar from '@mui/material/Toolbar';
 import type { DictionaryTrack, TokenAnnotationConfig } from '@project/common/settings';
 import { tokenAnnotationStyleValues } from '@project/common/settings';
-import '@project/common/app/components/subtitles.css';
+import '@project/common/components/subtitles.css';
 
 interface Props {
     open: boolean;

@@ -5,8 +5,8 @@ import {
     disposeVideoElement,
     makeMediaFragmentFileName,
     mediaFragmentErrorForFile,
-} from '@project/common/src/media-fragment';
-import type { MediaFragmentData } from '@project/common/src/media-fragment';
+} from '@project/common/src/media-fragment-base';
+import type { MediaFragmentData } from '@project/common/src/media-fragment-base';
 import type { FileModel, MediaFragmentErrorCode } from '@project/common/src/model';
 
 export const defaultJpegCompressionQuality = 0.85;

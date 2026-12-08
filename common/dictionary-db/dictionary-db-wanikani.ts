@@ -26,7 +26,7 @@ import type {
     TrackStateForDB,
     WaniKaniDataUpdatedAt,
     WaniKaniMetaBuildChanges,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 import {
     BUILD_MIN_EXPIRATION_MS,
     _buildIdExpiration,
@@ -37,7 +37,7 @@ import {
     _getFromSourceBulk,
     _newWaniKaniMeta,
     _saveRecordBulk,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 
 /**
  * If adding/removing fields here, add/remove the UI helperText in the settings tab.

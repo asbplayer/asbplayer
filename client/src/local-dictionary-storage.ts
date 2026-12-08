@@ -27,7 +27,7 @@ import type {
     DictionaryRecordUpdateResult,
     DictionaryRecordsResult,
 } from '@project/common/dictionary-db';
-import { DictionaryDB } from '@project/common/dictionary-db';
+import { DictionaryDB, defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 import type { ApplyStrategy, SettingsProvider } from '@project/common/settings';
 
 type ExtensionDictionaryStatisticsCommand<T extends Message> =
@@ -61,7 +61,7 @@ export class LocalDictionaryStorage implements DictionaryStorage {
     private dictionaryStatisticsMineSentencesListener?: (event: MessageEvent) => void;
 
     constructor(settingsProvider: SettingsProvider) {
-        this.dictionaryDB = new DictionaryDB(settingsProvider);
+        this.dictionaryDB = new DictionaryDB(settingsProvider, defaultDictionaryCachePipelines);
         this.buildAnkiCacheStateChangeCallbacks = [];
         this.buildWaniKaniCacheStateChangeCallbacks = [];
         this.ankiCardModifiedCallbacks = [];

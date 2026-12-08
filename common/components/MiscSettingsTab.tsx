@@ -18,11 +18,11 @@ import SwitchLabelWithHoverEffect from '@project/common/components/SwitchLabelWi
 import LabelWithHoverEffect from '@project/common/components/LabelWithHoverEffect';
 import type { AsbplayerSettings } from '@project/common/settings';
 import {
-    isTrackAutoCopyable,
     SubtitleListTimestampDisplay,
     updateAutoCopyableTracksValue,
     VideoSubtitleSplitBehavior,
 } from '@project/common/settings';
+import { isTrackAutoCopyable } from '@project/common/util/bitset';
 import { exportSettings, mergeImportedSettings, validateSettings } from '@project/common/settings/import-export';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

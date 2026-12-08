@@ -16,13 +16,13 @@ import InputAdornment from '@mui/material/InputAdornment';
 import {
     AutoPauseResumeMode,
     SubtitleVisibility,
-    isTrackSeekable,
     PauseOnHoverMode,
     updateSeekableTracksValue,
     autoPausePreferenceForCheckboxChange,
     NUM_DICTIONARY_TRACKS,
 } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 
 import { AutoPausePreference } from '@project/common';
 import SettingsSection, { SettingsSubSection } from '@project/common/components/SettingsSection';

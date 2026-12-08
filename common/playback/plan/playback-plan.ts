@@ -2,12 +2,12 @@ import {
     normalizeAutoPauseDurationBounds,
     areSubtitleModelsEqual,
     arrayEquals,
-    fieldsEqual,
     normalizeFinite,
     normalizeNonNegative,
     normalizeNonPositive,
 } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 
 import { AutoPausePreference, PlayMode } from '@project/common';
 import type { IndexedSubtitleModel, Token } from '@project/common';

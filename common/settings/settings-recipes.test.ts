@@ -16,8 +16,8 @@ import {
     recipeFromSettings,
     SettingsProvider,
     updateRecipeDraft,
-    isTrackSeekable,
 } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 import type { AsbplayerSettings, Recipe } from '@project/common/settings';
 
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';

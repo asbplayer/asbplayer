@@ -6,6 +6,7 @@ import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateTy
 import type { DictionaryBuildAnkiCacheState } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenStatus } from '@project/common/settings';
+import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 
 const { mockAnkiInstances, mockAnkiOverrides, mockYomitanInstances, mockYomitanOverrides, mockBuildIdCount } =
     vi.hoisted(() => ({
@@ -106,10 +107,13 @@ describe('DictionaryDB Anki cache', () => {
         mockYomitanOverrides.length = 0;
         await Dexie.delete('DictionaryDatabase');
         settings = makeSettings([makeDictionaryTrack()]);
-        dictionaryDB = new DictionaryDB({
-            getAll: vi.fn(async () => settings),
-            getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
-        } as any);
+        dictionaryDB = new DictionaryDB(
+            {
+                getAll: vi.fn(async () => settings),
+                getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
+            } as any,
+            defaultDictionaryCachePipelines
+        );
     });
 
     afterEach(async () => {

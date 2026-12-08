@@ -89,7 +89,7 @@ import { useTokenSelection } from '@project/common/app/hooks/use-token-selection
 import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
 import { useTouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
 import TokenStatusMenu from '@project/common/components/TokenStatusMenu';
-import '@project/common/app/components/subtitles.css';
+import '@project/common/components/subtitles.css';
 
 let lastKnownWidth: number | undefined;
 // Mobile needs this low so narrow remaining dimensions can still make videos flush with the display.

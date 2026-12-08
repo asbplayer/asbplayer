@@ -1,4 +1,4 @@
-import { CachedLocalStorage } from '@project/common/app/services/cached-local-storage';
+import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
 import type { AppSettingsStorage } from '@project/common/app/services/app-settings-storage';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import {

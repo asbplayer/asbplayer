@@ -1,5 +1,6 @@
 import type { IndexedSubtitleModel } from '@project/common';
 import { compilePlaybackTimeline } from '@project/common/playback/timeline/playback-timeline-compiler';
+import { firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline-index';
 import type {
     PlaybackTimelineActionIndex,
     PlaybackTimelineCompilation,
@@ -79,35 +80,6 @@ export interface PlaybackTimelineState {
     readonly previous?: PlaybackTimelineBlock;
     readonly next?: PlaybackTimelineBlock;
 }
-
-export type TimestampBound = 'after' | 'at-or-after';
-
-export const firstTimestampIndex = <T>(
-    values: readonly T[],
-    timestampMs: number,
-    timestampOf: (value: T) => number,
-    bound: TimestampBound
-): number => {
-    let low = 0;
-    let high = values.length;
-    while (low < high) {
-        const middle = low + Math.floor((high - low) / 2);
-        const valueTimestamp = timestampOf(values[middle]);
-        if (valueTimestamp < timestampMs || (bound === 'after' && valueTimestamp === timestampMs)) low = middle + 1;
-        else high = middle;
-    }
-    return low;
-};
-
-export const advanceTimestampIndex = <T>(
-    values: readonly T[],
-    index: number,
-    timestampMs: number,
-    timestampOf: (value: T) => number
-): number => {
-    while (index < values.length && timestampOf(values[index]) <= timestampMs) index++;
-    return index;
-};
 
 /**
  * An immutable, precomputed view of every timestamp at which visible subtitle state or playback policy can change.

@@ -28,7 +28,7 @@ import type {
     DictionaryTokenRecord,
     TrackStateForDB,
     CardInfoForDB,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 import {
     BUILD_MIN_EXPIRATION_MS,
     _buildIdHealthCheck,
@@ -37,7 +37,7 @@ import {
     _gatherModifiedTokens,
     _getFromSourceBulk,
     _saveRecordBulk,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 
 /**
  * If adding/removing fields here, add/remove the UI helperText in the settings tab

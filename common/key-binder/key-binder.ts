@@ -1,7 +1,8 @@
 import type { SubtitleModel } from '@project/common/src/model';
 import hotkeys from 'hotkeys-js';
 import type { KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/common/settings';
-import { isTrackSeekable, TokenState, TokenStatus } from '@project/common/settings';
+import { TokenState, TokenStatus } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 import { adjacentSubtitle } from '@project/common/util';
 
 export type RecipeShortcut = 'cycleForward' | 'cycleBackward' | number;

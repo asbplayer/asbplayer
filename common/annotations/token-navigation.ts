@@ -1,6 +1,6 @@
 import type { IndexedSubtitleModel, Token } from '@project/common';
 import type { SeekableTracks, TokenJumpTarget } from '@project/common/settings';
-import { isTrackSeekable } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 import { getContiguousReading, HAS_LETTER_REGEX, normalizeSearchText } from '@project/common/util';
 
 export interface TokenSelectionLocation {

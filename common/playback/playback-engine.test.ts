@@ -1011,7 +1011,7 @@ describe('pause token selection', () => {
         async (userTokenStart) => {
             vi.useFakeTimers();
             const style = document.createElement('style');
-            style.textContent = readFileSync(join(__dirname, '../app/components/subtitles.css'), 'utf8');
+            style.textContent = readFileSync(join(__dirname, '../components/subtitles.css'), 'utf8');
             const root = document.createElement('div');
             root.className = 'asb-token-container';
             root.innerHTML =

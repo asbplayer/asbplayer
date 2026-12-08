@@ -101,7 +101,7 @@ import {
 } from '@project/common/annotations';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import WordBrowserDialog from '@project/common/components/WordBrowserDialog';
-import '@project/common/app/components/subtitles.css';
+import '@project/common/components/subtitles.css';
 import SettingsGroups from '@project/common/components/SettingsGroups';
 import Fade from '@mui/material/Fade';
 import KeyboardShortcutLink from '@project/common/components/KeyboardShortcutLink';

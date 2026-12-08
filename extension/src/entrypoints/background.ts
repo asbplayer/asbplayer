@@ -78,6 +78,7 @@ import ClearCopyHistoryHandler from '@/handlers/asbplayerv2/clear-copy-history-h
 import SaveCopyHistoryHandler from '@/handlers/asbplayerv2/save-copy-history-handler';
 import PageConfigHandler from '@/handlers/asbplayerv2/page-config-handler';
 import EncodeMp3Handler from '@/handlers/video/encode-mp3-handler';
+import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
 import DictionaryHandler from '@/handlers/dictionary/dictionary-handler';
 import SaveTokenLocalHandler from '@/handlers/asbplayerv2/save-token-local-handler';
@@ -175,7 +176,7 @@ export default defineBackground(() => {
     const imageCapturer = new ImageCapturer(settings);
     const copyHistoryRepository = new ExtensionCopyHistoryRepository(settings, tabRegistry);
     const cardPublisher = new CardPublisher(settings, copyHistoryRepository);
-    const dictionaryDB = new DictionaryDB(settings);
+    const dictionaryDB = new DictionaryDB(settings, defaultDictionaryCachePipelines);
     const externalConnectionCoordinator = new ExternalConnectionCoordinator({
         globalStateProvider,
         settings,

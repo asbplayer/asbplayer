@@ -6,7 +6,7 @@ import {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
-import { getTokenStatus } from '@project/common/util';
+import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import { TrackState } from '@project/common/annotations/track-state';
 import { resolveTokenStatus } from '@project/common/annotations/token-collection';
 import { makeDictionaryTrack } from '@project/common/annotations/annotations-test-utils';

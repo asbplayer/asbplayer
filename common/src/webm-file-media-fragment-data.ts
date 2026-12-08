@@ -8,8 +8,8 @@ import {
     minWebmMediaFragmentDurationMs,
     preferredWebmMediaFragmentMimeType,
     mediaFragmentErrorForFile,
-} from '@project/common/src/media-fragment';
-import type { MediaFragmentData } from '@project/common/src/media-fragment';
+} from '@project/common/src/media-fragment-base';
+import type { MediaFragmentData } from '@project/common/src/media-fragment-base';
 import type { FileModel, MediaFragmentErrorCode } from '@project/common/src/model';
 
 const videoSeekEpsilonSeconds = 0.001;

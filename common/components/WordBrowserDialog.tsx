@@ -60,7 +60,8 @@ import {
     TokenStatus,
 } from '@project/common/settings';
 import { asbError } from '@project/common/util/log';
-import { getTokenStatus, normalizedLookupTerms } from '@project/common/util';
+import { normalizedLookupTerms } from '@project/common/util';
+import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import { Yomitan } from '@project/common/yomitan';
 import Box from '@mui/material/Box';
 

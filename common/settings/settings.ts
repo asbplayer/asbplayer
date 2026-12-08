@@ -7,8 +7,8 @@ import type {
 } from '@project/common/src/model';
 import { AutoPausePreference } from '@project/common/src/model';
 import { arrayEquals } from '@project/common/util/array-equals';
-import { compareField, fieldsEqual } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { Recipe } from '@project/common/settings/settings-recipes';
 import type { DictionarySettings } from '@project/common/settings/settings-dictionary';
 
@@ -172,7 +172,6 @@ export const autoPausePreferenceForCheckboxChange = (
         : AutoPausePreference.atEnd;
 };
 
-const isIncludedInBitset = (bitset: number, value: number) => ((bitset >> value) & 1) > 0;
 const newBitset = (values: number[]) => {
     let val: number = 0;
     for (const i of values) {
@@ -187,13 +186,10 @@ const updateBitset = (bitset: number, value: number, add: boolean) => {
     return bitset & ~(1 << value);
 };
 
-export const isTrackSeekable = (seekable: SeekableTracks, track: number) => isIncludedInBitset(seekable, track);
 export const calculateSeekableTracksValue = (trackIndices: number[]): SeekableTracks => newBitset(trackIndices);
 export const updateSeekableTracksValue = (seekableTracks: SeekableTracks, trackIndex: number, add: boolean) =>
     updateBitset(seekableTracks, trackIndex, add);
 
-export const isTrackAutoCopyable = (autoCopyableTracks: AutoCopyableTracks, track: number) =>
-    isIncludedInBitset(autoCopyableTracks, track);
 export const calculateAutoCopyableTracksValue = (trackIndices: number[]): AutoCopyableTracks => newBitset(trackIndices);
 export const updateAutoCopyableTracksValue = (
     autoCopyableTracks: AutoCopyableTracks,

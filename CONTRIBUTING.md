@@ -83,6 +83,12 @@ pnpm --filter @project/extension dev:firefox
 # Starts the dev server for the Firefox for Android version of the extension to extension/.output/firefox-android-mv2-dev
 pnpm --filter @project/extension dev:firefox-android
 
+# Run same checks as CI
+pnpm run verify
+
+# Run tests only
+pnpm run verify:tests
+
 # Push the Firefox for Android extension to a connected Android device
 ./scripts/push-firefox-android
 ```

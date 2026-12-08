@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenState, TokenStatus } from '@project/common/settings';
+import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 
 const { mockWaniKaniInstances, mockWaniKaniOverrides, mockYomitanInstances, mockYomitanOverrides } = vi.hoisted(() => ({
     mockWaniKaniInstances: [] as any[],
@@ -203,10 +204,13 @@ describe('DictionaryDB WaniKani cache', () => {
         mockYomitanOverrides.length = 0;
         await Dexie.delete('DictionaryDatabase');
         settings = makeSettings([makeDictionaryTrack()]);
-        dictionaryDB = new DictionaryDB({
-            getAll: vi.fn(async () => settings),
-            getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
-        } as any);
+        dictionaryDB = new DictionaryDB(
+            {
+                getAll: vi.fn(async () => settings),
+                getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
+            } as any,
+            defaultDictionaryCachePipelines
+        );
         installHelperAdapters();
     });
 
