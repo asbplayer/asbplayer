@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import BugReportIcon from '@mui/icons-material/BugReport';
-import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import TutorialIcon from '@project/common/components/TutorialIcon';
 import IconButton from '@mui/material/IconButton';
@@ -33,8 +32,6 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import useConfirmation from '@project/common/hooks/use-confirmation';
 import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
-
-const closeConfirmTimeoutMs = 2_000;
 
 interface BarProps {
     drawerWidth: number;
@@ -170,7 +167,7 @@ export default function Bar({
         confirming: confirmingClose,
         confirm: confirmCloseClick,
         reset: resetCloseConfirmation,
-    } = useConfirmation(() => onClose?.(), closeConfirmTimeoutMs);
+    } = useConfirmation(() => onClose?.());
     useEffect(() => {
         if (!confirmClose || !onClose || hidden) resetCloseConfirmation();
     }, [confirmClose, onClose, hidden, resetCloseConfirmation]);
@@ -233,7 +230,19 @@ export default function Bar({
             >
                 <Toolbar>
                     {onClose && (
-                        <Tooltip title={t(confirmingClose ? 'action.confirm' : 'action.close')}>
+                        <Tooltip
+                            title={t(confirmClose ? 'bar.confirmClose' : 'action.close')}
+                            {...(confirmClose
+                                ? {
+                                      open: confirmingClose,
+                                      arrow: true,
+                                      placement: 'bottom-start',
+                                      disableHoverListener: true,
+                                      disableFocusListener: true,
+                                      disableTouchListener: true,
+                                  }
+                                : {})}
+                        >
                             <IconButton
                                 edge="start"
                                 color="inherit"
@@ -242,10 +251,10 @@ export default function Bar({
                                         ? `${classes.leftButton} ${classes.closeButtonConfirming}`
                                         : classes.leftButton
                                 }
-                                aria-label={t(confirmingClose ? 'action.confirm' : 'action.close')}
+                                aria-label={t(confirmingClose ? 'bar.confirmClose' : 'action.close')}
                                 onClick={handleCloseClick}
                             >
-                                {confirmingClose ? <CheckIcon /> : <CloseIcon />}
+                                <CloseIcon />
                             </IconButton>
                         </Tooltip>
                     )}

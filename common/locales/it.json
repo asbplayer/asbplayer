@@ -122,7 +122,8 @@
         "miningHistory": "Cronologia Estrazione",
         "settings": "Impostazioni",
         "submitIssue": "Invia Problema",
-        "copyLastError": "Copia Ultimo Errore"
+        "copyLastError": "Copia Ultimo Errore",
+        "confirmClose": "Tap again to close"
     },
     "binds": {
         "adjustOffset": "Regola il ritardo del sottotitolo di ±100 ms",

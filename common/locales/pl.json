@@ -122,7 +122,8 @@
         "miningHistory": "Historia kopania",
         "settings": "Ustawienia",
         "submitIssue": "Zgłoś problem",
-        "copyLastError": "Kopiuj ostatni błąd"
+        "copyLastError": "Kopiuj ostatni błąd",
+        "confirmClose": "Tap again to close"
     },
     "binds": {
         "adjustOffset": "Przestaw przesunięcie napisów o ±100ms",
