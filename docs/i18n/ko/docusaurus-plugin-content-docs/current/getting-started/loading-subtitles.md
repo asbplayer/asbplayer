@@ -44,7 +44,7 @@ asbplayer를 사용하려면 먼저 동영상에 자막을 불러와야 합니�
 
 ### Android {#android}
 
-자세한 내용은 [Android 안내](../guides/mobile.md#android)를 참고하세요.
+자세한 내용은 [Android 안내](../guides/android.md)를 참고하세요.
 
 ## 동영상 파일 {#video-files}
 

@@ -44,7 +44,7 @@ import BrowserPopup from '@site/src/components/BrowserPopup';
 
 ### Android {#android}
 
-См. [руководство по Android](../guides/mobile.md#android).
+См. [руководство по Android](../guides/android.md).
 
 ## Видеофайлы {#video-files}
 

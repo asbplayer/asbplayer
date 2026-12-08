@@ -44,7 +44,7 @@ import BrowserPopup from '@site/src/components/BrowserPopup';
 
 ### Android {#android}
 
-请参阅 [Android 指南](../guides/mobile.md#android)。
+请参阅 [Android 指南](../guides/android.md)。
 
 ## 视频文件 {#video-files}
 

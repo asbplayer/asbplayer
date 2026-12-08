@@ -44,7 +44,7 @@ Pierwszym krokiem w korzystaniu z asbplayera jest wczytanie napisów do źródł
 
 ### Android {#android}
 
-Zobacz [przewodnik po Androidzie](../guides/mobile.md#android).
+Zobacz [przewodnik po Androidzie](../guides/android.md).
 
 ## Pliki wideo {#video-files}
 
