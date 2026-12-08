@@ -607,10 +607,6 @@ export default class PlayerChannel {
         this.channel?.postMessage({ command: 'tokenSelectionFocus' });
     };
 
-    loadFiles(files?: File[]) {
-        this.channel?.postMessage(files ? { command: 'loadFiles', files } : { command: 'loadFiles' });
-    }
-
     loadSubtitles() {
         this.channel?.postMessage({ command: 'loadSubtitles' });
     }

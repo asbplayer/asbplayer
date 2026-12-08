@@ -53,7 +53,7 @@ In portrait, the subtitle list stacks below the video; in landscape, it appears 
 
 - **Tap a subtitle** to seek to it. Tapping an annotated word reveals its hover annotations and shows a tag button in the corner to mark its status or toggle **Ignored**. A single-finger long-press still uses native text selection (for Copy or Look Up).
 - **Hold two fingers** on a subtitle row to enter multi-select mode, then **tap additional rows** to select or deselect them while scrolling normally with one finger. Tap **Mine** in the top bar to mine the selected range together, or **Cancel** (or unselect the last row) to exit.
-- **Drag left or right with three fingers** anywhere on the subtitle list in landscape to resize it. Shrinking stops once the video is flush with the display.
+- **Drag with three fingers** anywhere on the subtitle list (or drag its edge) to resize it (up or down in portrait, left or right in landscape). In portrait, dragging snaps to the flush aspect-ratio height while still allowing you to adjust past in either direction; in landscape, shrinking stops once the video is flush with the display.
 - **Hold three fingers** on the subtitle list to open the **Find** search bar (the touch equivalent of `Ctrl+F` / `Cmd+F`).
 
 ## Connecting to AnkiConnect and Yomitan on a PC {#connecting-to-pc}

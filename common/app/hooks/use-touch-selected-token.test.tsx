@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -45,15 +45,17 @@ afterEach(async () => {
 });
 
 describe('useTouchSelectedToken', () => {
-    it('selects a tapped token, keeps it while tapping action controls, and dismisses on outside tap', async () => {
+    it('selects a tapped token, intercepts its synthetic click, keeps it while tapping actions, and dismisses on outside tap', async () => {
         let selected: TouchSelectedToken | null = null;
+        const onRowClick = vi.fn();
+        const onActionClick = vi.fn();
 
         const Harness = () => {
             const scopeRef = useRef<HTMLDivElement>(null);
             const { selectedToken } = useTouchSelectedToken({ enabled: true, scopeRef });
             selected = selectedToken;
             return (
-                <div ref={scopeRef}>
+                <div ref={scopeRef} onClick={onRowClick}>
                     <span data-track="0">
                         <span className={ASB_TOKEN_CLASS}>
                             <ruby>
@@ -62,7 +64,9 @@ describe('useTouchSelectedToken', () => {
                         </span>
                     </span>
                     <div {...{ [ASB_TOKEN_ACTION_ATTRIBUTE]: '' }}>
-                        <button type="button">Mark</button>
+                        <button type="button" onClick={onActionClick}>
+                            Mark
+                        </button>
                     </div>
                     <div className="outside">Outside</div>
                 </div>
@@ -70,20 +74,33 @@ describe('useTouchSelectedToken', () => {
         };
 
         await act(async () => root.render(<Harness />));
-        const tokenEl = container.querySelector(`.${ASB_TOKEN_CLASS}`)!;
-        const actionButton = container.querySelector('button')!;
-        const outsideEl = container.querySelector('.outside')!;
+        const tokenEl = container.querySelector<HTMLElement>(`.${ASB_TOKEN_CLASS}`)!;
+        const actionButton = container.querySelector<HTMLButtonElement>('button')!;
+        const outsideEl = container.querySelector<HTMLElement>('.outside')!;
 
-        await act(async () => touchTap(tokenEl));
+        // Touch tap on an annotated token selects it and intercepts the trailing synthetic click.
+        await act(async () => {
+            touchTap(tokenEl);
+            tokenEl.click();
+        });
         expect(selected).toEqual({ token: '食べる', track: 0 });
+        expect(onRowClick).not.toHaveBeenCalled();
 
-        // Tapping an action control inside [data-asb-token-action] does not clear selection.
-        await act(async () => touchTap(actionButton));
+        // Tapping an action control inside [data-asb-token-action] does not clear selection or block its click.
+        await act(async () => {
+            touchTap(actionButton);
+            actionButton.click();
+        });
         expect(selected).toEqual({ token: '食べる', track: 0 });
+        expect(onActionClick).toHaveBeenCalledTimes(1);
 
-        // Tapping outside dismisses selection.
-        await act(async () => touchTap(outsideEl));
+        // Tapping outside dismisses selection and allows the click to reach the row handler.
+        await act(async () => {
+            touchTap(outsideEl);
+            outsideEl.click();
+        });
         expect(selected).toBeNull();
+        expect(onRowClick).toHaveBeenCalledTimes(2); // actionButton click bubbled + outsideEl click
 
         // Starting a native text selection clears touch selection.
         await act(async () => touchTap(tokenEl));

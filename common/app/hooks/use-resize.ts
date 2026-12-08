@@ -2,63 +2,90 @@ import type React from 'react';
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+export type ResizeOrientation = 'horizontal' | 'vertical';
+
 interface Props {
-    initialWidth: () => number;
-    minWidth: number;
-    maxWidth: number;
+    initialSize: () => number;
+    minSize: number;
+    maxSize: number;
+    /** When set, dragging within the snap threshold locks to this size while still allowing dragging past in either direction. */
+    snapSize?: number;
     resizable: boolean;
-    /** When resizable is true, a horizontal three-finger drag inside this element resizes width. */
+    orientation?: ResizeOrientation;
+    /** Direction of pointer movement that increases size: 'negative' (drag left/up) or 'positive' (drag right/down). */
+    growthDirection?: 'negative' | 'positive';
+    /** When resizable is true, a three-finger drag along the active axis inside this element resizes it. */
     touchTargetRef: RefObject<HTMLElement | null>;
     onResizeStart?: () => void;
-    onResizeEnd?: (width: number) => void;
+    onResize?: (size: number) => void;
+    onResizeEnd?: (size: number) => void;
 }
 
 type ResizeMode = 'mouse' | 'touch-handle' | 'touch-three-finger' | null;
 
 const threeFingerDragThresholdPx = 10;
+const snapThresholdPx = 12;
 
-const clampWidth = (value: number, minWidth: number, maxWidth: number) => {
-    const upperBound = maxWidth !== 0 ? Math.max(minWidth, maxWidth) : value;
-    return Math.min(upperBound, Math.max(minWidth, value));
+const clampSize = (value: number, minSize: number, maxSize: number) => {
+    const upperBound = maxSize !== 0 ? Math.max(minSize, maxSize) : value;
+    return Math.min(upperBound, Math.max(minSize, value));
 };
 
-const averageTouchClientX = (touches: TouchList, count: number) => {
+const axisCoordinate = (point: { clientX: number; clientY: number }, orientation: ResizeOrientation) =>
+    orientation === 'vertical' ? point.clientY : point.clientX;
+
+const averageTouchCoordinate = (touches: TouchList, count: number, orientation: ResizeOrientation) => {
     let total = 0;
-    for (let i = 0; i < count; i++) total += touches[i].clientX;
+    for (let i = 0; i < count; i++) total += axisCoordinate(touches[i], orientation);
     return total / count;
 };
 
 // https://stackoverflow.com/questions/49469834/recommended-way-to-have-drawer-resizable
 export const useResize = ({
-    initialWidth,
-    minWidth,
-    maxWidth,
+    initialSize,
+    minSize,
+    maxSize,
+    snapSize,
     resizable,
+    orientation = 'horizontal',
+    growthDirection = 'negative',
     touchTargetRef,
     onResizeStart,
+    onResize,
     onResizeEnd,
 }: Props) => {
     const [isResizing, setIsResizing] = useState(false);
-    const [width, setWidth] = useState(initialWidth);
-    const widthRef = useRef(width);
-    const lastClientXRef = useRef<number>(0);
-    const pendingThreeFingerStartXRef = useRef<number | null>(null);
+    const [size, setSize] = useState(initialSize);
+    const sizeRef = useRef(size);
+    const rawSizeRef = useRef(size);
+    const onResizeRef = useRef(onResize);
+    onResizeRef.current = onResize;
+    const lastCoordRef = useRef<number>(0);
+    const pendingThreeFingerStartCoordRef = useRef<number | null>(null);
     const resizeModeRef = useRef<ResizeMode>(null);
 
     useEffect(() => {
-        widthRef.current = width;
-    }, [width]);
+        sizeRef.current = size;
+        if (!resizeModeRef.current) rawSizeRef.current = size;
+    }, [size]);
 
-    const applyHorizontalDelta = useCallback(
-        (currentClientX: number) => {
-            const delta = lastClientXRef.current - currentClientX;
-            lastClientXRef.current = currentClientX;
-            const nextWidth = clampWidth(widthRef.current + delta, minWidth, maxWidth);
-            if (nextWidth === widthRef.current) return;
-            widthRef.current = nextWidth;
-            setWidth(nextWidth);
+    const applyDelta = useCallback(
+        (currentCoord: number) => {
+            const delta =
+                growthDirection === 'positive'
+                    ? currentCoord - lastCoordRef.current
+                    : lastCoordRef.current - currentCoord;
+            lastCoordRef.current = currentCoord;
+            const rawSize = clampSize(rawSizeRef.current + delta, minSize, maxSize);
+            rawSizeRef.current = rawSize;
+            const canSnap = snapSize !== undefined && snapSize >= minSize && (maxSize === 0 || snapSize <= maxSize);
+            const nextSize = canSnap && Math.abs(rawSize - snapSize) <= snapThresholdPx ? snapSize : rawSize;
+            if (nextSize === sizeRef.current) return;
+            sizeRef.current = nextSize;
+            setSize(nextSize);
+            onResizeRef.current?.(nextSize);
         },
-        [maxWidth, minWidth]
+        [growthDirection, maxSize, minSize, snapSize]
     );
 
     const enableResize = useCallback(
@@ -67,43 +94,45 @@ export const useResize = ({
             if ('touches' in event) {
                 if (!event.touches.length) return;
                 resizeModeRef.current = 'touch-handle';
-                lastClientXRef.current = event.touches[0].clientX;
+                lastCoordRef.current = axisCoordinate(event.touches[0], orientation);
             } else {
                 resizeModeRef.current = 'mouse';
-                lastClientXRef.current = event.clientX;
+                lastCoordRef.current = axisCoordinate(event, orientation);
             }
+            rawSizeRef.current = sizeRef.current;
             setIsResizing(true);
             onResizeStart?.();
         },
-        [resizable, onResizeStart]
+        [resizable, orientation, onResizeStart]
     );
 
     const cancelPendingTouchResize = useCallback(() => {
-        pendingThreeFingerStartXRef.current = null;
+        pendingThreeFingerStartCoordRef.current = null;
     }, []);
 
     const disableResize = useCallback(() => {
-        pendingThreeFingerStartXRef.current = null;
+        pendingThreeFingerStartCoordRef.current = null;
         if (!resizeModeRef.current) return;
         resizeModeRef.current = null;
+        rawSizeRef.current = sizeRef.current;
         setIsResizing(false);
-        onResizeEnd?.(widthRef.current);
+        onResizeEnd?.(sizeRef.current);
     }, [onResizeEnd]);
 
     useEffect(() => {
-        // Prioritize minWidth even if it's larger than maxWidth
-        if (minWidth !== 0 && width < minWidth) {
-            setWidth(minWidth);
-        } else if (maxWidth !== 0 && width > Math.max(minWidth, maxWidth)) {
-            setWidth(maxWidth);
+        // Prioritize minSize even if it's larger than maxSize
+        if (minSize !== 0 && size < minSize) {
+            setSize(minSize);
+        } else if (maxSize !== 0 && size > Math.max(minSize, maxSize)) {
+            setSize(maxSize);
         }
-    }, [maxWidth, minWidth, width]);
+    }, [maxSize, minSize, size]);
 
     useEffect(() => {
         if (!resizable) return;
 
         const handleMouseMove = (e: MouseEvent) => {
-            if (resizeModeRef.current === 'mouse') applyHorizontalDelta(e.clientX);
+            if (resizeModeRef.current === 'mouse') applyDelta(axisCoordinate(e, orientation));
         };
         const handleMouseEnd = () => {
             if (resizeModeRef.current === 'mouse') disableResize();
@@ -116,33 +145,36 @@ export const useResize = ({
                     return;
                 }
                 e.preventDefault();
-                applyHorizontalDelta(averageTouchClientX(e.touches, 3));
-            } else if (pendingThreeFingerStartXRef.current !== null) {
+                applyDelta(averageTouchCoordinate(e.touches, 3, orientation));
+            } else if (pendingThreeFingerStartCoordRef.current !== null) {
                 if (e.touches.length < 3) {
-                    pendingThreeFingerStartXRef.current = null;
+                    pendingThreeFingerStartCoordRef.current = null;
                     return;
                 }
                 e.preventDefault();
-                const currentX = averageTouchClientX(e.touches, 3);
-                if (Math.abs(currentX - pendingThreeFingerStartXRef.current) < threeFingerDragThresholdPx) return;
-                lastClientXRef.current = pendingThreeFingerStartXRef.current;
-                pendingThreeFingerStartXRef.current = null;
+                const currentCoord = averageTouchCoordinate(e.touches, 3, orientation);
+                if (Math.abs(currentCoord - pendingThreeFingerStartCoordRef.current) < threeFingerDragThresholdPx) {
+                    return;
+                }
+                lastCoordRef.current = pendingThreeFingerStartCoordRef.current;
+                pendingThreeFingerStartCoordRef.current = null;
                 resizeModeRef.current = 'touch-three-finger';
+                rawSizeRef.current = sizeRef.current;
                 setIsResizing(true);
                 onResizeStart?.();
-                applyHorizontalDelta(currentX);
+                applyDelta(currentCoord);
             } else if (resizeModeRef.current === 'touch-handle') {
                 if (!e.touches.length) {
                     disableResize();
                     return;
                 }
                 e.preventDefault();
-                applyHorizontalDelta(e.touches[0].clientX);
+                applyDelta(axisCoordinate(e.touches[0], orientation));
             }
         };
         const handleTouchEnd = (e: TouchEvent) => {
-            if (pendingThreeFingerStartXRef.current !== null && e.touches.length < 3) {
-                pendingThreeFingerStartXRef.current = null;
+            if (pendingThreeFingerStartCoordRef.current !== null && e.touches.length < 3) {
+                pendingThreeFingerStartCoordRef.current = null;
             }
             if (resizeModeRef.current === 'touch-three-finger' && e.touches.length < 3) {
                 disableResize();
@@ -151,7 +183,7 @@ export const useResize = ({
             }
         };
         const handleTouchCancel = () => {
-            pendingThreeFingerStartXRef.current = null;
+            pendingThreeFingerStartCoordRef.current = null;
             if (resizeModeRef.current === 'touch-three-finger' || resizeModeRef.current === 'touch-handle') {
                 disableResize();
             }
@@ -174,7 +206,7 @@ export const useResize = ({
             document.removeEventListener('touchmove', handleTouchMove);
             document.removeEventListener('touchend', handleTouchEnd);
         };
-    }, [applyHorizontalDelta, disableResize, onResizeStart, resizable]);
+    }, [applyDelta, disableResize, onResizeStart, orientation, resizable]);
 
     useEffect(() => {
         if (!resizable) {
@@ -187,19 +219,19 @@ export const useResize = ({
         const handleThreeFingerStart = (e: TouchEvent) => {
             if (e.touches.length !== 3) return;
             e.preventDefault();
-            const centroidX = averageTouchClientX(e.touches, 3);
+            const centroidCoord = averageTouchCoordinate(e.touches, 3, orientation);
             if (resizeModeRef.current) {
-                lastClientXRef.current = centroidX;
+                lastCoordRef.current = centroidCoord;
                 resizeModeRef.current = 'touch-three-finger';
             } else {
-                // Defer entering resize until horizontal movement exceeds the drag threshold so a stationary 3-finger hold can trigger find.
-                pendingThreeFingerStartXRef.current = centroidX;
+                // Defer entering resize until movement along the active axis exceeds the drag threshold so a stationary 3-finger hold can trigger find.
+                pendingThreeFingerStartCoordRef.current = centroidCoord;
             }
         };
 
         target.addEventListener('touchstart', handleThreeFingerStart, { passive: false });
         return () => target.removeEventListener('touchstart', handleThreeFingerStart);
-    }, [disableResize, resizable, touchTargetRef]);
+    }, [disableResize, orientation, resizable, touchTargetRef]);
 
-    return { width, setWidth, enableResize, cancelPendingTouchResize, isResizing };
+    return { size, setSize, enableResize, cancelPendingTouchResize, isResizing };
 };

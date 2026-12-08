@@ -32,8 +32,8 @@ afterEach(async () => {
 });
 
 describe('useResize', () => {
-    it('resizes horizontally on triple-finger drag and clamps to minWidth and maxWidth', async () => {
-        let latestWidth = 0;
+    it('resizes horizontally on triple-finger drag and clamps to minSize and maxSize', async () => {
+        let latestSize = 0;
         let latestResizing = false;
         let targetEl: HTMLDivElement | null = null;
         const onResizeStart = vi.fn();
@@ -41,16 +41,16 @@ describe('useResize', () => {
 
         const Harness = () => {
             const targetRef = useRef<HTMLDivElement>(null);
-            const { width, isResizing } = useResize({
-                initialWidth: () => 300,
-                minWidth: 200,
-                maxWidth: 500,
+            const { size, isResizing } = useResize({
+                initialSize: () => 300,
+                minSize: 200,
+                maxSize: 500,
                 resizable: true,
                 touchTargetRef: targetRef,
                 onResizeStart,
                 onResizeEnd,
             });
-            latestWidth = width;
+            latestSize = size;
             latestResizing = isResizing;
             return (
                 <div
@@ -63,7 +63,7 @@ describe('useResize', () => {
         };
 
         await act(async () => root.render(<Harness />));
-        expect(latestWidth).toBe(300);
+        expect(latestSize).toBe(300);
 
         await act(async () => {
             const startEvent = dispatchTouch(targetEl!, 'touchstart', [
@@ -77,7 +77,7 @@ describe('useResize', () => {
         expect(latestResizing).toBe(false);
         expect(onResizeStart).not.toHaveBeenCalled();
 
-        // Drag left by 80px (and vertically by 200px, which must be ignored) -> width increases 300 -> 380.
+        // Drag left by 80px (and vertically by 200px, which must be ignored) -> size increases 300 -> 380.
         await act(async () => {
             const moveEvent = dispatchTouch(document, 'touchmove', [
                 { clientX: 520, clientY: 300 },
@@ -88,9 +88,9 @@ describe('useResize', () => {
         });
         expect(latestResizing).toBe(true);
         expect(onResizeStart).toHaveBeenCalledTimes(1);
-        expect(latestWidth).toBe(380);
+        expect(latestSize).toBe(380);
 
-        // Drag far right past minWidth -> clamps cleanly at 200 so the list remains draggable.
+        // Drag far right past minSize -> clamps cleanly at 200 so the list remains draggable.
         await act(async () => {
             dispatchTouch(document, 'touchmove', [
                 { clientX: 900, clientY: 300 },
@@ -98,9 +98,9 @@ describe('useResize', () => {
                 { clientX: 960, clientY: 340 },
             ]);
         });
-        expect(latestWidth).toBe(200);
+        expect(latestSize).toBe(200);
 
-        // Drag far left past maxWidth -> clamps cleanly at 500.
+        // Drag far left past maxSize -> clamps cleanly at 500.
         await act(async () => {
             dispatchTouch(document, 'touchmove', [
                 { clientX: 200, clientY: 300 },
@@ -108,7 +108,7 @@ describe('useResize', () => {
                 { clientX: 260, clientY: 340 },
             ]);
         });
-        expect(latestWidth).toBe(500);
+        expect(latestSize).toBe(500);
 
         await act(async () => {
             dispatchTouch(document, 'touchend', [
@@ -120,23 +120,75 @@ describe('useResize', () => {
         expect(onResizeEnd).toHaveBeenCalledWith(500);
     });
 
+    it('resizes vertically in portrait orientation on triple-finger drag', async () => {
+        let latestSize = 0;
+        let targetEl: HTMLDivElement | null = null;
+        const onResizeEnd = vi.fn();
+
+        const Harness = () => {
+            const targetRef = useRef<HTMLDivElement>(null);
+            const { size } = useResize({
+                initialSize: () => 400,
+                minSize: 150,
+                maxSize: 560,
+                resizable: true,
+                orientation: 'vertical',
+                touchTargetRef: targetRef,
+                onResizeEnd,
+            });
+            latestSize = size;
+            return (
+                <div
+                    ref={(node) => {
+                        targetRef.current = node;
+                        targetEl = node;
+                    }}
+                />
+            );
+        };
+
+        await act(async () => root.render(<Harness />));
+        await act(async () => {
+            dispatchTouch(targetEl!, 'touchstart', [
+                { clientX: 100, clientY: 500 },
+                { clientX: 150, clientY: 520 },
+                { clientX: 200, clientY: 540 },
+            ]);
+            // Drag upward by 60px -> vertical size increases 400 -> 460.
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 250, clientY: 440 },
+                { clientX: 300, clientY: 460 },
+                { clientX: 350, clientY: 480 },
+            ]);
+        });
+        expect(latestSize).toBe(460);
+
+        await act(async () => {
+            dispatchTouch(document, 'touchend', [
+                { clientX: 300, clientY: 460 },
+                { clientX: 350, clientY: 480 },
+            ]);
+        });
+        expect(onResizeEnd).toHaveBeenCalledWith(460);
+    });
+
     it('ignores triple-finger touch when resizable is false', async () => {
-        let latestWidth = 0;
+        let latestSize = 0;
         let latestResizing = false;
         let targetEl: HTMLDivElement | null = null;
         const onResizeStart = vi.fn();
 
         const Harness = () => {
             const targetRef = useRef<HTMLDivElement>(null);
-            const { width, isResizing } = useResize({
-                initialWidth: () => 300,
-                minWidth: 200,
-                maxWidth: 500,
+            const { size, isResizing } = useResize({
+                initialSize: () => 300,
+                minSize: 200,
+                maxSize: 500,
                 resizable: false,
                 touchTargetRef: targetRef,
                 onResizeStart,
             });
-            latestWidth = width;
+            latestSize = size;
             latestResizing = isResizing;
             return (
                 <div
@@ -163,12 +215,12 @@ describe('useResize', () => {
             ]);
         });
         expect(latestResizing).toBe(false);
-        expect(latestWidth).toBe(300);
+        expect(latestSize).toBe(300);
         expect(onResizeStart).not.toHaveBeenCalled();
     });
 
     it('cancels a pending three-finger resize when claimed by another gesture (e.g. three-finger hold)', async () => {
-        let latestWidth = 0;
+        let latestSize = 0;
         let latestResizing = false;
         let cancelPending: () => void = () => {};
         let targetEl: HTMLDivElement | null = null;
@@ -176,15 +228,15 @@ describe('useResize', () => {
 
         const Harness = () => {
             const targetRef = useRef<HTMLDivElement>(null);
-            const { width, isResizing, cancelPendingTouchResize } = useResize({
-                initialWidth: () => 300,
-                minWidth: 200,
-                maxWidth: 500,
+            const { size, isResizing, cancelPendingTouchResize } = useResize({
+                initialSize: () => 300,
+                minSize: 200,
+                maxSize: 500,
                 resizable: true,
                 touchTargetRef: targetRef,
                 onResizeStart,
             });
-            latestWidth = width;
+            latestSize = size;
             latestResizing = isResizing;
             cancelPending = cancelPendingTouchResize;
             return (
@@ -213,7 +265,107 @@ describe('useResize', () => {
             ]);
         });
         expect(latestResizing).toBe(false);
-        expect(latestWidth).toBe(300);
+        expect(latestSize).toBe(300);
         expect(onResizeStart).not.toHaveBeenCalled();
+    });
+
+    it('snaps near snapSize during vertical drag with positive growthDirection and breaks free in either direction', async () => {
+        let latestSize = 0;
+        let targetEl: HTMLDivElement | null = null;
+        const onResize = vi.fn();
+        const onResizeEnd = vi.fn();
+
+        const Harness = () => {
+            const targetRef = useRef<HTMLDivElement>(null);
+            const { size } = useResize({
+                initialSize: () => 200,
+                minSize: 180,
+                maxSize: 500,
+                snapSize: 221,
+                resizable: true,
+                orientation: 'vertical',
+                growthDirection: 'positive',
+                touchTargetRef: targetRef,
+                onResize,
+                onResizeEnd,
+            });
+            latestSize = size;
+            return (
+                <div
+                    ref={(node) => {
+                        targetRef.current = node;
+                        targetEl = node;
+                    }}
+                />
+            );
+        };
+
+        await act(async () => root.render(<Harness />));
+
+        // Drag downward from 200 into the snap band (raw 215 -> snaps to 221).
+        await act(async () => {
+            dispatchTouch(targetEl!, 'touchstart', [
+                { clientX: 100, clientY: 300 },
+                { clientX: 150, clientY: 300 },
+                { clientX: 200, clientY: 300 },
+            ]);
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 100, clientY: 315 },
+                { clientX: 150, clientY: 315 },
+                { clientX: 200, clientY: 315 },
+            ]);
+        });
+        expect(latestSize).toBe(221);
+        expect(onResize).toHaveBeenLastCalledWith(221);
+
+        // Small incremental moves stay snapped inside the detent, then break free past 12px (raw 236).
+        await act(async () => {
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 100, clientY: 328 },
+                { clientX: 150, clientY: 328 },
+                { clientX: 200, clientY: 328 },
+            ]);
+        });
+        expect(latestSize).toBe(221);
+
+        await act(async () => {
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 100, clientY: 336 },
+                { clientX: 150, clientY: 336 },
+                { clientX: 200, clientY: 336 },
+            ]);
+        });
+        expect(latestSize).toBe(236);
+        expect(onResize).toHaveBeenLastCalledWith(236);
+
+        // Dragging back upward re-engages the snap at 221 and releases with the exact snapped value.
+        await act(async () => {
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 100, clientY: 318 },
+                { clientX: 150, clientY: 318 },
+                { clientX: 200, clientY: 318 },
+            ]);
+        });
+        expect(latestSize).toBe(221);
+
+        await act(async () => {
+            dispatchTouch(document, 'touchend', [{ clientX: 100, clientY: 318 }]);
+        });
+        expect(onResizeEnd).toHaveBeenCalledWith(221);
+
+        // Starting a fresh drag upward from the snapped position breaks free above 12px too (raw 206).
+        await act(async () => {
+            dispatchTouch(targetEl!, 'touchstart', [
+                { clientX: 100, clientY: 300 },
+                { clientX: 150, clientY: 300 },
+                { clientX: 200, clientY: 300 },
+            ]);
+            dispatchTouch(document, 'touchmove', [
+                { clientX: 100, clientY: 285 },
+                { clientX: 150, clientY: 285 },
+                { clientX: 200, clientY: 285 },
+            ]);
+        });
+        expect(latestSize).toBe(206);
     });
 });

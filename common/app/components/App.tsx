@@ -1370,17 +1370,6 @@ function App({
 
     const handleOpenFiles = useCallback(() => handleFileSelector({ forDraft: false }), [handleFileSelector]);
 
-    const handleLoadFilesFromPlayer = useCallback(
-        (files?: File[]) => {
-            if (files?.length) {
-                handleManualFiles(files.map((file) => ({ file, id: uuidv4() })));
-                return;
-            }
-            void handleOpenFiles();
-        },
-        [handleManualFiles, handleOpenFiles]
-    );
-
     const fileSelector = useMemo(
         () => new DefaultFileSelector(() => handleFileSelector({ forDraft: true })),
         [handleFileSelector]
@@ -1940,7 +1929,6 @@ function App({
                                             onClose={handleCloseStatisticsOverlay}
                                         />
                                     }
-                                    onLoadFiles={handleLoadFilesFromPlayer}
                                     onLoadSubtitles={handleOpenSubtitleTrackSelector}
                                     tab={tab}
                                     availableTabs={availableTabs ?? []}

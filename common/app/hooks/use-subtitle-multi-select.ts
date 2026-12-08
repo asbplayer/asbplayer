@@ -123,7 +123,6 @@ export const useSubtitleMultiSelect = ({
     useMultiFingerHold({
         targetRef: containerRef,
         touchCount: 2,
-        holdMs: 600,
         enabled: showCopyButton && !disableKeyEvents && !isResizing && !touchSelectedIndexes && hasSubtitles,
         onHold: handleTwoFingerHold,
     });

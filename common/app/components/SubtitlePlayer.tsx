@@ -16,6 +16,7 @@ import type {
 } from 'react-virtuoso';
 import { TableVirtuoso } from 'react-virtuoso';
 import { useResize } from '@project/common/app/hooks/use-resize';
+import type { ResizeOrientation } from '@project/common/app/hooks/use-resize';
 import { useMultiFingerHold } from '@project/common/app/hooks/use-multi-finger-hold';
 import { useSubtitleMultiSelect } from '@project/common/app/hooks/use-subtitle-multi-select';
 import { useTranslation } from 'react-i18next';
@@ -83,7 +84,7 @@ import type {
     ForceCaptureKind,
 } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';
-import { clampSubtitlePlayerWidth } from '@project/common/app/components/video-subtitle-split';
+import { clampSubtitlePlayerSize } from '@project/common/app/components/video-subtitle-split';
 import { useTokenSelection } from '@project/common/app/hooks/use-token-selection';
 import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
 import { useTouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
@@ -91,21 +92,17 @@ import TokenStatusMenu from '@project/common/components/TokenStatusMenu';
 import '@project/common/app/components/subtitles.css';
 
 let lastKnownWidth: number | undefined;
-// Mobile needs this low so narrow remaining widths can still make videos flush with the display.
-export const minSubtitlePlayerWidth = 150;
-const calculateInitialWidth = () => lastKnownWidth ?? Math.max(350, 0.25 * window.innerWidth);
+// Mobile needs this low so narrow remaining dimensions can still make videos flush with the display.
+export const minSubtitlePlayerSize = 150;
+const calculateDefaultWidth = () => lastKnownWidth ?? Math.max(350, 0.25 * window.innerWidth);
 
-interface StylesProps {
-    resizable: boolean;
-}
-
-const useSubtitlePlayerStyles = makeStyles<Theme, StylesProps, string>((theme) => ({
+const useSubtitlePlayerStyles = makeStyles<Theme>((theme) => ({
     container: {
         height: '100%',
         position: 'relative',
         overflow: 'hidden',
         backgroundColor: theme.palette.background.default,
-        width: ({ resizable }) => (resizable ? 'auto' : '100%'),
+        width: '100%',
         '&:focus': {
             outline: 'none',
         },
@@ -631,23 +628,39 @@ const SubtitleSelectionBar = ({
 
 interface ResizeHandleProps extends React.HTMLAttributes<HTMLDivElement> {
     isResizing: boolean;
+    orientation: ResizeOrientation;
 }
 
 const ResizeHandle = React.forwardRef(function ResizeHandle(
-    { isResizing, style, ...rest }: ResizeHandleProps,
+    { isResizing, orientation, style, ...rest }: ResizeHandleProps,
     ref: ForwardedRef<HTMLDivElement>
 ) {
+    const thickness = isResizing ? 30 : isMobile ? 20 : 5;
+    const axisStyle: React.CSSProperties =
+        orientation === 'vertical'
+            ? {
+                  left: 0,
+                  top: 0,
+                  height: thickness,
+                  width: '100%',
+                  cursor: 'row-resize',
+              }
+            : {
+                  top: 0,
+                  left: isResizing ? -15 : -2.5,
+                  width: thickness,
+                  height: '100%',
+                  cursor: 'col-resize',
+              };
     return (
         <div
             ref={ref}
             style={{
                 ...style,
                 position: 'absolute',
-                top: 0,
-                width: isResizing ? 30 : isMobile ? 20 : 5,
-                left: isResizing ? -15 : -2.5,
-                height: '100%',
-                cursor: 'col-resize',
+                touchAction: 'none',
+                zIndex: 5,
+                ...axisStyle,
             }}
             {...rest}
         />
@@ -682,7 +695,8 @@ interface SubtitlePlayerProps {
     onMouseOver: (e: React.MouseEvent) => void;
     onMouseOut: (e: React.MouseEvent) => void;
     onResizeStart?: () => void;
-    onResizeEnd?: (width: number) => void;
+    onResize?: (size: number) => void;
+    onResizeEnd?: (size: number) => void;
     subtitles: DisplaySubtitleModel[];
     subtitleCollection: SubtitleAnnotations | SubtitleCollection<DisplaySubtitleModel>;
     playbackState?: PlaybackState;
@@ -691,6 +705,7 @@ interface SubtitlePlayerProps {
     onJumpToSubtitleHandled?: () => void;
     compressed: boolean;
     resizable: boolean;
+    resizeOrientation?: ResizeOrientation;
     showCopyButton: boolean;
     loading: boolean;
     drawerOpen: boolean;
@@ -702,9 +717,10 @@ interface SubtitlePlayerProps {
     disabledSubtitleTracks: { [track: number]: boolean };
     settings: AsbplayerSettings;
     keyBinder: KeyBinder;
-    maxResizeWidth: number;
-    minResizeWidth: number;
-    initialWidth?: number;
+    maxResizeSize: number;
+    minResizeSize: number;
+    snapResizeSize?: number;
+    initialSize?: number;
     externalCommands?: ExternalCommandDispatcher;
 }
 
@@ -723,6 +739,7 @@ export default function SubtitlePlayer({
     onMouseOver,
     onMouseOut,
     onResizeStart,
+    onResize,
     onResizeEnd,
     subtitles,
     subtitleCollection,
@@ -732,6 +749,7 @@ export default function SubtitlePlayer({
     onJumpToSubtitleHandled,
     compressed,
     resizable,
+    resizeOrientation = 'horizontal',
     showCopyButton,
     loading,
     drawerOpen,
@@ -743,9 +761,10 @@ export default function SubtitlePlayer({
     disabledSubtitleTracks,
     settings,
     keyBinder,
-    maxResizeWidth,
-    minResizeWidth,
-    initialWidth,
+    maxResizeSize,
+    minResizeSize,
+    snapResizeSize,
+    initialSize,
     externalCommands,
 }: SubtitlePlayerProps) {
     useRecipeKeyBindings(keyBinder, settings, onSettingsChanged, disableKeyEvents, subtitles);
@@ -825,7 +844,7 @@ export default function SubtitlePlayer({
     const requestAnimationRef = useRef<number>(undefined);
     const drawerOpenRef = useRef<boolean>(undefined);
     drawerOpenRef.current = drawerOpen;
-    const classes = useSubtitlePlayerStyles({ resizable });
+    const classes = useSubtitlePlayerStyles();
     const onAutoCopySubtitlesRef = useRef<(subtitles: SubtitleModel[]) => void>(undefined);
     onAutoCopySubtitlesRef.current = onAutoCopySubtitles;
     const tokenSelectionCurrentTime = useCallback(() => clock.time({ maxMs: length }), [clock, length]);
@@ -1393,13 +1412,24 @@ export default function SubtitlePlayer({
     }, [mineCard, keyBinder, disableKeyEvents, disableMiningBinds]);
 
     const containerRef = useRef<HTMLDivElement>(null);
-    const { width, setWidth, enableResize, cancelPendingTouchResize, isResizing } = useResize({
-        initialWidth: calculateInitialWidth,
-        minWidth: minResizeWidth,
-        maxWidth: maxResizeWidth,
+    const { size, setSize, enableResize, cancelPendingTouchResize, isResizing } = useResize({
+        initialSize: () => {
+            if (initialSize !== undefined) {
+                return maxResizeSize >= minResizeSize
+                    ? clampSubtitlePlayerSize(initialSize, minResizeSize, maxResizeSize)
+                    : initialSize;
+            }
+            return calculateDefaultWidth();
+        },
+        minSize: minResizeSize,
+        maxSize: maxResizeSize,
+        snapSize: snapResizeSize,
         resizable,
+        orientation: resizeOrientation,
+        growthDirection: resizeOrientation === 'vertical' ? 'positive' : 'negative',
         touchTargetRef: containerRef,
         onResizeStart,
+        onResize,
         onResizeEnd,
     });
 
@@ -1467,14 +1497,31 @@ export default function SubtitlePlayer({
         );
     }, []);
 
+    // Track the active orientation so rotating from portrait does not record portrait height as lastKnownWidth.
+    const appliedOrientationRef = useRef<ResizeOrientation>(resizeOrientation);
+
     useEffect(() => {
-        if (!resizable || initialWidth === undefined || maxResizeWidth < minResizeWidth) {
+        if (resizeOrientation === 'horizontal' && appliedOrientationRef.current === 'horizontal') {
+            lastKnownWidth = size;
+        }
+    }, [size, maxResizeSize, resizeOrientation]);
+
+    useEffect(() => {
+        const orientationChanged = appliedOrientationRef.current !== resizeOrientation;
+        appliedOrientationRef.current = resizeOrientation;
+
+        if (!resizable || maxResizeSize < minResizeSize) {
             return;
         }
 
-        const clampedInitialWidth = clampSubtitlePlayerWidth(initialWidth, minResizeWidth, maxResizeWidth);
-        setWidth(clampedInitialWidth);
-    }, [resizable, initialWidth, minResizeWidth, maxResizeWidth, setWidth]);
+        if (initialSize !== undefined) {
+            setSize(clampSubtitlePlayerSize(initialSize, minResizeSize, maxResizeSize));
+        } else if (orientationChanged) {
+            setSize(clampSubtitlePlayerSize(calculateDefaultWidth(), minResizeSize, maxResizeSize));
+        } else {
+            setSize((current) => clampSubtitlePlayerSize(current, minResizeSize, maxResizeSize));
+        }
+    }, [resizable, resizeOrientation, initialSize, minResizeSize, maxResizeSize, setSize]);
 
     // Scroll to selected subtitle when layout changes
     useEffect(() => {
@@ -1483,11 +1530,7 @@ export default function SubtitlePlayer({
             scrollToCurrentSubtitle();
         }, 50);
         return () => clearTimeout(timer);
-    }, [width, scrollToCurrentSubtitle]);
-
-    useEffect(() => {
-        lastKnownWidth = width;
-    }, [width, maxResizeWidth]);
+    }, [size, scrollToCurrentSubtitle]);
 
     const { openFind, inputRef: findInputRef } = find;
     const handleThreeFingerHold = useCallback(() => {
@@ -1504,7 +1547,6 @@ export default function SubtitlePlayer({
     useMultiFingerHold({
         targetRef: containerRef,
         touchCount: 3,
-        holdMs: 600,
         enabled: !disableKeyEvents && !isResizing && !find.open && hasSubtitles,
         onHold: handleThreeFingerHold,
         onReleaseAfterHold: handleThreeFingerHoldRelease,
@@ -1600,7 +1642,8 @@ export default function SubtitlePlayer({
             className={`${classes.container} ${ASB_TOKEN_CONTAINER_CLASS}`}
             tabIndex={-1}
             style={{
-                width: resizable ? width : 'auto',
+                width: resizable && resizeOrientation === 'horizontal' ? size : '100%',
+                height: '100%',
                 userSelect: isResizing || dragging ? 'none' : undefined,
             }}
         >
@@ -1659,7 +1702,12 @@ export default function SubtitlePlayer({
                 </>
             )}
             {resizable && (
-                <ResizeHandle isResizing={isResizing} onMouseDown={enableResize} onTouchStart={enableResize} />
+                <ResizeHandle
+                    isResizing={isResizing}
+                    orientation={resizeOrientation}
+                    onMouseDown={enableResize}
+                    onTouchStart={enableResize}
+                />
             )}
         </Paper>
     );

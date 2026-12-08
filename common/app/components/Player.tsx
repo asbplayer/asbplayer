@@ -3,7 +3,7 @@ import type { SubtitleSourceProducer, SubtitleSourceState } from '@project/commo
 import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
 import { AudioClip } from '@project/common/audio-clip';
 import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
-import React, { useEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
 import type { MutableRefObject } from 'react';
 
 import { makeStyles } from '@mui/styles';
@@ -60,7 +60,7 @@ import type { Point } from '@project/common/app/components/Controls';
 
 import Grid from '@mui/material/Grid';
 import MediaAdapter from '@project/common/app/services/media-adapter';
-import SubtitlePlayer, { minSubtitlePlayerWidth } from '@project/common/app/components/SubtitlePlayer';
+import SubtitlePlayer, { minSubtitlePlayerSize } from '@project/common/app/components/SubtitlePlayer';
 import type { SubtitlePlayerHandle } from '@project/common/app/components/SubtitlePlayer';
 import VideoChannel from '@project/common/app/services/video-channel';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
@@ -76,6 +76,8 @@ import { localMediaId } from '@project/common/external-commands/media';
 import {
     calculateStackedPortraitVideoHeight,
     calculateSubtitlePlayerMinResizeWidth,
+    clampSubtitlePlayerSize,
+    minPortraitVideoHeightPx,
     resolveVideoSubtitleSplitLayout,
     useVideoAspectRatio,
 } from '@project/common/app/components/video-subtitle-split';
@@ -193,7 +195,6 @@ interface PlayerProps {
     onVideoPopOut: () => void;
     onSubtitles: React.Dispatch<React.SetStateAction<DisplaySubtitleModel[] | undefined>>;
     onSubtitleSourcesChanged?: (sources: readonly SubtitleSourceState[]) => void;
-    onLoadFiles?: (files?: File[]) => void;
     onLoadSubtitles?: () => void;
     disableKeyEvents: boolean;
     jumpToSubtitle?: SubtitleModel;
@@ -297,7 +298,6 @@ function PlayerComponent(
         onVideoPopOut,
         onSubtitles,
         onSubtitleSourcesChanged,
-        onLoadFiles,
         onLoadSubtitles,
         disableKeyEvents,
         jumpToSubtitle,
@@ -490,18 +490,6 @@ function PlayerComponent(
             }
         },
         [canSeek, mediaAdapter]
-    );
-
-    const handleSubtitlePlayerResizeStart = useCallback(() => setSubtitlePlayerResizing(true), []);
-    const handleSubtitlePlayerResizeEnd = useCallback(
-        (width: number) => {
-            setSubtitlePlayerResizing(false);
-
-            if (settings.videoSubtitleSplitBehavior === VideoSubtitleSplitBehavior.rememberSplitPosition) {
-                playbackPreferences.subtitlePlayerWidth = width;
-            }
-        },
-        [playbackPreferences, settings.videoSubtitleSplitBehavior]
     );
 
     const updatePlaybackRate = useCallback(
@@ -1288,7 +1276,6 @@ function PlayerComponent(
             ),
         [channel]
     );
-    useEffect(() => channel?.onLoadFiles((files) => onLoadFiles?.(files)), [channel, onLoadFiles]);
     useEffect(() => channel?.onLoadSubtitles(() => onLoadSubtitles?.()), [channel, onLoadSubtitles]);
     useEffect(() => {
         return miningContext.onEvent('stopped-mining', () => {
@@ -1718,34 +1705,103 @@ function PlayerComponent(
     const videoAspectRatio = channelVideoAspectRatio ?? probedVideoAspectRatio;
     const loaded = videoFileUrl || (sources?.subtitleTracks.length ?? 0) > 0 || tab;
     const playerHeight = appBarHidden ? windowHeight : Math.max(0, windowHeight - appBarHeight);
+    const stackedPortrait = isMobile && videoInWindow && windowHeight > windowWidth;
+    const resizeOrientation = stackedPortrait ? 'vertical' : 'horizontal';
     const aspectFitVideoWidth = videoAspectRatio
         ? Math.max(minVideoPlayerWidth, Math.round(playerHeight * videoAspectRatio))
         : undefined;
-    const autoSubtitlePlayerInitialWidth =
+    const autoSubtitlePlayerWidth =
         videoInWindow && aspectFitVideoWidth !== undefined ? Math.max(0, windowWidth - aspectFitVideoWidth) : undefined;
-    const subtitlePlayerInitialWidth = resolveVideoSubtitleSplitLayout({
-        behavior: settings.videoSubtitleSplitBehavior,
-        persistedWidth: playbackPreferences.subtitlePlayerWidth,
-        autoWidth: autoSubtitlePlayerInitialWidth,
-    });
     const subtitlePlayerMaxResizeWidth = Math.max(0, windowWidth - minVideoPlayerWidth);
     const subtitlePlayerMinResizeWidth = calculateSubtitlePlayerMinResizeWidth({
         windowWidth,
         playerHeight,
         videoAspectRatio,
-        minSubtitleWidth: minSubtitlePlayerWidth,
+        minSubtitleWidth: minSubtitlePlayerSize,
         maxResizeWidth: subtitlePlayerMaxResizeWidth,
     });
-    const stackedPortrait = isMobile && videoInWindow && windowHeight > windowWidth;
+    const videoContainerRef = useRef<HTMLDivElement>(null);
+    const [iosTopClearancePx, setIosTopClearancePx] = useState(0);
+    const [draggedPortraitVideoHeight, setDraggedPortraitVideoHeight] = useState<number>();
+    const availablePortraitHeight = Math.max(0, playerHeight - (appBarHidden ? iosTopClearancePx : 0));
     const stackedPortraitVideoHeight = stackedPortrait
-        ? calculateStackedPortraitVideoHeight({ windowWidth, playerHeight, videoAspectRatio })
+        ? calculateStackedPortraitVideoHeight({
+              windowWidth,
+              playerHeight: availablePortraitHeight,
+              videoAspectRatio,
+          })
         : undefined;
-    const notEnoughSpaceForSubtitlePlayer = !stackedPortrait && subtitlePlayerMaxResizeWidth < minSubtitlePlayerWidth;
+    const maxPortraitVideoHeight = Math.max(minPortraitVideoHeightPx, availablePortraitHeight - minSubtitlePlayerSize);
+    const portraitFlushVideoHeight =
+        stackedPortrait && videoAspectRatio && videoAspectRatio > 0
+            ? Math.round(windowWidth / videoAspectRatio)
+            : undefined;
+    const subtitlePlayerSnapResizeSize =
+        portraitFlushVideoHeight !== undefined &&
+        portraitFlushVideoHeight >= minPortraitVideoHeightPx &&
+        portraitFlushVideoHeight <= maxPortraitVideoHeight
+            ? portraitFlushVideoHeight
+            : undefined;
+
+    const subtitlePlayerMaxResizeSize = stackedPortrait ? maxPortraitVideoHeight : subtitlePlayerMaxResizeWidth;
+    const subtitlePlayerMinResizeSize = stackedPortrait ? minPortraitVideoHeightPx : subtitlePlayerMinResizeWidth;
+    const subtitlePlayerInitialSize = resolveVideoSubtitleSplitLayout({
+        behavior: settings.videoSubtitleSplitBehavior,
+        persistedSize: stackedPortrait
+            ? (playbackPreferences.portraitVideoHeight ?? stackedPortraitVideoHeight)
+            : playbackPreferences.subtitlePlayerWidth,
+        autoSize: stackedPortrait ? stackedPortraitVideoHeight : autoSubtitlePlayerWidth,
+    });
+    const notEnoughSpaceForSubtitlePlayer = !stackedPortrait && subtitlePlayerMaxResizeWidth < minSubtitlePlayerSize;
     const actuallyHideSubtitlePlayer =
         videoInWindow &&
         (hideSubtitlePlayer || !subtitles || subtitles?.length === 0 || notEnoughSpaceForSubtitlePlayer);
     const stackedPortraitWithSubtitles = stackedPortrait && !actuallyHideSubtitlePlayer;
+    const effectivePortraitVideoHeight =
+        stackedPortrait && stackedPortraitVideoHeight !== undefined
+            ? clampSubtitlePlayerSize(
+                  draggedPortraitVideoHeight ?? subtitlePlayerInitialSize ?? stackedPortraitVideoHeight,
+                  minPortraitVideoHeightPx,
+                  maxPortraitVideoHeight
+              )
+            : undefined;
+
+    useLayoutEffect(() => {
+        const sourceEl = appBarHidden
+            ? videoContainerRef.current
+            : document.querySelector<HTMLElement>('header.MuiAppBar-root');
+        if (!sourceEl) return;
+        setIosTopClearancePx(Math.round(parseFloat(getComputedStyle(sourceEl).paddingTop) || 0));
+    }, [appBarHidden, stackedPortraitWithSubtitles, windowWidth, windowHeight]);
+
+    useEffect(() => {
+        setDraggedPortraitVideoHeight(undefined);
+    }, [stackedPortrait, videoFileUrl, settings.videoSubtitleSplitBehavior]);
+
     const handleAlertClosed = useCallback(() => setAlert((alert) => ({ ...alert, open: false })), []);
+    const handleSubtitlePlayerResizeStart = useCallback(() => setSubtitlePlayerResizing(true), []);
+    const handleSubtitlePlayerResize = useCallback(
+        (size: number) => {
+            if (stackedPortrait) setDraggedPortraitVideoHeight(size);
+        },
+        [stackedPortrait]
+    );
+    const handleSubtitlePlayerResizeEnd = useCallback(
+        (size: number) => {
+            setSubtitlePlayerResizing(false);
+
+            if (stackedPortrait) {
+                const snappedToDefault = size === stackedPortraitVideoHeight;
+                setDraggedPortraitVideoHeight(snappedToDefault ? undefined : size);
+                if (settings.videoSubtitleSplitBehavior === VideoSubtitleSplitBehavior.rememberSplitPosition) {
+                    playbackPreferences.portraitVideoHeight = snappedToDefault ? undefined : size;
+                }
+            } else if (settings.videoSubtitleSplitBehavior === VideoSubtitleSplitBehavior.rememberSplitPosition) {
+                playbackPreferences.subtitlePlayerWidth = size;
+            }
+        },
+        [playbackPreferences, settings.videoSubtitleSplitBehavior, stackedPortrait, stackedPortraitVideoHeight]
+    );
 
     return (
         <div onMouseMove={handleMouseMove} className={classes.root}>
@@ -1802,17 +1858,19 @@ function PlayerComponent(
             >
                 {videoInWindow && (
                     <Grid
+                        ref={videoContainerRef}
                         item
                         style={
                             stackedPortraitWithSubtitles
                                 ? {
-                                      width: '100%',
-                                      height: stackedPortraitVideoHeight,
+                                      flexGrow: 0,
                                       flexShrink: 0,
+                                      boxSizing: 'content-box',
+                                      height: effectivePortraitVideoHeight,
+                                      width: '100%',
                                       position: 'relative',
                                       backgroundColor: '#000',
                                       paddingTop: appBarHidden ? iosStatusBarClearanceTop : undefined,
-                                      boxSizing: 'content-box',
                                   }
                                 : { flexGrow: 1, minWidth: minVideoPlayerWidth, position: 'relative' }
                         }
@@ -1909,7 +1967,8 @@ function PlayerComponent(
                         onJumpToSubtitleHandled={onJumpToSubtitleHandled}
                         drawerOpen={drawerOpen}
                         compressed={videoInWindow || (forceCompressedMode ?? false)}
-                        resizable={videoInWindow && !stackedPortraitWithSubtitles}
+                        resizable={videoInWindow}
+                        resizeOrientation={resizeOrientation}
                         showCopyButton={showCopyButton}
                         loading={loadingSubtitles}
                         displayHelp={(videoPopOut && videoFile?.file?.name) || undefined}
@@ -1929,13 +1988,15 @@ function PlayerComponent(
                         onToggleTokenIgnored={handleToggleTokenIgnored}
                         onAutoCopySubtitles={handleAutoCopySubtitles}
                         onResizeStart={handleSubtitlePlayerResizeStart}
+                        onResize={handleSubtitlePlayerResize}
                         onResizeEnd={handleSubtitlePlayerResizeEnd}
-                        maxResizeWidth={subtitlePlayerMaxResizeWidth}
-                        minResizeWidth={subtitlePlayerMinResizeWidth}
+                        maxResizeSize={subtitlePlayerMaxResizeSize}
+                        minResizeSize={subtitlePlayerMinResizeSize}
+                        snapResizeSize={subtitlePlayerSnapResizeSize}
                         settings={settings}
                         keyBinder={keyBinder}
                         externalCommands={externalCommands}
-                        initialWidth={subtitlePlayerInitialWidth}
+                        initialSize={stackedPortrait ? effectivePortraitVideoHeight : subtitlePlayerInitialSize}
                     />
                 </Grid>
             </Grid>

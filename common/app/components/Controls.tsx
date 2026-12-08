@@ -11,7 +11,6 @@ import BlurOnIcon from '@mui/icons-material/BlurOn';
 import BlurOffIcon from '@mui/icons-material/BlurOff';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import FolderIcon from '@mui/icons-material/Folder';
 import Fade from '@mui/material/Fade';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
@@ -715,7 +714,6 @@ interface ControlsProps {
     subtitleAlignmentEnabled?: boolean;
     subtitleAlignment?: SubtitleAlignment;
     onSubtitleAlignment?: (alignment: SubtitleAlignment) => void;
-    onLoadFiles?: () => void;
     onLoadSubtitles?: () => void;
     blurOverlayEnabled?: boolean;
     onBlurOverlayToggle?: () => void;
@@ -780,7 +778,6 @@ export default function Controls({
     subtitleAlignment,
     subtitleAlignmentEnabled,
     onSubtitleAlignment,
-    onLoadFiles,
     onLoadSubtitles,
     blurOverlayEnabled,
     onBlurOverlayToggle,
@@ -1085,22 +1082,8 @@ export default function Controls({
                         paddingRight: 'env(safe-area-inset-right)',
                     }}
                 >
-                    {onLoadFiles && (
+                    {theaterModeToggleEnabled && (
                         <Grid item>
-                            <IconButton
-                                color="inherit"
-                                className={classes.topButton}
-                                onClick={onLoadFiles}
-                                onMouseOver={handleMouseOver}
-                                onMouseOut={handleMouseOut}
-                            >
-                                <FolderIcon />
-                            </IconButton>
-                        </Grid>
-                    )}
-                    <Grid item style={{ flexGrow: 1 }} />
-                    <Grid item>
-                        {theaterModeToggleEnabled && (
                             <Tooltip title={t('controls.toggleTheaterMode')}>
                                 <IconButton
                                     color="inherit"
@@ -1112,7 +1095,10 @@ export default function Controls({
                                     <AspectRatioIcon />
                                 </IconButton>
                             </Tooltip>
-                        )}
+                        </Grid>
+                    )}
+                    <Grid item style={{ flexGrow: 1 }} />
+                    <Grid item>
                         {fullscreenEnabled && (
                             <Tooltip title={t('controls.toggleFullscreen')}>
                                 <IconButton color="inherit" className={classes.topButton} onClick={onFullscreenToggle}>

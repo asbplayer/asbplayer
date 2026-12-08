@@ -43,7 +43,6 @@ import type {
     SubtitlesUpdatedToVideoMessage,
     SaveTokenLocalFromVideoMessage,
     SaveTokenLocalToVideoMessage,
-    LoadFilesFromVideoMessage,
     IndexedSubtitleModel,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
@@ -102,7 +101,6 @@ export default class VideoChannel {
         states: TokenState[],
         applyStates: ApplyStrategy
     ) => void)[];
-    private loadFilesCallbacks: ((files?: File[]) => void)[];
     private loadSubtitlesCallbacks: (() => void)[];
     private playModesCallbacks: ((modes: Set<PlayMode>) => void)[];
     private cardUpdatedDialogCallbacks: (() => void)[];
@@ -151,7 +149,6 @@ export default class VideoChannel {
         this.subtitlesUpdatedCallbacks = [];
         this.subtitleSourceCallbacks = [];
         this.saveTokenLocalCallbacks = [];
-        this.loadFilesCallbacks = [];
         this.loadSubtitlesCallbacks = [];
         this.playModesCallbacks = [];
         this.cardUpdatedDialogCallbacks = [];
@@ -342,13 +339,6 @@ export default class VideoChannel {
 
                     for (const callback of this.saveTokenLocalCallbacks) {
                         callback(track, token, status, states, applyStates);
-                    }
-                    break;
-                }
-                case 'loadFiles': {
-                    const { files } = event.data as LoadFilesFromVideoMessage;
-                    for (const callback of this.loadFilesCallbacks) {
-                        callback(files);
                     }
                     break;
                 }
@@ -546,11 +536,6 @@ export default class VideoChannel {
     ) {
         this.saveTokenLocalCallbacks.push(callback);
         return () => this._remove(callback, this.saveTokenLocalCallbacks);
-    }
-
-    onLoadFiles(callback: (files?: File[]) => void) {
-        this.loadFilesCallbacks.push(callback);
-        return () => this._remove(callback, this.loadFilesCallbacks);
     }
 
     onLoadSubtitles(callback: () => void) {
@@ -970,7 +955,6 @@ export default class VideoChannel {
         this.toggleSubtitleTrackInListCallbacks = [];
         this.subtitlesUpdatedCallbacks = [];
         this.subtitleSourceCallbacks = [];
-        this.loadFilesCallbacks = [];
         this.playModesCallbacks = [];
         this.cardUpdatedDialogCallbacks = [];
         this.cardExportedDialogCallbacks = [];

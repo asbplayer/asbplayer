@@ -2,43 +2,43 @@ import { VideoSubtitleSplitBehavior } from '@project/common/settings';
 import {
     calculateStackedPortraitVideoHeight,
     calculateSubtitlePlayerMinResizeWidth,
-    clampSubtitlePlayerWidth,
+    clampSubtitlePlayerSize,
     resolveVideoSubtitleSplitLayout,
 } from '@project/common/app/components/video-subtitle-split';
 import { expect, it } from 'vitest';
 
-it('uses the saved split width in remember mode', () => {
+it('uses the saved split size in remember mode', () => {
     expect(
         resolveVideoSubtitleSplitLayout({
             behavior: VideoSubtitleSplitBehavior.rememberSplitPosition,
-            persistedWidth: 420,
-            autoWidth: 300,
+            persistedSize: 420,
+            autoSize: 300,
         })
     ).toBe(420);
 });
 
-it('leaves the width unchanged in remember mode when nothing has been saved', () => {
+it('leaves the size unchanged in remember mode when nothing has been saved', () => {
     expect(
         resolveVideoSubtitleSplitLayout({
             behavior: VideoSubtitleSplitBehavior.rememberSplitPosition,
-            autoWidth: 300,
+            autoSize: 300,
         })
     ).toBeUndefined();
 });
 
-it('ignores saved width in auto-maximize mode', () => {
+it('ignores saved size in auto-maximize mode', () => {
     expect(
         resolveVideoSubtitleSplitLayout({
             behavior: VideoSubtitleSplitBehavior.autoMaximizeVideo,
-            persistedWidth: 420,
-            autoWidth: 300,
+            persistedSize: 420,
+            autoSize: 300,
         })
     ).toBe(300);
 });
 
-it('clamps split width to the current bounds', () => {
-    expect(clampSubtitlePlayerWidth(150, 200, 500)).toBe(200);
-    expect(clampSubtitlePlayerWidth(600, 200, 500)).toBe(500);
+it('clamps split size to the current bounds', () => {
+    expect(clampSubtitlePlayerSize(150, 200, 500)).toBe(200);
+    expect(clampSubtitlePlayerSize(600, 200, 500)).toBe(500);
 });
 
 it('uses the aspect-fit flush width as min resize width when wider than the absolute minimum', () => {

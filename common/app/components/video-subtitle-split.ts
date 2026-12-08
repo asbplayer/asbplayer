@@ -3,8 +3,8 @@ import { VideoSubtitleSplitBehavior } from '@project/common/settings';
 
 interface ResolveVideoSubtitleSplitLayoutArgs {
     behavior: VideoSubtitleSplitBehavior;
-    persistedWidth?: number;
-    autoWidth?: number;
+    persistedSize?: number;
+    autoSize?: number;
 }
 
 interface CalculateSubtitlePlayerMinResizeWidthArgs {
@@ -23,10 +23,10 @@ interface CalculateStackedPortraitVideoHeightArgs {
 
 const defaultPortraitVideoAspectRatio = 16 / 9;
 const maxPortraitVideoHeightFraction = 0.45;
-const minPortraitVideoHeightPx = 180;
+export const minPortraitVideoHeightPx = 180;
 
-export function clampSubtitlePlayerWidth(width: number, minWidth: number, maxWidth: number) {
-    return Math.min(maxWidth, Math.max(minWidth, width));
+export function clampSubtitlePlayerSize(size: number, minSize: number, maxSize: number) {
+    return Math.min(maxSize, Math.max(minSize, size));
 }
 
 export function calculateSubtitlePlayerMinResizeWidth({
@@ -59,14 +59,14 @@ export function calculateStackedPortraitVideoHeight({
 
 export function resolveVideoSubtitleSplitLayout({
     behavior,
-    persistedWidth,
-    autoWidth,
+    persistedSize,
+    autoSize,
 }: ResolveVideoSubtitleSplitLayoutArgs) {
     if (behavior === VideoSubtitleSplitBehavior.rememberSplitPosition) {
-        return persistedWidth;
+        return persistedSize;
     }
 
-    return autoWidth;
+    return autoSize;
 }
 
 export function useVideoAspectRatio(videoFileUrl: string | undefined, enabled: boolean) {
