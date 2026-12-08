@@ -108,7 +108,7 @@ Supported languages and their translation revisions are maintained in `project.j
 
 ### Adding a New Language
 
-To add a language, add its entry to `project.json`, then run `pnpm sync:project`. Sync creates missing common, extension, docs, and external locale files from their English sources and records the copied strings as untranslated. Existing translations are preserved. Commit the generated files together with the configuration change, then rebuild to make the language selectable. Locale scripts use the configured language list; extra files in the locale directories do not add supported languages.
+To add a language, add its entry to `project.json`, then run `pnpm sync:project`. Sync creates missing common, extension, docs, and external locale files from their English sources. Existing translations are preserved. Commit the generated files together with the configuration change, then rebuild to make the language selectable. Locale scripts use the configured language list; extra files in the locale directories do not add supported languages.
 
 Enable new target languages separately in Crowdin's project settings and add a mapping in `scripts/loc/crowdin.yml` when Crowdin's language code differs from the local code. Adding a local language does not enable it on Crowdin.
 
