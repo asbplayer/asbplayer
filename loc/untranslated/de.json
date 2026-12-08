@@ -12,6 +12,7 @@
         "controls.subtitleAlignment": "Subtitle Alignment",
         "controls.toggleSubtitles": "Toggle Subtitles",
         "controls.playbackMode": "Playback Mode",
+        "controls.unloadVideo": "Unload Video",
         "controls.selectAudioTrack": "Select Audio Track",
         "controls.selectVideoElement": "Select Video Element",
         "controls.popOut": "Pop Out",
@@ -83,7 +84,8 @@
         "settings.webSocketClientEnabled": "Enable WebSocket client",
         "settings.webSocketServerUrl": "WebSocket Server URL",
         "settings.firefoxExtensionShortcutHelp": "Edit this shortcut from the Plugin manager at about:addons.",
-        "settings.postMinePlayback": "Post-mining playback state"
+        "settings.postMinePlayback": "Post-mining playback state",
+        "subtitlePlayer.multiSubtitleSelectHelp": "Click, hold, and drag to mine multiple subtitles"
     },
     "extension": {},
     "external": {}

@@ -47,7 +47,6 @@ describe('useMultiFingerHold', () => {
             useMultiFingerHold({
                 targetRef,
                 touchCount: 2,
-                holdMs: 600,
                 enabled: !selecting,
                 onHold: (location) => {
                     setSelecting(true);
@@ -81,7 +80,7 @@ describe('useMultiFingerHold', () => {
             expect(startEvent.defaultPrevented).toBe(true);
         });
 
-        await act(async () => vi.advanceTimersByTime(599));
+        await act(async () => vi.advanceTimersByTime(449));
         expect(onHold).not.toHaveBeenCalled();
 
         await act(async () => vi.advanceTimersByTime(1));
@@ -115,7 +114,6 @@ describe('useMultiFingerHold', () => {
             useMultiFingerHold({
                 targetRef,
                 touchCount: 2,
-                holdMs: 600,
                 enabled: true,
                 onHold: onTwoFingerHold,
             });
@@ -181,7 +179,7 @@ describe('useMultiFingerHold', () => {
 
         const Harness = () => {
             const targetRef = useRef<HTMLDivElement>(null);
-            useMultiFingerHold({ targetRef, touchCount: 2, holdMs: 600, enabled: true, onHold });
+            useMultiFingerHold({ targetRef, touchCount: 2, enabled: true, onHold });
             return (
                 <div
                     ref={(node) => {

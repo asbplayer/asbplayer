@@ -74,7 +74,7 @@ import type {
     PlayModeTransition,
 } from '@project/common/playback/controllers/playback-mode-controller';
 
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/util/log';
 import {
     mergeSubtitleAnnotations,
     renderRichTextOntoSubtitles,
@@ -93,8 +93,6 @@ import Controls from '@project/common/app/components/Controls';
 import type { Point } from '@project/common/app/components/Controls';
 
 import PlayerChannel from '@project/common/app/services/player-channel';
-import { inputAcceptFileExtensions } from '@project/common/app/services/media-sources';
-import { supportsFileSystemAccess } from '@project/common/file-system-access';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import Alert, { AlertStack } from '@project/common/app/components/Alert';
 import MuiAlert from '@mui/material/Alert';
@@ -491,12 +489,9 @@ export default function VideoPlayer({
     const onSettingsChangedRef = useRef(onSettingsChanged);
     onSettingsChangedRef.current = onSettingsChanged;
     const videoRef = useRef<ExperimentalHTMLVideoElement>(undefined);
-    const firstFrameVideoRef = useRef<HTMLVideoElement>(undefined);
-    const canSeek = useCallback(
-        () => !isIOS || (videoRef.current !== undefined && firstFrameVideoRef.current === videoRef.current),
-        []
-    );
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [firstFrameLoaded, setFirstFrameLoaded] = useState(false);
+    const firstFrameLoadedRef = useRef(false);
+    const canSeek = useCallback(() => !isIOS || firstFrameLoadedRef.current, []);
     const [video, setVideo] = useState<ExperimentalHTMLVideoElement>();
     const playbackEngineRef = useRef<PlaybackEngine<IndexedSubtitleModel>>(undefined);
     const profileRef = useRef(profile);
@@ -568,7 +563,6 @@ export default function VideoPlayer({
     videoFileNameRef.current = videoFileName;
     const [videoWidth, setVideoWidth] = useState<number>(); // width and height are original width and height from metadata
     const [videoHeight, setVideoHeight] = useState<number>();
-    const firstFrameLoaded = videoWidth !== undefined;
     const showIosPlayOverlay = isIOS && !iosPlayOverlayDismissed && !firstFrameLoaded;
     const videoLoadNotifications = useVideoLoadNotifications({
         video,
@@ -638,9 +632,9 @@ export default function VideoPlayer({
     const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
     const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
     const narrowMobileOverlay = isMobile && windowWidth < 500;
-    const leftTopButtonCount = popOut ? 0 : 1;
-    const rightTopButtonCount =
-        (!popOut && !fullscreen ? 1 : 0) + (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled ? 1 : 0);
+    const theaterModeToggleEnabled = !popOut && !fullscreen;
+    const leftTopButtonCount = theaterModeToggleEnabled ? 1 : 0;
+    const rightTopButtonCount = (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled ? 1 : 0);
     const mobileOverlayAsymmetryOffset = narrowMobileOverlay ? (rightTopButtonCount - leftTopButtonCount) * 40 : 0;
     const classes = useStyles({
         topSafeAreaEnabled,
@@ -805,7 +799,9 @@ export default function VideoPlayer({
             if (!element) {
                 asbTrace('playback/video-player', 'Detached video element');
                 videoRef.current = undefined;
-                firstFrameVideoRef.current = undefined;
+                firstFrameLoadedRef.current = false;
+                setFirstFrameLoaded(false);
+                setIosPlayOverlayDismissed(false);
                 setVideo(undefined);
                 setVideoWidth(undefined);
                 setVideoHeight(undefined);
@@ -822,12 +818,18 @@ export default function VideoPlayer({
                 videoHeight: videoElement.videoHeight,
             });
             videoRef.current = videoElement;
+            firstFrameLoadedRef.current = false;
+            setFirstFrameLoaded(false);
+            setIosPlayOverlayDismissed(false);
             setVideo(videoElement);
             clock.setTime(videoElement.currentTime * 1000, { paused: videoElement.paused });
 
             const markFirstFrameLoaded = () => {
                 if (videoRef.current !== videoElement) return;
-                if (firstFrameVideoRef.current !== videoElement) firstFrameVideoRef.current = videoElement;
+                if (!firstFrameLoadedRef.current) {
+                    firstFrameLoadedRef.current = true;
+                    setFirstFrameLoaded(true);
+                }
                 if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
                     setVideoWidth(videoElement.videoWidth);
                     setVideoHeight(videoElement.videoHeight);
@@ -1473,28 +1475,6 @@ export default function VideoPlayer({
         },
         [playerChannel, clock]
     );
-
-    const handleLoadFiles = useCallback(() => {
-        if (!supportsFileSystemAccess()) {
-            fileInputRef.current?.click();
-            return;
-        }
-        playerChannel.loadFiles();
-    }, [playerChannel]);
-
-    const handleFileInputChange = useCallback(() => {
-        const selectedFiles = fileInputRef.current?.files;
-        if (!selectedFiles?.length) return;
-
-        const files = [...selectedFiles];
-        fileInputRef.current!.value = '';
-        try {
-            playerChannel.loadFiles(files);
-        } catch (error) {
-            asbError('app/files', 'Failed to post selected files to host player:', error);
-            onErrorRef.current?.(String(error));
-        }
-    }, [playerChannel]);
 
     const handleLoadSubtitles = useCallback(() => {
         playerChannel.loadSubtitles();
@@ -2694,14 +2674,6 @@ export default function VideoPlayer({
             className={`${classes.root} ${ASB_TOKEN_CONTAINER_CLASS}`}
             tabIndex={-1}
         >
-            <input
-                ref={fileInputRef}
-                onChange={handleFileInputChange}
-                type="file"
-                accept={inputAcceptFileExtensions}
-                multiple
-                hidden
-            />
             <AlertStack anchor="bottom">
                 <Alert
                     inline
@@ -2881,7 +2853,7 @@ export default function VideoPlayer({
                 onHideSubtitlePlayerToggle={handleHideSubtitlePlayerToggle}
                 playbackPreferences={playbackPreferences}
                 showOnMouseMovement={false}
-                theaterModeToggleEnabled={!popOut && !fullscreen}
+                theaterModeToggleEnabled={theaterModeToggleEnabled}
                 theaterModeEnabled={appBarHidden}
                 topSafeAreaEnabled={topSafeAreaEnabled}
                 bottomSafeAreaEnabled={!stackedPortraitWithSubtitles}
@@ -2889,7 +2861,6 @@ export default function VideoPlayer({
                 subtitleAlignment={subtitleAlignments[0]}
                 subtitleAlignmentEnabled={subtitleAlignments.length === 1}
                 onSubtitleAlignment={handleSubtitleAlignment}
-                onLoadFiles={popOut ? undefined : handleLoadFiles}
                 onLoadSubtitles={popOut ? undefined : handleLoadSubtitles}
                 blurOverlayEnabled={blurOverlayVisible}
                 onBlurOverlayToggle={handleBlurOverlayToggle}

@@ -2,13 +2,14 @@ import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 import type { ScreenLocation } from '@project/common/app/hooks/use-dragging';
 
-const holdMoveTolerancePx = 12;
+const defaultHoldMs = 450;
+const holdMoveTolerancePx = 10;
 const postReleaseClickSuppressMs = 400;
 
 interface MultiFingerHoldOptions {
     targetRef: RefObject<HTMLElement | null>;
     touchCount: number;
-    holdMs: number;
+    holdMs?: number;
     enabled: boolean;
     onHold: (location: ScreenLocation) => void;
     /** Runs synchronously on touchend when all fingers lift after a triggered hold. */
@@ -38,7 +39,7 @@ const touchCentroid = (touches: TouchList, count: number): ScreenLocation => {
 export const useMultiFingerHold = ({
     targetRef,
     touchCount,
-    holdMs,
+    holdMs = defaultHoldMs,
     enabled,
     onHold,
     onReleaseAfterHold,

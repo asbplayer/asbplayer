@@ -1,7 +1,10 @@
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { elementForNode } from '@project/common/annotations/dom-annotations';
 import { parseTokenFromElement } from '@project/common/annotations/dom-hovered-token';
 import { bindTouchTap } from '@project/common/annotations/dom-native-selection';
+
+const clickSuppressionWindowMs = 400;
 
 export interface TouchSelectedToken {
     readonly token: string;
@@ -29,8 +32,23 @@ export const useTouchSelectedToken = ({ enabled, scopeRef }: UseTouchSelectedTok
             return;
         }
 
+        let suppressNextClickUntil = 0;
+
         const onSelectionChange = () => {
             if (hasActiveTextSelection()) setSelectedToken(null);
+        };
+
+        // Intercept the synthetic click that follows a touch tap on an annotated token so row/video click handlers
+        // do not seek or start playback while the user is selecting a word for status marking.
+        const onClick = (event: MouseEvent) => {
+            if (Date.now() > suppressNextClickUntil) return;
+            suppressNextClickUntil = 0;
+            const targetNode = event.composedPath()[0];
+            const targetElement = targetNode instanceof Node ? elementForNode(targetNode) : null;
+            if (!targetElement || !scopeRef.current?.contains(targetElement)) return;
+            if (!parseTokenFromElement(targetElement)) return;
+            event.preventDefault();
+            event.stopPropagation();
         };
 
         const unbindTouchTap = bindTouchTap(document, (targetElement) => {
@@ -51,14 +69,17 @@ export const useTouchSelectedToken = ({ enabled, scopeRef }: UseTouchSelectedTok
                 return;
             }
 
+            suppressNextClickUntil = Date.now() + clickSuppressionWindowMs;
             setSelectedToken((previous) =>
                 previous && previous.token === parsed.token && previous.track === parsed.track ? null : parsed
             );
         });
 
+        document.addEventListener('click', onClick, true);
         document.addEventListener('selectionchange', onSelectionChange);
         return () => {
             unbindTouchTap();
+            document.removeEventListener('click', onClick, true);
             document.removeEventListener('selectionchange', onSelectionChange);
         };
     }, [enabled, scopeRef]);
