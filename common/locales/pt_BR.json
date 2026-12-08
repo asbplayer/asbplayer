@@ -123,7 +123,7 @@
         "settings": "Configurações",
         "submitIssue": "Reportar problemas",
         "copyLastError": "Copiar Último Erro",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Ajuste o atraso da legenda em  ±100 ms",

@@ -123,7 +123,7 @@
         "settings": "Paramètres",
         "submitIssue": "Signaler un problème",
         "copyLastError": "Copier la dernière erreur",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Ajuster le décalage des sous-titres par ±100 ms",

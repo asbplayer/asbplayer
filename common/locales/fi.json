@@ -123,7 +123,7 @@
         "settings": "Asetukset",
         "submitIssue": "Lähetä ongelma",
         "copyLastError": "Kopioi Viimeisin Virhe",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Säädä tekstityksen nopeutta ±100 ms",

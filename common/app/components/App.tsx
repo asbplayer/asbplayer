@@ -57,9 +57,7 @@ import Bar from '@project/common/app/components/Bar';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import CopyHistory from '@project/common/app/components/CopyHistory';
-import CopyHistoryList from '@project/common/app/components/CopyHistoryList';
-import PanelDialog, { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
-import Statistics from '@project/common/components/Statistics';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 import StatisticsDrawer from '@project/common/components/StatisticsDrawer';
 import LandingPage from '@project/common/app/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/components/Player';
@@ -75,6 +73,7 @@ import { LocalizedError } from '@project/common/app/components/localized-error';
 import { useCopyHistory } from '@project/common/app/hooks/use-copy-history';
 import { useCardAudioSources } from '@project/common/app/hooks/use-card-audio-sources';
 import { useI18n } from '@project/common/app/hooks/use-i18n';
+import { useDocumentThemeColor } from '@project/common/app/hooks/use-document-theme-color';
 import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
 import { useAnki } from '@project/common/app/hooks/use-anki';
 import { usePlaybackPreferences } from '@project/common/app/hooks/use-playback-preferences';
@@ -86,13 +85,12 @@ import { localMediaId } from '@project/common/external-commands/media';
 import { ExtensionBridgedCopyHistoryRepository } from '@project/common/app/services/extension-bridged-copy-history-repository';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history';
 import { supportsFileSystemAccess, showFilePicker, resolveFiles } from '@project/common/file-system-access';
-import { isAndroid, isIOS, isMobile } from 'react-device-detect';
+import { isAndroid, isMobile } from 'react-device-detect';
 import type { GlobalState } from '@project/common/global-state';
 import mp3WorkerFactory from '@project/common/audio-clip/mp3-encoder-worker.ts?worker';
 import pgsParserWorkerFactory from '@project/common/subtitle-reader/pgs-parser-worker.ts?worker';
 import CssBaseline from '@mui/material/CssBaseline';
-import GlobalStyles from '@mui/material/GlobalStyles';
-import { getOverlayAlpha, lighten, StyledEngineProvider } from '@mui/material/styles';
+import { StyledEngineProvider } from '@mui/material/styles';
 import { useServiceWorker } from '@project/common/app/hooks/use-service-worker';
 import NeedRefreshDialog from '@project/common/app/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
@@ -120,11 +118,6 @@ const extensionUrl = isFirefox
         : project.extension.firefox.storeUrl
     : project.extension.chrome.storeUrl;
 const fileExtensionPattern = /\.[^.]+$/;
-
-const isIosStandalonePwa = () =>
-    isIOS &&
-    (Boolean((navigator as Navigator & { standalone?: boolean }).standalone) ||
-        Boolean(window.matchMedia?.('(display-mode: standalone)').matches));
 
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
@@ -860,9 +853,19 @@ function App({
         [dictionaryProvider, extension.id, mediaSourcesController]
     );
 
+    const [playerSessionKey, setPlayerSessionKey] = useState<number>(0);
+
     const handleClose = useCallback(() => {
-        window.location.reload();
-    }, []);
+        mediaSourcesController.unloadAll();
+        void dictionaryProvider.publishStatisticsSnapshot(extension.id, undefined);
+        setSubtitles([]);
+        setTab(undefined);
+        setRewindSubtitle(undefined);
+        setStatisticsOverlayOpen(false);
+        setVideoFullscreen(false);
+        setVideoPopOut(false);
+        setPlayerSessionKey((key) => key + 1);
+    }, [dictionaryProvider, extension.id, mediaSourcesController]);
 
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
@@ -1656,29 +1659,14 @@ function App({
         settingsDialogOpen || copyHistoryOpen || statisticsOpen || ankiDialogOpen || subtitlePicker.open;
     const effectiveDrawerOpen = !isMobile && (copyHistoryOpen || statisticsOpen) && !videoFullscreen;
 
-    useEffect(() => {
-        if (inVideoPlayer) return;
-        const paper = theme.palette.background.paper;
-        let pageBackgroundColor = theme.palette.mode === 'dark' ? lighten(paper, getOverlayAlpha(1)) : paper;
-        if (appBarHidden) {
-            pageBackgroundColor = '#000000';
-        } else if (isMobile && mobileDialogOpen) {
-            pageBackgroundColor = paper;
-        }
-        document.documentElement.style.backgroundColor = pageBackgroundColor;
-        const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        if (!themeColorMeta) return;
-        const useAppBarChrome =
-            i18nInitialized && !appBarHidden && !(isMobile && mobileDialogOpen) && !isIosStandalonePwa();
-        themeColorMeta.content = useAppBarChrome ? '#ff1f62' : pageBackgroundColor;
-    }, [
+    useDocumentThemeColor({
+        disabled: inVideoPlayer,
         appBarHidden,
-        i18nInitialized,
-        inVideoPlayer,
         mobileDialogOpen,
-        theme.palette.background.paper,
-        theme.palette.mode,
-    ]);
+        i18nInitialized,
+        paperColor: theme.palette.background.paper,
+        paletteMode: theme.palette.mode,
+    });
 
     if (!i18nInitialized) {
         return null;
@@ -1697,7 +1685,6 @@ function App({
         <StyledEngineProvider injectFirst>
             <ThemeProvider theme={theme}>
                 <CssBaseline />
-                <GlobalStyles styles={{ 'html, body': { overflow: 'hidden', overscrollBehavior: 'none' } }} />
                 <div
                     onDrop={handleDrop}
                     onDragOver={handleDragOver}
@@ -1746,87 +1733,37 @@ function App({
                         </>
                     ) : (
                         <Paper square sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
-                            {isMobile ? (
-                                <>
-                                    <PanelDialog
-                                        open={copyHistoryOpen && !videoFullscreen}
-                                        title={`${t('bar.miningHistory')} (${copyHistoryItems.length})`}
-                                        onClose={handleCloseCopyHistory}
-                                    >
-                                        <CopyHistoryList
-                                            open={copyHistoryOpen && !videoFullscreen}
-                                            elevation={0}
-                                            items={copyHistoryItems}
-                                            sources={sources}
-                                            onClose={handleCloseCopyHistory}
-                                            onDelete={deleteCopyHistoryItem}
-                                            onDeleteAll={deleteAllCopyHistoryItems}
-                                            onClipAudio={handleDownloadAudio}
-                                            onDownloadImage={handleDownloadImage}
-                                            onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
-                                            onSelect={handleSelectCopyHistoryItem}
-                                            onAnki={handleAnki}
-                                        />
-                                    </PanelDialog>
-                                    <PanelDialog
-                                        open={statisticsOpen && !videoFullscreen}
-                                        title={t('statistics.title')}
-                                        onClose={handleCloseStatistics}
-                                    >
-                                        <Statistics
-                                            mediaId={extension.id}
-                                            settings={settings}
-                                            dictionaryProvider={dictionaryProvider}
-                                            hasSubtitles={subtitles !== undefined && subtitles.length > 0}
-                                            onViewAnnotationSettings={handleViewAnnotationSettings}
-                                            onOpenOverlay={handleOpenStatisticsOverlay}
-                                            onSeekWasRequested={handleStatisticsSeekRequested}
-                                            mediaInfoFetcher={fetchStatisticsMediaInfo}
-                                            contentPadding={2}
-                                            sx={{
-                                                width: '100%',
-                                                flexGrow: 1,
-                                                minHeight: 0,
-                                                overflowY: 'auto',
-                                                backgroundColor: 'background.paper',
-                                                backgroundImage: 'none',
-                                                '--Paper-overlay': 'none',
-                                            }}
-                                        />
-                                    </PanelDialog>
-                                </>
-                            ) : (
-                                <>
-                                    <CopyHistory
-                                        items={copyHistoryItems}
-                                        open={effectiveDrawerOpen}
-                                        drawerWidth={drawerWidth}
-                                        sources={sources}
-                                        onClose={handleCloseCopyHistory}
-                                        onDelete={deleteCopyHistoryItem}
-                                        onDeleteAll={deleteAllCopyHistoryItems}
-                                        onClipAudio={handleDownloadAudio}
-                                        onDownloadImage={handleDownloadImage}
-                                        onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
-                                        onSelect={handleSelectCopyHistoryItem}
-                                        onAnki={handleAnki}
-                                    />
-                                    <StatisticsDrawer
-                                        mediaId={extension.id}
-                                        open={statisticsOpen}
-                                        settings={settings}
-                                        dictionaryProvider={dictionaryProvider}
-                                        hasSubtitles={subtitles !== undefined && subtitles.length > 0}
-                                        showBackButton
-                                        drawerWidth={drawerWidth}
-                                        onViewAnnotationSettings={handleViewAnnotationSettings}
-                                        onOpenOverlay={handleOpenStatisticsOverlay}
-                                        onClose={handleCloseStatistics}
-                                        mediaInfoFetcher={fetchStatisticsMediaInfo}
-                                        sx={{ p: 2 }}
-                                    />
-                                </>
-                            )}
+                            <CopyHistory
+                                asDialog={isMobile}
+                                items={copyHistoryItems}
+                                open={copyHistoryOpen}
+                                drawerWidth={drawerWidth}
+                                sources={sources}
+                                onClose={handleCloseCopyHistory}
+                                onDelete={deleteCopyHistoryItem}
+                                onDeleteAll={deleteAllCopyHistoryItems}
+                                onClipAudio={handleDownloadAudio}
+                                onDownloadImage={handleDownloadImage}
+                                onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
+                                onSelect={handleSelectCopyHistoryItem}
+                                onAnki={handleAnki}
+                            />
+                            <StatisticsDrawer
+                                asDialog={isMobile}
+                                mediaId={extension.id}
+                                open={statisticsOpen}
+                                settings={settings}
+                                dictionaryProvider={dictionaryProvider}
+                                hasSubtitles={subtitles !== undefined && subtitles.length > 0}
+                                showBackButton
+                                drawerWidth={drawerWidth}
+                                onViewAnnotationSettings={handleViewAnnotationSettings}
+                                onOpenOverlay={handleOpenStatisticsOverlay}
+                                onSeekWasRequested={isMobile ? handleStatisticsSeekRequested : undefined}
+                                onClose={handleCloseStatistics}
+                                mediaInfoFetcher={fetchStatisticsMediaInfo}
+                                sx={isMobile ? undefined : { p: 2 }}
+                            />
                             {ankiDialogCard && (
                                 <AnkiDialog
                                     open={ankiDialogOpen}
@@ -1911,9 +1848,6 @@ function App({
                                 hidden={appBarHidden}
                                 canDownloadSubtitles={sources.canDownloadSubtitles}
                                 onClose={nothingLoaded ? undefined : handleClose}
-                                // On desktop, reloading triggers the browser's beforeunload navigation confirmation,
-                                // which mobile browsers do not reliably show.
-                                confirmClose={isMobile}
                                 onOpenCopyHistory={handleOpenCopyHistory}
                                 onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
                                 onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
@@ -1960,6 +1894,7 @@ function App({
                                 )}
                                 <DragOverlay dragging={dragging} logoUrl={logoUrl} loading={loading} />
                                 <Player
+                                    key={playerSessionKey}
                                     supportsDictionaryPlayback={supportsDictionaryPlayback}
                                     audioTranscodeHost={audioTranscodeHost}
                                     subtitlePickerOpen={subtitlePicker.open}

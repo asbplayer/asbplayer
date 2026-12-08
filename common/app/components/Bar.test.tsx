@@ -32,12 +32,10 @@ describe('Bar close confirmation', () => {
 
     const renderBar = ({
         onClose,
-        confirmClose = true,
         canDownloadSubtitles = true,
         hidden = false,
     }: {
         onClose?: () => void;
-        confirmClose?: boolean;
         canDownloadSubtitles?: boolean;
         hidden?: boolean;
     } = {}) => {
@@ -52,7 +50,6 @@ describe('Bar close confirmation', () => {
                         canDownloadSubtitles={canDownloadSubtitles}
                         lang="en"
                         onClose={onClose}
-                        confirmClose={confirmClose}
                         onDownloadSubtitleFilesAsSrt={() => {}}
                         onDownloadSubtitleTimeline={() => {}}
                         onOpenSettings={() => {}}
@@ -80,11 +77,11 @@ describe('Bar close confirmation', () => {
         expect(closeBtn!.compareDocumentPosition(downloadBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('shows a tap-again tooltip for 3s on first click and closes on second click', () => {
+    it('shows a confirmation tooltip for 3s on first press and closes on second press', () => {
         const onClose = vi.fn();
         renderBar({ onClose });
 
-        // First click enters confirmation state without closing or changing icon
+        // First press enters confirmation state without closing or changing icon
         act(() => {
             closeButton()!.click();
         });
@@ -103,7 +100,7 @@ describe('Bar close confirmation', () => {
         });
         expect(confirmTooltip()).toBeNull();
 
-        // Second click within 3 seconds confirms and closes
+        // Second press within 3 seconds confirms and closes
         act(() => {
             closeButton()!.click();
         });
@@ -116,18 +113,6 @@ describe('Bar close confirmation', () => {
         act(() => {
             vi.runAllTimers();
         });
-        expect(confirmTooltip()).toBeNull();
-    });
-
-    it('closes immediately on first click when confirmClose is false', () => {
-        const onClose = vi.fn();
-        renderBar({ onClose, confirmClose: false });
-
-        act(() => {
-            closeButton()!.click();
-        });
-        expect(onClose).toHaveBeenCalledTimes(1);
-        expect(closeButton()?.getAttribute('aria-label')).toBe('action.close');
         expect(confirmTooltip()).toBeNull();
     });
 

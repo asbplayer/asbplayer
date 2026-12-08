@@ -123,7 +123,7 @@
         "settings": "Einstellungen",
         "submitIssue": "Fehler melden",
         "copyLastError": "Letzten Fehler kopieren",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Untertiteloffset ±100ms",

@@ -123,7 +123,7 @@
         "settings": "Ajustes",
         "submitIssue": "Reportar Problema",
         "copyLastError": "Copiar el último error",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Ajustar offset de los subtítulos en ±100 ms",
