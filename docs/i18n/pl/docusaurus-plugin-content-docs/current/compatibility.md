@@ -68,3 +68,10 @@ Możesz poprosić o osobny parser dla dowolnej strony — nawet jeśli ogólny p
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Wszystkie inne strony |                                                     Ogólne wykrywanie napisów o skuteczności około 85%.                                                                |                                                                                                                                                                                                                |
+
+### Zewnętrzne rozszerzenia {#external-extensions}
+
+Poniższe rozszerzenia przeglądarki integrują się z rozszerzeniem asbplayer za pomocą [API komunikacji między rozszerzeniami](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, tylko Firefox) Wczytuje transkrybowane napisy z YouTube do asbplayera.

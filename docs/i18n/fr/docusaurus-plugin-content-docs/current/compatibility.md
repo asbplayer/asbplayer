@@ -68,3 +68,10 @@ Vous pouvez demander un analyseur dédié pour n’importe quel site, même si l
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Tous les autres sites |                                                                Détection générique des sous-titres, avec une efficacité d’environ 85 %.                                                                |                                                                                                                                                                                                                |
+
+### Extensions externes {#external-extensions}
+
+Les extensions de navigateur suivantes s’intègrent à l’extension asbplayer via son [API entre extensions](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, Firefox uniquement) Charge dans asbplayer les sous-titres transcrits de YouTube.

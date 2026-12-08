@@ -10,13 +10,15 @@ A partire dalla v1.23, asbplayer permette ad altre estensioni del browser di com
 
 È disponibile <a href={`${project.urls.externalExtensionTemplateRepo}`}>qui</a> un'implementazione modello di un'estensione che si integra con asbplayer in questo modo.
 
+L’elenco delle estensioni esterne che si integrano con asbplayer è disponibile [qui](../compatibility.md#external-extensions).
+
 ## Connessione e approvazione dell'utente
 
 Qualsiasi estensione che desideri comunicare con asbplayer deve prima connettersi usando codice come il seguente. L'ID dell'estensione di asbplayer si trova nel gestore delle estensioni del browser (in Chrome `chrome://extensions`, in Firefox `about:addons`).
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // Deve corrispondere esattamente a questa stringa
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // Nome dichiarato
+        version: '1.2.3', // Versione dichiarata
     },
 });
 ```
