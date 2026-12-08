@@ -68,3 +68,10 @@ Puoi sempre richiedere un parser dedicato per qualsiasi sito web, anche se il pa
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Tutti gli altri siti web |                                            Rilevamento generico dei sottotitoli con i migliori risultati possibili, efficace su circa l'85% dei siti.                                             |                                                                                                                                                                                                                |
+
+### Estensioni esterne {#external-extensions}
+
+Le seguenti estensioni del browser si integrano con l’estensione asbplayer tramite la sua [API tra estensioni](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, solo Firefox) Carica in asbplayer i sottotitoli trascritti di YouTube.

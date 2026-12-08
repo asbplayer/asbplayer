@@ -68,3 +68,10 @@ import project from '@site/src/project';
 | Yle Areena | ✓ | |
 | YouTube | ✓ | |
 | Все остальные сайты | Универсальное обнаружение субтитров работает примерно в 85% случаев. | |
+
+### Внешние расширения {#external-extensions}
+
+Следующие расширения браузера интегрируются с расширением asbplayer через [API взаимодействия между расширениями](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, только Firefox) Загружает в asbplayer расшифрованные субтитры YouTube.

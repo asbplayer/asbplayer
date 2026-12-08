@@ -68,3 +68,10 @@ Anda dapat meminta parser khusus untuk situs web mana pun, meskipun parser umum 
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Semua situs web lainnya |                                                            Deteksi takarir umum dengan upaya terbaik dan efektivitas sekitar 85%.                                                            |                                                                                                                                                                                                                |
+
+### Ekstensi eksternal {#external-extensions}
+
+Ekstensi peramban berikut terintegrasi dengan ekstensi asbplayer melalui [API antarekstensi](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, hanya Firefox) Memuat takarir YouTube hasil transkripsi ke asbplayer.

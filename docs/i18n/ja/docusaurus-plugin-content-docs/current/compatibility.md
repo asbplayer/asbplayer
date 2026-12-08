@@ -68,3 +68,10 @@ import project from '@site/src/project';
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | その他すべてのウェブサイト |                                                                約85%の精度で汎用字幕検出を試みます。                                                                |                                                                                                                                                                                                                |
+
+### 外部拡張機能 {#external-extensions}
+
+asbplayer拡張機能と[拡張機能間API](guides/external-extensions.md)を通じて連携するブラウザー拡張機能は次のとおりです。
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+、Firefoxのみ) YouTubeの文字起こし字幕をasbplayerに読み込みます。

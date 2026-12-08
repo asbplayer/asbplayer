@@ -10,13 +10,15 @@ import project from '@site/src/project';
 
 <a href={`${project.urls.externalExtensionTemplateRepo}`}>此处</a>提供了一个以这种方式与 asbplayer 集成的扩展示例模板。
 
+与 asbplayer 集成的外部扩展列表见[此处](../compatibility.md#external-extensions)。
+
 ## 连接并取得用户批准
 
 希望与 asbplayer 通信的扩展必须先使用类似以下代码建立连接。可以在浏览器的扩展管理器中查看 asbplayer 的扩展 ID（Chrome 中为 `chrome://extensions`，Firefox 中为 `about:addons`）。
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // 必须与此字符串完全一致
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // 自报名称
+        version: '1.2.3', // 自报版本
     },
 });
 ```

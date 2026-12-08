@@ -68,3 +68,10 @@ Você pode solicitar um analisador específico para qualquer site, mesmo que o a
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Todos os outros sites |                                                                Detecção genérica de legendas com eficácia de cerca de 85%.                                                                |                                                                                                                                                                                                                |
+
+### Extensões externas {#external-extensions}
+
+As extensões de navegador a seguir se integram à extensão do asbplayer por meio da [API entre extensões](guides/external-extensions.md).
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, somente Firefox) Carrega no asbplayer legendas transcritas do YouTube.

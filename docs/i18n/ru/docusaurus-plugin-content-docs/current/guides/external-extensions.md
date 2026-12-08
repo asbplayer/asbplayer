@@ -10,13 +10,15 @@ import project from '@site/src/project';
 
 <a href={`${project.urls.externalExtensionTemplateRepo}`}>Здесь</a> доступен шаблон расширения, интегрированного с asbplayer таким способом.
 
+Список внешних расширений, интегрированных с asbplayer, находится [здесь](../compatibility.md#external-extensions).
+
 ## Подключение и получение одобрения пользователя
 
 Чтобы взаимодействовать с asbplayer, расширение должно сначала подключиться с помощью кода, приведённого ниже. Идентификатор расширения asbplayer можно найти в менеджере расширений браузера (в Chrome — `chrome://extensions`, в Firefox — `about:addons`).
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // Должна точно совпадать с этой строкой
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // Указанное название
+        version: '1.2.3', // Указанная версия
     },
 });
 ```

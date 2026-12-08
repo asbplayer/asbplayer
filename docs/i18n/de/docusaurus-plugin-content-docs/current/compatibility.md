@@ -68,3 +68,10 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | Yle Areena         | ✓ | |
 | YouTube            | ✓ | |
 | Alle anderen Websites | Allgemeine Untertitelerkennung mit bestmöglichem Ergebnis und einer Erfolgsquote von etwa 85 %. | |
+
+### Externe Erweiterungen {#external-extensions}
+
+Die folgenden Browsererweiterungen sind über die [Erweiterung-zu-Erweiterung-API](guides/external-extensions.md) in die asbplayer-Erweiterung integriert.
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, nur Firefox) Lädt transkribierte YouTube-Untertitel in asbplayer.

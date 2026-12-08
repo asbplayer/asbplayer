@@ -68,3 +68,10 @@ Voit aina pyytää tietylle verkkosivustolle omaa jäsennintä, vaikka yleinen j
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | Kaikki muut sivustot |                                                              Yleinen tekstitystunnistus toimii noin 85 prosentissa tapauksista.                                                              |                                                                                                                                                                                                                |
+
+### Ulkoiset laajennukset {#external-extensions}
+
+Seuraavat selainlaajennukset integroituvat asbplayer-laajennukseen [laajennusten välisen rajapinnan](guides/external-extensions.md) kautta.
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, vain Firefox) Lataa YouTuben litteroidut tekstitykset asbplayeriin.

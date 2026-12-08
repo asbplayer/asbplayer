@@ -68,3 +68,10 @@ import project from '@site/src/project';
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | 其他所有网站        |                                                     尽力使用通用字幕检测，检测成功率约为 85%。                                                                                              |                                                                                                                                                                                                                |
+
+### 外部扩展 {#external-extensions}
+
+以下浏览器扩展通过[扩展间 API](guides/external-extensions.md)与 asbplayer 扩展集成。
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - （Jiten+，仅限 Firefox）将 YouTube 转录字幕加载到 asbplayer。

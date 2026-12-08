@@ -68,3 +68,10 @@ import project from '@site/src/project';
 | Yle Areena         |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | YouTube            |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | 그 밖의 모든 웹사이트 |                                                                약 85%의 성공률로 일반 자막 감지를 시도합니다.                                                                |                                                                                                                                                                                                                |
+
+### 외부 확장 프로그램 {#external-extensions}
+
+다음 브라우저 확장 프로그램은 [확장 프로그램 간 API](guides/external-extensions.md)를 통해 asbplayer 확장 프로그램과 연동됩니다.
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, Firefox 전용) YouTube 전사 자막을 asbplayer에 불러옵니다.
