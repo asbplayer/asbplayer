@@ -24,6 +24,8 @@ import type { ConfirmedVideoDataSubtitleTrack, VideoDataSubtitleTrack } from '@p
 import { VideoDataUiOpenReason } from '@project/common';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isMobile } from 'react-device-detect';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import MiniProfileSelector from '@project/common/components/MiniProfileSelector';
 import type { Profile } from '@project/common/settings';
 import Alert from '@mui/material/Alert';
@@ -568,7 +570,16 @@ export default function VideoDataSyncDialog({
 
     return (
         <>
-            <Dialog disableRestoreFocus disableEnforceFocus fullWidth maxWidth="sm" open={open} onClose={onCancel}>
+            <Dialog
+                disableRestoreFocus
+                disableEnforceFocus
+                fullWidth
+                maxWidth="sm"
+                fullScreen={isMobile}
+                slotProps={fullScreenDialogSlotProps(isMobile)}
+                open={open}
+                onClose={onCancel}
+            >
                 <Toolbar>
                     <Typography variant="h6" style={{ flexGrow: 1 }}>
                         {t('extension.videoDataSync.selectSubtitles')}

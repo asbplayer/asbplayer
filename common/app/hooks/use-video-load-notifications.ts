@@ -15,10 +15,12 @@ export const useVideoLoadNotifications = ({
     video,
     source,
     conversion,
+    deferLoadDetection,
 }: {
     video: HTMLVideoElement | undefined;
     source: string;
     conversion: TranscodedAudioPayload;
+    deferLoadDetection: boolean;
 }) => {
     const [load, setLoad] = useState<{
         video: HTMLVideoElement;
@@ -86,6 +88,12 @@ export const useVideoLoadNotifications = ({
             if (failed) clearTimeout(minimumTimer);
             setLoad({ video, source, delayed, ready, failed, loadNoticeMinimumElapsed });
         };
+        if (deferLoadDetection) {
+            // Waiting for an explicit user Play tap (e.g. iOS with Auto-Play Video Previews off) is not a slow load.
+            update();
+            video.addEventListener('error', update);
+            return () => video.removeEventListener('error', update);
+        }
         const loading = () => {
             clearTimeout(delayTimer);
             clearTimeout(minimumTimer);
@@ -136,7 +144,7 @@ export const useVideoLoadNotifications = ({
             video.removeEventListener('canplay', update);
             video.removeEventListener('error', update);
         };
-    }, [video, source]);
+    }, [video, source, deferLoadDetection]);
 
     const current = load?.video === video && load?.source === source && !load?.failed;
     const conversionExpired =

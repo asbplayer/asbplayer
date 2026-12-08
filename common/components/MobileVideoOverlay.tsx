@@ -1,18 +1,29 @@
 import PlaybackModeButton from '@project/common/components/PlaybackModeButton';
-import type { Recipe } from '@project/common/settings';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import type { Recipe, TokenStatus } from '@project/common/settings';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Grid from '@mui/material/Grid';
 import type { GridProps } from '@mui/material/Grid';
-
 import IconButton from '@mui/material/IconButton';
+import Checkbox from '@mui/material/Checkbox';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import LabelOutlinedIcon from '@mui/icons-material/LabelOutlined';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import { ControlType, PostMineAction } from '@project/common';
 import type { MobileOverlayModel, PlayMode } from '@project/common';
+import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
+import type { TouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
+import TokenStatusMenu from '@project/common/components/TokenStatusMenu';
 
 import { makeStyles } from '@mui/styles';
+import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import LogoIcon from '@project/common/components/LogoIcon';
 import SubtitlesIcon from '@mui/icons-material/Subtitles';
@@ -25,7 +36,12 @@ import { minimumPlaybackRate } from '@project/common/util';
 
 type Anchor = 'top' | 'bottom';
 
-const useStyles = makeStyles(({ anchor }: { anchor: Anchor }) => ({
+interface StyleProps {
+    anchor: Anchor;
+    flexDirection: React.CSSProperties['flexDirection'];
+}
+
+const useStyles = makeStyles<Theme, StyleProps>(() => ({
     button: {
         color: 'white',
     },
@@ -41,14 +57,16 @@ const useStyles = makeStyles(({ anchor }: { anchor: Anchor }) => ({
         backgroundColor: 'rgba(0, 0, 0, .7)',
         borderRadius: 16,
     },
-    playModePopOver: {
+    playModePopOver: ({ flexDirection }) => ({
         '& .MuiPopover-paper': {
-            maxHeight: 'none',
+            maxHeight: flexDirection === 'column' ? 'calc(100% - 32px)' : 'none',
             maxWidth: 'calc(100% - 16px)',
-            overflowX: 'hidden',
+            overflowX: flexDirection === 'column' ? 'hidden' : 'auto',
+            overflowY: flexDirection === 'column' ? 'auto' : 'hidden',
+            overscrollBehavior: 'contain',
         },
-    },
-    tooltip: {
+    }),
+    tooltip: ({ anchor }) => ({
         '& .MuiTooltip-tooltipPlacementTop':
             anchor === 'top'
                 ? {
@@ -61,7 +79,7 @@ const useStyles = makeStyles(({ anchor }: { anchor: Anchor }) => ({
                       marginBottom: 16,
                   }
                 : {},
-    },
+    }),
 }));
 
 interface GridContainerProps extends GridProps {
@@ -79,6 +97,13 @@ const GridContainer = React.forwardRef<HTMLDivElement, GridContainerProps>(funct
     );
 });
 
+export interface MobileSubtitleTrackItem {
+    readonly track: number;
+    readonly disabled: boolean;
+}
+
+const menuHoldMs = 450;
+
 interface Props {
     model?: MobileOverlayModel;
     className?: string;
@@ -87,15 +112,27 @@ interface Props {
     initialControlType: ControlType;
     onScrollToControlType: (controlType: ControlType) => void;
     onMineSubtitle: () => void;
+    onToggleRecording?: () => void;
+    onCopyCurrentSubtitle?: () => void;
+    onTakeScreenshot?: () => void;
     onLoadSubtitles?: () => void;
     onOffset: (offset: number) => void;
     onPlaybackRate: (playbackRate: number) => void;
+    seekDuration: number;
+    speedChangeStep: number;
     recipes?: readonly Recipe[];
     activeRecipeId?: number | null;
     onRecipeSelected?: (index: number | null) => void;
     onPlayModeSelected: (playMode: PlayMode) => void;
     onSeek: (timestamp: number) => void;
     onToggleSubtitles: () => void;
+    subtitleTracks?: readonly MobileSubtitleTrackItem[];
+    onToggleSubtitleTrack?: (track: number) => void;
+    selectedToken?: TouchSelectedToken | null;
+    selectedTokenStatusColors?: readonly string[];
+    onMarkTokenStatus?: (token: string, track: number, status: TokenStatus) => void;
+    onToggleTokenIgnored?: (token: string, track: number) => void;
+    onClearSelectedToken?: () => void;
     flexDirection: React.CSSProperties['flexDirection'];
     onPlayModeSelectorOpened?: () => void;
     onPlayModeSelectorClosed?: () => void;
@@ -110,25 +147,88 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         initialControlType,
         onScrollToControlType,
         onMineSubtitle,
+        onToggleRecording,
+        onCopyCurrentSubtitle,
+        onTakeScreenshot,
         onLoadSubtitles,
         onOffset,
         onPlaybackRate,
+        seekDuration,
+        speedChangeStep,
         recipes,
         activeRecipeId,
         onRecipeSelected,
         onPlayModeSelected,
         onSeek,
         onToggleSubtitles,
+        subtitleTracks,
+        onToggleSubtitleTrack,
+        selectedToken,
+        selectedTokenStatusColors,
+        onMarkTokenStatus,
+        onToggleTokenIgnored,
+        onClearSelectedToken,
         flexDirection,
         onPlayModeSelectorOpened,
         onPlayModeSelectorClosed,
     }: Props,
     ref
 ) {
-    const classes = useStyles({ anchor });
+    const classes = useStyles({ anchor, flexDirection });
     const offsetInputRef = useRef<HTMLInputElement>(undefined);
     const playbackInputRef = useRef<HTMLInputElement>(undefined);
+    const mineButtonRef = useRef<HTMLButtonElement>(null);
+    const subtitlesButtonRef = useRef<HTMLButtonElement>(null);
+    const [captureMenuAnchorEl, setCaptureMenuAnchorEl] = useState<HTMLElement | null>(null);
+    const [tracksMenuAnchorEl, setTracksMenuAnchorEl] = useState<HTMLElement | null>(null);
+    const [tokenMenuAnchorEl, setTokenMenuAnchorEl] = useState<HTMLElement | null>(null);
     const [numberControlType, setNumberControlType] = useState<ControlType>(ControlType.timeDisplay);
+
+    const openCaptureMenu = useCallback(() => {
+        if (!mineButtonRef.current) return;
+        onPlayModeSelectorOpened?.();
+        setCaptureMenuAnchorEl(mineButtonRef.current);
+    }, [onPlayModeSelectorOpened]);
+
+    const closeCaptureMenu = useCallback(() => {
+        setCaptureMenuAnchorEl(null);
+        onPlayModeSelectorClosed?.();
+    }, [onPlayModeSelectorClosed]);
+
+    const openTracksMenu = useCallback(() => {
+        if (!subtitlesButtonRef.current) return;
+        onPlayModeSelectorOpened?.();
+        setTracksMenuAnchorEl(subtitlesButtonRef.current);
+    }, [onPlayModeSelectorOpened]);
+
+    const closeTracksMenu = useCallback(() => {
+        setTracksMenuAnchorEl(null);
+        onPlayModeSelectorClosed?.();
+    }, [onPlayModeSelectorClosed]);
+
+    const openTokenMenu = useCallback(
+        (event: React.MouseEvent<HTMLButtonElement>) => {
+            onPlayModeSelectorOpened?.();
+            setTokenMenuAnchorEl(event.currentTarget);
+        },
+        [onPlayModeSelectorOpened]
+    );
+
+    const closeTokenMenu = useCallback(() => {
+        setTokenMenuAnchorEl(null);
+        onPlayModeSelectorClosed?.();
+    }, [onPlayModeSelectorClosed]);
+
+    useEffect(() => {
+        if ((!selectedToken || model?.recording) && tokenMenuAnchorEl !== null) {
+            closeTokenMenu();
+        }
+    }, [closeTokenMenu, model?.recording, selectedToken, tokenMenuAnchorEl]);
+
+    useEffect(() => {
+        if (model?.recording && captureMenuAnchorEl !== null) closeCaptureMenu();
+        if (model?.recording && tracksMenuAnchorEl !== null) closeTracksMenu();
+    }, [captureMenuAnchorEl, closeCaptureMenu, closeTracksMenu, model?.recording, tracksMenuAnchorEl]);
 
     const handleScrollToControlType = useCallback(
         (controlType: ControlType) => {
@@ -175,16 +275,16 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
             return;
         }
 
-        onPlaybackRate(Math.max(minimumPlaybackRate, model.playbackRate - 0.1));
-    }, [onPlaybackRate, model]);
+        onPlaybackRate(Math.max(minimumPlaybackRate, model.playbackRate - speedChangeStep));
+    }, [onPlaybackRate, model, speedChangeStep]);
 
     const handleIncrementPlaybackRate = useCallback(() => {
         if (!model) {
             return;
         }
 
-        onPlaybackRate(model.playbackRate + 0.1);
-    }, [onPlaybackRate, model]);
+        onPlaybackRate(model.playbackRate + speedChangeStep);
+    }, [onPlaybackRate, model, speedChangeStep]);
 
     const handleSeekToPreviousSubtitle = useCallback(() => {
         if (!model || model.previousSubtitleTimestamp === undefined) {
@@ -199,8 +299,8 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
             return;
         }
 
-        onSeek(Math.max(0, model.currentTimestamp - 10000));
-    }, [onSeek, model]);
+        onSeek(Math.max(0, model.currentTimestamp - seekDuration * 1000));
+    }, [onSeek, model, seekDuration]);
 
     const handleSeekToNextSubtitle = useCallback(() => {
         if (!model || model.nextSubtitleTimestamp === undefined) {
@@ -215,8 +315,8 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
             return;
         }
 
-        onSeek(model.currentTimestamp + 10000);
-    }, [onSeek, model]);
+        onSeek(model.currentTimestamp + seekDuration * 1000);
+    }, [onSeek, model, seekDuration]);
 
     const handleLeftNumberControl = useCallback(() => {
         switch (numberControlType) {
@@ -299,16 +399,6 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
     const { t } = useTranslation();
     const { leftNumberControlTitle, numberControlTitle, rightNumberControlTitle } = useMemo(() => {
         switch (numberControlType) {
-            case ControlType.timeDisplay:
-                return {
-                    leftNumberControlTitle: model?.emptySubtitleTrack
-                        ? t('binds.seekBackward')
-                        : t('binds.seekToPreviousSubtitle'),
-                    numberControlTitle: t('controls.currentTimestamp'),
-                    rightNumberControlTitle: model?.emptySubtitleTrack
-                        ? t('binds.seekForward')
-                        : t('binds.seekToNextSubtitle'),
-                };
             case ControlType.subtitleOffset:
                 return {
                     leftNumberControlTitle: t('action.increaseOffsetButton'),
@@ -322,6 +412,18 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                     numberControlTitle: t('controls.playbackRate'),
                     rightNumberControlTitle: t('binds.increasePlaybackRate'),
                 };
+
+            case ControlType.timeDisplay:
+            default:
+                return {
+                    leftNumberControlTitle: model?.emptySubtitleTrack
+                        ? t('binds.seekBackward')
+                        : t('binds.seekToPreviousSubtitle'),
+                    numberControlTitle: t('controls.currentTimestamp'),
+                    rightNumberControlTitle: model?.emptySubtitleTrack
+                        ? t('binds.seekForward')
+                        : t('binds.seekToNextSubtitle'),
+                };
         }
     }, [numberControlType, model, t]);
 
@@ -333,14 +435,6 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
     let leftNumberControlDisabled: boolean;
 
     switch (numberControlType) {
-        case ControlType.timeDisplay:
-            rightNumberControlDisabled =
-                (!model.emptySubtitleTrack && model.nextSubtitleTimestamp === undefined) || model.recording;
-            leftNumberControlDisabled =
-                (!model.emptySubtitleTrack && model.previousSubtitleTimestamp === undefined) ||
-                model.recording ||
-                model.currentTimestamp === 0;
-            break;
         case ControlType.subtitleOffset:
             rightNumberControlDisabled = model.nextSubtitleTimestamp === undefined || model.recording;
             leftNumberControlDisabled = model.previousSubtitleTimestamp === undefined || model.recording;
@@ -349,9 +443,37 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
             rightNumberControlDisabled = model.recording;
             leftNumberControlDisabled = model.playbackRate <= minimumPlaybackRate || model.recording;
             break;
+        case ControlType.timeDisplay:
+        default:
+            rightNumberControlDisabled =
+                (!model.emptySubtitleTrack && model.nextSubtitleTimestamp === undefined) || model.recording;
+            leftNumberControlDisabled =
+                (!model.emptySubtitleTrack && model.previousSubtitleTimestamp === undefined) ||
+                model.recording ||
+                model.currentTimestamp === 0;
+            break;
     }
 
     const miningButtonDisabled = (!model.emptySubtitleTrack && !model.subtitleDisplaying) || model.recording;
+    const hasCaptureMenu =
+        !model.recording &&
+        Boolean(
+            (!model.emptySubtitleTrack && onToggleRecording && model.recordingEnabled) ||
+                (onCopyCurrentSubtitle && !model.emptySubtitleTrack && model.subtitleDisplaying) ||
+                onTakeScreenshot
+        );
+    const hasSubtitleTrackMenu =
+        !model.recording && Boolean(onToggleSubtitleTrack && subtitleTracks && subtitleTracks.length > 1);
+    const popoverOrigin = {
+        anchorOrigin: {
+            vertical: anchor === 'top' ? ('bottom' as const) : ('top' as const),
+            horizontal: 'center' as const,
+        },
+        transformOrigin: {
+            vertical: anchor === 'top' ? ('top' as const) : ('bottom' as const),
+            horizontal: 'center' as const,
+        },
+    };
 
     function miningButtonTooltip(model: MobileOverlayModel) {
         if (!model) {
@@ -400,32 +522,112 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                     </Grid>
                 )}
                 <Grid item>
-                    <Tooltip {...defaultTooltipProps} title={miningButtonTooltip(model)}>
-                        {model.emptySubtitleTrack && model.recordingEnabled ? (
+                    <Tooltip
+                        {...defaultTooltipProps}
+                        disableTouchListener={hasCaptureMenu}
+                        title={miningButtonTooltip(model)}
+                    >
+                        {model.recording ? (
+                            <span>
+                                <IconButton onClick={onToggleRecording ?? onMineSubtitle}>
+                                    <FiberManualRecordIcon className={classes.recordingButton} />
+                                </IconButton>
+                            </span>
+                        ) : model.emptySubtitleTrack && model.recordingEnabled ? (
                             // Wrap in span so that Tooltip doesn't complain about disabled child. Spacing also looks better.
                             <span>
-                                <IconButton onClick={onMineSubtitle}>
-                                    <FiberManualRecordIcon
-                                        className={model.recording ? classes.recordingButton : classes.button}
-                                    />
-                                </IconButton>
+                                <HoldableIconButton
+                                    ref={mineButtonRef}
+                                    repeat={false}
+                                    holdMs={menuHoldMs}
+                                    onClick={onMineSubtitle}
+                                    onHold={hasCaptureMenu ? openCaptureMenu : undefined}
+                                >
+                                    <FiberManualRecordIcon className={classes.button} />
+                                </HoldableIconButton>
                             </span>
                         ) : (
                             <span>
-                                <IconButton disabled={miningButtonDisabled} onClick={onMineSubtitle}>
+                                <HoldableIconButton
+                                    ref={mineButtonRef}
+                                    repeat={false}
+                                    holdMs={menuHoldMs}
+                                    disabled={miningButtonDisabled && !hasCaptureMenu}
+                                    onClick={() => {
+                                        if (!miningButtonDisabled) onMineSubtitle();
+                                    }}
+                                    onHold={hasCaptureMenu ? openCaptureMenu : undefined}
+                                >
                                     <NoteAddIcon
                                         className={miningButtonDisabled ? classes.inactiveButton : classes.button}
                                     />
-                                </IconButton>
+                                </HoldableIconButton>
                             </span>
                         )}
                     </Tooltip>
+                    <Menu
+                        anchorEl={captureMenuAnchorEl}
+                        open={captureMenuAnchorEl !== null}
+                        onClose={closeCaptureMenu}
+                        {...popoverOrigin}
+                    >
+                        {!model.emptySubtitleTrack && onToggleRecording && model.recordingEnabled && (
+                            <MenuItem
+                                onClick={() => {
+                                    closeCaptureMenu();
+                                    onToggleRecording();
+                                }}
+                            >
+                                <ListItemIcon>
+                                    <FiberManualRecordIcon fontSize="small" />
+                                </ListItemIcon>
+                                <ListItemText primary={t('action.startRecording')} />
+                            </MenuItem>
+                        )}
+                        {onCopyCurrentSubtitle && !model.emptySubtitleTrack && model.subtitleDisplaying && (
+                            <MenuItem
+                                onClick={() => {
+                                    closeCaptureMenu();
+                                    onCopyCurrentSubtitle();
+                                }}
+                            >
+                                <ListItemIcon>
+                                    <ContentCopyIcon fontSize="small" />
+                                </ListItemIcon>
+                                <ListItemText primary={t('action.copy')} />
+                            </MenuItem>
+                        )}
+                        {onTakeScreenshot && (
+                            <MenuItem
+                                onClick={() => {
+                                    closeCaptureMenu();
+                                    onTakeScreenshot();
+                                }}
+                            >
+                                <ListItemIcon>
+                                    <PhotoCameraIcon fontSize="small" />
+                                </ListItemIcon>
+                                <ListItemText primary={t('settings.mediaFragmentFormatScreenshot')} />
+                            </MenuItem>
+                        )}
+                    </Menu>
                 </Grid>
                 {!model.emptySubtitleTrack && (
                     <Grid item>
-                        <Tooltip {...defaultTooltipProps} title={t('binds.toggleSubtitles')}>
+                        <Tooltip
+                            {...defaultTooltipProps}
+                            disableTouchListener={hasSubtitleTrackMenu}
+                            title={t('binds.toggleSubtitles')}
+                        >
                             <span>
-                                <IconButton disabled={model.recording} onClick={onToggleSubtitles}>
+                                <HoldableIconButton
+                                    ref={subtitlesButtonRef}
+                                    repeat={false}
+                                    holdMs={menuHoldMs}
+                                    disabled={model.recording}
+                                    onClick={onToggleSubtitles}
+                                    onHold={hasSubtitleTrackMenu ? openTracksMenu : undefined}
+                                >
                                     {model.subtitlesAreVisible && (
                                         <SubtitlesOffIcon
                                             className={model.recording ? classes.inactiveButton : classes.button}
@@ -436,9 +638,26 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                                             className={model.recording ? classes.inactiveButton : classes.button}
                                         />
                                     )}
-                                </IconButton>
+                                </HoldableIconButton>
                             </span>
                         </Tooltip>
+                        {hasSubtitleTrackMenu && subtitleTracks && onToggleSubtitleTrack && (
+                            <Menu
+                                anchorEl={tracksMenuAnchorEl}
+                                open={tracksMenuAnchorEl !== null}
+                                onClose={closeTracksMenu}
+                                {...popoverOrigin}
+                            >
+                                {subtitleTracks.map(({ track, disabled }) => (
+                                    <MenuItem key={track} onClick={() => onToggleSubtitleTrack(track)}>
+                                        <Checkbox size="small" checked={!disabled} sx={{ p: 0, mr: 1 }} />
+                                        <ListItemText
+                                            primary={t('settings.subtitleTrackChoice', { trackNumber: track + 1 })}
+                                        />
+                                    </MenuItem>
+                                ))}
+                            </Menu>
+                        )}
                     </Grid>
                 )}
                 {!model.emptySubtitleTrack && (
@@ -472,16 +691,16 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                                     display: 'flex',
                                     justifyContent: 'flex-start',
                                     padding: 0,
-                                    overflowX: 'auto',
+                                    overflowX: flexDirection === 'column' ? undefined : 'auto',
                                     flexDirection: flexDirection ?? 'row',
                                 },
                                 className: classes.playModePopOver,
                                 anchorOrigin: {
-                                    vertical: 'top',
+                                    vertical: anchor === 'top' ? 'bottom' : 'top',
                                     horizontal: 'center',
                                 },
                                 transformOrigin: {
-                                    vertical: 'bottom',
+                                    vertical: anchor === 'top' ? 'top' : 'bottom',
                                     horizontal: 'center',
                                 },
                             }}
@@ -540,6 +759,27 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             </Tooltip>
                         </Grid>
                     </>
+                )}
+                {!model.recording && selectedToken && onMarkTokenStatus && onToggleTokenIgnored && (
+                    <Grid item {...{ [ASB_TOKEN_ACTION_ATTRIBUTE]: '' }}>
+                        <Tooltip {...defaultTooltipProps} title={selectedToken.token}>
+                            <span>
+                                <IconButton onClick={openTokenMenu}>
+                                    <LabelOutlinedIcon className={classes.button} />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
+                        <TokenStatusMenu
+                            anchorEl={tokenMenuAnchorEl}
+                            selectedToken={selectedToken}
+                            statusColors={selectedTokenStatusColors}
+                            onClose={closeTokenMenu}
+                            onMarkStatus={onMarkTokenStatus}
+                            onToggleIgnored={onToggleTokenIgnored}
+                            onActionComplete={onClearSelectedToken}
+                            {...popoverOrigin}
+                        />
+                    </Grid>
                 )}
             </GridContainer>
         </>

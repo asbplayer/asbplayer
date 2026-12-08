@@ -44,7 +44,7 @@ The first step to using asbplayer is to load subtitles onto a video source.
 
 ### Android {#android}
 
-See the [Android guide](../guides/android.md).
+See the [Android guide](../guides/mobile.md#android).
 
 ## Video files {#video-files}
 

@@ -6,10 +6,11 @@ import { makeStyles, withStyles } from '@mui/styles';
 import { useTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import BlurOnIcon from '@mui/icons-material/BlurOn';
 import BlurOffIcon from '@mui/icons-material/BlurOff';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import CloseIcon from '@mui/icons-material/Close';
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import FolderIcon from '@mui/icons-material/Folder';
 import Fade from '@mui/material/Fade';
 import Grid from '@mui/material/Grid';
@@ -56,6 +57,7 @@ import {
     progressBarTrackWidth,
 } from '@project/common/app/components/progress-bar';
 import LoadSubtitlesIcon from '@project/common/components/LoadSubtitlesIcon';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 
 const useControlStyles = makeStyles<Theme>((theme) => ({
     container: {
@@ -152,6 +154,8 @@ const useControlStyles = makeStyles<Theme>((theme) => ({
         left: '-100%',
         width: '200%',
         zIndex: 10,
+        paddingLeft: 'env(safe-area-inset-left)',
+        paddingRight: 'env(safe-area-inset-right)',
     },
     button: {
         pointerEvents: 'auto',
@@ -165,7 +169,7 @@ const useControlStyles = makeStyles<Theme>((theme) => ({
         pointerEvents: 'auto',
     },
     progress: {
-        margin: 5,
+        margin: isMobile ? '2px 5px 0' : 5,
     },
     topButton: {
         pointerEvents: 'auto',
@@ -173,17 +177,17 @@ const useControlStyles = makeStyles<Theme>((theme) => ({
     },
     gridContainer: {
         pointerEvents: 'auto',
-        padding: 2,
+        padding: isMobile ? '0 2px' : 2,
     },
 }));
 
 const useProgressBarStyles = makeStyles<Theme>((theme) => ({
     root: {
-        height: 10,
+        height: isMobile ? 20 : 10,
         position: 'relative',
     },
     container: {
-        height: 10,
+        height: isMobile ? 20 : 10,
         pointerEvents: 'auto',
         display: 'flex',
         justifyContent: 'center',
@@ -194,9 +198,10 @@ const useProgressBarStyles = makeStyles<Theme>((theme) => ({
     },
     mouseEventListener: {
         zIndex: 1,
-        height: 10,
+        height: isMobile ? 20 : 10,
         cursor: 'pointer',
         pointerEvents: 'auto',
+        touchAction: 'none',
         position: 'absolute',
         width: '100%',
     },
@@ -336,9 +341,11 @@ function ProgressBar({
 }: ProgressBarProps) {
     const classes = useProgressBarStyles();
     const [mouseOver, setMouseOver] = useState(false);
+    const [scrubProgress, setScrubProgress] = useState<number>();
+    const activePointerIdRef = useRef<number | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [hoverState, setHoverState] = useState({ progress: 0, trackWidth: 0 });
-    // x position of mouse
+    // x position of pointer
     const [hoverX, setHoverX] = useState(0);
     const [thumbnailSrc, setThumbnailSrc] = useState<string | undefined>(undefined);
 
@@ -347,7 +354,10 @@ function ProgressBar({
         videoWidth = Math.round((videoWidth / videoHeight) * 79);
     }
 
-    const thumbnailPreviewEnabled = previewEnabled && onSeekPreview !== undefined;
+    const scrubbing = scrubProgress !== undefined;
+    const showPreview = mouseOver || scrubbing;
+    const displayValue = scrubbing ? scrubProgress * 100 : value;
+    const thumbnailPreviewEnabled = previewEnabled && onSeekPreview !== undefined && thumbnailSrc !== undefined;
     const thumbnailWidth = videoWidth ?? 145;
     const timestampPreviewWidth = length >= 3600000 ? 88 : 64;
     const hoverTimestamp = timestampPreviewEnabled ? formatProgressTimestamp(hoverState.progress, length) : undefined;
@@ -362,46 +372,94 @@ function ProgressBar({
           )
         : centeredProgressBarPreviewLeft(hoverState.progress, hoverState.trackWidth, timestampPreviewWidth);
 
-    const handleClick = useCallback(
-        (e: React.MouseEvent<HTMLDivElement>) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            onSeek(progressBarProgress(e.pageX, rect));
-        },
-        [onSeek]
-    );
-
-    const handleMouseOver = useCallback(
-        (e: React.MouseEvent<HTMLDivElement>) => {
-            setMouseOver(true);
-            const rect = e.currentTarget.getBoundingClientRect();
+    const updatePreview = useCallback(
+        (clientX: number, rect: DOMRect) => {
             const trackWidth = progressBarTrackWidth(rect);
-            const progress = progressBarProgress(e.pageX, rect);
+            const progress = progressBarProgress(clientX, rect);
             setHoverState({ progress, trackWidth });
-            // subtract to center the mouse in the center of the preview box
+            // subtract to center the pointer in the center of the preview box
             setHoverX(progress * trackWidth - 145 / 2 + 10);
 
-            if (onSeekPreview == undefined) return;
-            const previewSrc = onSeekPreview(progress);
-            if (previewSrc) {
-                setThumbnailSrc(previewSrc);
+            if (onSeekPreview !== undefined) {
+                const previewSrc = onSeekPreview(progress);
+                if (previewSrc) setThumbnailSrc(previewSrc);
             }
+
+            return progress;
         },
         [onSeekPreview]
     );
 
-    const handleMouseOut = useCallback(() => setMouseOver(false), []);
+    const handlePointerDown = useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            activePointerIdRef.current = e.pointerId;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            const progress = updatePreview(e.clientX, e.currentTarget.getBoundingClientRect());
+            setScrubProgress(progress);
+        },
+        [updatePreview]
+    );
+
+    const handlePointerMove = useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            if (activePointerIdRef.current === e.pointerId) {
+                const progress = updatePreview(e.clientX, e.currentTarget.getBoundingClientRect());
+                setScrubProgress(progress);
+                return;
+            }
+            if (e.pointerType === 'mouse') {
+                setMouseOver(true);
+                updatePreview(e.clientX, e.currentTarget.getBoundingClientRect());
+            }
+        },
+        [updatePreview]
+    );
+
+    const handlePointerUp = useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            if (activePointerIdRef.current !== e.pointerId) return;
+            activePointerIdRef.current = null;
+            e.currentTarget.releasePointerCapture?.(e.pointerId);
+            const progress = updatePreview(e.clientX, e.currentTarget.getBoundingClientRect());
+            setScrubProgress(undefined);
+            if (e.pointerType !== 'mouse') setMouseOver(false);
+            onSeek(progress);
+        },
+        [onSeek, updatePreview]
+    );
+
+    const handlePointerCancel = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+        if (activePointerIdRef.current !== e.pointerId) return;
+        activePointerIdRef.current = null;
+        setScrubProgress(undefined);
+        setMouseOver(false);
+    }, []);
+
+    const handlePointerLeave = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.pointerType === 'mouse' && activePointerIdRef.current === null) setMouseOver(false);
+    }, []);
+
+    const handleTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+        // Prevent horizontal scrubbing from bubbling to document-level subtitle swipe listeners.
+        e.stopPropagation();
+    }, []);
+
     const progressWidth =
-        Number.isFinite(value) && containerRef.current ? (elementWidth(containerRef.current) * value) / 100 : 0;
+        Number.isFinite(displayValue) && containerRef.current
+            ? (elementWidth(containerRef.current) * displayValue) / 100
+            : 0;
     const fillStyle = { width: progressWidth };
     const handleStyle = { marginLeft: progressWidth };
-    const fillContainerClassName = mouseOver
+    const fillContainerClassName = showPreview
         ? classes.fillContainer + ' ' + classes.fillContainerThick
         : classes.fillContainer;
-    const handleClassName = mouseOver ? classes.handle + ' ' + classes.handleOn : classes.handle;
+    const handleClassName = showPreview || isMobile ? classes.handle + ' ' + classes.handleOn : classes.handle;
 
     return (
         <div className={classes.root}>
-            {mouseOver && hoverTimestamp && (
+            {showPreview && hoverTimestamp && (
                 <div
                     aria-hidden="true"
                     style={{
@@ -413,11 +471,8 @@ function ProgressBar({
                     {hoverTimestamp}
                 </div>
             )}
-            {mouseOver && (
-                <div
-                    style={{ left: hoverX, width: videoWidth ?? 145, display: previewEnabled ? 'block' : 'none' }}
-                    className={classes.preview}
-                >
+            {showPreview && thumbnailPreviewEnabled && (
+                <div style={{ left: hoverX, width: videoWidth ?? 145 }} className={classes.preview}>
                     <img src={thumbnailSrc} className={classes.thumbnail} style={{ width: videoWidth ?? 145 }} />
                 </div>
             )}
@@ -439,9 +494,12 @@ function ProgressBar({
             </div>
             <div
                 className={classes.mouseEventListener}
-                onClick={handleClick}
-                onMouseMove={handleMouseOver}
-                onMouseOut={handleMouseOut}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerCancel}
+                onPointerLeave={handlePointerLeave}
+                onTouchStart={handleTouchStart}
             ></div>
         </div>
     );
@@ -617,6 +675,7 @@ interface ControlsProps {
     onSeekPreview?: (progress: number) => string | undefined;
     mousePositionRef: MutableRefObject<Point | undefined>;
     onShow?: (show: boolean) => void;
+    onBottomControlsHeightChange?: (height: number) => void;
     onPause: () => void;
     onPlay: () => void;
     onTabSelected?: (tab: VideoTabModel) => void;
@@ -625,8 +684,6 @@ interface ControlsProps {
     onVolumeChange?: (volume: number) => void;
     disableKeyEvents?: boolean;
     playbackPreferences: PlaybackPreferenceController;
-    closeEnabled?: boolean;
-    onClose?: () => void;
     volumeEnabled?: boolean;
     recipes?: readonly Recipe[];
     activeRecipeId?: number | null;
@@ -650,10 +707,13 @@ interface ControlsProps {
     onFullscreenToggle?: () => void;
     hideSubtitlePlayerToggleEnabled?: boolean;
     subtitlePlayerHidden?: boolean;
+    subtitlePlayerStacked?: boolean;
     onHideSubtitlePlayerToggle?: () => void;
     showOnMouseMovement: boolean;
     theaterModeToggleEnabled?: boolean;
     theaterModeEnabled?: boolean;
+    topSafeAreaEnabled?: boolean;
+    bottomSafeAreaEnabled?: boolean;
     onTheaterModeToggle?: () => void;
     subtitleAlignmentEnabled?: boolean;
     subtitleAlignment?: SubtitleAlignment;
@@ -682,6 +742,7 @@ export default function Controls({
     onSeekPreview,
     mousePositionRef,
     onShow,
+    onBottomControlsHeightChange,
     onPause,
     onPlay,
     onTabSelected,
@@ -690,8 +751,6 @@ export default function Controls({
     onVolumeChange,
     disableKeyEvents,
     playbackPreferences,
-    closeEnabled,
-    onClose,
     volumeEnabled,
     recipes,
     activeRecipeId,
@@ -714,10 +773,13 @@ export default function Controls({
     onFullscreenToggle,
     hideSubtitlePlayerToggleEnabled,
     subtitlePlayerHidden,
+    subtitlePlayerStacked = false,
     onHideSubtitlePlayerToggle,
     showOnMouseMovement,
     theaterModeToggleEnabled,
     theaterModeEnabled,
+    topSafeAreaEnabled,
+    bottomSafeAreaEnabled = true,
     onTheaterModeToggle,
     subtitleAlignment,
     subtitleAlignmentEnabled,
@@ -749,7 +811,7 @@ export default function Controls({
     const isReallySmallScreen = useMediaQuery(theme.breakpoints.down(380));
     const lastMousePositionRef = useRef<Point | undefined>(undefined);
     const lastShowTimestampRef = useRef<number>(Date.now());
-    const lastNumberInputChangeTimestampRef = useRef<number>(Date.now());
+    const lastNumberInputChangeTimestampRef = useRef<number>(isMobile ? 0 : Date.now());
     const lastShowRef = useRef<boolean>(true);
     const forceShowRef = useRef<boolean>(false);
     const offsetInputRef = useRef<HTMLInputElement>(undefined);
@@ -766,6 +828,7 @@ export default function Controls({
     );
 
     function handleMouseOver() {
+        if (isMobile) return;
         forceShowRef.current = true;
     }
 
@@ -796,32 +859,41 @@ export default function Controls({
     }, [clock]);
 
     useEffect(() => {
-        const interval = setInterval(() => {
+        const updateVisibility = () => {
             let currentShow: boolean;
 
-            if (showOnMouseMovement) {
+            if (isMobile) {
+                // Touch taps leave synthetic mouse coordinates/mouseover state on the last tapped button,
+                // so keep mobile visibility driven by playback state and active inputs instead of hover zones.
                 currentShow =
-                    Date.now() - lastShowTimestampRef.current < 2000 ||
-                    (mousePositionRef.current !== undefined &&
-                        lastMousePositionRef.current !== undefined &&
-                        Math.pow(mousePositionRef.current.x - lastMousePositionRef.current.x, 2) +
-                            Math.pow(mousePositionRef.current.y - lastMousePositionRef.current.y, 2) >
-                            100);
+                    !playing ||
+                    offsetInputRef.current === document.activeElement ||
+                    playbackRateInputRef.current === document.activeElement ||
+                    Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
             } else {
-                currentShow =
-                    mousePositionRef.current !== undefined &&
-                    ((containerRef.current !== null &&
-                        mousePositionRef.current.y > containerRef.current.offsetTop - 20) ||
-                        mousePositionRef.current.y < 70);
-            }
+                if (showOnMouseMovement) {
+                    currentShow =
+                        Date.now() - lastShowTimestampRef.current < 2000 ||
+                        (mousePositionRef.current !== undefined &&
+                            lastMousePositionRef.current !== undefined &&
+                            Math.pow(mousePositionRef.current.x - lastMousePositionRef.current.x, 2) +
+                                Math.pow(mousePositionRef.current.y - lastMousePositionRef.current.y, 2) >
+                                100);
+                } else {
+                    currentShow =
+                        mousePositionRef.current !== undefined &&
+                        ((containerRef.current !== null &&
+                            mousePositionRef.current.y > containerRef.current.offsetTop - 20) ||
+                            mousePositionRef.current.y < 70);
+                }
 
-            currentShow =
-                currentShow ||
-                forceShowRef.current ||
-                offsetInputRef.current === document.activeElement ||
-                playbackRateInputRef.current === document.activeElement ||
-                (!playing && isMobile) ||
-                Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
+                currentShow =
+                    currentShow ||
+                    forceShowRef.current ||
+                    offsetInputRef.current === document.activeElement ||
+                    playbackRateInputRef.current === document.activeElement ||
+                    Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
+            }
 
             if (currentShow && !lastShowRef.current) {
                 lastShowTimestampRef.current = Date.now();
@@ -832,11 +904,29 @@ export default function Controls({
 
             lastShowRef.current = currentShow;
             lastMousePositionRef.current = { x: mousePositionRef.current?.x ?? 0, y: mousePositionRef.current?.y ?? 0 };
-        }, 100);
+        };
+
+        updateVisibility();
+        const interval = setInterval(updateVisibility, 100);
         return () => clearInterval(interval);
     }, [mousePositionRef, showOnMouseMovement, playing]);
 
     useEffect(() => onShow?.(show), [onShow, show]);
+
+    useEffect(() => {
+        if (!onBottomControlsHeightChange) return;
+        const element = containerRef.current;
+        if (!show || !element) {
+            onBottomControlsHeightChange(0);
+            return;
+        }
+        const report = () => onBottomControlsHeightChange(Math.ceil(element.getBoundingClientRect().height));
+        report();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(report);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [onBottomControlsHeightChange, show, bottomSafeAreaEnabled, hideToolbar]);
 
     const handleOffsetChange = useCallback(
         (offset: number) => {
@@ -971,26 +1061,35 @@ export default function Controls({
     }, [subtitleAlignment, subtitleAlignmentEnabled, onSubtitleAlignment]);
 
     const progress = clock.progress({ durationMs: length });
+    const effectiveTopSafeArea = topSafeAreaEnabled ?? theaterModeEnabled;
+    const topPadding = effectiveTopSafeArea ? iosStatusBarClearanceTop : undefined;
+    const bottomPadding = !bottomSafeAreaEnabled
+        ? 0
+        : isMobile
+          ? 'calc(env(safe-area-inset-bottom) * 0.35)'
+          : 'env(safe-area-inset-bottom)';
+    let subtitlePlayerToggleIcon: React.ReactNode;
+    if (subtitlePlayerStacked) {
+        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ArrowUpwardIcon /> : <ArrowDownwardIcon />;
+    } else {
+        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ArrowBackIcon /> : <ArrowForwardIcon />;
+    }
 
     return (
         <React.Fragment>
             <Fade in={show} timeout={200}>
-                <Grid container style={{ position: 'absolute', top: 0 }}>
-                    <Grid item>
-                        {closeEnabled && (
-                            <Tooltip title={t('controls.unloadVideo')}>
-                                <IconButton
-                                    color="inherit"
-                                    className={classes.topButton}
-                                    onClick={onClose}
-                                    onMouseOver={handleMouseOver}
-                                    onMouseOut={handleMouseOut}
-                                >
-                                    <CloseIcon />
-                                </IconButton>
-                            </Tooltip>
-                        )}
-                    </Grid>
+                <Grid
+                    container
+                    style={{
+                        position: 'absolute',
+                        top: 0,
+                        zIndex: 10,
+                        pointerEvents: 'none',
+                        paddingTop: topPadding,
+                        paddingLeft: 'env(safe-area-inset-left)',
+                        paddingRight: 'env(safe-area-inset-right)',
+                    }}
+                >
                     {onLoadFiles && (
                         <Grid item>
                             <IconButton
@@ -1021,7 +1120,7 @@ export default function Controls({
                         )}
                         {fullscreenEnabled && (
                             <Tooltip title={t('controls.toggleFullscreen')}>
-                                <IconButton color="inherit" onClick={onFullscreenToggle}>
+                                <IconButton color="inherit" className={classes.topButton} onClick={onFullscreenToggle}>
                                     {fullscreen ? (
                                         <FullscreenExitIcon className={classes.topButton} />
                                     ) : (
@@ -1045,7 +1144,7 @@ export default function Controls({
                                     onMouseOver={handleMouseOver}
                                     onMouseOut={handleMouseOut}
                                 >
-                                    {subtitlePlayerHidden ? <ArrowBackIcon /> : <ArrowForwardIcon />}
+                                    {subtitlePlayerToggleIcon}
                                 </IconButton>
                             </Tooltip>
                         )}
@@ -1059,7 +1158,7 @@ export default function Controls({
                 onMouseOut={handleMouseOut}
             >
                 <Fade in={show} timeout={200}>
-                    <div className={classes.subContainer}>
+                    <div className={classes.subContainer} style={{ paddingBottom: bottomPadding }}>
                         <ProgressBar
                             onSeekPreview={onSeekPreview}
                             onSeek={handleSeek}

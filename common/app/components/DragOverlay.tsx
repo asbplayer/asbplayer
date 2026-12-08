@@ -2,36 +2,30 @@ import React from 'react';
 import { makeStyles } from '@mui/styles';
 import Fade from '@mui/material/Fade';
 import type { Theme } from '@mui/material/styles';
-import { useAppBarHeight } from '@project/common/hooks/use-app-bar-height';
 
 interface StylesProps {
     dragging: boolean;
-    appBarHidden: boolean;
-    appBarHeight: number;
     logoUrl: string;
 }
 
 interface Props {
     dragging: boolean;
-    appBarHidden: boolean;
     loading: boolean;
     logoUrl: string;
 }
 
 const useStyles = makeStyles<Theme, StylesProps>(() => ({
-    root: ({ dragging, appBarHidden, appBarHeight }) => ({
+    root: ({ dragging }) => ({
         position: 'absolute',
-        height: appBarHidden ? '100%' : `calc(100% - ${appBarHeight}px)`,
-        width: '100%',
+        inset: 0,
         zIndex: 101,
         pointerEvents: dragging ? 'auto' : 'none',
     }),
-    transparentBackground: ({ appBarHidden, logoUrl }) => ({
+    transparentBackground: ({ logoUrl }) => ({
         '&::before': {
             content: "' '",
             position: 'absolute',
-            height: appBarHidden ? '100dvh' : 'calc(100dvh - 64px)',
-            width: '100%',
+            inset: 0,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
@@ -50,9 +44,8 @@ const useStyles = makeStyles<Theme, StylesProps>(() => ({
     }),
 }));
 
-export default function DragOverlay({ dragging, appBarHidden, loading, logoUrl }: Props) {
-    const appBarHeight = useAppBarHeight();
-    const classes = useStyles({ dragging, appBarHidden, logoUrl, appBarHeight });
+export default function DragOverlay({ dragging, loading, logoUrl }: Props) {
+    const classes = useStyles({ dragging, logoUrl });
 
     return (
         <div className={classes.root}>

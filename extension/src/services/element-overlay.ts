@@ -1,5 +1,6 @@
 import { OffscreenDomCache } from '@project/common';
 import { ASB_OVERLAY_DOCUMENT_FOCUSED_CLASS } from '@project/common/annotations/dom-annotations';
+import { clearTouchHoverInRoot } from '@project/common/annotations/dom-native-selection';
 import type { SubtitlesWidthUnit } from '@project/common/settings';
 
 export enum OffsetAnchor {
@@ -381,7 +382,10 @@ export class CachingElementOverlay implements ElementOverlay {
     private _setChildren(containerElement: HTMLElement, contentElements: HTMLElement[]) {
         const next = new Set(contentElements);
         for (const child of [...containerElement.children]) {
-            if (!next.has(child as HTMLElement)) this.domCache.return(child as HTMLElement);
+            if (!next.has(child as HTMLElement)) {
+                clearTouchHoverInRoot(child);
+                this.domCache.return(child as HTMLElement);
+            }
         }
         for (const [index, element] of contentElements.entries()) {
             const current = containerElement.children[index];

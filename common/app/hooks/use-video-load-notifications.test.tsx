@@ -32,15 +32,18 @@ const Harness = ({
     source = 'blob:video',
     conversionState = 'idle',
     conversionId = 1,
+    deferLoadDetection = false,
 }: {
     source?: string;
     conversionState?: AudioConversionState;
     conversionId?: number;
+    deferLoadDetection?: boolean;
 }) => {
     const notices = useVideoLoadNotifications({
         video,
         source,
         conversion: conversionFor(conversionState, conversionId),
+        deferLoadDetection,
     });
     return <output data-loading={notices.loading} data-conversion={notices.conversion} />;
 };
@@ -297,5 +300,43 @@ it('does not show a conversion notice when mounting with audio that is already r
     await ready();
     expect(notices()).toEqual({ loading: false, conversion: false });
     await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});
+
+it('suppresses slow-load detection while awaiting an explicit play gesture and starts timing once dismissed', async () => {
+    networkState = HTMLMediaElement.NETWORK_IDLE;
+    await render({ conversionState: 'transcoding', deferLoadDetection: true });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await event('loadstart');
+    await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+    await advance(10_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    // Dismissing the play overlay starts a fresh 3s delay timer rather than flashing immediately.
+    networkState = HTMLMediaElement.NETWORK_LOADING;
+    await render({ conversionState: 'transcoding', deferLoadDetection: false });
+    expect(notices()).toEqual({ loading: false, conversion: false });
+    await advance(2_999);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+    await advance(1);
+    expect(notices()).toEqual({ loading: true, conversion: false });
+    await ready();
+    await advance(7_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});
+
+it('does not flash a slow-load notice if the video loads quickly after dismissing deferred play', async () => {
+    networkState = HTMLMediaElement.NETWORK_IDLE;
+    await render({ deferLoadDetection: true });
+    await event('loadstart');
+    await advance(10_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    networkState = HTMLMediaElement.NETWORK_LOADING;
+    await render({ deferLoadDetection: false });
+    await advance(200);
+    await ready();
+    await advance(10_000);
     expect(notices()).toEqual({ loading: false, conversion: false });
 });
