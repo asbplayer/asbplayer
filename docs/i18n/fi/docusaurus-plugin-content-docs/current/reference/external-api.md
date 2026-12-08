@@ -309,7 +309,7 @@ Palauttaa tyhjän luettelon, jos vastaavaa mediaa ei löydy tai tekstityksiä ei
 
 ## `get-playback-state` {#get-playback-state}
 
-> Vaatii laajennuksen version 1.24.0 tai uudemman.
+> Vaatii laajennuksen version 1.25.0 tai uudemman.
 
 Palauttaa yhden videon nykyisen toistotilan. Oletusarvoisesti kohteena on aktiivisen välilehden media. Voit valita tietyn median välittämällä [`get-bound-media`](#get-bound-media)-kutsusta saadun `mediaId`-tunnisteen.
 Toisin kuin `get-bound-media`-kutsussa, tila luetaan videosta pyyntöhetkellä, joten sitä voi kysellä toistuvasti.

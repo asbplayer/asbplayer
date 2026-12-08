@@ -308,7 +308,7 @@ Devuelve una lista vacía si no se encuentra ningún elemento multimedia coincid
 
 ## `get-playback-state` {#get-playback-state}
 
-> Requiere la versión 1.24.0 o posterior de la extensión.
+> Requiere la versión 1.25.0 o posterior de la extensión.
 
 Devuelve el estado de reproducción actual de un solo vídeo. De forma predeterminada, selecciona el elemento multimedia de la pestaña activa; pasa un `mediaId` de [`get-bound-media`](#get-bound-media) para seleccionar un elemento multimedia específico.
 A diferencia de `get-bound-media`, el estado se lee del vídeo cuando se recibe la solicitud, por lo que se puede consultar periódicamente.

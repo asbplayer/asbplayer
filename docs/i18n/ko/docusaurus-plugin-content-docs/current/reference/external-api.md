@@ -309,7 +309,7 @@ asbplayer 마이닝 기록을 조회합니다.
 
 ## `get-playback-state` {#get-playback-state}
 
-> 확장 프로그램 v1.24.0 이상이 필요합니다.
+> 확장 프로그램 v1.25.0 이상이 필요합니다.
 
 단일 동영상의 현재 재생 상태를 반환합니다. 기본적으로 활성 탭의 미디어를 대상으로 합니다. 특정 미디어를 대상으로 하려면 [`get-bound-media`](#get-bound-media)에서 반환된 `mediaId`를 전달하세요.
 `get-bound-media`와 달리 요청이 들어올 때 동영상에서 상태를 읽으므로 주기적으로 조회할 수 있습니다.

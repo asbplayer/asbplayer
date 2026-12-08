@@ -309,7 +309,7 @@ Wenn kein passendes Medium gefunden wurde oder keine Untertitel geladen sind, wi
 
 ## `get-playback-state` {#get-playback-state}
 
-> Erfordert Erweiterung v1.24.0 oder höher.
+> Erfordert Erweiterung v1.25.0 oder höher.
 
 Gibt den aktuellen Wiedergabestatus eines einzelnen Videos zurück. Standardmäßig wird das Medium des aktiven Tabs abgefragt. Um ein bestimmtes Medium abzufragen, übergib eine `mediaId` aus [`get-bound-media`](#get-bound-media).
 Anders als bei `get-bound-media` wird der Status bei Eingang der Anfrage direkt aus dem Video ausgelesen und kann daher regelmäßig abgefragt werden.

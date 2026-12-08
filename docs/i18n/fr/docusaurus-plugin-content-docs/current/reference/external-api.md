@@ -309,7 +309,7 @@ Renvoie une liste vide si aucun média correspondant n’est trouvé ou qu’auc
 
 ## `get-playback-state` {#get-playback-state}
 
-> Nécessite l’extension version 1.24.0 ou ultérieure.
+> Nécessite l’extension version 1.25.0 ou ultérieure.
 
 Renvoie l’état de lecture actuel d’une seule vidéo. Par défaut, la requête cible le média de l’onglet actif. Pour cibler un média précis, passez un `mediaId` renvoyé par [`get-bound-media`](#get-bound-media).
 Contrairement à `get-bound-media`, l’état est lu depuis la vidéo au moment de la requête et peut donc être interrogé régulièrement.

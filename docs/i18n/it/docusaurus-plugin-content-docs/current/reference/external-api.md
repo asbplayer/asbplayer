@@ -309,7 +309,7 @@ Restituisce un elenco vuoto se non trova contenuti corrispondenti o se non sono 
 
 ## `get-playback-state` {#get-playback-state}
 
-> Richiede la versione 1.24.0 o successiva dell’estensione.
+> Richiede la versione 1.25.0 o successiva dell’estensione.
 
 Restituisce lo stato di riproduzione corrente di un singolo video. Per impostazione predefinita, riguarda il contenuto multimediale della scheda attiva. Per selezionare un contenuto specifico, passa un `mediaId` restituito da [`get-bound-media`](#get-bound-media).
 A differenza di `get-bound-media`, lo stato viene letto dal video quando viene effettuata la richiesta, quindi può essere interrogato periodicamente.

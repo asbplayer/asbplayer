@@ -476,7 +476,7 @@ export const externalApiMethods = {
             'the state is read from the video when the request is made, so it is suitable for frequent polling. ' +
             '`subtitlesRevision` can be used to detect when `get-subtitles` should be called again. ' +
             '`playbackState` is absent when no matching media is found. Streaming media only.\n\n' +
-            'Requires extension v1.24.0+.',
+            'Requires extension v1.25.0+.',
         tags: [],
         paramsSchema: getPlaybackStateParamsSchema,
         resultSchema: getPlaybackStateResultSchema,

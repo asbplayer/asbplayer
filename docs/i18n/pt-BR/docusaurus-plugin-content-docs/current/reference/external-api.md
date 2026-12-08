@@ -309,7 +309,7 @@ Retorna uma lista vazia se nenhuma mídia correspondente for encontrada ou se ne
 
 ## `get-playback-state` {#get-playback-state}
 
-> Requer a versão 1.24.0 ou posterior da extensão.
+> Requer a versão 1.25.0 ou posterior da extensão.
 
 Retorna o estado atual de reprodução de um único vídeo. Por padrão, usa a mídia da guia ativa. Para selecionar uma mídia específica, passe um `mediaId` retornado por [`get-bound-media`](#get-bound-media).
 Ao contrário de `get-bound-media`, o estado é lido do vídeo quando a solicitação é feita, então pode ser consultado periodicamente.
