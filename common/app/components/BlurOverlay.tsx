@@ -113,6 +113,7 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
     const onPointerDownDrag = useCallback(
         (e: React.PointerEvent<HTMLDivElement>) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (activePointerIdRef.current !== null) return;
             e.preventDefault();
             e.stopPropagation();
             activePointerIdRef.current = e.pointerId;
@@ -129,6 +130,7 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
     const onPointerDownResize = useCallback(
         (dir: ResizeDir) => (e: React.PointerEvent<HTMLDivElement>) => {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (activePointerIdRef.current !== null) return;
             e.preventDefault();
             e.stopPropagation();
             activePointerIdRef.current = e.pointerId;

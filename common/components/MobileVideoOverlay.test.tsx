@@ -404,4 +404,79 @@ describe('MobileVideoOverlay arrow controls', () => {
         renderOverlay(null);
         expect(onPlayModeSelectorClosed).toHaveBeenCalledTimes(1);
     });
+
+    it('closes the tracks menu when multiple tracks are no longer available and shows stopRecording tooltip with subtitles', () => {
+        vi.useFakeTimers();
+        try {
+            const onPlayModeSelectorOpened = vi.fn();
+            const onPlayModeSelectorClosed = vi.fn();
+            const renderOverlay = ({
+                tracks,
+                recording = false,
+            }: {
+                tracks: { track: number; disabled: boolean }[];
+                recording?: boolean;
+            }) => {
+                act(() => {
+                    root.render(
+                        <ThemeProvider theme={createTheme('dark')}>
+                            <MobileVideoOverlay
+                                model={makeModel({
+                                    emptySubtitleTrack: false,
+                                    subtitleDisplaying: true,
+                                    subtitlesAreVisible: true,
+                                    recording,
+                                })}
+                                anchor="top"
+                                tooltipsEnabled={true}
+                                initialControlType={ControlType.timeDisplay}
+                                flexDirection="column"
+                                seekDuration={5}
+                                speedChangeStep={0.25}
+                                onScrollToControlType={() => {}}
+                                onMineSubtitle={() => {}}
+                                onOffset={() => {}}
+                                onPlaybackRate={() => {}}
+                                onPlayModeSelected={() => {}}
+                                onSeek={() => {}}
+                                onToggleSubtitles={() => {}}
+                                subtitleTracks={tracks}
+                                onToggleSubtitleTrack={() => {}}
+                                onPlayModeSelectorOpened={onPlayModeSelectorOpened}
+                                onPlayModeSelectorClosed={onPlayModeSelectorClosed}
+                            />
+                        </ThemeProvider>
+                    );
+                });
+            };
+
+            renderOverlay({
+                tracks: [
+                    { track: 0, disabled: false },
+                    { track: 1, disabled: false },
+                ],
+            });
+            const subtitlesButton = container.querySelector('[aria-label="binds.toggleSubtitles"] button')!;
+            act(() => {
+                subtitlesButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            });
+            act(() => {
+                vi.advanceTimersByTime(450);
+            });
+            act(() => {
+                subtitlesButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+            });
+            expect(onPlayModeSelectorOpened).toHaveBeenCalledTimes(1);
+
+            renderOverlay({ tracks: [{ track: 0, disabled: false }] });
+            expect(onPlayModeSelectorClosed).toHaveBeenCalledTimes(1);
+
+            // Recording with subtitles loaded shows the stopRecording tooltip.
+            renderOverlay({ tracks: [{ track: 0, disabled: false }], recording: true });
+            const stopButton = container.querySelector('[data-testid="FiberManualRecordIcon"]')!.closest('button')!;
+            expect(stopButton.closest('[aria-label]')?.getAttribute('aria-label')).toBe('action.stopRecording');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

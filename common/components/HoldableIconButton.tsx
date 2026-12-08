@@ -31,7 +31,7 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
 
     const setRefs = useCallback(
         (node: HTMLButtonElement | null) => {
-            setButtonElement(node);
+            if (isMobile) setButtonElement(node);
             if (typeof ref === 'function') {
                 ref(node);
             } else if (ref) {
@@ -56,17 +56,16 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
         return (Date.now() - startTime) / holdMs;
     }, [holdMs, startTime]);
 
+    const handleCancel = useCallback(() => {
+        setStartTime(undefined);
+        heldRef.current = false;
+    }, []);
+
     const handleRelease = () => {
         if (startTime === undefined) return;
-        const shouldClick = repeat ? (repetitions() ?? 1) < 1 : !heldRef.current;
-        setStartTime(undefined);
-        heldRef.current = false;
+        const shouldClick = !onHold || (repeat ? (repetitions() ?? 1) < 1 : !heldRef.current);
+        handleCancel();
         if (shouldClick) onClick();
-    };
-
-    const handleCancel = () => {
-        setStartTime(undefined);
-        heldRef.current = false;
     };
 
     const handlePress = () => {
@@ -74,6 +73,10 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
         heldRef.current = false;
         setStartTime(Date.now());
     };
+
+    useEffect(() => {
+        if (disabled) handleCancel();
+    }, [disabled, handleCancel]);
 
     useEffect(() => {
         if (startTime === undefined || disabled || !onHold) return;
@@ -94,39 +97,27 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
         return () => clearInterval(interval);
     }, [startTime, onHold, repetitions, disabled, repeat, holdMs]);
 
-    if (isMobile) {
-        return (
-            <IconButton
-                ref={setRefs}
-                onTouchStart={handlePress}
-                onTouchEnd={handleRelease}
-                onTouchCancel={handleCancel}
-                onContextMenu={(event) => {
-                    event.preventDefault();
-                    onContextMenu?.(event);
-                }}
-                onClick={noOp}
-                disabled={disabled}
-                style={{ ...preventTouchSelectionStyle, ...style }}
-                {...rest}
-            >
-                {children}
-            </IconButton>
-        );
-    }
+    const interactionProps: Partial<IconButtonProps> = isMobile
+        ? {
+              onTouchStart: handlePress,
+              onTouchEnd: handleRelease,
+              onTouchCancel: handleCancel,
+              onContextMenu: (event) => {
+                  event.preventDefault();
+                  onContextMenu?.(event);
+              },
+              style: { ...preventTouchSelectionStyle, ...style },
+          }
+        : {
+              onMouseDown: handlePress,
+              onMouseUp: handleRelease,
+              onMouseLeave: handleCancel,
+              onContextMenu,
+              style,
+          };
 
     return (
-        <IconButton
-            ref={setRefs}
-            onMouseDown={handlePress}
-            onMouseUp={handleRelease}
-            onMouseLeave={handleCancel}
-            onContextMenu={onContextMenu}
-            onClick={noOp}
-            disabled={disabled}
-            style={style}
-            {...rest}
-        >
+        <IconButton ref={setRefs} onClick={noOp} disabled={disabled} {...interactionProps} {...rest}>
             {children}
         </IconButton>
     );

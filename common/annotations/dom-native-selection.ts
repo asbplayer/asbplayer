@@ -58,6 +58,50 @@ export const clearTouchHoverInRoot = (root: ParentNode) => {
     }
 };
 
+/**
+ * Recognizes primary-touch taps (short duration, minimal movement) across a document,
+ * ignoring taps on token action controls (`data-asb-token-action`).
+ * @returns an unsubscribe callback.
+ */
+export const bindTouchTap = (document: Document, onTap: (targetElement: Element | null) => void) => {
+    let tap: { pointerId: number; x: number; y: number; timestamp: number } | null = null;
+
+    const onPointerDown = (event: PointerEvent) => {
+        if (event.pointerType !== 'touch' || !event.isPrimary) return;
+        tap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timestamp: Date.now() };
+    };
+    const onPointerCancel = (event: PointerEvent) => {
+        if (tap?.pointerId === event.pointerId) tap = null;
+    };
+    const onBlur = () => {
+        tap = null;
+    };
+    const onPointerUp = (event: PointerEvent) => {
+        if (event.pointerType !== 'touch' || tap?.pointerId !== event.pointerId) return;
+        const currentTap = tap;
+        tap = null;
+
+        const moved = Math.hypot(event.clientX - currentTap.x, event.clientY - currentTap.y);
+        if (moved > touchTapMaxMovePx || Date.now() - currentTap.timestamp > touchTapMaxDurationMs) return;
+
+        const targetNode = event.composedPath()[0];
+        const targetElement = targetNode instanceof Node ? elementForNode(targetNode) : null;
+        if (targetElement?.closest(`[${ASB_TOKEN_ACTION_ATTRIBUTE}]`)) return;
+        onTap(targetElement);
+    };
+
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('pointerup', onPointerUp, true);
+    document.addEventListener('pointercancel', onPointerCancel, true);
+    document.defaultView?.addEventListener('blur', onBlur);
+    return () => {
+        document.removeEventListener('pointerdown', onPointerDown, true);
+        document.removeEventListener('pointerup', onPointerUp, true);
+        document.removeEventListener('pointercancel', onPointerCancel, true);
+        document.defaultView?.removeEventListener('blur', onBlur);
+    };
+};
+
 const nativeSelectionBindingsByDocument = new WeakMap<
     Document,
     { shadowRootSources: Set<() => readonly ShadowRoot[]>; dispose: () => void }
@@ -136,7 +180,6 @@ const trackNativeTokenSelection = (document: Document, getShadowRoots: () => rea
     let pinned = new Set<Element>();
     let activeTouchCue: Element | null = null;
     let activeTouchToken: Element | null = null;
-    let touchTap: { pointerId: number; x: number; y: number; timestamp: number } | null = null;
 
     const clearTouchHover = () => {
         activeTouchToken?.classList.remove(ASB_TOKEN_TOUCH_HOVER_CLASS);
@@ -145,7 +188,24 @@ const trackNativeTokenSelection = (document: Document, getShadowRoots: () => rea
         activeTouchCue = null;
     };
 
+    const pruneStaleTouchHover = () => {
+        if (
+            activeTouchCue &&
+            (!activeTouchCue.isConnected || !activeTouchCue.classList.contains(ASB_SUBTITLE_TOUCH_HOVER_CLASS))
+        ) {
+            clearTouchHover();
+            return;
+        }
+        if (
+            activeTouchToken &&
+            (!activeTouchToken.isConnected || !activeTouchToken.classList.contains(ASB_TOKEN_TOUCH_HOVER_CLASS))
+        ) {
+            activeTouchToken = null;
+        }
+    };
+
     const setTouchHover = (cue: Element, token: Element | null) => {
+        pruneStaleTouchHover();
         if (activeTouchCue === cue && activeTouchToken === token) {
             clearTouchHover();
             return;
@@ -196,66 +256,38 @@ const trackNativeTokenSelection = (document: Document, getShadowRoots: () => rea
         sync();
     };
 
-    const onPointerDown = (event: PointerEvent) => {
-        if (event.pointerType !== 'touch' || !event.isPrimary) return;
-        if (activeTouchCue && !activeTouchCue.isConnected) clearTouchHover();
-        touchTap = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timestamp: Date.now() };
-    };
-    const onPointerCancel = (event: PointerEvent) => {
-        if (touchTap?.pointerId === event.pointerId) touchTap = null;
-    };
     const onPointerMove = (event: PointerEvent) => {
         if (event.pointerType === 'mouse' && activeTouchCue) clearTouchHover();
     };
-    const onPointerUp = (event: PointerEvent) => {
-        if (event.pointerType !== 'touch' || touchTap?.pointerId !== event.pointerId) return;
-        const tap = touchTap;
-        touchTap = null;
-
-        const moved = Math.hypot(event.clientX - tap.x, event.clientY - tap.y);
-        if (moved > touchTapMaxMovePx || Date.now() - tap.timestamp > touchTapMaxDurationMs) return;
+    const unbindTouchTap = bindTouchTap(document, (targetElement) => {
         if (nativeSelectionEndpoints(document, getShadowRoots()).length) {
             clearTouchHover();
             return;
         }
-
-        const targetNode = event.composedPath()[0];
-        const targetElement = targetNode instanceof Node ? elementForNode(targetNode) : null;
-        if (targetElement?.closest(`[${ASB_TOKEN_ACTION_ATTRIBUTE}]`)) return;
         const cue = targetElement?.closest(touchHoverCueSelector) ?? null;
         if (!targetElement || !cue || !cueHasTouchHoverContent(cue)) {
             clearTouchHover();
             return;
         }
         setTouchHover(cue, touchTokenTargetFor(targetElement, cue));
-    };
-
-    const onBlur = () => {
-        touchTap = null;
-        release();
-    };
+    });
 
     const copy = createSubtitleCopyHandler(document, () => nativeCopyRange(document, getShadowRoots()));
 
     document.addEventListener('mousedown', press, true);
     document.addEventListener('mouseup', release, true);
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('pointerup', onPointerUp, true);
-    document.addEventListener('pointercancel', onPointerCancel, true);
     document.addEventListener('pointermove', onPointerMove, true);
     document.addEventListener('selectionchange', sync);
     document.addEventListener('copy', copy);
-    document.defaultView?.addEventListener('blur', onBlur);
+    document.defaultView?.addEventListener('blur', release);
     return () => {
         document.removeEventListener('mousedown', press, true);
         document.removeEventListener('mouseup', release, true);
-        document.removeEventListener('pointerdown', onPointerDown, true);
-        document.removeEventListener('pointerup', onPointerUp, true);
-        document.removeEventListener('pointercancel', onPointerCancel, true);
         document.removeEventListener('pointermove', onPointerMove, true);
         document.removeEventListener('selectionchange', sync);
         document.removeEventListener('copy', copy);
-        document.defaultView?.removeEventListener('blur', onBlur);
+        document.defaultView?.removeEventListener('blur', release);
+        unbindTouchTap();
         clearTouchHover();
         for (const branch of pinned) branch.classList.remove(ASB_TOKEN_NATIVE_SELECTION_CLASS);
     };

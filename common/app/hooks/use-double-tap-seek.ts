@@ -9,8 +9,11 @@ export interface DoubleTapSeekIndicator {
 
 export interface UseDoubleTapSeekOptions {
     readonly enabled: boolean;
+    readonly seekDurationMs: number;
+    readonly getCurrentTimeMs: () => number | undefined;
+    readonly seek: (targetMs: number) => Promise<number | undefined>;
     readonly onSingleTap: () => void;
-    readonly onSeek: (side: TapSide, isNewBurst: boolean) => void;
+    readonly onError?: (error: unknown) => void;
 }
 
 const doubleTapDelayMs = 250;
@@ -23,9 +26,15 @@ interface PendingTap {
     readonly timer: ReturnType<typeof setTimeout>;
 }
 
+interface PendingSeek {
+    readonly originMs: number;
+    readonly targetMs: number;
+}
+
 interface ActiveBurst {
     readonly side: TapSide;
     confirmedDeltaMs: number;
+    pendingSeek?: PendingSeek;
     timer: ReturnType<typeof setTimeout>;
 }
 
@@ -37,14 +46,25 @@ const resolveTapZone = (clientX: number, rect: Pick<DOMRect, 'left' | 'width'>):
     return 'center';
 };
 
-export const useDoubleTapSeek = ({ enabled, onSingleTap, onSeek }: UseDoubleTapSeekOptions) => {
+export const useDoubleTapSeek = ({
+    enabled,
+    seekDurationMs,
+    getCurrentTimeMs,
+    seek,
+    onSingleTap,
+    onError,
+}: UseDoubleTapSeekOptions) => {
     const [indicator, setIndicator] = useState<DoubleTapSeekIndicator>();
     const pendingTapRef = useRef<PendingTap | undefined>(undefined);
     const activeBurstRef = useRef<ActiveBurst | undefined>(undefined);
+    const getCurrentTimeMsRef = useRef(getCurrentTimeMs);
+    const seekRef = useRef(seek);
     const onSingleTapRef = useRef(onSingleTap);
-    const onSeekRef = useRef(onSeek);
+    const onErrorRef = useRef(onError);
+    getCurrentTimeMsRef.current = getCurrentTimeMs;
+    seekRef.current = seek;
     onSingleTapRef.current = onSingleTap;
-    onSeekRef.current = onSeek;
+    onErrorRef.current = onError;
 
     const clearPendingTap = useCallback(() => {
         if (!pendingTapRef.current) return;
@@ -67,6 +87,13 @@ export const useDoubleTapSeek = ({ enabled, onSingleTap, onSeek }: UseDoubleTapS
     }, []);
 
     useEffect(() => {
+        if (!enabled) {
+            clearPendingTap();
+            clearActiveBurst();
+        }
+    }, [clearActiveBurst, clearPendingTap, enabled]);
+
+    useEffect(() => {
         return () => {
             clearPendingTap();
             if (activeBurstRef.current) {
@@ -76,9 +103,47 @@ export const useDoubleTapSeek = ({ enabled, onSingleTap, onSeek }: UseDoubleTapS
         };
     }, [clearPendingTap]);
 
+    const triggerSeek = useCallback(
+        (burst: ActiveBurst) => {
+            const currentMs = getCurrentTimeMsRef.current();
+            if (currentMs === undefined) return;
+
+            const existing = burst.pendingSeek;
+            const originMs = existing ? existing.originMs : currentMs;
+            const baseMs = existing ? existing.targetMs : currentMs;
+            const targetMs = baseMs + (burst.side === 'right' ? 1 : -1) * seekDurationMs;
+            const pendingSeek: PendingSeek = { originMs, targetMs };
+            burst.pendingSeek = pendingSeek;
+
+            void seekRef
+                .current(targetMs)
+                .then((confirmedMs) => {
+                    if (activeBurstRef.current !== burst || burst.pendingSeek !== pendingSeek) return;
+                    burst.pendingSeek = undefined;
+                    if (confirmedMs === undefined) return;
+
+                    const actualDeltaMs = confirmedMs - pendingSeek.originMs;
+                    if (burst.side === 'right' && actualDeltaMs < minConfirmedSeekMs) return;
+                    if (burst.side === 'left' && actualDeltaMs > -minConfirmedSeekMs) return;
+
+                    burst.confirmedDeltaMs += actualDeltaMs;
+                    clearTimeout(burst.timer);
+                    burst.timer = scheduleBurstClear();
+                    setIndicator({ side: burst.side, deltaMs: burst.confirmedDeltaMs });
+                })
+                .catch((error: unknown) => {
+                    if (burst.pendingSeek === pendingSeek) burst.pendingSeek = undefined;
+                    onErrorRef.current?.(error);
+                });
+        },
+        [scheduleBurstClear, seekDurationMs]
+    );
+
     const handleTap = useCallback(
         (clientX: number, rect: Pick<DOMRect, 'left' | 'width'>) => {
             if (!enabled) {
+                clearPendingTap();
+                clearActiveBurst();
                 onSingleTapRef.current();
                 return;
             }
@@ -94,19 +159,20 @@ export const useDoubleTapSeek = ({ enabled, onSingleTap, onSeek }: UseDoubleTapS
             if (activeBurstRef.current?.side === zone) {
                 clearTimeout(activeBurstRef.current.timer);
                 activeBurstRef.current.timer = scheduleBurstClear();
-                onSeekRef.current(zone, false);
+                triggerSeek(activeBurstRef.current);
                 return;
             }
 
             if (pendingTapRef.current?.side === zone) {
                 clearPendingTap();
                 clearActiveBurst();
-                activeBurstRef.current = {
+                const burst: ActiveBurst = {
                     side: zone,
                     confirmedDeltaMs: 0,
                     timer: scheduleBurstClear(),
                 };
-                onSeekRef.current(zone, true);
+                activeBurstRef.current = burst;
+                triggerSeek(burst);
                 return;
             }
 
@@ -120,23 +186,8 @@ export const useDoubleTapSeek = ({ enabled, onSingleTap, onSeek }: UseDoubleTapS
                 }, doubleTapDelayMs),
             };
         },
-        [clearActiveBurst, clearPendingTap, enabled, scheduleBurstClear]
+        [clearActiveBurst, clearPendingTap, enabled, scheduleBurstClear, triggerSeek]
     );
 
-    const confirmSeek = useCallback(
-        (actualDeltaMs: number) => {
-            const burst = activeBurstRef.current;
-            if (!burst) return;
-            if (burst.side === 'right' && actualDeltaMs < minConfirmedSeekMs) return;
-            if (burst.side === 'left' && actualDeltaMs > -minConfirmedSeekMs) return;
-
-            burst.confirmedDeltaMs += actualDeltaMs;
-            clearTimeout(burst.timer);
-            burst.timer = scheduleBurstClear();
-            setIndicator({ side: burst.side, deltaMs: burst.confirmedDeltaMs });
-        },
-        [scheduleBurstClear]
-    );
-
-    return { handleTap, confirmSeek, indicator };
+    return { handleTap, indicator };
 };

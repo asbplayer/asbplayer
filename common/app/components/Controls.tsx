@@ -168,9 +168,6 @@ const useControlStyles = makeStyles<Theme>((theme) => ({
         color: 'rgba(255, 255, 255, 0.5)',
         pointerEvents: 'auto',
     },
-    progress: {
-        margin: isMobile ? '2px 5px 0' : 5,
-    },
     topButton: {
         pointerEvents: 'auto',
         color: '#fff',
@@ -718,7 +715,6 @@ interface ControlsProps {
     subtitleAlignmentEnabled?: boolean;
     subtitleAlignment?: SubtitleAlignment;
     onSubtitleAlignment?: (alignment: SubtitleAlignment) => void;
-    hideToolbar?: boolean;
     onLoadFiles?: () => void;
     onLoadSubtitles?: () => void;
     blurOverlayEnabled?: boolean;
@@ -784,7 +780,6 @@ export default function Controls({
     subtitleAlignment,
     subtitleAlignmentEnabled,
     onSubtitleAlignment,
-    hideToolbar,
     onLoadFiles,
     onLoadSubtitles,
     blurOverlayEnabled,
@@ -860,16 +855,16 @@ export default function Controls({
 
     useEffect(() => {
         const updateVisibility = () => {
+            const inputActive =
+                offsetInputRef.current === document.activeElement ||
+                playbackRateInputRef.current === document.activeElement ||
+                Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
             let currentShow: boolean;
 
             if (isMobile) {
                 // Touch taps leave synthetic mouse coordinates/mouseover state on the last tapped button,
                 // so keep mobile visibility driven by playback state and active inputs instead of hover zones.
-                currentShow =
-                    !playing ||
-                    offsetInputRef.current === document.activeElement ||
-                    playbackRateInputRef.current === document.activeElement ||
-                    Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
+                currentShow = !playing || inputActive;
             } else {
                 if (showOnMouseMovement) {
                     currentShow =
@@ -887,12 +882,7 @@ export default function Controls({
                             mousePositionRef.current.y < 70);
                 }
 
-                currentShow =
-                    currentShow ||
-                    forceShowRef.current ||
-                    offsetInputRef.current === document.activeElement ||
-                    playbackRateInputRef.current === document.activeElement ||
-                    Date.now() - lastNumberInputChangeTimestampRef.current < 2000;
+                currentShow = currentShow || forceShowRef.current || inputActive;
             }
 
             if (currentShow && !lastShowRef.current) {
@@ -903,7 +893,12 @@ export default function Controls({
             }
 
             lastShowRef.current = currentShow;
-            lastMousePositionRef.current = { x: mousePositionRef.current?.x ?? 0, y: mousePositionRef.current?.y ?? 0 };
+            if (!isMobile) {
+                lastMousePositionRef.current = {
+                    x: mousePositionRef.current?.x ?? 0,
+                    y: mousePositionRef.current?.y ?? 0,
+                };
+            }
         };
 
         updateVisibility();
@@ -926,7 +921,7 @@ export default function Controls({
         const observer = new ResizeObserver(report);
         observer.observe(element);
         return () => observer.disconnect();
-    }, [onBottomControlsHeightChange, show, bottomSafeAreaEnabled, hideToolbar]);
+    }, [onBottomControlsHeightChange, show, bottomSafeAreaEnabled]);
 
     const handleOffsetChange = useCallback(
         (offset: number) => {
@@ -1170,185 +1165,181 @@ export default function Controls({
                             previewEnabled={previewEnabled}
                             timestampPreviewEnabled={timestampPreviewEnabled}
                         />
-                        {!hideToolbar && (
-                            <Grid container className={classes.gridContainer} direction="row" wrap="nowrap">
-                                <Grid item>
-                                    <IconButton color="inherit" onClick={() => (playing ? onPause() : onPlay())}>
-                                        {playing ? (
-                                            <PauseIcon className={classes.button} />
-                                        ) : (
-                                            <PlayArrowIcon className={classes.button} />
-                                        )}
-                                    </IconButton>
-                                </Grid>
-                                {volumeEnabled && (
-                                    <Grid
-                                        item
-                                        onMouseOver={handleVolumeMouseOver}
-                                        onMouseOut={handleVolumeMouseOut}
-                                        className={
-                                            showVolumeBar
-                                                ? classes.volumeInputContainerShown
-                                                : classes.volumeInputContainerHidden
-                                        }
-                                    >
-                                        <Grid container spacing={0} direction="row" wrap="nowrap">
-                                            <Grid item>
-                                                <IconButton color="inherit" onClick={handleVolumeToggle}>
-                                                    {volume === 0 ? <VolumeOffIcon /> : <VolumeUpIcon />}
-                                                </IconButton>
-                                            </Grid>
-                                            <Grid
-                                                item
-                                                style={{
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    justifyContent: 'center',
-                                                }}
-                                            >
-                                                <VolumeSlider
-                                                    onChange={handleVolumeChange}
-                                                    onChangeCommitted={handleVolumeChangeCommitted}
-                                                    value={volume}
-                                                    defaultValue={100}
-                                                    classes={{
-                                                        root: showVolumeBar
-                                                            ? classes.volumeInputShown
-                                                            : classes.volumeInputHidden,
-                                                        thumb: showVolumeBar
-                                                            ? classes.volumeInputThumbShown
-                                                            : classes.volumeInputThumbHidden,
-                                                    }}
-                                                />
-                                            </Grid>
+                        <Grid container className={classes.gridContainer} direction="row" wrap="nowrap">
+                            <Grid item>
+                                <IconButton color="inherit" onClick={() => (playing ? onPause() : onPlay())}>
+                                    {playing ? (
+                                        <PauseIcon className={classes.button} />
+                                    ) : (
+                                        <PlayArrowIcon className={classes.button} />
+                                    )}
+                                </IconButton>
+                            </Grid>
+                            {volumeEnabled && (
+                                <Grid
+                                    item
+                                    onMouseOver={handleVolumeMouseOver}
+                                    onMouseOut={handleVolumeMouseOut}
+                                    className={
+                                        showVolumeBar
+                                            ? classes.volumeInputContainerShown
+                                            : classes.volumeInputContainerHidden
+                                    }
+                                >
+                                    <Grid container spacing={0} direction="row" wrap="nowrap">
+                                        <Grid item>
+                                            <IconButton color="inherit" onClick={handleVolumeToggle}>
+                                                {volume === 0 ? <VolumeOffIcon /> : <VolumeUpIcon />}
+                                            </IconButton>
                                         </Grid>
-                                    </Grid>
-                                )}
-                                {Number.isFinite(length) && (
-                                    <Grid item style={{ marginLeft: 10 }}>
-                                        <TimeDisplay
-                                            currentMilliseconds={progress * length}
-                                            totalMilliseconds={displayLength || length}
-                                        />
-                                    </Grid>
-                                )}
-                                {offsetEnabled && !showVolumeBar && !isReallySmallScreen && (
-                                    <Tooltip title={t('controls.subtitleOffset')}>
-                                        <Grid item style={{ marginLeft: 10 }}>
-                                            <SubtitleOffsetInput
-                                                inputRef={offsetInputRef}
-                                                offset={offset}
-                                                onOffset={handleOffsetChange}
-                                                disableKeyEvents={disableKeyEvents}
+                                        <Grid
+                                            item
+                                            style={{
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                justifyContent: 'center',
+                                            }}
+                                        >
+                                            <VolumeSlider
+                                                onChange={handleVolumeChange}
+                                                onChangeCommitted={handleVolumeChangeCommitted}
+                                                value={volume}
+                                                defaultValue={100}
+                                                classes={{
+                                                    root: showVolumeBar
+                                                        ? classes.volumeInputShown
+                                                        : classes.volumeInputHidden,
+                                                    thumb: showVolumeBar
+                                                        ? classes.volumeInputThumbShown
+                                                        : classes.volumeInputThumbHidden,
+                                                }}
                                             />
                                         </Grid>
+                                    </Grid>
+                                </Grid>
+                            )}
+                            {Number.isFinite(length) && (
+                                <Grid item style={{ marginLeft: 10 }}>
+                                    <TimeDisplay
+                                        currentMilliseconds={progress * length}
+                                        totalMilliseconds={displayLength || length}
+                                    />
+                                </Grid>
+                            )}
+                            {offsetEnabled && !showVolumeBar && !isReallySmallScreen && (
+                                <Tooltip title={t('controls.subtitleOffset')}>
+                                    <Grid item style={{ marginLeft: 10 }}>
+                                        <SubtitleOffsetInput
+                                            inputRef={offsetInputRef}
+                                            offset={offset}
+                                            onOffset={handleOffsetChange}
+                                            disableKeyEvents={disableKeyEvents}
+                                        />
+                                    </Grid>
+                                </Tooltip>
+                            )}
+                            {playbackRateEnabled && !showVolumeBar && !isReallySmallScreen && (
+                                <Grid item style={{ marginLeft: 10 }}>
+                                    <Tooltip title={t('controls.playbackRate')}>
+                                        <PlaybackRateInput
+                                            inputRef={playbackRateInputRef}
+                                            playbackRate={playbackRate}
+                                            onPlaybackRate={handlePlaybackRateChange}
+                                        />
+                                    </Tooltip>
+                                </Grid>
+                            )}
+                            <Grid item style={{ flexGrow: 1 }}></Grid>
+                            <ResponsiveButtonGroup>
+                                {subtitleAlignmentEnabled && subtitleAlignment !== undefined && (
+                                    <Tooltip title={t('controls.subtitleAlignment')}>
+                                        <IconButton color="inherit" onClick={handleSubtitleAlignment}>
+                                            {subtitleAlignment === 'top' ? (
+                                                <VerticalAlignTopIcon />
+                                            ) : (
+                                                <VerticalAlignBottomIcon />
+                                            )}
+                                        </IconButton>
                                     </Tooltip>
                                 )}
-                                {playbackRateEnabled && !showVolumeBar && !isReallySmallScreen && (
-                                    <Grid item style={{ marginLeft: 10 }}>
-                                        <Tooltip title={t('controls.playbackRate')}>
-                                            <PlaybackRateInput
-                                                inputRef={playbackRateInputRef}
-                                                playbackRate={playbackRate}
-                                                onPlaybackRate={handlePlaybackRateChange}
+                                {subtitlesToggle && (
+                                    <Tooltip title={t('controls.toggleSubtitles')}>
+                                        <IconButton color="inherit" onClick={onSubtitlesToggle}>
+                                            <SubtitlesIcon
+                                                className={subtitlesEnabled ? classes.button : classes.inactiveButton}
                                             />
-                                        </Tooltip>
-                                    </Grid>
+                                        </IconButton>
+                                    </Tooltip>
                                 )}
-                                <Grid item style={{ flexGrow: 1 }}></Grid>
-                                <ResponsiveButtonGroup>
-                                    {subtitleAlignmentEnabled && subtitleAlignment !== undefined && (
-                                        <Tooltip title={t('controls.subtitleAlignment')}>
-                                            <IconButton color="inherit" onClick={handleSubtitleAlignment}>
-                                                {subtitleAlignment === 'top' ? (
-                                                    <VerticalAlignTopIcon />
-                                                ) : (
-                                                    <VerticalAlignBottomIcon />
-                                                )}
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {subtitlesToggle && (
-                                        <Tooltip title={t('controls.toggleSubtitles')}>
-                                            <IconButton color="inherit" onClick={onSubtitlesToggle}>
-                                                <SubtitlesIcon
-                                                    className={
-                                                        subtitlesEnabled ? classes.button : classes.inactiveButton
-                                                    }
-                                                />
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {audioTracks && audioTracks.length > 1 && (
-                                        <Tooltip title={t('controls.selectAudioTrack')}>
-                                            <IconButton color="inherit" onClick={handleAudioTrackSelectorOpened}>
-                                                <QueueMusicIcon className={classes.button} />
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {onLoadSubtitles && (
-                                        <Tooltip title={t('action.loadSubtitles')}>
-                                            <IconButton
-                                                color="inherit"
-                                                onClick={onLoadSubtitles}
-                                                onMouseOver={handleMouseOver}
-                                                onMouseOut={handleMouseOut}
-                                            >
-                                                <LoadSubtitlesIcon />
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {tabs && tabs.length > 0 && (
-                                        <Tooltip title={t('controls.selectVideoElement')}>
-                                            <IconButton color="inherit" onClick={handleTabSelectorOpened}>
-                                                {selectedTab && selectedTab.faviconUrl ? (
-                                                    <img style={{ maxWidth: 24 }} src={selectedTab.faviconUrl} />
-                                                ) : (
-                                                    <VideocamIcon className={classes.button} />
-                                                )}
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {playModeSelectorAvailable && (
-                                        <PlaybackModeButton
+                                {audioTracks && audioTracks.length > 1 && (
+                                    <Tooltip title={t('controls.selectAudioTrack')}>
+                                        <IconButton color="inherit" onClick={handleAudioTrackSelectorOpened}>
+                                            <QueueMusicIcon className={classes.button} />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {onLoadSubtitles && (
+                                    <Tooltip title={t('action.loadSubtitles')}>
+                                        <IconButton
                                             color="inherit"
-                                            className={classes.button}
-                                            onClick={handlePlayModeSelectorClicked}
-                                            aria-expanded={playModeSelectorOpen && show}
-                                            recipes={onRecipeSelect ? recipes : undefined}
-                                            activeRecipeId={activeRecipeId}
-                                        />
-                                    )}
-                                    {popOutEnabled && (
-                                        <Tooltip title={popOut ? t('controls.popIn') : t('controls.popOut')}>
-                                            <IconButton color="inherit" onClick={onPopOutToggle}>
-                                                <OpenInNewIcon
-                                                    className={classes.button}
-                                                    style={popOut ? { transform: 'rotateX(180deg)' } : {}}
-                                                />
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                    {onBlurOverlayToggle && (
-                                        <Tooltip
-                                            title={
-                                                blurOverlayEnabled
-                                                    ? t('controls.hideBlurOverlay')
-                                                    : t('controls.showBlurOverlay')
-                                            }
+                                            onClick={onLoadSubtitles}
+                                            onMouseOver={handleMouseOver}
+                                            onMouseOut={handleMouseOut}
                                         >
-                                            <IconButton color="inherit" onClick={onBlurOverlayToggle}>
-                                                {blurOverlayEnabled ? (
-                                                    <BlurOnIcon className={classes.button} />
-                                                ) : (
-                                                    <BlurOffIcon className={classes.inactiveButton} />
-                                                )}
-                                            </IconButton>
-                                        </Tooltip>
-                                    )}
-                                </ResponsiveButtonGroup>
-                            </Grid>
-                        )}
+                                            <LoadSubtitlesIcon />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {tabs && tabs.length > 0 && (
+                                    <Tooltip title={t('controls.selectVideoElement')}>
+                                        <IconButton color="inherit" onClick={handleTabSelectorOpened}>
+                                            {selectedTab && selectedTab.faviconUrl ? (
+                                                <img style={{ maxWidth: 24 }} src={selectedTab.faviconUrl} />
+                                            ) : (
+                                                <VideocamIcon className={classes.button} />
+                                            )}
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {playModeSelectorAvailable && (
+                                    <PlaybackModeButton
+                                        color="inherit"
+                                        className={classes.button}
+                                        onClick={handlePlayModeSelectorClicked}
+                                        aria-expanded={playModeSelectorOpen && show}
+                                        recipes={onRecipeSelect ? recipes : undefined}
+                                        activeRecipeId={activeRecipeId}
+                                    />
+                                )}
+                                {popOutEnabled && (
+                                    <Tooltip title={popOut ? t('controls.popIn') : t('controls.popOut')}>
+                                        <IconButton color="inherit" onClick={onPopOutToggle}>
+                                            <OpenInNewIcon
+                                                className={classes.button}
+                                                style={popOut ? { transform: 'rotateX(180deg)' } : {}}
+                                            />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {onBlurOverlayToggle && (
+                                    <Tooltip
+                                        title={
+                                            blurOverlayEnabled
+                                                ? t('controls.hideBlurOverlay')
+                                                : t('controls.showBlurOverlay')
+                                        }
+                                    >
+                                        <IconButton color="inherit" onClick={onBlurOverlayToggle}>
+                                            {blurOverlayEnabled ? (
+                                                <BlurOnIcon className={classes.button} />
+                                            ) : (
+                                                <BlurOffIcon className={classes.inactiveButton} />
+                                            )}
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                            </ResponsiveButtonGroup>
+                        </Grid>
                     </div>
                 </Fade>
                 <TabSelector

@@ -719,7 +719,7 @@ function App({
     const handleOpenCopyHistory = useCallback(async () => {
         const toggleInAppCopyHistory = async () => {
             await refreshCopyHistory();
-            if (isMobile) setStatisticsOpen(false);
+            setStatisticsOpen(false);
             setCopyHistoryOpen((copyHistoryOpen) => !copyHistoryOpen);
             setVideoFullscreen(false);
         };
@@ -742,7 +742,7 @@ function App({
     }, [extension, refreshCopyHistory, isSidePanelOpen]);
     const handleOpenStatistics = useCallback(() => {
         const toggleInAppStatistics = () => {
-            if (isMobile) setCopyHistoryOpen(false);
+            setCopyHistoryOpen(false);
             setStatisticsOpen((statisticsOpen) => !statisticsOpen);
             setVideoFullscreen(false);
         };

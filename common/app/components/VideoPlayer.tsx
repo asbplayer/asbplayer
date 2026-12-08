@@ -112,7 +112,6 @@ import { useSubtitleDomCache } from '@project/common/app/hooks/use-subtitle-dom-
 import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
 import { useRecipeKeyBindings } from '@project/common/hooks/use-recipe-key-bindings';
 import { useDoubleTapSeek } from '@project/common/app/hooks/use-double-tap-seek';
-import type { TapSide } from '@project/common/app/hooks/use-double-tap-seek';
 import { useSwipe } from '@project/common/app/hooks/use-swipe';
 import type { Direction } from '@project/common/app/hooks/use-swipe';
 
@@ -372,7 +371,7 @@ interface SubtitleContainerProps {
     subtitleSettings: SubtitleSettings;
     alignment: SubtitleAlignment;
     subtitleZIndex: boolean;
-    minOffset: number;
+    minOffset: number | string;
     children: React.ReactNode;
 }
 
@@ -385,10 +384,12 @@ function SubtitleContainer({
 }: SubtitleContainerProps) {
     const classes = useSubtitleContainerStyles();
     const width = subtitlesWidthCssValue(subtitleSettings);
+    const configuredOffset =
+        alignment === 'bottom' ? subtitleSettings.subtitlePositionOffset : subtitleSettings.topSubtitlePositionOffset;
     const offset =
-        alignment === 'bottom'
-            ? Math.max(subtitleSettings.subtitlePositionOffset, minOffset)
-            : Math.max(subtitleSettings.topSubtitlePositionOffset, minOffset);
+        typeof minOffset === 'number'
+            ? Math.max(configuredOffset, minOffset)
+            : `max(${configuredOffset}px, ${minOffset})`;
     return (
         <div
             className={classes.subtitleContainer}
@@ -635,7 +636,7 @@ export default function VideoPlayer({
         parent?.document?.body !== undefined &&
         parent.document.body.clientHeight > parent.document.body.clientWidth;
     const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
-    const topSafeAreaEnabled = appBarHidden && !stackedPortraitWithSubtitles;
+    const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
     const narrowMobileOverlay = isMobile && windowWidth < 500;
     const leftTopButtonCount = popOut ? 0 : 1;
     const rightTopButtonCount =
@@ -825,10 +826,12 @@ export default function VideoPlayer({
             clock.setTime(videoElement.currentTime * 1000, { paused: videoElement.paused });
 
             const markFirstFrameLoaded = () => {
-                if (videoRef.current !== videoElement || firstFrameVideoRef.current === videoElement) return;
-                firstFrameVideoRef.current = videoElement;
-                setVideoWidth(videoElement.videoWidth);
-                setVideoHeight(videoElement.videoHeight);
+                if (videoRef.current !== videoElement) return;
+                if (firstFrameVideoRef.current !== videoElement) firstFrameVideoRef.current = videoElement;
+                if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
+                    setVideoWidth(videoElement.videoWidth);
+                    setVideoHeight(videoElement.videoHeight);
+                }
             };
             const handleLoadedData = () => {
                 notifyReady(videoElement, playerChannel, setAudioTracks, setSelectedAudioTrack);
@@ -964,7 +967,12 @@ export default function VideoPlayer({
                 },
                 play: async () => {
                     setIosPlayOverlayDismissed(true);
-                    await video.play();
+                    try {
+                        await video.play();
+                    } catch (error) {
+                        setIosPlayOverlayDismissed(false);
+                        throw error;
+                    }
                     clock.setTime(video.currentTime * 1000, { paused: video.paused });
                 },
                 seek: async (timestampMs) => {
@@ -2130,6 +2138,22 @@ export default function VideoPlayer({
         );
     }, [inferAndExecuteMiningBehavior, keyBinder]);
 
+    const handleTakeScreenshot = useCallback(() => {
+        if (!lastMinedRecord) return;
+        const currentTimestamp = clock.time({ maxMs: lengthMs });
+        void mineSubtitle(
+            PostMineAction.showAnkiDialog,
+            lastMinedRecord.videoFileUrl,
+            lastMinedRecord.videoFileName,
+            lastMinedRecord.selectedAudioTrack,
+            lastMinedRecord.playbackRate,
+            lastMinedRecord.subtitle,
+            lastMinedRecord.surroundingSubtitles,
+            {},
+            currentTimestamp
+        );
+    }, [clock, lastMinedRecord, lengthMs, mineSubtitle]);
+
     useEffect(() => {
         return keyBinder.bindTakeScreenshot(
             (event) => {
@@ -2137,24 +2161,13 @@ export default function VideoPlayer({
 
                 if (ankiDialogOpen) {
                     onAnkiDialogRewind();
-                } else if (lastMinedRecord) {
-                    const currentTimestamp = clock.time({ maxMs: lengthMs });
-                    void mineSubtitle(
-                        PostMineAction.showAnkiDialog,
-                        lastMinedRecord.videoFileUrl,
-                        lastMinedRecord.videoFileName,
-                        lastMinedRecord.selectedAudioTrack,
-                        lastMinedRecord.playbackRate,
-                        lastMinedRecord.subtitle,
-                        lastMinedRecord.surroundingSubtitles,
-                        {},
-                        currentTimestamp
-                    );
+                } else {
+                    handleTakeScreenshot();
                 }
             },
             () => false
         );
-    }, [clock, lengthMs, keyBinder, lastMinedRecord, mineSubtitle, popOut, ankiDialogOpen, onAnkiDialogRewind]);
+    }, [keyBinder, handleTakeScreenshot, ankiDialogOpen, onAnkiDialogRewind]);
 
     useEffect(() => {
         return keyBinder.bindToggleRecording(
@@ -2357,47 +2370,25 @@ export default function VideoPlayer({
 
     const handleDoubleClick = useCallback(() => handleFullscreenToggle(), [handleFullscreenToggle]);
 
-    const doubleTapSeekBurstRef = useRef<{ side: TapSide; originMs: number; targetMs: number } | undefined>(undefined);
-    const confirmDoubleTapSeekRef = useRef<(actualDeltaMs: number) => void>(() => {});
-    const handleDoubleTapSeek = useCallback(
-        (side: TapSide, isNewBurst: boolean) => {
-            const playbackEngine = playbackEngineRef.current;
-            const currentVideo = videoRef.current;
-            if (!playbackEngine || !currentVideo || !canSeek()) return;
-
-            const currentMs = currentVideo.currentTime * 1000;
-            const existing =
-                !isNewBurst && doubleTapSeekBurstRef.current?.side === side ? doubleTapSeekBurstRef.current : undefined;
-            const originMs = existing ? existing.originMs : currentMs;
-            const baseMs = existing ? existing.targetMs : currentMs;
-            const targetMs = baseMs + (side === 'right' ? 1 : -1) * miscSettings.seekDuration * 1000;
-            const burst = { side, originMs, targetMs };
-            doubleTapSeekBurstRef.current = burst;
-
-            void playbackEngine
-                .seek(targetMs)
-                .then((confirmedMs) => {
-                    if (doubleTapSeekBurstRef.current !== burst) return;
-                    doubleTapSeekBurstRef.current = undefined;
-                    if (confirmedMs !== undefined) confirmDoubleTapSeekRef.current(confirmedMs - burst.originMs);
-                })
-                .catch((error: unknown) => {
-                    if (doubleTapSeekBurstRef.current === burst) doubleTapSeekBurstRef.current = undefined;
-                    onErrorRef.current?.(String(error));
-                });
-        },
-        [canSeek, miscSettings.seekDuration]
-    );
-    const {
-        handleTap: handleDoubleTap,
-        confirmSeek: confirmDoubleTapSeek,
-        indicator: doubleTapSeekIndicator,
-    } = useDoubleTapSeek({
+    const getCurrentDoubleTapSeekTimeMs = useCallback(() => {
+        const currentVideo = videoRef.current;
+        if (!playbackEngineRef.current || !currentVideo || !canSeek()) return undefined;
+        return currentVideo.currentTime * 1000;
+    }, [canSeek]);
+    const executeDoubleTapSeek = useCallback(async (targetMs: number) => {
+        return playbackEngineRef.current?.seek(targetMs);
+    }, []);
+    const handleDoubleTapSeekError = useCallback((error: unknown) => {
+        onErrorRef.current?.(String(error));
+    }, []);
+    const { handleTap: handleDoubleTap, indicator: doubleTapSeekIndicator } = useDoubleTapSeek({
         enabled: isMobile,
+        seekDurationMs: miscSettings.seekDuration * 1000,
+        getCurrentTimeMs: getCurrentDoubleTapSeekTimeMs,
+        seek: executeDoubleTapSeek,
         onSingleTap: handleClick,
-        onSeek: handleDoubleTapSeek,
+        onError: handleDoubleTapSeekError,
     });
-    confirmDoubleTapSeekRef.current = confirmDoubleTapSeek;
 
     const handleContainerClick = useCallback(
         (e: React.MouseEvent<HTMLDivElement>) => {
@@ -2593,22 +2584,6 @@ export default function VideoPlayer({
         });
     }, []);
 
-    const handleTakeScreenshot = useCallback(() => {
-        if (!lastMinedRecord) return;
-        const currentTimestamp = clock.time({ maxMs: lengthMs });
-        void mineSubtitle(
-            PostMineAction.showAnkiDialog,
-            lastMinedRecord.videoFileUrl,
-            lastMinedRecord.videoFileName,
-            lastMinedRecord.selectedAudioTrack,
-            lastMinedRecord.playbackRate,
-            lastMinedRecord.subtitle,
-            lastMinedRecord.surroundingSubtitles,
-            {},
-            currentTimestamp
-        );
-    }, [clock, lastMinedRecord, lengthMs, mineSubtitle]);
-
     const touchSelectedTokenStatusColors = touchSelectedToken
         ? playbackSettings.dictionaryTracks[touchSelectedToken.track]?.dictionaryTokenStatusColors
         : undefined;
@@ -2635,8 +2610,9 @@ export default function VideoPlayer({
     };
     const topSubtitleElements = displaySubtitles ? subtitleElementsWithAlignment('top') : [];
     const bottomSubtitleElements = displaySubtitles ? subtitleElementsWithAlignment('bottom') : [];
+    const mobileOverlayVisible = isMobile && (!playing() || mineIntervalStartTimestamp !== undefined);
     const mobileOverlayModel = () => {
-        if (!isMobile || (playing() && mineIntervalStartTimestamp === undefined)) {
+        if (!mobileOverlayVisible) {
             return undefined;
         }
 
@@ -2662,7 +2638,11 @@ export default function VideoPlayer({
             themeType: settings.themeType,
         };
     };
-    const topSubtitleMinOffset = !playing() && isMobile ? overlayContainerHeight : 0;
+    const topSubtitleMinOffset: number | string = !mobileOverlayVisible
+        ? 0
+        : topSafeAreaEnabled
+          ? `calc(${overlayContainerHeight}px + ${iosStatusBarClearanceTop})`
+          : overlayContainerHeight;
     const bottomSubtitleMinOffset = bottomControlsHeight > 0 ? bottomControlsHeight + bottomControlsSubtitleGapPx : 0;
     const alertAnchor = subtitleAlignments[0] === 'top' ? 'bottom' : 'top';
     const playbackAlert = (

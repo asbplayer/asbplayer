@@ -62,15 +62,15 @@ export const useResize = ({
     );
 
     const enableResize = useCallback(
-        (event?: React.MouseEvent | React.TouchEvent) => {
+        (event: React.MouseEvent | React.TouchEvent) => {
             if (!resizable) return;
-            if (event && 'touches' in event) {
+            if ('touches' in event) {
                 if (!event.touches.length) return;
                 resizeModeRef.current = 'touch-handle';
                 lastClientXRef.current = event.touches[0].clientX;
             } else {
                 resizeModeRef.current = 'mouse';
-                if (event && 'clientX' in event) lastClientXRef.current = event.clientX;
+                lastClientXRef.current = event.clientX;
             }
             setIsResizing(true);
             onResizeStart?.();
@@ -100,9 +100,8 @@ export const useResize = ({
     }, [maxWidth, minWidth, width]);
 
     useEffect(() => {
-        const recordMouseDown = (e: MouseEvent) => {
-            lastClientXRef.current = e.clientX;
-        };
+        if (!resizable) return;
+
         const handleMouseMove = (e: MouseEvent) => {
             if (resizeModeRef.current === 'mouse') applyHorizontalDelta(e.clientX);
         };
@@ -110,11 +109,6 @@ export const useResize = ({
             if (resizeModeRef.current === 'mouse') disableResize();
         };
 
-        const recordTouchStart = (e: TouchEvent) => {
-            if (e.touches.length === 1 && !resizeModeRef.current) {
-                lastClientXRef.current = e.touches[0].clientX;
-            }
-        };
         const handleTouchMove = (e: TouchEvent) => {
             if (resizeModeRef.current === 'touch-three-finger') {
                 if (e.touches.length < 3) {
@@ -166,25 +160,21 @@ export const useResize = ({
         document.addEventListener('mouseleave', handleMouseEnd);
         document.addEventListener('mousemove', handleMouseMove);
         document.addEventListener('mouseup', handleMouseEnd);
-        document.addEventListener('mousedown', recordMouseDown);
 
         document.addEventListener('touchcancel', handleTouchCancel);
         document.addEventListener('touchmove', handleTouchMove, { passive: false });
         document.addEventListener('touchend', handleTouchEnd);
-        document.addEventListener('touchstart', recordTouchStart);
 
         return () => {
             document.removeEventListener('mouseleave', handleMouseEnd);
             document.removeEventListener('mousemove', handleMouseMove);
             document.removeEventListener('mouseup', handleMouseEnd);
-            document.removeEventListener('mousedown', recordMouseDown);
 
             document.removeEventListener('touchcancel', handleTouchCancel);
             document.removeEventListener('touchmove', handleTouchMove);
             document.removeEventListener('touchend', handleTouchEnd);
-            document.removeEventListener('touchstart', recordTouchStart);
         };
-    }, [applyHorizontalDelta, disableResize, onResizeStart]);
+    }, [applyHorizontalDelta, disableResize, onResizeStart, resizable]);
 
     useEffect(() => {
         if (!resizable) {

@@ -3,7 +3,7 @@ import PlaybackRateInput from '@project/common/components/PlaybackRateInput';
 import SubtitleOffsetInput from '@project/common/components/SubtitleOffsetInput';
 import TimeDisplay from '@project/common/components/TimeDisplay';
 import type { MutableRefObject } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ControlType } from '..';
 
 const containerHeight = 40;
@@ -58,102 +58,19 @@ enum InitialScrollState {
     ended = 2,
 }
 
-const ScrollableNumberControls = ({
-    currentMilliseconds,
-    totalMilliseconds,
-    offset,
-    offsetInputRef,
-    onOffset,
-    playbackRate,
-    playbackRateInputRef,
-    onPlaybackRate,
+const useInitialScrollToControl = ({
+    containerRef,
     initialControlType,
-    onScrollTo,
-}: Props) => {
-    const classes = useStyles();
-    const [controlType, setControlType] = useState<ControlType>(ControlType.timeDisplay);
-    const [initialScroll, setInitialScroll] = useState<InitialScrollState>(InitialScrollState.notStarted);
-    const initialScrollRef = useRef<InitialScrollState>(initialScroll);
-    initialScrollRef.current = initialScroll;
-    const containerRef = useRef<HTMLDivElement | null>(null);
-    const programmaticallyScrollingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-    const controlTypeRef = useRef<ControlType>(controlType);
-    const onScrollToRef = useRef<(controlType: ControlType) => void>(undefined);
-    onScrollToRef.current = onScrollTo;
-    controlTypeRef.current = controlType;
-
-    const handleScroll = useCallback(
-        (e: React.UIEvent<HTMLDivElement>) => {
-            const currentScrollTop = e.currentTarget.scrollTop;
-            // Clamp to valid enum bounds so elastic overscroll (e.g. iOS bounce past 0 or max) cannot emit invalid values.
-            const newControlType = clampControlType(currentScrollTop / containerHeight);
-
-            if (initialScroll === InitialScrollState.ended && newControlType !== controlType) {
-                onScrollTo(newControlType);
-                setControlType(newControlType);
-            }
-        },
-        [onScrollTo, initialScroll, controlType]
-    );
-
-    const handleWheel = useCallback((e: WheelEvent) => {
-        if (programmaticallyScrollingTimeoutRef.current !== undefined) {
-            // Programmatic scroll already started
-            e.preventDefault();
-            return;
-        }
-
-        if (Number.isInteger(e.deltaY) || e.deltaX !== 0 || Math.abs(e.deltaY) < 1) {
-            // Probably from a touchpad, let this through
-            return;
-        }
-
-        // Only allow programmatic scroll to the next control
-        e.preventDefault();
-
-        const goingDown = e.deltaY > 0;
-        let didProgrammaticallyScroll = false;
-
-        if (goingDown && controlTypeRef.current < ControlType.playbackRate) {
-            containerRef.current?.scrollBy({ top: scrollThreshold, behavior: 'smooth' });
-            didProgrammaticallyScroll = true;
-        } else if (!goingDown && controlTypeRef.current > ControlType.timeDisplay) {
-            containerRef.current?.scrollBy({ top: -scrollThreshold, behavior: 'smooth' });
-            didProgrammaticallyScroll = true;
-        }
-
-        if (didProgrammaticallyScroll) {
-            if (programmaticallyScrollingTimeoutRef.current !== undefined) {
-                clearTimeout(programmaticallyScrollingTimeoutRef.current);
-            }
-
-            // Ensure the scrolling flag is reset so that we don't block all wheel operations
-            programmaticallyScrollingTimeoutRef.current = setTimeout(() => {
-                programmaticallyScrollingTimeoutRef.current = undefined;
-            }, 500);
-        }
-    }, []);
-
-    useEffect(() => {
-        const div = containerRef.current;
-        if (!div) return;
-
-        const clearProgrammaticScroll = () => {
-            programmaticallyScrollingTimeoutRef.current = undefined;
-        };
-        div.addEventListener('wheel', handleWheel, { passive: false });
-        div.addEventListener('scrollend', clearProgrammaticScroll);
-
-        return () => {
-            div.removeEventListener('wheel', handleWheel);
-            div.removeEventListener('scrollend', clearProgrammaticScroll);
-            if (programmaticallyScrollingTimeoutRef.current !== undefined) {
-                clearTimeout(programmaticallyScrollingTimeoutRef.current);
-                programmaticallyScrollingTimeoutRef.current = undefined;
-            }
-        };
-    }, [handleWheel]);
-
+    initialScrollRef,
+    controlTypeRef,
+    onScrollToRef,
+}: {
+    containerRef: MutableRefObject<HTMLDivElement | null>;
+    initialControlType?: ControlType;
+    initialScrollRef: MutableRefObject<InitialScrollState>;
+    controlTypeRef: MutableRefObject<ControlType>;
+    onScrollToRef: MutableRefObject<(controlType: ControlType) => void>;
+}) => {
     useEffect(() => {
         if (initialScrollRef.current > InitialScrollState.notStarted) return;
 
@@ -161,7 +78,7 @@ const ScrollableNumberControls = ({
         if (!div) return;
 
         if (initialControlType === undefined) {
-            setInitialScroll(InitialScrollState.ended);
+            initialScrollRef.current = InitialScrollState.ended;
             return;
         }
 
@@ -169,9 +86,8 @@ const ScrollableNumberControls = ({
         const finishInitialScroll = (settledControlType: ControlType) => {
             if (initialScrollRef.current === InitialScrollState.ended) return;
             initialScrollRef.current = InitialScrollState.ended;
-            onScrollToRef.current?.(settledControlType);
-            setControlType(settledControlType);
-            setInitialScroll(InitialScrollState.ended);
+            controlTypeRef.current = settledControlType;
+            onScrollToRef.current(settledControlType);
         };
 
         if (destinationControlType === ControlType.playbackRate) {
@@ -188,7 +104,6 @@ const ScrollableNumberControls = ({
         }
 
         initialScrollRef.current = InitialScrollState.started;
-        setInitialScroll(InitialScrollState.started);
         div.scrollTop = containerHeight * 2;
 
         const handleInitialScrollEnd = () => {
@@ -218,7 +133,104 @@ const ScrollableNumberControls = ({
                 initialScrollRef.current = InitialScrollState.notStarted;
             }
         };
-    }, [initialControlType]);
+    }, [containerRef, controlTypeRef, initialControlType, initialScrollRef, onScrollToRef]);
+};
+
+const ScrollableNumberControls = ({
+    currentMilliseconds,
+    totalMilliseconds,
+    offset,
+    offsetInputRef,
+    onOffset,
+    playbackRate,
+    playbackRateInputRef,
+    onPlaybackRate,
+    initialControlType,
+    onScrollTo,
+}: Props) => {
+    const classes = useStyles();
+    const initialScrollRef = useRef<InitialScrollState>(InitialScrollState.notStarted);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const programmaticallyScrollingTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const controlTypeRef = useRef<ControlType>(ControlType.timeDisplay);
+    const onScrollToRef = useRef(onScrollTo);
+    onScrollToRef.current = onScrollTo;
+
+    const handleScroll = useCallback(
+        (e: React.UIEvent<HTMLDivElement>) => {
+            const currentScrollTop = e.currentTarget.scrollTop;
+            // Clamp to valid enum bounds so elastic overscroll (e.g. iOS bounce past 0 or max) cannot emit invalid values.
+            const newControlType = clampControlType(currentScrollTop / containerHeight);
+
+            if (initialScrollRef.current === InitialScrollState.ended && newControlType !== controlTypeRef.current) {
+                controlTypeRef.current = newControlType;
+                onScrollTo(newControlType);
+            }
+        },
+        [onScrollTo]
+    );
+
+    const handleWheel = useCallback((e: WheelEvent) => {
+        if (programmaticallyScrollingTimeoutRef.current !== undefined) {
+            // Programmatic scroll already started
+            e.preventDefault();
+            return;
+        }
+
+        if (Number.isInteger(e.deltaY) || e.deltaX !== 0 || Math.abs(e.deltaY) < 1) {
+            // Probably from a touchpad, let this through
+            return;
+        }
+
+        // Only allow programmatic scroll to the next control
+        e.preventDefault();
+
+        const goingDown = e.deltaY > 0;
+        let didProgrammaticallyScroll = false;
+
+        if (goingDown && controlTypeRef.current < ControlType.playbackRate) {
+            containerRef.current?.scrollBy({ top: scrollThreshold, behavior: 'smooth' });
+            didProgrammaticallyScroll = true;
+        } else if (!goingDown && controlTypeRef.current > ControlType.timeDisplay) {
+            containerRef.current?.scrollBy({ top: -scrollThreshold, behavior: 'smooth' });
+            didProgrammaticallyScroll = true;
+        }
+
+        if (didProgrammaticallyScroll) {
+            // Ensure the scrolling flag is reset so that we don't block all wheel operations
+            programmaticallyScrollingTimeoutRef.current = setTimeout(() => {
+                programmaticallyScrollingTimeoutRef.current = undefined;
+            }, 500);
+        }
+    }, []);
+
+    useEffect(() => {
+        const div = containerRef.current;
+        if (!div) return;
+
+        const clearProgrammaticScroll = () => {
+            if (programmaticallyScrollingTimeoutRef.current !== undefined) {
+                clearTimeout(programmaticallyScrollingTimeoutRef.current);
+                programmaticallyScrollingTimeoutRef.current = undefined;
+            }
+        };
+        div.addEventListener('wheel', handleWheel, { passive: false });
+        div.addEventListener('scrollend', clearProgrammaticScroll);
+
+        return () => {
+            div.removeEventListener('wheel', handleWheel);
+            div.removeEventListener('scrollend', clearProgrammaticScroll);
+            clearProgrammaticScroll();
+        };
+    }, [handleWheel]);
+
+    useInitialScrollToControl({
+        containerRef,
+        initialControlType,
+        initialScrollRef,
+        controlTypeRef,
+        onScrollToRef,
+    });
 
     return (
         <div ref={containerRef} onScroll={handleScroll} className={classes.container}>

@@ -280,12 +280,15 @@ describe('touch hover annotations', () => {
             expect(cue.classList.contains(ASB_SUBTITLE_TOUCH_HOVER_CLASS)).toBe(false);
             expect(highlight.classList.contains(ASB_TOKEN_TOUCH_HOVER_CLASS)).toBe(false);
 
-            // clearTouchHoverInRoot removes classes from a cached cue node.
+            // clearTouchHoverInRoot removes classes from a cached cue node, and re-tapping that reused node activates immediately.
             tapTouch(popup);
             expect(cue.classList.contains(ASB_SUBTITLE_TOUCH_HOVER_CLASS)).toBe(true);
             clearTouchHoverInRoot(cue);
             expect(cue.classList.contains(ASB_SUBTITLE_TOUCH_HOVER_CLASS)).toBe(false);
             expect(highlight.classList.contains(ASB_TOKEN_TOUCH_HOVER_CLASS)).toBe(false);
+            tapTouch(popup);
+            expect(cue.classList.contains(ASB_SUBTITLE_TOUCH_HOVER_CLASS)).toBe(true);
+            expect(highlight.classList.contains(ASB_TOKEN_TOUCH_HOVER_CLASS)).toBe(true);
         } finally {
             unbind();
             host.remove();

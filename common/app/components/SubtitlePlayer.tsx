@@ -16,9 +16,8 @@ import type {
 } from 'react-virtuoso';
 import { TableVirtuoso } from 'react-virtuoso';
 import { useResize } from '@project/common/app/hooks/use-resize';
-import type { ScreenLocation } from '@project/common/app/hooks/use-dragging';
-import { useDragging } from '@project/common/app/hooks/use-dragging';
 import { useMultiFingerHold } from '@project/common/app/hooks/use-multi-finger-hold';
+import { useSubtitleMultiSelect } from '@project/common/app/hooks/use-subtitle-multi-select';
 import { useTranslation } from 'react-i18next';
 import type {
     DisplaySubtitleModel,
@@ -38,7 +37,6 @@ import {
 import {
     surroundingSubtitles,
     mockSurroundingSubtitles,
-    surroundingSubtitlesAroundInterval,
     extractText,
     copySubtitleText,
     enabledSubtitlesInDisplayOrder,
@@ -96,69 +94,6 @@ let lastKnownWidth: number | undefined;
 // Mobile needs this low so narrow remaining widths can still make videos flush with the display.
 export const minSubtitlePlayerWidth = 150;
 const calculateInitialWidth = () => lastKnownWidth ?? Math.max(350, 0.25 * window.innerWidth);
-
-const lineIntersects = (a1: number, b1: number, a2: number, b2: number) => {
-    if (a1 === a2 || b1 === b2) {
-        return true;
-    }
-
-    if (a1 < a2) {
-        return b1 >= a2;
-    }
-
-    return b2 >= a1;
-};
-
-const intersects = (startLocation: ScreenLocation, endLocation: ScreenLocation, element: HTMLElement) => {
-    const selectionRect = {
-        x: Math.min(startLocation.clientX, endLocation.clientX),
-        y: Math.min(startLocation.clientY, endLocation.clientY),
-        width: Math.abs(startLocation.clientX - endLocation.clientX),
-        height: Math.abs(startLocation.clientY - endLocation.clientY),
-    };
-    const elementRect = element.getBoundingClientRect();
-    return (
-        lineIntersects(
-            selectionRect.x,
-            selectionRect.x + selectionRect.width,
-            elementRect.x,
-            elementRect.x + elementRect.width
-        ) &&
-        lineIntersects(
-            selectionRect.y,
-            selectionRect.y + selectionRect.height,
-            elementRect.y,
-            elementRect.y + elementRect.height
-        )
-    );
-};
-
-const maxTouchRowFallbackDistancePx = 24;
-
-const rowIndexAtLocation = (scroller: HTMLElement, location: ScreenLocation, subtitleCount: number) => {
-    let closestIndex: number | undefined;
-    let closestDistance = maxTouchRowFallbackDistancePx;
-
-    for (const row of scroller.querySelectorAll<HTMLElement>('tr[data-item-index]')) {
-        const rowIndex = Number(row.getAttribute('data-item-index'));
-        if (Number.isNaN(rowIndex) || rowIndex < 0 || rowIndex >= subtitleCount) continue;
-        if (intersects(location, location, row)) return rowIndex;
-
-        const rect = row.getBoundingClientRect();
-        const verticalDistance =
-            location.clientY < rect.top
-                ? rect.top - location.clientY
-                : location.clientY > rect.bottom
-                  ? location.clientY - rect.bottom
-                  : 0;
-        if (verticalDistance < closestDistance) {
-            closestDistance = verticalDistance;
-            closestIndex = rowIndex;
-        }
-    }
-
-    return closestIndex;
-};
 
 interface StylesProps {
     resizable: boolean;
@@ -582,6 +517,23 @@ interface SubtitleFindBarProps {
     onClose: () => void;
 }
 
+const floatingBarSx = (theme: Theme, { gap, paddingLeft }: { gap: number; paddingLeft: number }) => ({
+    position: 'absolute',
+    top: theme.spacing(1),
+    right: theme.spacing(2),
+    // Keep the bar within the panel (e.g. a narrow side panel), leaving an equal margin on both sides.
+    maxWidth: `calc(100% - ${theme.spacing(4)})`,
+    boxSizing: 'border-box',
+    zIndex: 10,
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(gap),
+    paddingLeft: theme.spacing(paddingLeft),
+    paddingRight: theme.spacing(0.5),
+    paddingTop: theme.spacing(0.5),
+    paddingBottom: theme.spacing(0.5),
+});
+
 const SubtitleFindBar = ({
     inputRef,
     query,
@@ -594,25 +546,7 @@ const SubtitleFindBar = ({
     onClose,
 }: SubtitleFindBarProps) => {
     return (
-        <Paper
-            elevation={6}
-            sx={(theme) => ({
-                position: 'absolute',
-                top: theme.spacing(1),
-                right: theme.spacing(2),
-                // Keep the bar within the panel (e.g. a narrow side panel), leaving an equal margin on both sides.
-                maxWidth: `calc(100% - ${theme.spacing(4)})`,
-                boxSizing: 'border-box',
-                zIndex: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: theme.spacing(0.25),
-                paddingLeft: theme.spacing(1),
-                paddingRight: theme.spacing(0.5),
-                paddingTop: theme.spacing(0.5),
-                paddingBottom: theme.spacing(0.5),
-            })}
-        >
+        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.25, paddingLeft: 1 })}>
             <TextField
                 inputRef={inputRef}
                 autoFocus
@@ -675,24 +609,7 @@ const SubtitleSelectionBar = ({
     onCancel,
 }: SubtitleSelectionBarProps) => {
     return (
-        <Paper
-            elevation={6}
-            sx={(theme) => ({
-                position: 'absolute',
-                top: theme.spacing(1),
-                right: theme.spacing(2),
-                maxWidth: `calc(100% - ${theme.spacing(4)})`,
-                boxSizing: 'border-box',
-                zIndex: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: theme.spacing(0.75),
-                paddingLeft: theme.spacing(1.25),
-                paddingRight: theme.spacing(0.5),
-                paddingTop: theme.spacing(0.5),
-                paddingBottom: theme.spacing(0.5),
-            })}
-        >
+        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.75, paddingLeft: 1.25 })}>
             <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
                 {selectedCount}
             </Typography>
@@ -896,10 +813,6 @@ export default function SubtitlePlayer({
     const highlightedSubtitleIndexesRef = useRef<ReadonlySet<number>>(new Set());
     const autoCopySubtitleIndexesRef = useRef<ReadonlySet<number>>(new Set());
     const [currentSubtitleIndexes, setCurrentSubtitleIndexes] = useState<ReadonlySet<number>>(new Set());
-    const [dragSelectedIndexes, setDragSelectedIndexes] = useState<boolean[]>();
-    const [touchSelectedIndexes, setTouchSelectedIndexes] = useState<ReadonlySet<number>>();
-    const touchSelectedIndexesRef = useRef<ReadonlySet<number> | undefined>(undefined);
-    touchSelectedIndexesRef.current = touchSelectedIndexes;
     const [highlightedJumpToSubtitleIndex, setHighlightedJumpToSubtitleIndex] = useState<number>();
     const disableKeyEventsRef = useRef<boolean>(disableKeyEvents);
     disableKeyEventsRef.current = disableKeyEvents;
@@ -1479,28 +1392,53 @@ export default function SubtitlePlayer({
         );
     }, [mineCard, keyBinder, disableKeyEvents, disableMiningBinds]);
 
-    const handleClick = useCallback((index: number) => {
-        if (touchSelectedIndexesRef.current) {
-            setTouchSelectedIndexes((previous) => {
-                if (!previous) return;
-                const next = new Set(previous);
-                if (next.has(index)) next.delete(index);
-                else next.add(index);
-                return next.size ? next : undefined;
-            });
-            return;
-        }
+    const containerRef = useRef<HTMLDivElement>(null);
+    const { width, setWidth, enableResize, cancelPendingTouchResize, isResizing } = useResize({
+        initialWidth: calculateInitialWidth,
+        minWidth: minResizeWidth,
+        maxWidth: maxResizeWidth,
+        resizable,
+        touchTargetRef: containerRef,
+        onResizeStart,
+        onResizeEnd,
+    });
 
-        const currentSubtitles = subtitleListRef.current;
-        if (!currentSubtitles) {
-            return;
-        }
+    const {
+        dragging,
+        touchSelectedIndexes,
+        selectedSubtitleIndexes,
+        toggleTouchSelectedIndex,
+        mineTouchSelection,
+        clearTouchSelection,
+    } = useSubtitleMultiSelect({
+        containerRef,
+        scrollerElementRef,
+        subtitles,
+        disabledSubtitleTracks,
+        surroundingSubtitlesCountRadius: settings.surroundingSubtitlesCountRadius,
+        surroundingSubtitlesTimeRadius: settings.surroundingSubtitlesTimeRadius,
+        showCopyButton,
+        disableKeyEvents,
+        isResizing,
+        onMine: onCopy,
+    });
 
-        onSeekRef.current(
-            currentSubtitles[index].start,
-            !clockRef.current.running && highlightedSubtitleIndexesRef.current.has(index)
-        );
-    }, []);
+    const handleClick = useCallback(
+        (index: number) => {
+            if (toggleTouchSelectedIndex(index)) return;
+
+            const currentSubtitles = subtitleListRef.current;
+            if (!currentSubtitles) {
+                return;
+            }
+
+            onSeekRef.current(
+                currentSubtitles[index].start,
+                !clockRef.current.running && highlightedSubtitleIndexesRef.current.has(index)
+            );
+        },
+        [toggleTouchSelectedIndex]
+    );
 
     // Avoid re-rendering the entire subtitle table by having handleCopy operate on refs
     const calculateSurroundingSubtitlesForIndexRef = useRef(calculateSurroundingSubtitlesForIndex);
@@ -1529,17 +1467,6 @@ export default function SubtitlePlayer({
         );
     }, []);
 
-    const containerRef = useRef<HTMLDivElement>(null);
-    const { width, setWidth, enableResize, cancelPendingTouchResize, isResizing } = useResize({
-        initialWidth: calculateInitialWidth,
-        minWidth: minResizeWidth,
-        maxWidth: maxResizeWidth,
-        resizable,
-        touchTargetRef: containerRef,
-        onResizeStart,
-        onResizeEnd,
-    });
-
     useEffect(() => {
         if (!resizable || initialWidth === undefined || maxResizeWidth < minResizeWidth) {
             return;
@@ -1562,35 +1489,12 @@ export default function SubtitlePlayer({
         lastKnownWidth = width;
     }, [width, maxResizeWidth]);
 
-    const { dragging, draggingStartLocation, draggingCurrentLocation } = useDragging({
-        holdToDragMs: 750,
-    });
-
-    const handleTwoFingerHold = useCallback((location: ScreenLocation) => {
-        const scroller = scrollerElementRef.current;
-        const subtitleCount = subtitleListRef.current?.length ?? 0;
-        if (!scroller || !subtitleCount) return;
-
-        const rowIndex = rowIndexAtLocation(scroller, location, subtitleCount);
-        if (rowIndex === undefined) return;
-        document.getSelection()?.removeAllRanges();
-        setTouchSelectedIndexes(new Set([rowIndex]));
-    }, []);
-
-    useMultiFingerHold({
-        targetRef: containerRef,
-        touchCount: 2,
-        holdMs: 600,
-        enabled: showCopyButton && !disableKeyEvents && !isResizing && !touchSelectedIndexes,
-        onHold: handleTwoFingerHold,
-    });
-
     const { openFind, inputRef: findInputRef } = find;
     const handleThreeFingerHold = useCallback(() => {
         cancelPendingTouchResize();
-        setTouchSelectedIndexes(undefined);
+        clearTouchSelection();
         openFind();
-    }, [cancelPendingTouchResize, openFind]);
+    }, [cancelPendingTouchResize, clearTouchSelection, openFind]);
 
     const handleThreeFingerHoldRelease = useCallback(() => {
         findInputRef.current?.focus();
@@ -1605,109 +1509,6 @@ export default function SubtitlePlayer({
         onHold: handleThreeFingerHold,
         onReleaseAfterHold: handleThreeFingerHoldRelease,
     });
-
-    useEffect(() => {
-        setTouchSelectedIndexes(undefined);
-    }, [subtitles, showCopyButton]);
-
-    const mineSubtitles = useCallback(
-        (selectedSubtitles: SubtitleModel[]) => {
-            const enabledSubtitles = selectedSubtitles.filter((s) => !disabledSubtitleTracks[s.track]);
-            if (!enabledSubtitles.length) return;
-
-            const startTimestamp = Math.min(...enabledSubtitles.map((s) => s.start));
-            const endTimestamp = Math.max(...enabledSubtitles.map((s) => s.end));
-            const { surroundingSubtitles } = surroundingSubtitlesAroundInterval(
-                subtitles,
-                startTimestamp,
-                endTimestamp,
-                settings.surroundingSubtitlesCountRadius,
-                settings.surroundingSubtitlesTimeRadius
-            );
-
-            if (!surroundingSubtitles) return;
-
-            const mergedSubtitle = {
-                text: enabledSubtitles.map((s) => s.text).join('\n'),
-                start: startTimestamp,
-                end: endTimestamp,
-                originalStart: Math.min(...enabledSubtitles.map((s) => s.originalStart)),
-                originalEnd: Math.max(...enabledSubtitles.map((s) => s.originalEnd)),
-                track: 0,
-            };
-            onCopy(mergedSubtitle, surroundingSubtitles, PostMineAction.showAnkiDialog, true);
-        },
-        [
-            disabledSubtitleTracks,
-            onCopy,
-            settings.surroundingSubtitlesCountRadius,
-            settings.surroundingSubtitlesTimeRadius,
-            subtitles,
-        ]
-    );
-
-    const handleMineTouchSelection = useCallback(() => {
-        const selected = touchSelectedIndexesRef.current;
-        if (!selected || !subtitles) return;
-
-        setTouchSelectedIndexes(undefined);
-        const selectedSubtitles = Array.from(selected)
-            .sort((a, b) => a - b)
-            .map((index) => subtitles[index])
-            .filter((s): s is DisplaySubtitleModel => s !== undefined);
-        mineSubtitles(selectedSubtitles);
-    }, [mineSubtitles, subtitles]);
-
-    const handleCancelTouchSelection = useCallback(() => {
-        setTouchSelectedIndexes(undefined);
-    }, []);
-
-    useEffect(() => {
-        if (
-            !dragging ||
-            !draggingStartLocation ||
-            !draggingCurrentLocation ||
-            isResizing ||
-            !showCopyButton ||
-            disableKeyEvents
-        ) {
-            setDragSelectedIndexes(undefined);
-            return;
-        }
-
-        const subtitleCount = subtitleListRef.current?.length ?? 0;
-        const selected = new Array<boolean>(subtitleCount).fill(false);
-        const scroller = scrollerElementRef.current;
-        if (scroller) {
-            for (const row of scroller.querySelectorAll<HTMLElement>('tr[data-item-index]')) {
-                const rowIndex = Number(row.getAttribute('data-item-index'));
-                if (Number.isNaN(rowIndex)) continue;
-                if (rowIndex >= subtitleCount) continue;
-                if (!intersects(draggingStartLocation, draggingCurrentLocation, row)) continue;
-                selected[rowIndex] = true;
-            }
-        }
-
-        setDragSelectedIndexes(selected);
-    }, [dragging, draggingStartLocation, draggingCurrentLocation, isResizing, showCopyButton, disableKeyEvents]);
-
-    useEffect(() => {
-        if (subtitles && !dragging && !isResizing && dragSelectedIndexes?.length) {
-            const selectedSubtitles = dragSelectedIndexes
-                .map((selected, index) => (selected ? subtitles[index] : undefined))
-                .filter((s): s is DisplaySubtitleModel => s !== undefined);
-            mineSubtitles(selectedSubtitles);
-        }
-    }, [dragging, isResizing, dragSelectedIndexes, subtitles, mineSubtitles]);
-
-    const selectedSubtitleIndexes = useMemo(() => {
-        if (!touchSelectedIndexes) return dragSelectedIndexes;
-        const selected = new Array<boolean>(subtitles?.length ?? 0).fill(false);
-        for (const index of touchSelectedIndexes) {
-            if (index >= 0 && index < selected.length) selected[index] = true;
-        }
-        return selected;
-    }, [dragSelectedIndexes, subtitles?.length, touchSelectedIndexes]);
 
     const { selectedToken: touchSelectedToken, clearSelectedToken: clearTouchSelectedToken } = useTouchSelectedToken({
         enabled: isMobile && hasSubtitles && !touchSelectedIndexes,
@@ -1808,8 +1609,8 @@ export default function SubtitlePlayer({
                     selectedCount={touchSelectedIndexes.size}
                     mineLabel={t('action.mine')}
                     cancelLabel={t('action.cancel')}
-                    onMine={handleMineTouchSelection}
-                    onCancel={handleCancelTouchSelection}
+                    onMine={mineTouchSelection}
+                    onCancel={clearTouchSelection}
                 />
             )}
             {find.open && !touchSelectedIndexes && (
