@@ -122,7 +122,8 @@
         "miningHistory": "Mining History",
         "settings": "Settings",
         "submitIssue": "Submit Issue",
-        "copyLastError": "Copy Last Error"
+        "copyLastError": "Copy Last Error",
+        "confirmClose": "Tap again to close"
     },
     "binds": {
         "adjustOffset": "Adjust subtitle offset by ±100 ms",

@@ -122,7 +122,8 @@
         "miningHistory": "词汇挖矿历史",
         "settings": "设置",
         "submitIssue": "提交问题反馈",
-        "copyLastError": "复制最新错误信息"
+        "copyLastError": "复制最新错误信息",
+        "confirmClose": "Tap again to close"
     },
     "binds": {
         "adjustOffset": "调整字幕偏移量（±100 毫秒）",

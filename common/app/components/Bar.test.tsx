@@ -66,8 +66,7 @@ describe('Bar close confirmation', () => {
 
     const closeButton = () =>
         container.querySelector<HTMLButtonElement>('[data-testid="CloseIcon"]')?.closest('button');
-    const confirmButton = () =>
-        container.querySelector<HTMLButtonElement>('[data-testid="CheckIcon"]')?.closest('button');
+    const confirmTooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"]');
 
     it('places the close button to the left of the download button and hides it when onClose is omitted', () => {
         renderBar();
@@ -81,36 +80,43 @@ describe('Bar close confirmation', () => {
         expect(closeBtn!.compareDocumentPosition(downloadBtn!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
-    it('switches to a confirm check icon for 2s on first click and closes on second click', () => {
+    it('shows a tap-again tooltip for 3s on first click and closes on second click', () => {
         const onClose = vi.fn();
         renderBar({ onClose });
 
-        // First click enters confirmation state without closing
+        // First click enters confirmation state without closing or changing icon
         act(() => {
             closeButton()!.click();
         });
         expect(onClose).not.toHaveBeenCalled();
-        expect(closeButton()).toBeUndefined();
-        expect(confirmButton()?.getAttribute('aria-label')).toBe('action.confirm');
+        expect(closeButton()?.getAttribute('aria-label')).toBe('bar.confirmClose');
+        expect(confirmTooltip()?.textContent).toBe('bar.confirmClose');
 
-        // Reverts after 2 seconds without closing
+        // Reverts after 3 seconds without closing
         act(() => {
-            vi.advanceTimersByTime(2_000);
+            vi.advanceTimersByTime(3_000);
         });
         expect(onClose).not.toHaveBeenCalled();
-        expect(confirmButton()).toBeUndefined();
         expect(closeButton()?.getAttribute('aria-label')).toBe('action.close');
+        act(() => {
+            vi.runAllTimers();
+        });
+        expect(confirmTooltip()).toBeNull();
 
-        // Second click within 2 seconds confirms and closes
+        // Second click within 3 seconds confirms and closes
         act(() => {
             closeButton()!.click();
         });
+        expect(confirmTooltip()?.textContent).toBe('bar.confirmClose');
         act(() => {
-            confirmButton()!.click();
+            closeButton()!.click();
         });
         expect(onClose).toHaveBeenCalledTimes(1);
-        expect(confirmButton()).toBeUndefined();
-        expect(closeButton()).toBeDefined();
+        expect(closeButton()?.getAttribute('aria-label')).toBe('action.close');
+        act(() => {
+            vi.runAllTimers();
+        });
+        expect(confirmTooltip()).toBeNull();
     });
 
     it('closes immediately on first click when confirmClose is false', () => {
@@ -121,8 +127,8 @@ describe('Bar close confirmation', () => {
             closeButton()!.click();
         });
         expect(onClose).toHaveBeenCalledTimes(1);
-        expect(confirmButton()).toBeUndefined();
-        expect(closeButton()).toBeDefined();
+        expect(closeButton()?.getAttribute('aria-label')).toBe('action.close');
+        expect(confirmTooltip()).toBeNull();
     });
 
     it('resets confirmation when the bar is hidden', () => {
@@ -132,10 +138,14 @@ describe('Bar close confirmation', () => {
         act(() => {
             closeButton()!.click();
         });
-        expect(confirmButton()).toBeDefined();
+        expect(closeButton()?.getAttribute('aria-label')).toBe('bar.confirmClose');
+        expect(confirmTooltip()?.textContent).toBe('bar.confirmClose');
 
         renderBar({ onClose, hidden: true });
-        expect(confirmButton()).toBeUndefined();
-        expect(closeButton()).toBeDefined();
+        expect(closeButton()?.getAttribute('aria-label')).toBe('action.close');
+        act(() => {
+            vi.runAllTimers();
+        });
+        expect(confirmTooltip()).toBeNull();
     });
 });

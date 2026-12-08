@@ -449,6 +449,7 @@
         "ankiDialog.quickSelectFtue": "Tutorial tip explaining that {{shortcut}} selects or executes the last-used card creator action.",
         "cardSelectUi.title": "Title of the dialog that lists existing Anki cards that can be updated with new data.",
         "cardSelectUi.noResults": "Text shown when no Anki cards were found to update.",
+        "bar.confirmClose": "Tooltip shown on mobile after tapping the close button once to confirm closing the player.",
         "bar.copyLastError": "Menu item that copies the last thrown error message to the clipboard.",
         "controls.repeatMode": "Label for the button that enables the repeat playback mode.",
         "controls.currentTimestamp": "Title of the control that displays and allows editing of the current playback timestamp.",
