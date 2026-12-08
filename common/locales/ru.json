@@ -123,7 +123,7 @@
         "settings": "Настройки",
         "submitIssue": "Сообщить о проблеме",
         "copyLastError": "Скопировать последнюю ошибку",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Корректировать задержку субтитров на ±100 мс",

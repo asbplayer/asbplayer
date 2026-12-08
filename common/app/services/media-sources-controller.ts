@@ -363,6 +363,33 @@ export class MediaSourcesController {
         return true;
     }
 
+    /** Clear all loaded video and subtitle sources while keeping saved session handles available to restore. */
+    unloadAll(): void {
+        this.sourceLifetime.abort();
+        this.sourceLifetime = new AbortController();
+        this.resetPickerDraft();
+        this.cancelDiscovery();
+        this.cancelPendingRequest();
+        this.session.clearDraftHandles();
+        if (this.state.sources.videoFileUrl) revokeBlobUrl(this.state.sources.videoFileUrl);
+        this.embeddedSubtitles.retain([]);
+        this.standaloneSubtitlesNeedSaving = false;
+        this.subtitleLoadFailed = false;
+        const nextSources = new MediaSources();
+        this.setState({
+            ...this.state,
+            sources: nextSources,
+            picker: initialPickerState,
+            embeddedSelection: undefined,
+        });
+        this.onSourcesApplied?.({
+            sources: nextSources,
+            newVideo: false,
+            loadingSources: [],
+            resetJumpToSubtitle: true,
+        });
+    }
+
     updateSubtitleSources(owner: SubtitleSourceOwner, sourceStates: readonly SubtitleSourceState[]): void {
         if (owner !== subtitleSourceOwner(this.state)) return;
         const status = subtitleSourceStatus(sourceStates);

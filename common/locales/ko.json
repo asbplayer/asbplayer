@@ -123,7 +123,7 @@
         "settings": "설정",
         "submitIssue": "문제 보고하기",
         "copyLastError": "이전 에러 복사하기",
-        "confirmClose": "Tap again to close"
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "자막 타이밍을 ±100ms로 조정",

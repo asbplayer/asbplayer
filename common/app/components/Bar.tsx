@@ -42,7 +42,6 @@ interface BarProps {
     lastError?: any;
     lang: string;
     onClose?: () => void;
-    confirmClose: boolean;
     onFileSelector?: () => void;
     onDownloadSubtitleFilesAsSrt: () => void;
     onDownloadSubtitleTimeline: () => void;
@@ -152,7 +151,6 @@ export default function Bar({
     lastError,
     lang,
     onClose,
-    confirmClose,
     onOpenSettings,
     onOpenCopyHistory,
     onDownloadSubtitleFilesAsSrt,
@@ -163,15 +161,21 @@ export default function Bar({
     const classes = useStyles({ drawerWidth });
     const { t } = useTranslation();
 
+    const [closeTooltipHovered, setCloseTooltipHovered] = useState<boolean>(false);
     const {
         confirming: confirmingClose,
-        confirm: confirmCloseClick,
+        confirm: handleCloseClick,
         reset: resetCloseConfirmation,
-    } = useConfirmation(() => onClose?.());
+    } = useConfirmation(() => {
+        setCloseTooltipHovered(false);
+        onClose?.();
+    });
     useEffect(() => {
-        if (!confirmClose || !onClose || hidden) resetCloseConfirmation();
-    }, [confirmClose, onClose, hidden, resetCloseConfirmation]);
-    const handleCloseClick = confirmClose ? confirmCloseClick : onClose;
+        if (!onClose || hidden) {
+            resetCloseConfirmation();
+            setCloseTooltipHovered(false);
+        }
+    }, [onClose, hidden, resetCloseConfirmation]);
 
     const [downloadMenuAnchorEl, setDownloadMenuAnchorEl] = useState<HTMLElement>();
     const [downloadMenuOpen, setDownloadMenuOpen] = useState<boolean>(false);
@@ -231,17 +235,14 @@ export default function Bar({
                 <Toolbar>
                     {onClose && (
                         <Tooltip
-                            title={t(confirmClose ? 'bar.confirmClose' : 'action.close')}
-                            {...(confirmClose
-                                ? {
-                                      open: confirmingClose,
-                                      arrow: true,
-                                      placement: 'bottom-start',
-                                      disableHoverListener: true,
-                                      disableFocusListener: true,
-                                      disableTouchListener: true,
-                                  }
-                                : {})}
+                            title={t(confirmingClose ? 'bar.confirmClose' : 'action.close')}
+                            open={confirmingClose || closeTooltipHovered}
+                            onOpen={() => setCloseTooltipHovered(true)}
+                            onClose={() => setCloseTooltipHovered(false)}
+                            arrow
+                            placement="bottom-start"
+                            disableFocusListener
+                            disableTouchListener
                         >
                             <IconButton
                                 edge="start"
