@@ -63,6 +63,43 @@ test('lists locale files whose English source was deleted', (t) => {
     assert.deepEqual(computeWorklist(root, ['de']).deleted, [{ locale: 'de', files: ['gone.md'] }]);
 });
 
+// docs-translate.md applies a source move as delete-old plus translate-new; it
+// does not infer a rename. Moving the locale file in the same commit keeps the
+// translation and produces no work.
+test('applies an English page move as a new translation and a deleted old locale file', (t) => {
+    const { root, write, commit } = repo(t);
+    write('docs/docs/guides/old.md', '# Page\n');
+    write(`${localeTreeDir('de')}/guides/old.md`, '# Seite\n');
+    commit('translated page');
+
+    rmSync(join(root, 'docs/docs/guides/old.md'));
+    write('docs/docs/guides/new.md', '# Page\n');
+    commit('move page');
+
+    const worklist = computeWorklist(root, ['de']);
+    assert.deepEqual(worklist.translate, [
+        { locale: 'de', files: [{ file: 'guides/new.md', reason: 'untranslated' }] },
+    ]);
+    assert.deepEqual(worklist.deleted, [{ locale: 'de', files: ['guides/old.md'] }]);
+});
+
+test('does not queue a move when the translation moves with the English source', (t) => {
+    const { root, write, commit } = repo(t);
+    write('docs/docs/guides/old.md', '# Page\n');
+    write(`${localeTreeDir('de')}/guides/old.md`, '# Seite\n');
+    commit('translated page');
+
+    rmSync(join(root, 'docs/docs/guides/old.md'));
+    rmSync(join(root, `${localeTreeDir('de')}/guides/old.md`));
+    write('docs/docs/guides/new.md', '# Page\n');
+    write(`${localeTreeDir('de')}/guides/new.md`, '# Seite\n');
+    commit('move page with translation');
+
+    const worklist = computeWorklist(root, ['de']);
+    assert.deepEqual(worklist.translate, []);
+    assert.deepEqual(worklist.deleted, []);
+});
+
 test('sidebar labels are pending until committed clean, and again when regenerated with new keys', (t) => {
     const { root, write, commit } = repo(t);
     write('docs/docs/page.md', 'English source.\n');

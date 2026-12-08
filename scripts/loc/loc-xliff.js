@@ -1,24 +1,12 @@
 import { createjs, js2xliff } from 'xliff';
 import { writeFile, access, mkdir } from 'fs/promises';
-import {
-    supportedLocales,
-    flattenedLocJsonByNamespace,
-    readFlattenedUntranslatedKeysByNamespace,
-    flattenedNotesJsonByNamespace,
-} from './locales.js';
+import { supportedLocales, flattenedLocJsonByNamespace, flattenedNotesJsonByNamespace } from './locales.js';
 import { XMLParser, XMLBuilder } from 'fast-xml-parser';
 
 async function xliffJsonByNamespace(locale) {
     const source = await flattenedLocJsonByNamespace('en');
     const target = await flattenedLocJsonByNamespace(locale);
-    const untranslated = await readFlattenedUntranslatedKeysByNamespace(locale);
     const notes = await flattenedNotesJsonByNamespace();
-
-    for (const namespace of Object.keys(untranslated)) {
-        for (const key of Object.keys(untranslated[namespace])) {
-            delete target[namespace][key];
-        }
-    }
 
     const xliffJsonByNamespace = {};
 
