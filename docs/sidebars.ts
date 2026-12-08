@@ -36,7 +36,7 @@ const sidebars: SidebarsConfig = {
                 {
                     type: 'category',
                     label: 'Mobile',
-                    items: ['guides/android', 'guides/offline-usage'],
+                    items: ['guides/mobile', 'guides/install-as-app'],
                 },
                 {
                     type: 'category',

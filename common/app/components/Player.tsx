@@ -7,7 +7,6 @@ import React, { useEffect, useState, useMemo, useCallback, useRef, useImperative
 import type { MutableRefObject } from 'react';
 
 import { makeStyles } from '@mui/styles';
-import type { Theme } from '@mui/material/styles';
 import Button from '@mui/material/Button';
 import { useTranslation } from 'react-i18next';
 import { v4 as uuidv4 } from 'uuid';
@@ -28,7 +27,8 @@ import type {
 } from '@project/common';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
-import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
+import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
+import { isIOS, isMobile } from 'react-device-detect';
 
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import { SubtitleCollection } from '@project/common/subtitle-collection';
@@ -74,9 +74,12 @@ import type { MiningContext } from '@project/common/app/services/mining-context'
 import type { SeekTimestampCommand, ExternalCommandDispatcher } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';
 import {
+    calculateStackedPortraitVideoHeight,
+    calculateSubtitlePlayerMinResizeWidth,
     resolveVideoSubtitleSplitLayout,
     useVideoAspectRatio,
 } from '@project/common/app/components/video-subtitle-split';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 import type { MediaSources } from '@project/common/app/services/media-sources';
 import AnimationFrameTimingDriver from '@project/common/playback/media/animation-frame-timing-driver';
 
@@ -105,17 +108,12 @@ import {
 
 const minVideoPlayerWidth = 300;
 const subtitleCollectionOptions = { returnLastShown: true, returnNextToShow: true, showingCheckRadiusMs: 150 };
-interface StylesProps {
-    appBarHidden: boolean;
-    appBarHeight: number;
-}
-
-const useStyles = makeStyles<Theme, StylesProps>(() => ({
-    root: ({ appBarHidden, appBarHeight }) => ({
-        height: appBarHidden ? '100dvh' : `calc(100dvh - ${appBarHeight}px)`,
+const useStyles = makeStyles(() => ({
+    root: {
+        height: '100%',
         position: 'relative',
         overflowX: 'hidden',
-    }),
+    },
     container: {
         width: '100%',
         height: '100%',
@@ -195,7 +193,7 @@ interface PlayerProps {
     onVideoPopOut: () => void;
     onSubtitles: React.Dispatch<React.SetStateAction<DisplaySubtitleModel[] | undefined>>;
     onSubtitleSourcesChanged?: (sources: readonly SubtitleSourceState[]) => void;
-    onLoadFiles?: () => void;
+    onLoadFiles?: (files?: File[]) => void;
     onLoadSubtitles?: () => void;
     disableKeyEvents: boolean;
     jumpToSubtitle?: SubtitleModel;
@@ -405,9 +403,13 @@ function PlayerComponent(
             if (resumeSubtitlesReady) syntheticPlaybackEngineRef.current?.dismissPlaybackPosition();
         },
     });
+    const [channelVideoAspectRatio, setChannelVideoAspectRatio] = useState<number>();
+    useEffect(() => {
+        setChannelVideoAspectRatio(undefined);
+    }, [videoFileUrl]);
     const [playbackState, setPlaybackState] = useState<PlaybackState>();
     const appBarHeight = useAppBarHeight();
-    const classes = useStyles({ appBarHidden, appBarHeight });
+    const classes = useStyles();
     const calculateLengthMs = (videoDurationRef: MutableRefObject<number>, playerSubtitles = subtitlesRef.current) =>
         trackLengthMs(videoDurationRef.current, playerSubtitles);
 
@@ -470,8 +472,13 @@ function PlayerComponent(
         playbackSettings,
     ]);
 
+    const canSeek = useCallback(
+        () => !isIOS || !videoFileUrl || channelRef.current?.firstFrameLoaded === true,
+        [videoFileUrl]
+    );
     const seek = useCallback(
         async (time: number, clock: Clock, forwardToMedia: boolean, options: { readonly paused: boolean }) => {
+            if (forwardToMedia && !canSeek()) return;
             const clampedTime = clampAudioSeekMs(
                 clampMediaTimestamp(time, (channelRef.current?.duration ?? 0) * 1000),
                 forwardToMedia ? channelRef.current?.audioSeekableRange : undefined
@@ -482,7 +489,7 @@ function PlayerComponent(
                 await mediaAdapter.seek(clampedTime / 1000);
             }
         },
-        [mediaAdapter]
+        [canSeek, mediaAdapter]
     );
 
     const handleSubtitlePlayerResizeStart = useCallback(() => setSubtitlePlayerResizing(true), []);
@@ -988,59 +995,70 @@ function PlayerComponent(
         [hoveredToken]
     );
 
+    const saveTokenLocal = useCallback(
+        (
+            track: number,
+            token: string,
+            status: TokenStatus | null,
+            states: TokenState[],
+            applyStates: ApplyStrategy
+        ) => {
+            void ensureStoragePersisted();
+            if (subtitleCollectionRef.current instanceof SubtitleAnnotations) {
+                void subtitleCollectionRef.current.saveTokenLocal(track, token, status, states, applyStates);
+                return;
+            }
+            if (!tab) return;
+            void extension.saveTokenLocal(tab.id, tab.src, track, token, status, states, applyStates);
+        },
+        [extension, tab]
+    );
+
+    const handleMarkTokenStatus = useCallback(
+        (token: string, track: number, status: TokenStatus) => {
+            saveTokenLocal(track, token, status, [], ApplyStrategy.ADD);
+        },
+        [saveTokenLocal]
+    );
+
+    const handleToggleTokenIgnored = useCallback(
+        (token: string, track: number) => {
+            saveTokenLocal(track, token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
+        },
+        [saveTokenLocal]
+    );
+
     useEffect(() => {
         return keyBinder.bindMarkHoveredToken(
             (event, tokenStatus) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                const applyStates = ApplyStrategy.ADD;
-                if (subtitleCollectionRef.current instanceof SubtitleAnnotations) {
-                    void subtitleCollectionRef.current.saveTokenLocal(
-                        res.track,
-                        res.token,
-                        tokenStatus,
-                        [],
-                        applyStates
-                    );
-                    return;
-                }
-                if (!tab) return;
-                void extension.saveTokenLocal(tab.id, tab.src, res.track, res.token, tokenStatus, [], applyStates);
+                saveTokenLocal(res.track, res.token, tokenStatus, [], ApplyStrategy.ADD);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, tab, extension]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
 
     useEffect(() => {
         return keyBinder.bindToggleHoveredTokenIgnored(
             (event) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                const states = [TokenState.IGNORED];
-                const applyStates = ApplyStrategy.TOGGLE;
-                if (subtitleCollectionRef.current instanceof SubtitleAnnotations) {
-                    void subtitleCollectionRef.current.saveTokenLocal(res.track, res.token, null, states, applyStates);
-                    return;
-                }
-                if (!tab) return;
-                void extension.saveTokenLocal(tab.id, tab.src, res.track, res.token, null, states, applyStates);
+                saveTokenLocal(res.track, res.token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, tab, extension]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
 
     useEffect(() => {
         return channel?.onSaveTokenLocal((track, token, status, states, applyStates) => {
-            if (!(subtitleCollectionRef.current instanceof SubtitleAnnotations)) return;
-            void subtitleCollectionRef.current.saveTokenLocal(track, token, status, states, applyStates);
+            saveTokenLocal(track, token, status, states, applyStates);
         });
-    }, [channel]);
+    }, [channel, saveTokenLocal]);
 
     useEffect(
         () => channel?.onExit(() => videoFileUrl && onUnloadVideo(videoFileUrl)),
@@ -1058,6 +1076,9 @@ function PlayerComponent(
                     hasVideoFileName: videoFile?.file?.name !== undefined,
                 });
                 videoDurationRef.current = channel.duration;
+                if (channel.videoWidth && channel.videoHeight) {
+                    setChannelVideoAspectRatio(channel.videoWidth / channel.videoHeight);
+                }
                 channel.ready({
                     duration: calculateLengthMs(videoDurationRef, subtitles),
                     videoFileName: videoFile?.file.name,
@@ -1267,7 +1288,7 @@ function PlayerComponent(
             ),
         [channel]
     );
-    useEffect(() => channel?.onLoadFiles(() => onLoadFiles?.()), [channel, onLoadFiles]);
+    useEffect(() => channel?.onLoadFiles((files) => onLoadFiles?.(files)), [channel, onLoadFiles]);
     useEffect(() => channel?.onLoadSubtitles(() => onLoadSubtitles?.()), [channel, onLoadSubtitles]);
     useEffect(() => {
         return miningContext.onEvent('stopped-mining', () => {
@@ -1326,6 +1347,7 @@ function PlayerComponent(
 
     const handleSeekToTimestamp = useCallback(
         async (time: number, shouldPlay: boolean) => {
+            if (!canSeek()) return;
             if (!shouldPlay) {
                 pause(clock, mediaAdapter, true);
             }
@@ -1337,7 +1359,7 @@ function PlayerComponent(
                 play(clock, mediaAdapter, true);
             }
         },
-        [clock, seek, play, mediaAdapter]
+        [canSeek, clock, seek, play, mediaAdapter]
     );
 
     const handleCopyFromSubtitlePlayer = useCallback(
@@ -1689,9 +1711,11 @@ function PlayerComponent(
     const [windowWidth, windowHeight] = useWindowSize(true);
 
     const videoInWindow = Boolean(videoFileUrl && !videoPopOut);
-    const shouldLoadVideoAspectRatio =
-        videoInWindow && settings.videoSubtitleSplitBehavior !== VideoSubtitleSplitBehavior.rememberSplitPosition;
-    const videoAspectRatio = useVideoAspectRatio(videoFileUrl, shouldLoadVideoAspectRatio);
+    const probedVideoAspectRatio = useVideoAspectRatio(
+        videoFileUrl,
+        videoInWindow && channelVideoAspectRatio === undefined
+    );
+    const videoAspectRatio = channelVideoAspectRatio ?? probedVideoAspectRatio;
     const loaded = videoFileUrl || (sources?.subtitleTracks.length ?? 0) > 0 || tab;
     const playerHeight = appBarHidden ? windowHeight : Math.max(0, windowHeight - appBarHeight);
     const aspectFitVideoWidth = videoAspectRatio
@@ -1705,10 +1729,22 @@ function PlayerComponent(
         autoWidth: autoSubtitlePlayerInitialWidth,
     });
     const subtitlePlayerMaxResizeWidth = Math.max(0, windowWidth - minVideoPlayerWidth);
-    const notEnoughSpaceForSubtitlePlayer = subtitlePlayerMaxResizeWidth < minSubtitlePlayerWidth;
+    const subtitlePlayerMinResizeWidth = calculateSubtitlePlayerMinResizeWidth({
+        windowWidth,
+        playerHeight,
+        videoAspectRatio,
+        minSubtitleWidth: minSubtitlePlayerWidth,
+        maxResizeWidth: subtitlePlayerMaxResizeWidth,
+    });
+    const stackedPortrait = isMobile && videoInWindow && windowHeight > windowWidth;
+    const stackedPortraitVideoHeight = stackedPortrait
+        ? calculateStackedPortraitVideoHeight({ windowWidth, playerHeight, videoAspectRatio })
+        : undefined;
+    const notEnoughSpaceForSubtitlePlayer = !stackedPortrait && subtitlePlayerMaxResizeWidth < minSubtitlePlayerWidth;
     const actuallyHideSubtitlePlayer =
         videoInWindow &&
         (hideSubtitlePlayer || !subtitles || subtitles?.length === 0 || notEnoughSpaceForSubtitlePlayer);
+    const stackedPortraitWithSubtitles = stackedPortrait && !actuallyHideSubtitlePlayer;
     const handleAlertClosed = useCallback(() => setAlert((alert) => ({ ...alert, open: false })), []);
 
     return (
@@ -1758,9 +1794,29 @@ function PlayerComponent(
                 </Alert>
             </AlertStack>
             {!videoInWindow && statisticsOverlay}
-            <Grid container direction="row" wrap="nowrap" className={classes.container}>
+            <Grid
+                container
+                direction={stackedPortraitWithSubtitles ? 'column' : 'row'}
+                wrap="nowrap"
+                className={classes.container}
+            >
                 {videoInWindow && (
-                    <Grid item style={{ flexGrow: 1, minWidth: minVideoPlayerWidth, position: 'relative' }}>
+                    <Grid
+                        item
+                        style={
+                            stackedPortraitWithSubtitles
+                                ? {
+                                      width: '100%',
+                                      height: stackedPortraitVideoHeight,
+                                      flexShrink: 0,
+                                      position: 'relative',
+                                      backgroundColor: '#000',
+                                      paddingTop: appBarHidden ? iosStatusBarClearanceTop : undefined,
+                                      boxSizing: 'content-box',
+                                  }
+                                : { flexGrow: 1, minWidth: minVideoPlayerWidth, position: 'relative' }
+                        }
+                    >
                         {statisticsOverlay}
                         <iframe
                             ref={videoFrameRef}
@@ -1784,10 +1840,18 @@ function PlayerComponent(
                 <Grid
                     item
                     hidden={actuallyHideSubtitlePlayer}
-                    style={{
-                        flexGrow: videoInWindow ? 0 : 1,
-                        width: 'auto',
-                    }}
+                    style={
+                        stackedPortraitWithSubtitles
+                            ? {
+                                  flexGrow: 1,
+                                  minHeight: 0,
+                                  width: '100%',
+                              }
+                            : {
+                                  flexGrow: videoInWindow ? 0 : 1,
+                                  width: 'auto',
+                              }
+                    }
                 >
                     {loaded && !(videoFileUrl && !videoPopOut) && !hideControls && (
                         <Controls
@@ -1844,9 +1908,8 @@ function PlayerComponent(
                         jumpToSubtitle={jumpToSubtitle}
                         onJumpToSubtitleHandled={onJumpToSubtitleHandled}
                         drawerOpen={drawerOpen}
-                        appBarHidden={appBarHidden}
                         compressed={videoInWindow || (forceCompressedMode ?? false)}
-                        resizable={videoInWindow}
+                        resizable={videoInWindow && !stackedPortraitWithSubtitles}
                         showCopyButton={showCopyButton}
                         loading={loadingSubtitles}
                         displayHelp={(videoPopOut && videoFile?.file?.name) || undefined}
@@ -1862,10 +1925,13 @@ function PlayerComponent(
                         onMouseOut={handleMouseOut}
                         onOffsetChange={handleOffsetChange}
                         onToggleSubtitleTrack={handleToggleSubtitleTrack}
+                        onMarkTokenStatus={handleMarkTokenStatus}
+                        onToggleTokenIgnored={handleToggleTokenIgnored}
                         onAutoCopySubtitles={handleAutoCopySubtitles}
                         onResizeStart={handleSubtitlePlayerResizeStart}
                         onResizeEnd={handleSubtitlePlayerResizeEnd}
                         maxResizeWidth={subtitlePlayerMaxResizeWidth}
+                        minResizeWidth={subtitlePlayerMinResizeWidth}
                         settings={settings}
                         keyBinder={keyBinder}
                         externalCommands={externalCommands}

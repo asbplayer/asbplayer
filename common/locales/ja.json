@@ -201,7 +201,6 @@
         "subtitleAlignment": "字幕の表示位置",
         "toggleSubtitles": "字幕オン/オフ",
         "playbackMode": "プレイバックモード",
-        "unloadVideo": "動画をアンロード",
         "selectAudioTrack": "オーディオトラックを選択",
         "selectVideoElement": "動画埋め込み要素を選択",
         "popOut": "動画をポップアウト",
@@ -370,8 +369,9 @@
     },
     "landing": {
         "cta": "字幕やメディアファイルをドラッグ＆ドロップ、または<1>ファイルを選択</1>してください。",
-        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>Chrome 拡張機能</1>をインストールしてください。",
+        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>拡張機能</1>をインストールしてください。",
         "extensionUpdateAvailable": "拡張機能の<1>アップデート</1>を公開しました。",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "字幕はありません",
         "videoElementsDetected": "asbplayer を使用するには字幕をロードしてください。",
         "noVideoElementsDetected": "動画を探知できませんでした。",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "現在のコンテンツのマイニング難易度。",
             "projectedRewatch": "前回のi+1文章がすべてマイニングされたと仮定した統計。"
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "複数の字幕をマイニングするには、クリックし、押し続け、ドラッグしてください"
     },
     "app": {
         "pwaUpdatePromptTitle": "アプリ更新",

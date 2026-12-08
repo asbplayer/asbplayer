@@ -6,6 +6,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import SettingsForm from '@project/common/components/SettingsForm';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import { useLocalFontFamilies } from '@project/common/hooks';
 import type { Anki } from '@project/common/anki';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
@@ -98,7 +99,15 @@ export default function SettingsDialog({
     const { inAnnotationTutorial, handleAnnotationTutorialSeen } = useAnnotationTutorial({ globalStateProvider });
 
     return (
-        <Dialog open={open} maxWidth="md" fullWidth fullScreen={fullScreen} className={classes.root} onClose={onClose}>
+        <Dialog
+            open={open}
+            maxWidth="md"
+            fullWidth
+            fullScreen={fullScreen}
+            className={classes.root}
+            slotProps={fullScreenDialogSlotProps(fullScreen)}
+            onClose={onClose}
+        >
             <Toolbar>
                 <Typography variant="h6" className={classes.title}>
                     {t('settings.title')}

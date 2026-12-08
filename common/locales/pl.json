@@ -201,7 +201,6 @@
         "subtitleAlignment": "Wyrównanie napisów",
         "toggleSubtitles": "Wł/Wył napisy",
         "playbackMode": "Tryb odtwarzania",
-        "unloadVideo": "Odłącz wideo",
         "selectAudioTrack": "Wybierz ścieżkę audio",
         "selectVideoElement": "Wybierz element streamingu wideo",
         "popOut": "Odseparuj wideo",
@@ -370,8 +369,9 @@
     },
     "landing": {
         "cta": "Przenieś i upuść napisy i pliki medialne, lub <1>przeglądaj</1>.",
-        "extensionNotInstalled": "Zainstaluj <1>rozszerzenie Chrome</1> aby zsynchronizować napisy ze strumieniowanym wideo",
+        "extensionNotInstalled": "Zainstaluj <1>rozszerzenie</1> aby zsynchronizować napisy ze strumieniowanym wideo",
         "extensionUpdateAvailable": "Dostępna jest <1>aktualizacja</1> rozszerzenia.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Brak napisów",
         "videoElementsDetected": "Załaduj napisy, aby rozpocząć korzystanie z asbplayera.",
         "noVideoElementsDetected": "Nie wykryto żadnego wideo.",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Kliknij, przytrzymaj i przeciągnij, aby wykopać więcej linii napisów"
     },
     "app": {
         "pwaUpdatePromptTitle": "App update",

@@ -201,7 +201,6 @@
         "subtitleAlignment": "Tekstityksen kohdistus",
         "toggleSubtitles": "Tekstitykset päälle/pois",
         "playbackMode": "Toistotila",
-        "unloadVideo": "Poista Video",
         "selectAudioTrack": "Valitse ääniraita",
         "selectVideoElement": "Valitse Videon Lähetyselementti",
         "popOut": "Irrota ikkuna",
@@ -370,8 +369,9 @@
     },
     "landing": {
         "cta": "Vedä ja pudota tekstitys ja media tiedostot, tai <1>browse</1>.",
-        "extensionNotInstalled": "Asenna <1>Chrome-laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
+        "extensionNotInstalled": "Asenna <1>laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
         "extensionUpdateAvailable": "Laajennus <1>päivitys</1> on saatavilla.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Ei tekstityksiä",
         "videoElementsDetected": "Lataa tekstitys videon päälle aloittaaksesi asbplayerin käytön.",
         "noVideoElementsDetected": "Ei havaittuja videoita.",
@@ -828,9 +828,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Napsauta, pidä ja vedä useiden tekstitysten louhintaan"
     },
     "app": {
         "pwaUpdatePromptTitle": "Sovelluspäivitys",
