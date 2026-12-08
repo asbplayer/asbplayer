@@ -309,7 +309,7 @@ Mengembalikan daftar kosong jika media yang cocok tidak ditemukan atau tidak ada
 
 ## `get-playback-state` {#get-playback-state}
 
-> Memerlukan ekstensi versi 1.24.0 atau yang lebih baru.
+> Memerlukan ekstensi versi 1.25.0 atau yang lebih baru.
 
 Mengembalikan status pemutaran saat ini dari satu video. Secara default, media di tab aktif yang menjadi sasaran. Untuk memilih media tertentu, berikan `mediaId` yang dikembalikan oleh [`get-bound-media`](#get-bound-media).
 Berbeda dengan `get-bound-media`, status dibaca dari video saat permintaan dibuat, sehingga dapat diperiksa secara berkala.

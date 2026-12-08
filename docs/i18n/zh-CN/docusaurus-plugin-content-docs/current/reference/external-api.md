@@ -309,7 +309,7 @@ asbplayer 扩展 v1.22 及以下版本使用 `{ command, messageId, body }` 架�
 
 ## `get-playback-state` {#get-playback-state}
 
-> 需要扩展程序 v1.24.0 或更高版本。
+> 需要扩展程序 v1.25.0 或更高版本。
 
 返回单个视频的当前播放状态。默认针对活动标签页中的媒体；传入从 [`get-bound-media`](#get-bound-media) 返回的 `mediaId` 可指定媒体。
 与 `get-bound-media` 不同，此状态会在收到请求时从视频中读取，因此可以轮询。

@@ -309,7 +309,7 @@ Jeśli nie znaleziono pasujących multimediów lub nie wczytano napisów, zwraca
 
 ## `get-playback-state` {#get-playback-state}
 
-> Wymaga rozszerzenia w wersji 1.24.0 lub nowszej.
+> Wymaga rozszerzenia w wersji 1.25.0 lub nowszej.
 
 Zwraca bieżący stan odtwarzania pojedynczego filmu. Domyślnie dotyczy on multimediów z aktywnej karty. Aby wskazać konkretne multimedia, przekaż `mediaId` zwrócone przez [`get-bound-media`](#get-bound-media).
 W przeciwieństwie do `get-bound-media` stan jest odczytywany z filmu w chwili otrzymania żądania, więc można go odpytywać.
