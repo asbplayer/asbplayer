@@ -87,7 +87,7 @@ pnpm --filter @project/extension dev:firefox-android
 pnpm run verify
 
 # Run tests only
-pnpm run verify:tests
+pnpm run verify:test
 
 # Push the Firefox for Android extension to a connected Android device
 ./scripts/push-firefox-android
