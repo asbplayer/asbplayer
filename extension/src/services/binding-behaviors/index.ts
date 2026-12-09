@@ -9,6 +9,7 @@ import { DisneyPlusBindingBehavior } from '@project/extension/src/services/bindi
 import { CrunchyrollBindingBehavior } from '@project/extension/src/services/binding-behaviors/crunchyroll-binding-behavior';
 import { HboMaxBindingBehavior } from '@project/extension/src/services/binding-behaviors/hbo-max-binding-behavior';
 import { YouTubeBindingBehavior } from '@project/extension/src/services/binding-behaviors/youtube-binding-behavior';
+import { EmbyJellyfinBindingBehavior } from '@project/extension/src/services/binding-behaviors/emby-jellyfin-binding-behavior';
 
 const behaviorFactories: Partial<Record<keyof PageSettings, () => PageBindingBehavior>> = {
     netflix: () => new NetflixBindingBehavior(),
@@ -16,6 +17,7 @@ const behaviorFactories: Partial<Record<keyof PageSettings, () => PageBindingBeh
     crunchyroll: () => new CrunchyrollBindingBehavior(),
     hboMax: () => new HboMaxBindingBehavior(),
     youtube: () => new YouTubeBindingBehavior(),
+    embyJellyfin: () => new EmbyJellyfinBindingBehavior(),
 };
 
 export function createPageBindingBehavior(pageKey?: string): PageBindingBehavior {
