@@ -12,39 +12,39 @@ La première étape pour utiliser asbplayer consiste à charger des sous-titres 
 
 ## Vidéo en streaming {#streaming-video}
 
-1. Installez l’extension depuis le <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> de Google pour les navigateurs basés sur Chromium, le <a href={project.extension.firefox.storeUrl}>catalogue de modules</a> de Mozilla pour Firefox ou la <a href={`${project.urls.repo}/releases/latest`}>version publiée sur GitHub</a>.
+1. Installez l'extension depuis le <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> de Google pour les navigateurs basés sur Chromium, depuis le <a href={project.extension.firefox.storeUrl}>site des modules complémentaires</a> de Mozilla pour Firefox, ou depuis la <a href={`${project.urls.repo}/releases/latest`}>version publiée sur GitHub</a>.
 
     :::warning
-    Certaines fonctionnalités d’asbplayer ne sont pas disponibles dans Firefox. Consultez la section [Compatibilité](../compatibility.md#extension).
+    Certaines fonctionnalités d'asbplayer ne sont pas disponibles sur Firefox. Consultez la section [Compatibilité](../compatibility.md#extension).  
     :::
 
-2. Cliquez sur l’icône 🧩 dans la barre d’outils du navigateur → asbplayer → **Ouvrir le panneau latéral**
+2. Cliquez sur l'icône 🧩 dans la barre d'outils du navigateur → asbplayer → **Panneau latéral**
 
     <div>
         <BrowserPopup
             src="/img/generated/extension-popup.png"
-            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+            alt="Fenêtre contextuelle asbplayer ouverte depuis la barre d'outils du navigateur, avec l'info-bulle du bouton Panneau latéral"
         />
     </div>
 
-3. Cliquez sur **Charger les sous-titres** pour charger des sous-titres dans n’importe quelle vidéo de la page actuelle.
+3. Cliquez sur **Charger des sous-titres** pour charger des sous-titres sur n'importe quelle vidéo de la page actuelle.
 
 <div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
     <Screenshot
         src="/img/generated/side-panel-load-subtitles.png"
-        alt="The asbplayer side panel with the Load Subtitles button selected"
+        alt="Panneau latéral d'asbplayer avec le bouton Charger des sous-titres sélectionné"
         width={220}
     />
     <Screenshot
         src="/img/generated/subtitle-file-dialog.png"
-        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        alt="Boîte de dialogue des sous-titres d'asbplayer ouverte sur une vidéo, avec une piste de sous-titres détectée sélectionnée"
         width={460}
     />
 </div>
 
 ### Android {#android}
 
-Consultez le [guide Android](../guides/android.md).
+Consultez le [guide Android](../guides/mobile.md#android).
 
 ## Fichiers vidéo {#video-files}
 

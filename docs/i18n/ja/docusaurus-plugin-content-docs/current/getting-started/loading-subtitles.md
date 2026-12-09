@@ -6,45 +6,45 @@ import project from '@site/src/project';
 import Screenshot from '@site/src/components/Screenshot';
 import BrowserPopup from '@site/src/components/BrowserPopup';
 
-# 字幕の読み込み {#loading-subtitles}
+# 字幕を読み込む {#loading-subtitles}
 
 asbplayerを使うには、まず動画ソースに字幕を読み込みます。
 
 ## ストリーミング動画 {#streaming-video}
 
-1. Chromiumベースのブラウザー向けのGoogleの<a href={project.extension.chrome.storeUrl}>ウェブストア</a>、Firefox向けのMozillaの<a href={project.extension.firefox.storeUrl}>アドオンストア</a>、または<a href={`${project.urls.repo}/releases/latest`}>GitHubリリース</a>から拡張機能をインストールします。
+1. ChromiumベースのブラウザーではGoogleの<a href={project.extension.chrome.storeUrl}>ウェブストア</a>から、FirefoxではMozillaの<a href={project.extension.firefox.storeUrl}>アドオンストア</a>から、または<a href={`${project.urls.repo}/releases/latest`}>GitHubリリース</a>から拡張機能をインストールします。
 
     :::warning
-    [互換性](../compatibility.md#extension)のセクションに記載のとおり、Firefoxではasbplayerの一部機能を利用できません。
+    Firefoxではasbplayerの一部の機能を利用できません。[互換性](../compatibility.md#extension)のセクションを参照してください。  
     :::
 
-2. ブラウザーのツールバーにある🧩アイコンをクリックし、asbplayer → **サイドパネルを開く**を選択します。
+2. ブラウザーのツールバーにある🧩アイコンをクリックし、asbplayer → **サイドパネル**を選択します。
 
     <div>
         <BrowserPopup
             src="/img/generated/extension-popup.png"
-            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+            alt="ブラウザーのツールバーから開いたasbplayerのポップアップ。サイドパネルボタンのツールチップが表示されている"
         />
     </div>
 
-3. 現在のページにある動画に字幕を読み込むには、**字幕を読み込む**をクリックします。
+3. **字幕を読み込む**をクリックして、現在のページにある動画に字幕を読み込みます。
 
 <div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
     <Screenshot
         src="/img/generated/side-panel-load-subtitles.png"
-        alt="The asbplayer side panel with the Load Subtitles button selected"
+        alt="字幕を読み込むボタンが選択されたasbplayerのサイドパネル"
         width={220}
     />
     <Screenshot
         src="/img/generated/subtitle-file-dialog.png"
-        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        alt="動画に重ねて開かれたasbplayerの字幕ダイアログ。検出された字幕トラックが選択されている"
         width={460}
     />
 </div>
 
 ### Android {#android}
 
-[Androidガイド](../guides/android.md)を参照してください。
+[Androidガイド](../guides/mobile.md#android)を参照してください。
 
 ## 動画ファイル {#video-files}
 
