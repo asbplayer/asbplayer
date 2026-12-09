@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { VideoSubtitleSplitBehavior } from '@project/common/settings';
 
 interface ResolveVideoSubtitleSplitLayoutArgs {
@@ -67,33 +66,4 @@ export function resolveVideoSubtitleSplitLayout({
     }
 
     return autoSize;
-}
-
-export function useVideoAspectRatio(videoFileUrl: string | undefined, enabled: boolean) {
-    const [videoAspectRatio, setVideoAspectRatio] = useState<number>();
-
-    useEffect(() => {
-        setVideoAspectRatio(undefined);
-
-        if (!enabled || !videoFileUrl) {
-            return;
-        }
-
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.onloadedmetadata = () => {
-            if (video.videoWidth > 0 && video.videoHeight > 0) {
-                setVideoAspectRatio(video.videoWidth / video.videoHeight);
-            }
-        };
-        video.src = videoFileUrl;
-
-        return () => {
-            video.onloadedmetadata = null;
-            video.removeAttribute('src');
-            video.load();
-        };
-    }, [videoFileUrl, enabled]);
-
-    return videoAspectRatio;
 }

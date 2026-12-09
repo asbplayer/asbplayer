@@ -59,9 +59,6 @@ const useStyles = makeStyles<Theme, StyleProps, string>((theme) => ({
     title: {
         flexGrow: 1,
     },
-    leftButton: {
-        marginRight: theme.spacing(1),
-    },
     appBar: {
         backgroundColor: '#ff1f62',
         backgroundImage: 'linear-gradient(150deg, #ff1f62, #49007a 160%)',
@@ -247,11 +244,10 @@ export default function Bar({
                             <IconButton
                                 edge="start"
                                 color="inherit"
-                                className={
-                                    confirmingClose
-                                        ? `${classes.leftButton} ${classes.closeButtonConfirming}`
-                                        : classes.leftButton
-                                }
+                                sx={{
+                                    marginRight: canDownloadSubtitles ? '-12px' : 1,
+                                }}
+                                className={confirmingClose ? classes.closeButtonConfirming : undefined}
                                 aria-label={t(confirmingClose ? 'bar.confirmClose' : 'action.close')}
                                 onClick={handleCloseClick}
                             >
@@ -264,7 +260,7 @@ export default function Bar({
                             <IconButton
                                 edge={onClose ? false : 'start'}
                                 color="inherit"
-                                className={classes.leftButton}
+                                sx={{ marginRight: 1 }}
                                 onClick={handleDownloadMenuOpen}
                             >
                                 <SaveAltIcon />

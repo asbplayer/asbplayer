@@ -79,7 +79,6 @@ import {
     clampSubtitlePlayerSize,
     minPortraitVideoHeightPx,
     resolveVideoSubtitleSplitLayout,
-    useVideoAspectRatio,
 } from '@project/common/app/components/video-subtitle-split';
 import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 import type { MediaSources } from '@project/common/app/services/media-sources';
@@ -403,9 +402,9 @@ function PlayerComponent(
             if (resumeSubtitlesReady) syntheticPlaybackEngineRef.current?.dismissPlaybackPosition();
         },
     });
-    const [channelVideoAspectRatio, setChannelVideoAspectRatio] = useState<number>();
+    const [videoAspectRatio, setVideoAspectRatio] = useState<number>();
     useEffect(() => {
-        setChannelVideoAspectRatio(undefined);
+        setVideoAspectRatio(undefined);
     }, [videoFileUrl]);
     const [playbackState, setPlaybackState] = useState<PlaybackState>();
     const appBarHeight = useAppBarHeight();
@@ -1065,7 +1064,7 @@ function PlayerComponent(
                 });
                 videoDurationRef.current = channel.duration;
                 if (channel.videoWidth && channel.videoHeight) {
-                    setChannelVideoAspectRatio(channel.videoWidth / channel.videoHeight);
+                    setVideoAspectRatio(channel.videoWidth / channel.videoHeight);
                 }
                 channel.ready({
                     duration: calculateLengthMs(videoDurationRef, subtitles),
@@ -1698,11 +1697,6 @@ function PlayerComponent(
     const [windowWidth, windowHeight] = useWindowSize(true);
 
     const videoInWindow = Boolean(videoFileUrl && !videoPopOut);
-    const probedVideoAspectRatio = useVideoAspectRatio(
-        videoFileUrl,
-        videoInWindow && channelVideoAspectRatio === undefined
-    );
-    const videoAspectRatio = channelVideoAspectRatio ?? probedVideoAspectRatio;
     const loaded = videoFileUrl || (sources?.subtitleTracks.length ?? 0) > 0 || tab;
     const playerHeight = appBarHidden ? windowHeight : Math.max(0, windowHeight - appBarHeight);
     const stackedPortrait = isMobile && videoInWindow && windowHeight > windowWidth;
