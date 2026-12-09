@@ -15,6 +15,9 @@ const deviceDetect = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('react-device-detect', () => deviceDetect);
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
+const mousePointerEvent = (type: 'pointerdown' | 'pointerup' | 'pointercancel') =>
+    new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse' });
+
 const makeModel = (overrides: Partial<MobileOverlayModel> = {}): MobileOverlayModel => ({
     offset: 0,
     playbackRate: 1,
@@ -54,10 +57,10 @@ describe('MobileVideoOverlay arrow controls', () => {
         const button = container.querySelector(`[data-testid="${testId}"]`)?.closest('button');
         expect(button).not.toBeNull();
         act(() => {
-            button!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+            button!.dispatchEvent(mousePointerEvent('pointerdown'));
         });
         act(() => {
-            button!.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+            button!.dispatchEvent(mousePointerEvent('pointerup'));
         });
     };
 
@@ -198,7 +201,8 @@ describe('MobileVideoOverlay arrow controls', () => {
         }
     );
 
-    it('opens hold menus for capture actions and per-track video subtitle toggles, and marks a selected token', () => {
+    it('supports mouse and keyboard activation and mouse holds on the mobile overlay', () => {
+        deviceDetect.isMobile = true;
         vi.useFakeTimers();
         const onMineSubtitle = vi.fn();
         const onToggleRecording = vi.fn();
@@ -246,15 +250,15 @@ describe('MobileVideoOverlay arrow controls', () => {
             });
 
             // Hold Mine button even while !subtitleDisplaying -> opens capture menu with Start Recording & Screenshot.
-            const mineButton = container.querySelector('[data-testid="NoteAddIcon"]')!.closest('button')!;
+            const mineButton = container.querySelector<HTMLButtonElement>('button[aria-label="action.mine"]')!;
             act(() => {
-                mineButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                mineButton.dispatchEvent(mousePointerEvent('pointerdown'));
             });
             act(() => {
                 vi.advanceTimersByTime(450);
             });
             act(() => {
-                mineButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                mineButton.dispatchEvent(mousePointerEvent('pointerup'));
             });
             expect(onMineSubtitle).not.toHaveBeenCalled();
             const menuItems = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'));
@@ -263,17 +267,17 @@ describe('MobileVideoOverlay arrow controls', () => {
             expect(onToggleRecording).toHaveBeenCalledTimes(1);
 
             // Hold Subtitles button -> opens per-track toggle menu without toggling global visibility.
-            const subtitlesButton = Array.from(container.querySelectorAll('button')).find(
-                (b) => b !== mineButton && b.querySelector('svg') && !b.hasAttribute('aria-expanded')
+            const subtitlesButton = container.querySelector<HTMLButtonElement>(
+                'button[aria-label="binds.toggleSubtitles"]'
             )!;
             act(() => {
-                subtitlesButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerdown'));
             });
             act(() => {
                 vi.advanceTimersByTime(450);
             });
             act(() => {
-                subtitlesButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerup'));
             });
             expect(onToggleSubtitles).not.toHaveBeenCalled();
             const trackItems = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'));
@@ -291,6 +295,24 @@ describe('MobileVideoOverlay arrow controls', () => {
                     vi.runAllTimers();
                 });
             }
+
+            act(() => subtitlesButton.click());
+            expect(onToggleSubtitles).toHaveBeenCalledTimes(1);
+
+            act(() => {
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerdown'));
+            });
+            act(() => {
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerup'));
+                subtitlesButton.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            });
+            expect(onToggleSubtitles).toHaveBeenCalledTimes(2);
+
+            act(() => void subtitlesButton.dispatchEvent(mousePointerEvent('pointerdown')));
+            act(() => void subtitlesButton.dispatchEvent(mousePointerEvent('pointercancel')));
+            act(() => void vi.advanceTimersByTime(450));
+            expect(document.body.querySelector('[role="menuitem"]')).toBeNull();
+            expect(onToggleSubtitles).toHaveBeenCalledTimes(2);
 
             // Option B token status button opens status + ignore menu.
             const tokenButton = container.querySelector('[data-testid="LabelOutlinedIcon"]')!.closest('button')!;
@@ -339,8 +361,10 @@ describe('MobileVideoOverlay arrow controls', () => {
             const mineButton = container.querySelector('[data-testid="NoteAddIcon"]')!.closest('button')!;
             const touchStart = new Event('touchstart', { bubbles: true, cancelable: true });
             const contextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+            const pointer = { bubbles: true, pointerType: 'touch', pointerId: 1 };
 
             act(() => {
+                mineButton.dispatchEvent(new PointerEvent('pointerdown', pointer));
                 mineButton.dispatchEvent(touchStart);
                 mineButton.dispatchEvent(contextMenu);
             });
@@ -351,7 +375,7 @@ describe('MobileVideoOverlay arrow controls', () => {
                 vi.advanceTimersByTime(450);
             });
             act(() => {
-                mineButton.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }));
+                mineButton.dispatchEvent(new PointerEvent('pointerup', pointer));
             });
 
             const menuItems = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'));
@@ -458,13 +482,13 @@ describe('MobileVideoOverlay arrow controls', () => {
             });
             const subtitlesButton = container.querySelector('[aria-label="binds.toggleSubtitles"] button')!;
             act(() => {
-                subtitlesButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerdown'));
             });
             act(() => {
                 vi.advanceTimersByTime(450);
             });
             act(() => {
-                subtitlesButton.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                subtitlesButton.dispatchEvent(mousePointerEvent('pointerup'));
             });
             expect(onPlayModeSelectorOpened).toHaveBeenCalledTimes(1);
 

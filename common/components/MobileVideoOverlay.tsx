@@ -491,6 +491,8 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
     };
 
     const showRecordIcon = model.emptySubtitleTrack && model.recordingEnabled;
+    const mineLabel = miningButtonTooltip(model);
+    const toggleSubtitlesLabel = t('binds.toggleSubtitles');
     const captureMenuAnchorEl = activeMenu?.kind === 'capture' ? activeMenu.anchorEl : null;
     const tracksMenuAnchorEl = activeMenu?.kind === 'tracks' ? activeMenu.anchorEl : null;
     const tokenMenuAnchorEl = activeMenu?.kind === 'token' ? activeMenu.anchorEl : null;
@@ -511,14 +513,10 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                     </Grid>
                 )}
                 <Grid item>
-                    <Tooltip
-                        {...defaultTooltipProps}
-                        disableTouchListener={hasCaptureMenu}
-                        title={miningButtonTooltip(model)}
-                    >
+                    <Tooltip {...defaultTooltipProps} disableTouchListener={hasCaptureMenu} title={mineLabel}>
                         {model.recording ? (
                             <span>
-                                <IconButton onClick={onToggleRecording ?? onMineSubtitle}>
+                                <IconButton aria-label={mineLabel} onClick={onToggleRecording ?? onMineSubtitle}>
                                     <FiberManualRecordIcon className={classes.recordingButton} />
                                 </IconButton>
                             </span>
@@ -527,6 +525,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             <span>
                                 <HoldableIconButton
                                     ref={mineButtonRef}
+                                    aria-label={mineLabel}
                                     repeat={false}
                                     holdMs={menuHoldMs}
                                     disabled={miningButtonDisabled && !hasCaptureMenu}
@@ -598,11 +597,12 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                         <Tooltip
                             {...defaultTooltipProps}
                             disableTouchListener={hasSubtitleTrackMenu}
-                            title={t('binds.toggleSubtitles')}
+                            title={toggleSubtitlesLabel}
                         >
                             <span>
                                 <HoldableIconButton
                                     ref={subtitlesButtonRef}
+                                    aria-label={toggleSubtitlesLabel}
                                     repeat={false}
                                     holdMs={menuHoldMs}
                                     disabled={model.recording}
@@ -687,6 +687,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             <Tooltip {...defaultTooltipProps} title={leftNumberControlTitle}>
                                 <span>
                                     <HoldableIconButton
+                                        aria-label={leftNumberControlTitle}
                                         onClick={handleLeftNumberControl}
                                         onHold={handleHoldLeftNumberControl}
                                         disabled={leftNumberControlDisabled}
@@ -719,6 +720,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             <Tooltip {...defaultTooltipProps} title={rightNumberControlTitle}>
                                 <span>
                                     <HoldableIconButton
+                                        aria-label={rightNumberControlTitle}
                                         onClick={handleRightNumberControl}
                                         onHold={handleHoldRightNumberControl}
                                         disabled={rightNumberControlDisabled}

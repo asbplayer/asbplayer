@@ -54,9 +54,11 @@ describe('PlaybackModeSelector hover behavior', () => {
     const renderSelector = ({
         keepManualSelectorOpen,
         selectedPlayModes = new Set([PlayMode.normal]),
+        onSelectorClosed,
     }: {
         keepManualSelectorOpen?: boolean;
         selectedPlayModes?: Set<PlayMode>;
+        onSelectorClosed?: () => void;
     } = {}) => {
         act(() => {
             root.render(
@@ -64,6 +66,7 @@ describe('PlaybackModeSelector hover behavior', () => {
                     selectedPlayModes={selectedPlayModes}
                     onPlayMode={() => {}}
                     keepManualSelectorOpen={keepManualSelectorOpen}
+                    onSelectorClosed={onSelectorClosed}
                     renderButton={({ anchorRef, onClick, onMouseEnter, onMouseLeave }) => (
                         <button
                             ref={anchorRef}
@@ -88,7 +91,8 @@ describe('PlaybackModeSelector hover behavior', () => {
     };
 
     it('applies the same hover leave timeout after manual button opening', () => {
-        renderSelector();
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onSelectorClosed });
 
         act(() => {
             document.querySelector('button')?.click();
@@ -101,6 +105,18 @@ describe('PlaybackModeSelector hover behavior', () => {
 
         act(() => void vi.advanceTimersByTime(1));
         expect(selector()).toBeNull();
+        expect(onSelectorClosed).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports closure when the open selector is removed', () => {
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onSelectorClosed });
+
+        act(() => document.querySelector('button')?.click());
+        expect(selector()).not.toBeNull();
+
+        act(() => root.render(null));
+        expect(onSelectorClosed).toHaveBeenCalledTimes(1);
     });
 
     it('keeps a manually opened selector open when manual auto-hide is disabled', () => {

@@ -19,15 +19,24 @@ interface Props extends Omit<IconButtonProps, 'onClick'> {
     children: React.ReactNode;
 }
 
-const noOp = () => {};
-
 const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function HoldableIconButton(
-    { onHold, onClick, repeat = true, holdMs = defaultHoldMs, children, disabled, style, onContextMenu, ...rest },
+    {
+        onHold,
+        onClick,
+        repeat = true,
+        holdMs = defaultHoldMs,
+        children,
+        disabled,
+        style,
+        onContextMenu,
+        onKeyDown,
+        ...rest
+    },
     ref
 ) {
     const [buttonElement, setButtonElement] = useState<HTMLButtonElement | null>(null);
     const [startTime, setStartTime] = useState<number>();
-    const heldRef = useRef(false);
+    const activePointerIdRef = useRef<number | undefined>(undefined);
 
     const setRefs = useCallback(
         (node: HTMLButtonElement | null) => {
@@ -57,20 +66,42 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
     }, [holdMs, startTime]);
 
     const handleCancel = useCallback(() => {
+        activePointerIdRef.current = undefined;
         setStartTime(undefined);
-        heldRef.current = false;
     }, []);
 
-    const handleRelease = () => {
-        if (startTime === undefined) return;
-        const shouldClick = !onHold || (repeat ? (repetitions() ?? 1) < 1 : !heldRef.current);
+    const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (activePointerIdRef.current !== event.pointerId) return;
+        const shouldClick = startTime !== undefined && (!onHold || !repeat || (repetitions() ?? 1) < 1);
         handleCancel();
         if (shouldClick) onClick();
     };
 
-    const handlePress = () => {
-        if (disabled) return;
-        heldRef.current = false;
+    const cancelPointerPress = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (activePointerIdRef.current === event.pointerId) handleCancel();
+    };
+
+    const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (event.detail === 0) onClick(); // Pointer activation is already handled on release.
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        onKeyDown?.(event);
+        // Give native button activation priority over playback shortcuts.
+        if (
+            (event.key === ' ' || event.key === 'Enter') &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey
+        ) {
+            event.stopPropagation();
+        }
+    };
+
+    const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (disabled || event.button !== 0 || activePointerIdRef.current !== undefined) return;
+        activePointerIdRef.current = event.pointerId;
         setStartTime(Date.now());
     };
 
@@ -83,8 +114,7 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
 
         if (!repeat) {
             const timeout = setTimeout(() => {
-                heldRef.current = true;
-                setStartTime(undefined);
+                handleCancel();
                 onHold(1);
             }, holdMs);
             return () => clearTimeout(timeout);
@@ -95,29 +125,27 @@ const HoldableIconButton = React.forwardRef<HTMLButtonElement, Props>(function H
             if (reps !== undefined && reps > 0) onHold(reps);
         }, holdMs);
         return () => clearInterval(interval);
-    }, [startTime, onHold, repetitions, disabled, repeat, holdMs]);
+    }, [startTime, onHold, repetitions, disabled, repeat, holdMs, handleCancel]);
 
-    const interactionProps: Partial<IconButtonProps> = isMobile
-        ? {
-              onTouchStart: handlePress,
-              onTouchEnd: handleRelease,
-              onTouchCancel: handleCancel,
-              onContextMenu: (event) => {
-                  event.preventDefault();
-                  onContextMenu?.(event);
-              },
-              style: { ...preventTouchSelectionStyle, ...style },
-          }
-        : {
-              onMouseDown: handlePress,
-              onMouseUp: handleRelease,
-              onMouseLeave: handleCancel,
-              onContextMenu,
-              style,
-          };
+    const handleContextMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (isMobile) event.preventDefault();
+        onContextMenu?.(event);
+    };
 
     return (
-        <IconButton ref={setRefs} onClick={noOp} disabled={disabled} {...interactionProps} {...rest}>
+        <IconButton
+            ref={setRefs}
+            onClick={handleClick}
+            onKeyDown={handleKeyDown}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={cancelPointerPress}
+            onPointerLeave={cancelPointerPress}
+            onContextMenu={handleContextMenu}
+            style={isMobile ? { ...preventTouchSelectionStyle, ...style } : style}
+            disabled={disabled}
+            {...rest}
+        >
             {children}
         </IconButton>
     );

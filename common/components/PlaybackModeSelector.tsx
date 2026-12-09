@@ -41,7 +41,9 @@ export default function PlaybackModeSelector({
     const buttonRef = useRef<HTMLButtonElement>(null);
     const hoveredRef = useRef(false);
     const autoHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const onSelectorOpenedRef = useRef(onSelectorOpened);
     const onSelectorClosedRef = useRef(onSelectorClosed);
+    onSelectorOpenedRef.current = onSelectorOpened;
     onSelectorClosedRef.current = onSelectorClosed;
 
     const cancelAutoHide = useCallback(() => {
@@ -56,7 +58,6 @@ export default function PlaybackModeSelector({
         hoveredRef.current = false;
         setOpen(false);
         setAnchorEl(undefined);
-        onSelectorClosedRef.current?.();
     }, [cancelAutoHide]);
 
     const startAutoHide = useCallback(
@@ -91,14 +92,19 @@ export default function PlaybackModeSelector({
     const handleButtonClick = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
             cancelAutoHide();
-            onSelectorOpened?.();
             setAnchorEl(event.currentTarget);
             setOpen(true);
         },
-        [cancelAutoHide, onSelectorOpened]
+        [cancelAutoHide]
     );
 
     useEffect(() => cancelAutoHide, [cancelAutoHide]);
+
+    useEffect(() => {
+        if (!open) return;
+        onSelectorOpenedRef.current?.();
+        return () => onSelectorClosedRef.current?.();
+    }, [open]);
 
     return (
         <>

@@ -612,23 +612,14 @@ export default function VideoPlayer({
     );
     const [subtitlePlayerHidden, setSubtitlePlayerHidden] = useState<boolean>(false);
     const [appBarHidden, setAppBarHidden] = useState<boolean>(playbackPreferences.theaterMode);
-    // If the video player is taking up the entire screen, then the subtitle player isn't showing
-    // This code assumes some behavior in Player, namely that the subtitle player is automatically hidden
-    // (and therefore the VideoPlayer takes up all the space) when there isn't enough room for the subtitle player
-    // to be displayed.
+    const parentBody = parent?.document?.body;
+    const stackedPortrait =
+        isMobile && !popOut && !fullscreen && !!parentBody && parentBody.clientHeight > parentBody.clientWidth;
+    // Player can hide the list for lack of width in the side-by-side layout.
     const notEnoughRoomForSubtitlePlayer =
-        !subtitlePlayerHidden &&
-        parent?.document?.body !== undefined &&
-        parent.document.body.clientWidth === document.body.clientWidth &&
-        document.body.clientHeight >= parent.document.body.clientHeight * 0.75;
+        !stackedPortrait && !subtitlePlayerHidden && parentBody?.clientWidth === document.body.clientWidth;
     const hideSubtitlePlayerToggleEnabled =
         subtitles?.length > 0 && !popOut && !fullscreen && !notEnoughRoomForSubtitlePlayer;
-    const stackedPortrait =
-        isMobile &&
-        !popOut &&
-        !fullscreen &&
-        parent?.document?.body !== undefined &&
-        parent.document.body.clientHeight > parent.document.body.clientWidth;
     const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
     const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
     const narrowMobileOverlay = isMobile && windowWidth < 500;
