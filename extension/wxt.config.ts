@@ -160,6 +160,7 @@ export default defineConfig({
                         'npo-start-page.js',
                         'twitch-page.js',
                         'archive-page.js',
+                        'drtv-page.js',
                         'anki-ui.js',
                         'mp3-encoder-worker.js',
                         'pgs-parser-worker.js',

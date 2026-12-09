@@ -38,6 +38,7 @@ export const pageMetadata: { [K in keyof PageSettings]: PageMetadata } = {
     vkvideo: { title: 'VK Video', disableCspRuleId: 29 },
     dreaming: { title: 'Dreaming', disableCspRuleId: 30 },
     npoStart: { title: 'NPO Start', disableCspRuleId: 31 },
+    drtv: { title: 'DRTV', disableCspRuleId: 32 },
 };
 
 /** Returns the built-in page whose host regex or additional hosts match the given literal host. */
