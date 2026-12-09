@@ -23,11 +23,11 @@ import { useMobileVideoOverlayModel } from '@project/extension/src/ui/hooks/use-
 import { useMobileVideoOverlayLocation } from '@project/extension/src/ui/hooks/use-mobile-video-overlay-location';
 import { defaultSettings, SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
-import MobileVideoOverlay from '@project/common/components/MobileVideoOverlay';
+import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { isMobile } from '@project/common/device-detection/mobile';
-import useLastScrollableControlType from '@project/common/hooks/use-last-scrollable-control-type';
-import { createTheme } from '@project/common/theme';
+import useLastScrollableControlType from '@project/common/ui/hooks/use-last-scrollable-control-type';
+import { createTheme } from '@project/common/ui/theme';
 import { StyledEngineProvider } from '@mui/material/styles';
 
 const settings = new SettingsProvider(new ExtensionSettingsStorage());

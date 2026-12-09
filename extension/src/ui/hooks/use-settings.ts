@@ -3,7 +3,7 @@ import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSettingsProfileContext } from '@project/common/hooks/use-settings-profile-context';
+import { useSettingsProfileContext } from '@project/common/ui/hooks/use-settings-profile-context';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';
 import { notifySettingsUpdated, useSettingsUpdates } from '@project/extension/src/ui/hooks/use-settings-updates';

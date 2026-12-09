@@ -22,14 +22,21 @@ module.exports = {
             from: {
                 path: '^common/(settings|dictionary-db|dictionary-statistics|playback|annotations|util|model|command|message|fetcher|media|media-fragment|offscreen-dom-cache|anki|yomitan|wanikani|subtitle-reader|subtitle-collection|subtitle-sources|audio-clip|audio-transcode|media-probe|embedded-subtitles|external-commands|key-binder|copy-history|file-selector|file-system-access|global-state|pages)/',
             },
-            to: { path: '^common/(components|app|hooks|theme)/' },
+            to: { path: '^common/(ui|app)/' },
         },
         {
-            name: 'components-no-app-ui',
+            name: 'ui-no-app',
             severity: 'error',
-            comment: 'Shared components must not depend on the app UI.',
-            from: { path: '^common/components/' },
-            to: { path: '^common/app/(components|hooks)/|^common/app/index[.]ts$' },
+            comment: 'Shared UI must not depend on the app shell.',
+            from: { path: '^common/ui/' },
+            to: { path: '^common/app/' },
+        },
+        {
+            name: 'app-services-no-app-ui',
+            severity: 'error',
+            comment: 'App services must not depend on app UI.',
+            from: { path: '^common/app/services/' },
+            to: { path: '^common/app/ui/' },
         },
     ],
     options: {

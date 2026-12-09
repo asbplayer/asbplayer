@@ -17,7 +17,7 @@ import { Trans } from 'react-i18next';
 import Link from '@mui/material/Link';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import type { AsbPlayerToVideoCommandV2, RequestSubtitlesMessage } from '@project/common';
-import TutorialBubble from '@project/common/components/TutorialBubble';
+import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import { asbError } from '@project/common/util/log';
 import { isFirefox } from '@project/common/browser-detection';
 import { docsUrl } from '@project/common/util/project';

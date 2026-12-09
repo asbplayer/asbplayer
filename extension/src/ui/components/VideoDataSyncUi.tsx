@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import VideoDataSyncDialog, {
     useVideoDataSyncDialogState,
     emptySubtitleTrack,
-} from '@project/common/components/VideoDataSyncDialog';
+} from '@project/common/ui/components/VideoDataSyncDialog';
 import type Bridge from '@project/extension/src/ui/bridge';
 import type {
     ConfirmedVideoDataSubtitleTrack,
@@ -21,7 +21,7 @@ import type {
 } from '@project/common';
 import { VideoDataUiOpenReason } from '@project/common';
 import type { GenericParseType, OnlineSubtitleSourceConfig } from '@project/common/global-state';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import type { PaletteMode } from '@mui/material/styles';
 import { bufferToBase64 } from '@project/common/base64';
 import { emptySubtitleSlotId } from '@project/common/util';

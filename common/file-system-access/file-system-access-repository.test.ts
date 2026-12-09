@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
-import { MediaSources } from '@project/common/app/services/media-sources';
+import { MediaSources } from '@project/common/media-sources';
 import type { FileWithId } from '@project/common/file-selector';
 import type {
     FileSessionRecord,

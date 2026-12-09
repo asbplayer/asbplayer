@@ -2,15 +2,15 @@ import { v4 as uuid } from 'uuid';
 import type { LoadableSubtitleTrack } from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
 import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtitles/subtitle-source';
-import { LocalizedError } from '@project/common/app/components/localized-error';
+import { LocalizedError } from '@project/common/util/localized-error';
 import {
     MediaSources,
     getExtension,
     VIDEO_EXT_SET,
     AUDIO_EXT_SET,
     SUBTITLE_EXT_SET,
-} from '@project/common/app/services/media-sources';
-import type { SubtitleSourceFile } from '@project/common/app/services/media-sources';
+} from '@project/common/media-sources';
+import type { SubtitleSourceFile } from '@project/common/media-sources';
 import type {
     FileSessionRecord,
     FileSessionSourceIds,
