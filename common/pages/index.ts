@@ -37,4 +37,5 @@ export const pageMetadata: { [K in keyof PageSettings]: PageMetadata } = {
     vkvideo: { title: 'VK Video', disableCspRuleId: 29 },
     dreaming: { title: 'Dreaming', disableCspRuleId: 30 },
     npoStart: { title: 'NPO Start', disableCspRuleId: 31 },
+    viaplay: { title: 'Viaplay', disableCspRuleId: 34 },
 };

@@ -298,6 +298,16 @@
             "autoSync": {
                 "enabled": true
             }
+        },
+        {
+            "key": "viaplay",
+            "host": "viaplay\\.(dk|se|no|fi)",
+            "pageScript": "viaplay-page.js",
+            "syncAllowedAtPath": "^/player/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true
+            }
         }
     ]
 }
