@@ -275,6 +275,7 @@ export const defaultSettings: AsbplayerSettings = {
         dreaming: {},
         npoStart: {},
         drtv: {},
+        tv2Play: {},
     },
     webSocketClientEnabled: false,
     webSocketServerUrl: `ws://${project.services.webSocket.host}:${project.services.webSocket.port}${project.services.webSocket.path}`,
