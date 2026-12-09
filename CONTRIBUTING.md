@@ -97,7 +97,7 @@ Any new localization keys should first be added to the English loc files, and th
 
 ```bash
 cd ./scripts/loc
-node ./merge-loc-from-en.js
+node --experimental-strip-types ./merge-loc-from-en.ts
 ```
 
 Translations are later pulled from the [Crowdin project](https://crowdin.com/project/asbplayer).

@@ -1,30 +1,36 @@
-import { readFile, writeFile, access, mkdir, readdir } from 'fs/promises';
-import { join } from 'path';
-import { fileURLToPath } from 'url';
+import { readFile, writeFile, access, mkdir, readdir } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { XMLBuilder } from 'fast-xml-parser';
-import { flattenedLocJsonByNamespace } from './locales.js';
+import { flattenedLocJsonByNamespace, repoRoot } from './locales.ts';
 
-const dirname = fileURLToPath(new URL('.', import.meta.url));
-const glossaryJsonPath = join(dirname, '../../loc/glossary.json');
-const glossaryTbxPath = join(dirname, 'glossary/glossary.tbx');
+export type GlossaryTerm = { term: string; description: string };
+export type Glossary = { terms: GlossaryTerm[] };
+
+function glossaryJsonPath(root: string): string {
+    return join(root, 'loc/glossary.json');
+}
+
+function glossaryTbxPath(root: string): string {
+    return join(root, 'scripts/loc/glossary/glossary.tbx');
+}
 
 // Extending a glossary entry: allowlist the new key here, validate it below,
 // and map it in conceptEntry() so it reaches the generated TBX.
 const allowlistedKeys = new Set(['term', 'description']);
 
-const slug = (term) => {
+export function slug(term: string): string {
     const slugified = term
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
     // The 'i+1' entry and friends must not produce an empty or colliding id.
     return slugified.length > 0 ? slugified : 'term';
-};
+}
 
-const docsPath = join(dirname, '../../docs/docs');
-
-async function readDocsText() {
-    const entries = await readdir(docsPath, { withFileTypes: true, recursive: true });
+async function readDocsText(root: string): Promise<string> {
+    const entries = await readdir(join(root, 'docs/docs'), { withFileTypes: true, recursive: true });
     const contents = await Promise.all(
         entries
             .filter((entry) => entry.isFile() && /\.(md|mdx)$/.test(entry.name))
@@ -33,23 +39,23 @@ async function readDocsText() {
     return contents.join('\n');
 }
 
-async function englishSourceText() {
-    const en = await flattenedLocJsonByNamespace('en');
+async function englishSourceText(root: string): Promise<string> {
+    const en = await flattenedLocJsonByNamespace('en', root);
     const locText = Object.values(en)
         .flatMap((namespace) => Object.values(namespace))
         .join('\n');
-    const docsText = await readDocsText();
+    const docsText = await readDocsText(root);
     return `${locText}\n${docsText}`.toLowerCase();
 }
 
-async function validate() {
-    const errors = [];
-    const fail = (message) => errors.push(message);
-    let glossary;
+export async function validate(root = repoRoot): Promise<string[]> {
+    const errors: string[] = [];
+    const fail = (message: string) => errors.push(message);
+    let glossary: any;
     try {
-        glossary = JSON.parse(await readFile(glossaryJsonPath, 'utf-8'));
+        glossary = JSON.parse(await readFile(glossaryJsonPath(root), 'utf-8'));
     } catch (e) {
-        return [`loc/glossary.json is not valid JSON: ${e.message}`];
+        return [`loc/glossary.json is not valid JSON: ${(e as Error).message}`];
     }
 
     if (typeof glossary !== 'object' || glossary === null || Array.isArray(glossary)) {
@@ -63,9 +69,9 @@ async function validate() {
         return ['"terms" must be a non-empty array'];
     }
 
-    const seenTerms = new Map();
-    const seenSlugs = new Map();
-    let previousTerm;
+    const seenTerms = new Map<string, string>();
+    const seenSlugs = new Map<string, string>();
+    let previousTerm: string | undefined;
     for (const [index, entry] of terms.entries()) {
         if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
             fail(`terms[${index}] must be an object`);
@@ -106,7 +112,7 @@ async function validate() {
     }
 
     // A term that no longer appears in any English source string is stale and should be removed.
-    const sourceText = await englishSourceText();
+    const sourceText = await englishSourceText(root);
     for (const { term } of terms) {
         if (!sourceText.includes(term.toLowerCase())) {
             fail(`term "${term}" does not appear in any English source string`);
@@ -116,12 +122,12 @@ async function validate() {
     return errors;
 }
 
-async function validateCrowdinConfig() {
+export async function validateCrowdinConfig(root = repoRoot): Promise<string[]> {
     // The glossary push scripts read this section with jq; keep its shape strict so a
     // project.json edit cannot silently disable the glossary push.
-    const project = JSON.parse(await readFile(join(dirname, '../../project.json'), 'utf-8'));
+    const project = JSON.parse(await readFile(join(root, 'project.json'), 'utf-8'));
     const crowdin = project.crowdin ?? {};
-    const errors = [];
+    const errors: string[] = [];
     if (!Number.isInteger(crowdin.projectId) || crowdin.projectId <= 0) {
         errors.push('project.json must define "crowdin.projectId" as a positive integer');
     }
@@ -133,18 +139,20 @@ async function validateCrowdinConfig() {
     return errors;
 }
 
-const conceptEntry = (entry) => ({
-    '@_id': slug(entry.term),
-    // TBX-Basic permits the 'definition' data category only at the conceptEntry or
-    // langSec level; a descrip inside termSec would fail strict dialect validation.
-    descrip: { '@_type': 'definition', '#text': entry.description },
-    langSec: {
-        '@_xml:lang': 'en',
-        termSec: { term: entry.term },
-    },
-});
+function conceptEntry(entry: GlossaryTerm): any {
+    return {
+        '@_id': slug(entry.term),
+        // TBX-Basic permits the 'definition' data category only at the conceptEntry or
+        // langSec level; a descrip inside termSec would fail strict dialect validation.
+        descrip: { '@_type': 'definition', '#text': entry.description },
+        langSec: {
+            '@_xml:lang': 'en',
+            termSec: { term: entry.term },
+        },
+    };
+}
 
-function tbxDocument(glossary) {
+export function tbxDocument(glossary: Glossary): any {
     return {
         tbx: {
             '@_type': 'TBX-Basic',
@@ -167,43 +175,49 @@ function tbxDocument(glossary) {
     };
 }
 
-async function ensureDirectory(path) {
+async function ensureDirectory(path: string): Promise<void> {
     try {
         await access(path);
     } catch (e) {
-        await mkdir(path);
+        await mkdir(path, { recursive: true });
     }
 }
 
-async function generate() {
-    const glossary = JSON.parse(await readFile(glossaryJsonPath, 'utf-8'));
+export async function generate(root = repoRoot): Promise<void> {
+    const glossary = JSON.parse(await readFile(glossaryJsonPath(root), 'utf-8')) as Glossary;
     const options = { ignoreAttributes: false, attributeNamePrefix: '@_', format: true };
     const xml = new XMLBuilder(options).build(tbxDocument(glossary));
-    await ensureDirectory(join(dirname, 'glossary'));
-    await writeFile(glossaryTbxPath, `<?xml version="1.0" encoding="UTF-8"?>\n${xml}\n`);
-    console.log(`generated ${glossaryTbxPath}`);
+    await ensureDirectory(join(root, 'scripts/loc/glossary'));
+    await writeFile(glossaryTbxPath(root), `<?xml version="1.0" encoding="UTF-8"?>\n${xml}\n`);
+    console.log(`generated ${glossaryTbxPath(root)}`);
 }
 
-const command = process.argv[2];
-if (command === 'check') {
-    const errors = [...(await validate()), ...(await validateCrowdinConfig())];
-    if (errors.length > 0) {
-        for (const error of errors) {
-            console.error(error);
+async function main(): Promise<void> {
+    const command = process.argv[2];
+    if (command === 'check') {
+        const errors = [...(await validate()), ...(await validateCrowdinConfig())];
+        if (errors.length > 0) {
+            for (const error of errors) {
+                console.error(error);
+            }
+            console.error('^^^^ loc glossary validation failed ^^^^');
+            process.exit(1);
         }
-        console.error('^^^^ loc glossary validation failed ^^^^');
+    } else if (command === 'generate') {
+        const errors = await validate();
+        if (errors.length > 0) {
+            for (const error of errors) {
+                console.error(error);
+            }
+            process.exit(1);
+        }
+        await generate();
+    } else {
+        console.error(`usage: ${process.argv[1]} <check|generate>`);
         process.exit(1);
     }
-} else if (command === 'generate') {
-    const errors = await validate();
-    if (errors.length > 0) {
-        for (const error of errors) {
-            console.error(error);
-        }
-        process.exit(1);
-    }
-    await generate();
-} else {
-    console.error(`usage: ${process.argv[1]} <check|generate>`);
-    process.exit(1);
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    await main();
 }
