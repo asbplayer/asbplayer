@@ -279,25 +279,28 @@ export const useSubtitleFind = ({
         clearTokenSelection?.();
     }, [clearTokenSelection, setHighlightedJumpToSubtitleIndex]);
 
+    const openFind = useCallback(() => {
+        if (disableKeyEventsRef.current || !subtitleListRef.current?.length) return;
+        setOpen(true);
+        requestAnimationFrame(() => {
+            inputRef.current?.focus();
+            inputRef.current?.select();
+        });
+    }, [disableKeyEventsRef, subtitleListRef]);
+
     useEffect(() => {
         const handleGlobalKeyDown = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'f' || event.key === 'F')) {
-                if (disableKeyEventsRef.current || !subtitleListRef.current || !subtitleListRef.current.length) {
-                    return;
-                }
+                if (disableKeyEventsRef.current || !subtitleListRef.current?.length) return;
                 event.preventDefault();
                 event.stopPropagation();
-                setOpen(true);
-                requestAnimationFrame(() => {
-                    inputRef.current?.focus();
-                    inputRef.current?.select();
-                });
+                openFind();
             }
         };
 
         document.addEventListener('keydown', handleGlobalKeyDown, true);
         return () => document.removeEventListener('keydown', handleGlobalKeyDown, true);
-    }, [disableKeyEventsRef, subtitleListRef]);
+    }, [disableKeyEventsRef, openFind, subtitleListRef]);
 
     const resultsLabel = query.trim() ? `${matches.length ? currentMatchPosition + 1 : 0}/${matches.length}` : '';
 
@@ -308,6 +311,7 @@ export const useSubtitleFind = ({
         matches,
         resultsLabel,
         setQuery,
+        openFind,
         next,
         previous,
         close,

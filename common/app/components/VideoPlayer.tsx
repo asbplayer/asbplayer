@@ -4,7 +4,7 @@ import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
 import { usesConvertedAudio } from '@project/common/audio-transcode';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { isMobile } from 'react-device-detect';
+import { isIOS, isMobile } from 'react-device-detect';
 import { makeStyles } from '@mui/styles';
 import { useWindowSize } from '@project/common/app/hooks/use-window-size';
 import { PostMineAction, PlayMode, PostMinePlayback } from '@project/common';
@@ -39,6 +39,7 @@ import type {
     SubtitleAlignment,
     DictionaryTrack,
     SettingsProvider,
+    TokenStatus,
 } from '@project/common/settings';
 
 import {
@@ -83,7 +84,7 @@ import {
     ASB_TOKEN_CONTAINER_CLASS,
 } from '@project/common/annotations';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
-import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
+import { bindNativeTokenSelection, clearTouchHoverInRoot } from '@project/common/annotations/dom-native-selection';
 import type { TokenJumpMatch } from '@project/common/annotations/token-navigation';
 import Clock from '@project/common/playback/media/clock';
 
@@ -101,9 +102,14 @@ import { useVideoLoadNotifications } from '@project/common/app/hooks/use-video-l
 import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
 import type { TranscodedAudioPayload } from '@project/common/src/message';
 import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
+import FastForwardIcon from '@mui/icons-material/FastForward';
+import FastRewindIcon from '@mui/icons-material/FastRewind';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useSubtitleDomCache } from '@project/common/app/hooks/use-subtitle-dom-cache';
 import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
 import { useRecipeKeyBindings } from '@project/common/hooks/use-recipe-key-bindings';
+import { useDoubleTapSeek } from '@project/common/app/hooks/use-double-tap-seek';
 import { useSwipe } from '@project/common/app/hooks/use-swipe';
 import type { Direction } from '@project/common/app/hooks/use-swipe';
 
@@ -119,17 +125,31 @@ import { useStableDictionaryTracks, useSubtitleStyles } from '@project/common/ap
 import { useTokenSelection } from '@project/common/app/hooks/use-token-selection';
 import { useFullscreen } from '@project/common/app/hooks/use-fullscreen';
 import MobileVideoOverlay from '@project/common/components/MobileVideoOverlay';
+import { useTouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
 import BlurOverlay from '@project/common/app/components/BlurOverlay';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 import { CachedLocalStorage } from '@project/common/app/services/cached-local-storage';
 import useLastScrollableControlType from '@project/common/hooks/use-last-scrollable-control-type';
 import type { Theme } from '@mui/material/styles';
 
 const overlayContainerHeight = 48;
+const bottomControlsSubtitleGapPx = 4;
+
+const formatDoubleTapSeekDelta = (deltaMs: number): string => {
+    const roundedSeconds = Math.round(Math.abs(deltaMs) / 100) / 10;
+    return `${deltaMs < 0 ? '-' : '+'}${roundedSeconds}s`;
+};
 interface ExperimentalHTMLVideoElement extends HTMLVideoElement {
     readonly audioTracks: any;
 }
 
-const useStyles = makeStyles<Theme>((theme) => ({
+interface VideoPlayerStyleProps {
+    topSafeAreaEnabled: boolean;
+    narrowMobileOverlay: boolean;
+    mobileOverlayAsymmetryOffset: number;
+}
+
+const useStyles = makeStyles<Theme, VideoPlayerStyleProps>(() => ({
     root: {
         position: 'relative',
         backgroundColor: 'black',
@@ -139,6 +159,7 @@ const useStyles = makeStyles<Theme>((theme) => ({
         flexDirection: 'column',
         justifyContent: 'center',
         alignItems: 'center',
+        touchAction: 'manipulation',
     },
     video: {
         margin: 'auto',
@@ -146,10 +167,57 @@ const useStyles = makeStyles<Theme>((theme) => ({
     cursorHidden: {
         cursor: 'none',
     },
-    mobileOverlay: {
+    mobileOverlay: ({ topSafeAreaEnabled, narrowMobileOverlay, mobileOverlayAsymmetryOffset }) => ({
         position: 'absolute',
         zIndex: 10,
-        bottom: theme.spacing(1.5),
+        top: topSafeAreaEnabled ? `calc(2px + ${iosStatusBarClearanceTop})` : 2,
+        marginRight: mobileOverlayAsymmetryOffset,
+        ...(narrowMobileOverlay
+            ? {
+                  '& .MuiIconButton-root': {
+                      paddingLeft: 5,
+                      paddingRight: 5,
+                  },
+              }
+            : {}),
+    }),
+    doubleTapSeekIndicator: {
+        position: 'absolute',
+        top: '50%',
+        transform: 'translateY(-50%)',
+        zIndex: 10,
+        pointerEvents: 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+        color: '#fff',
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        borderRadius: 24,
+        padding: '10px 18px',
+        fontSize: 16,
+        fontWeight: 600,
+        userSelect: 'none',
+    },
+    doubleTapSeekLeft: {
+        left: '10%',
+    },
+    doubleTapSeekRight: {
+        right: '10%',
+    },
+    iosPlayOverlayButton: {
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        zIndex: 10,
+        color: '#fff',
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        padding: 16,
+        '&:hover': {
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+        },
     },
 }));
 
@@ -205,7 +273,15 @@ function notifyReady(
         audioTrackCount: tracks?.length ?? 0,
         hasSelectedAudioTrack: selectedTrack !== undefined,
     });
-    playerChannel.ready(element.duration, element.paused, element.playbackRate, tracks, selectedTrack);
+    playerChannel.ready(
+        element.duration,
+        element.paused,
+        element.playbackRate,
+        tracks,
+        selectedTrack,
+        element.videoWidth > 0 ? element.videoWidth : undefined,
+        element.videoHeight > 0 ? element.videoHeight : undefined
+    );
 }
 
 const showingSubtitleHtml = (
@@ -255,7 +331,11 @@ const CachedShowingSubtitle = React.memo(function CachedShowingSubtitle({
     const attach = useCallback(
         (element: HTMLDivElement | null) => {
             if (!element) return;
-            while (element.firstChild) domCache.return(element.lastChild! as HTMLElement);
+            while (element.firstChild) {
+                const child = element.lastChild! as HTMLElement;
+                clearTouchHoverInRoot(child);
+                domCache.return(child);
+            }
             element.appendChild(domCache.get(key, () => renderHtml(currentSubtitle.current)));
         },
         [domCache, key, renderHtml]
@@ -289,24 +369,31 @@ interface SubtitleContainerProps {
     subtitleSettings: SubtitleSettings;
     alignment: SubtitleAlignment;
     subtitleZIndex: boolean;
-    baseOffset: number;
+    minOffset: number | string;
     children: React.ReactNode;
 }
 
-const SubtitleContainer = React.forwardRef<HTMLDivElement, SubtitleContainerProps>(function SubtitleContainer(
-    { subtitleSettings, alignment, baseOffset, children, subtitleZIndex }: SubtitleContainerProps,
-    ref
-) {
+function SubtitleContainer({
+    subtitleSettings,
+    alignment,
+    minOffset,
+    children,
+    subtitleZIndex,
+}: SubtitleContainerProps) {
     const classes = useSubtitleContainerStyles();
     const width = subtitlesWidthCssValue(subtitleSettings);
+    const configuredOffset =
+        alignment === 'bottom' ? subtitleSettings.subtitlePositionOffset : subtitleSettings.topSubtitlePositionOffset;
+    const offset =
+        typeof minOffset === 'number'
+            ? Math.max(configuredOffset, minOffset)
+            : `max(${configuredOffset}px, ${minOffset})`;
     return (
         <div
-            ref={ref}
             className={classes.subtitleContainer}
             style={{
-                ...(alignment === 'bottom'
-                    ? { bottom: subtitleSettings.subtitlePositionOffset + baseOffset }
-                    : { top: subtitleSettings.topSubtitlePositionOffset + baseOffset }),
+                [alignment]: offset,
+                transition: `${alignment} 200ms cubic-bezier(0.4, 0, 0.2, 1)`,
                 ...(width === undefined ? {} : { width }),
                 zIndex: subtitleZIndex ? 12 : 0,
                 pointerEvents: 'none',
@@ -315,7 +402,7 @@ const SubtitleContainer = React.forwardRef<HTMLDivElement, SubtitleContainerProp
             {children}
         </div>
     );
-});
+}
 
 export interface SeekRequest {
     timestamp: number;
@@ -397,12 +484,14 @@ export default function VideoPlayer({
     onSettingsChanged,
     profile,
 }: Props) {
-    const classes = useStyles();
     const { t } = useTranslation();
     const poppingInRef = useRef<boolean>(undefined);
     const onSettingsChangedRef = useRef(onSettingsChanged);
     onSettingsChangedRef.current = onSettingsChanged;
     const videoRef = useRef<ExperimentalHTMLVideoElement>(undefined);
+    const [firstFrameLoaded, setFirstFrameLoaded] = useState(false);
+    const firstFrameLoadedRef = useRef(false);
+    const canSeek = useCallback(() => !isIOS || firstFrameLoadedRef.current, []);
     const [video, setVideo] = useState<ExperimentalHTMLVideoElement>();
     const playbackEngineRef = useRef<PlaybackEngine<IndexedSubtitleModel>>(undefined);
     const profileRef = useRef(profile);
@@ -415,11 +504,6 @@ export default function VideoPlayer({
     const convertedAudioInUse = usesConvertedAudio(convertedAudio.state);
     const convertedAudioRef = useRef(convertedAudio);
     convertedAudioRef.current = convertedAudio;
-    const videoLoadNotifications = useVideoLoadNotifications({
-        video,
-        source: videoFile,
-        conversion: convertedAudio,
-    });
     const [audioSeekableRange, setAudioSeekableRange] = useState<AudioSeekableRange>();
     const [externalAudio, setExternalAudio] = useState<HTMLAudioElement | null>(null);
     const externalAudioRefCallback = useCallback((element: HTMLAudioElement | null) => {
@@ -462,10 +546,14 @@ export default function VideoPlayer({
             userAgent: navigator.userAgent,
             standalone: (navigator as Navigator & { standalone?: boolean }).standalone,
             inFrame: window !== window.top,
+            isMobile,
+            playsInline: video.playsInline,
+            viewport: { width: window.innerWidth, height: window.innerHeight },
         });
     }, [video]);
     const [playerChannelSubscribed, setPlayerChannelSubscribed] = useState<boolean>(false);
-    const { fullscreen, requestFullscreen } = useFullscreen();
+    const { fullscreen, requestFullscreen, supported: fullscreenSupported } = useFullscreen();
+    const [iosPlayOverlayDismissed, setIosPlayOverlayDismissed] = useState(false);
     const playing = () => !videoRef.current?.paused || false;
     const [lengthMs, setLengthMs] = useState<number>(0);
     const lengthMsRef = useRef(lengthMs);
@@ -475,6 +563,13 @@ export default function VideoPlayer({
     videoFileNameRef.current = videoFileName;
     const [videoWidth, setVideoWidth] = useState<number>(); // width and height are original width and height from metadata
     const [videoHeight, setVideoHeight] = useState<number>();
+    const showIosPlayOverlay = isIOS && !iosPlayOverlayDismissed && !firstFrameLoaded;
+    const videoLoadNotifications = useVideoLoadNotifications({
+        video,
+        source: videoFile,
+        conversion: convertedAudio,
+        deferLoadDetection: showIosPlayOverlay,
+    });
     const [offset, setOffset] = useState<number>(0);
     const offsetRef = useRef(offset);
     offsetRef.current = offset;
@@ -517,6 +612,26 @@ export default function VideoPlayer({
     );
     const [subtitlePlayerHidden, setSubtitlePlayerHidden] = useState<boolean>(false);
     const [appBarHidden, setAppBarHidden] = useState<boolean>(playbackPreferences.theaterMode);
+    const parentBody = parent?.document?.body;
+    const stackedPortrait =
+        isMobile && !popOut && !fullscreen && !!parentBody && parentBody.clientHeight > parentBody.clientWidth;
+    // Player can hide the list for lack of width in the side-by-side layout.
+    const notEnoughRoomForSubtitlePlayer =
+        !stackedPortrait && !subtitlePlayerHidden && parentBody?.clientWidth === document.body.clientWidth;
+    const hideSubtitlePlayerToggleEnabled =
+        subtitles?.length > 0 && !popOut && !fullscreen && !notEnoughRoomForSubtitlePlayer;
+    const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
+    const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
+    const narrowMobileOverlay = isMobile && windowWidth < 500;
+    const theaterModeToggleEnabled = !popOut && !fullscreen;
+    const leftTopButtonCount = theaterModeToggleEnabled ? 1 : 0;
+    const rightTopButtonCount = (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled ? 1 : 0);
+    const mobileOverlayAsymmetryOffset = narrowMobileOverlay ? (rightTopButtonCount - leftTopButtonCount) * 40 : 0;
+    const classes = useStyles({
+        topSafeAreaEnabled,
+        narrowMobileOverlay,
+        mobileOverlayAsymmetryOffset,
+    });
     const [subtitleAlignments, setSubtitleAlignments] = useState<SubtitleAlignment[]>(
         allSubtitleAlignments(subtitleSettings)
     );
@@ -549,7 +664,7 @@ export default function VideoPlayer({
         source: videoFile,
         conversion: convertedAudio,
         subtitlesReady: resumeSubtitlesReady,
-        blocked: resumeBlocked,
+        blocked: resumeBlocked || (isIOS && !firstFrameLoaded),
         onDismiss: () => playbackEngineRef.current?.dismissPlaybackPosition(),
     });
     const [lastMinedRecord, setLastMinedRecord] = useState<MinedRecord>();
@@ -558,8 +673,7 @@ export default function VideoPlayer({
     const [mineIntervalStartTimestamp, setMineIntervalStartTimestamp] = useState<number>();
     const [blurOverlayVisible, setBlurOverlayVisible] = useState<boolean>(false);
     const handleBlurOverlayToggle = useCallback(() => setBlurOverlayVisible((v) => !v), []);
-    const mobileOverlayRef = useRef<HTMLDivElement>(null);
-    const bottomSubtitleContainerRef = useRef<HTMLDivElement>(null);
+    const [bottomControlsHeight, setBottomControlsHeight] = useState<number>(0);
     const thumbnailsRef = useRef<Map<number, string>>(new Map()); // cache thumbnails, in intervals of 5s
     const isGeneratingRef = useRef(false); // avoid subsequent calls to generate thumbnail while generating one
 
@@ -676,7 +790,12 @@ export default function VideoPlayer({
             if (!element) {
                 asbTrace('playback/video-player', 'Detached video element');
                 videoRef.current = undefined;
+                firstFrameLoadedRef.current = false;
+                setFirstFrameLoaded(false);
+                setIosPlayOverlayDismissed(false);
                 setVideo(undefined);
+                setVideoWidth(undefined);
+                setVideoHeight(undefined);
                 return;
             }
             if (element === videoRef.current) return;
@@ -690,19 +809,32 @@ export default function VideoPlayer({
                 videoHeight: videoElement.videoHeight,
             });
             videoRef.current = videoElement;
+            firstFrameLoadedRef.current = false;
+            setFirstFrameLoaded(false);
+            setIosPlayOverlayDismissed(false);
             setVideo(videoElement);
             clock.setTime(videoElement.currentTime * 1000, { paused: videoElement.paused });
 
-            if (videoElement.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
-                notifyReady(videoElement, playerChannel, setAudioTracks, setSelectedAudioTrack);
-                setVideoWidth(videoElement.videoWidth);
-                setVideoHeight(videoElement.videoHeight);
-            } else {
-                videoElement.onloadeddata = () => {
-                    notifyReady(videoElement, playerChannel, setAudioTracks, setSelectedAudioTrack);
+            const markFirstFrameLoaded = () => {
+                if (videoRef.current !== videoElement) return;
+                if (!firstFrameLoadedRef.current) {
+                    firstFrameLoadedRef.current = true;
+                    setFirstFrameLoaded(true);
+                }
+                if (videoElement.videoWidth > 0 && videoElement.videoHeight > 0) {
                     setVideoWidth(videoElement.videoWidth);
                     setVideoHeight(videoElement.videoHeight);
-                };
+                }
+            };
+            const handleLoadedData = () => {
+                notifyReady(videoElement, playerChannel, setAudioTracks, setSelectedAudioTrack);
+                markFirstFrameLoaded();
+                if (isIOS) playerChannel.readyState(videoElement.readyState);
+            };
+            if (videoElement.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+                handleLoadedData();
+            } else {
+                videoElement.onloadeddata = handleLoadedData;
                 videoElement.ondurationchange = () =>
                     notifyReady(videoElement, playerChannel, setAudioTracks, setSelectedAudioTrack);
             }
@@ -712,6 +844,7 @@ export default function VideoPlayer({
                     readyState: videoElement.readyState,
                     currentTimeMs: videoElement.currentTime * 1000,
                 });
+                if (isIOS) markFirstFrameLoaded();
                 playerChannel.readyState(HTMLMediaElement.HAVE_ENOUGH_DATA);
                 clock.setTime(videoElement.currentTime * 1000, { paused: videoElement.paused });
             };
@@ -752,7 +885,7 @@ export default function VideoPlayer({
             appIntegration: extension.supportsAppIntegration,
         });
         const onPauseOrEnded = () => {
-            clock.stop();
+            clock.setTime(video.currentTime * 1000, { paused: true });
             updatePlayerState();
         };
         const playbackEngine = new PlaybackEngine({
@@ -795,7 +928,7 @@ export default function VideoPlayer({
                 },
                 {
                     onPlay: () => {
-                        clock.start();
+                        clock.setTime(video.currentTime * 1000, { paused: video.paused });
                         updatePlayerState();
                     },
                     onPause: onPauseOrEnded,
@@ -823,11 +956,17 @@ export default function VideoPlayer({
                 clearAutoPauseTokenSelection: () => tokenSelectionRef.current?.clearPauseTokenSelection(),
                 pause: () => {
                     video.pause();
-                    clock.stop();
+                    clock.setTime(video.currentTime * 1000, { paused: true });
                 },
                 play: async () => {
-                    await video.play();
-                    clock.start();
+                    setIosPlayOverlayDismissed(true);
+                    try {
+                        await video.play();
+                    } catch (error) {
+                        setIosPlayOverlayDismissed(false);
+                        throw error;
+                    }
+                    clock.setTime(video.currentTime * 1000, { paused: video.paused });
                 },
                 seek: async (timestampMs) => {
                     const actualTimestampMs = seekWithNudge(video, timestampMs / 1000) * 1000;
@@ -1034,6 +1173,7 @@ export default function VideoPlayer({
         });
 
         playerChannel.onCurrentTime((currentTime) => {
+            if (!canSeek()) return;
             void playbackEngineRef.current?.seek(currentTime * 1000).catch((error: unknown) => {
                 onErrorRef.current?.(String(error));
             });
@@ -1164,10 +1304,19 @@ export default function VideoPlayer({
             asbTrace('playback/video-player', 'Closing player channel');
             playerChannel.close();
         };
-    }, [clock, playerChannel, requestFullscreen, togglePlaybackMode, updatePlaybackRate, updateSubtitlesWithOffset]);
+    }, [
+        canSeek,
+        clock,
+        playerChannel,
+        requestFullscreen,
+        togglePlaybackMode,
+        updatePlaybackRate,
+        updateSubtitlesWithOffset,
+    ]);
 
     const handlePlay = useCallback(() => {
         if (videoRef.current) {
+            setIosPlayOverlayDismissed(true);
             playerChannel.play();
         }
     }, [playerChannel]);
@@ -1176,7 +1325,7 @@ export default function VideoPlayer({
 
     const handleSeek = useCallback(
         (progress: number) => {
-            if (!Number.isFinite(lengthMs)) {
+            if (!canSeek() || !Number.isFinite(lengthMs)) {
                 return;
             }
 
@@ -1184,16 +1333,14 @@ export default function VideoPlayer({
                 clock.stop();
             }
 
-            const time = progress * lengthMs;
-            // get a screenshot of this time when hovered
-            playerChannel.currentTime(time / 1000);
+            playerChannel.currentTime((progress * lengthMs) / 1000);
         },
-        [lengthMs, clock, playerChannel]
+        [canSeek, lengthMs, clock, playerChannel]
     );
 
     const handleSeekPreview = useCallback(
         (progress: number): string | undefined => {
-            if (!Number.isFinite(lengthMs)) {
+            if (!canSeek() || !Number.isFinite(lengthMs)) {
                 return;
             }
 
@@ -1232,7 +1379,7 @@ export default function VideoPlayer({
 
             return;
         },
-        [lengthMs]
+        [canSeek, lengthMs]
     );
 
     // load or unload preview thumbnail
@@ -1253,9 +1400,9 @@ export default function VideoPlayer({
 
     const handleSeekByTimestamp = useCallback(
         (timestampMs: number) => {
-            playerChannel.currentTime(timestampMs / 1000);
+            if (canSeek()) playerChannel.currentTime(timestampMs / 1000);
         },
-        [playerChannel]
+        [canSeek, playerChannel]
     );
 
     const tokenSelectionCurrentTime = useCallback(() => clock.time({ maxMs: lengthMs }), [clock, lengthMs]);
@@ -1319,10 +1466,6 @@ export default function VideoPlayer({
         },
         [playerChannel, clock]
     );
-
-    const handleLoadFiles = useCallback(() => {
-        playerChannel.loadFiles();
-    }, [playerChannel]);
 
     const handleLoadSubtitles = useCallback(() => {
         playerChannel.loadSubtitles();
@@ -1671,8 +1814,9 @@ export default function VideoPlayer({
                     });
                     return;
                 }
-                const showAnkiDialog = postMineAction === PostMineAction.showAnkiDialog;
-                if (showAnkiDialog) {
+                const showLocalAnkiDialog =
+                    postMineAction === PostMineAction.showAnkiDialog && (!isMobile || popOut || fullscreen);
+                if (showLocalAnkiDialog) {
                     const wasPlaying = playing();
                     if (wasPlaying) playerChannel.pause();
                     setWasPlayingOnAnkiDialogRequest(wasPlaying);
@@ -1683,11 +1827,11 @@ export default function VideoPlayer({
                     cardTextFieldValues,
                     videoFileName ?? '',
                     timestamp,
-                    showAnkiDialog ? PostMineAction.none : postMineAction,
+                    showLocalAnkiDialog ? PostMineAction.none : postMineAction,
                     cardId,
                     forceCapture
                 );
-                if (showAnkiDialog) {
+                if (showLocalAnkiDialog) {
                     onAnkiDialogRequest(
                         videoFileUrl,
                         videoFileName ?? '',
@@ -1716,7 +1860,7 @@ export default function VideoPlayer({
                 onErrorRef.current?.(String(error));
             }
         },
-        [onAnkiDialogRequest, playerChannel]
+        [fullscreen, onAnkiDialogRequest, playerChannel, popOut]
     );
 
     const mineCurrentSubtitle = useCallback(
@@ -1965,6 +2109,22 @@ export default function VideoPlayer({
         );
     }, [inferAndExecuteMiningBehavior, keyBinder]);
 
+    const handleTakeScreenshot = useCallback(() => {
+        if (!lastMinedRecord) return;
+        const currentTimestamp = clock.time({ maxMs: lengthMs });
+        void mineSubtitle(
+            PostMineAction.showAnkiDialog,
+            lastMinedRecord.videoFileUrl,
+            lastMinedRecord.videoFileName,
+            lastMinedRecord.selectedAudioTrack,
+            lastMinedRecord.playbackRate,
+            lastMinedRecord.subtitle,
+            lastMinedRecord.surroundingSubtitles,
+            {},
+            currentTimestamp
+        );
+    }, [clock, lastMinedRecord, lengthMs, mineSubtitle]);
+
     useEffect(() => {
         return keyBinder.bindTakeScreenshot(
             (event) => {
@@ -1972,24 +2132,13 @@ export default function VideoPlayer({
 
                 if (ankiDialogOpen) {
                     onAnkiDialogRewind();
-                } else if (lastMinedRecord) {
-                    const currentTimestamp = clock.time({ maxMs: lengthMs });
-                    void mineSubtitle(
-                        PostMineAction.showAnkiDialog,
-                        lastMinedRecord.videoFileUrl,
-                        lastMinedRecord.videoFileName,
-                        lastMinedRecord.selectedAudioTrack,
-                        lastMinedRecord.playbackRate,
-                        lastMinedRecord.subtitle,
-                        lastMinedRecord.surroundingSubtitles,
-                        {},
-                        currentTimestamp
-                    );
+                } else {
+                    handleTakeScreenshot();
                 }
             },
             () => false
         );
-    }, [clock, lengthMs, keyBinder, lastMinedRecord, mineSubtitle, popOut, ankiDialogOpen, onAnkiDialogRewind]);
+    }, [keyBinder, handleTakeScreenshot, ankiDialogOpen, onAnkiDialogRewind]);
 
     useEffect(() => {
         return keyBinder.bindToggleRecording(
@@ -2155,11 +2304,6 @@ export default function VideoPlayer({
 
     const handlePlayMode = useCallback((targetMode: PlayMode) => togglePlaybackMode(targetMode), [togglePlaybackMode]);
 
-    const handleClose = useCallback(() => {
-        playerChannel.close();
-        window.close();
-    }, [playerChannel]);
-
     const handleHideSubtitlePlayerToggle = useCallback(() => {
         playerChannel.hideSubtitlePlayerToggle();
     }, [playerChannel]);
@@ -2196,6 +2340,36 @@ export default function VideoPlayer({
     }, [playerChannel]);
 
     const handleDoubleClick = useCallback(() => handleFullscreenToggle(), [handleFullscreenToggle]);
+
+    const getCurrentDoubleTapSeekTimeMs = useCallback(() => {
+        const currentVideo = videoRef.current;
+        if (!playbackEngineRef.current || !currentVideo || !canSeek()) return undefined;
+        return currentVideo.currentTime * 1000;
+    }, [canSeek]);
+    const executeDoubleTapSeek = useCallback(async (targetMs: number) => {
+        return playbackEngineRef.current?.seek(targetMs);
+    }, []);
+    const handleDoubleTapSeekError = useCallback((error: unknown) => {
+        onErrorRef.current?.(String(error));
+    }, []);
+    const { handleTap: handleDoubleTap, indicator: doubleTapSeekIndicator } = useDoubleTapSeek({
+        enabled: isMobile,
+        seekDurationMs: miscSettings.seekDuration * 1000,
+        getCurrentTimeMs: getCurrentDoubleTapSeekTimeMs,
+        seek: executeDoubleTapSeek,
+        onSingleTap: handleClick,
+        onError: handleDoubleTapSeekError,
+    });
+
+    const handleContainerClick = useCallback(
+        (e: React.MouseEvent<HTMLDivElement>) => {
+            if (e.target !== containerRef.current && e.target !== videoRef.current) return;
+            const rect = containerRef.current?.getBoundingClientRect();
+            if (!rect) return;
+            handleDoubleTap(e.clientX, rect);
+        },
+        [handleDoubleTap]
+    );
 
     useEffect(() => {
         if (isMobile) {
@@ -2257,10 +2431,15 @@ export default function VideoPlayer({
         [clock, lengthMs, subtitles, playerChannel, playbackSettings.seekableTracks]
     );
 
+    const [playModeSelectorOpen, setPlayModeSelectorOpen] = useState(false);
+    const handlePlayModeSelectorOpened = useCallback(() => setPlayModeSelectorOpen(true), []);
+    const handlePlayModeSelectorClosed = useCallback(() => setPlayModeSelectorOpen(false), []);
+
     useSwipe({
         onSwipe: handleSwipe,
         distance: 50,
         ms: 500,
+        enabled: !playModeSelectorOpen,
     });
 
     const isPausedDueToHoverRef = useRef<boolean>(undefined);
@@ -2312,37 +2491,12 @@ export default function VideoPlayer({
         );
     }, [hoveredToken, keyBinder, playerChannel]);
 
-    const inBetweenMobileOverlayAndBottomSubtitles = (e: React.MouseEvent<HTMLVideoElement>) => {
-        if (!mobileOverlayRef.current || !bottomSubtitleContainerRef.current || !videoRef.current) {
-            return;
+    const handleVideoMouseOver = useCallback(() => {
+        if (playbackSettings.pauseOnHoverMode === PauseOnHoverMode.inAndOut && isPausedDueToHoverRef.current) {
+            playerChannel.play();
+            isPausedDueToHoverRef.current = false;
         }
-
-        const mobileOverlayRect = mobileOverlayRef.current.getBoundingClientRect();
-        const subtitleContainerRect = bottomSubtitleContainerRef.current.getBoundingClientRect();
-        const videoRect = videoRef.current.getBoundingClientRect();
-        const bottom = videoRect.height + videoRect.y;
-        const top = subtitleContainerRect.y;
-        const left = Math.min(subtitleContainerRect.x, mobileOverlayRect.x);
-        const right = Math.max(
-            subtitleContainerRect.x + subtitleContainerRect.width,
-            mobileOverlayRect.x + mobileOverlayRect.width
-        );
-        return e.clientY <= bottom && e.clientY >= top && e.clientX >= left && e.clientX <= right;
-    };
-
-    const handleVideoMouseOver = useCallback(
-        (e: React.MouseEvent<HTMLVideoElement>) => {
-            if (
-                playbackSettings.pauseOnHoverMode === PauseOnHoverMode.inAndOut &&
-                isPausedDueToHoverRef.current &&
-                !inBetweenMobileOverlayAndBottomSubtitles(e)
-            ) {
-                playerChannel.play();
-                isPausedDueToHoverRef.current = false;
-            }
-        },
-        [playbackSettings.pauseOnHoverMode, playerChannel]
-    );
+    }, [playbackSettings.pauseOnHoverMode, playerChannel]);
 
     const { lastControlType, setLastControlType } = useLastScrollableControlType({
         isMobile,
@@ -2350,14 +2504,60 @@ export default function VideoPlayer({
         saveLastControlType,
     });
 
-    // If the video player is taking up the entire screen, then the subtitle player isn't showing
-    // This code assumes some behavior in Player, namely that the subtitle player is automatically hidden
-    // (and therefore the VideoPlayer takes up all the space) when there isn't enough room for the subtitle player
-    // to be displayed.
-    const notEnoughRoomForSubtitlePlayer =
-        !subtitlePlayerHidden &&
-        parent?.document?.body !== undefined &&
-        parent.document.body.clientWidth === document.body.clientWidth;
+    const { selectedToken: touchSelectedToken, clearSelectedToken: clearTouchSelectedToken } = useTouchSelectedToken({
+        enabled: isMobile && hasSubtitles,
+        scopeRef: containerRef,
+    });
+
+    const handleMarkTouchTokenStatus = useCallback(
+        (token: string, track: number, status: TokenStatus) => {
+            void ensureStoragePersisted();
+            playerChannel.saveTokenLocal(track, token, status, [], ApplyStrategy.ADD);
+        },
+        [playerChannel]
+    );
+
+    const handleToggleTouchTokenIgnored = useCallback(
+        (token: string, track: number) => {
+            void ensureStoragePersisted();
+            playerChannel.saveTokenLocal(track, token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
+        },
+        [playerChannel]
+    );
+
+    const subtitleTrackItems = useMemo(() => {
+        const trackNumbers = Array.from(new Set(subtitles.map((s) => s.track))).sort((a, b) => a - b);
+        return trackNumbers.map((track) => ({ track, disabled: Boolean(disabledSubtitleTracks[track]) }));
+    }, [subtitles, disabledSubtitleTracks]);
+
+    const handleToggleSubtitleTrack = useCallback((track: number) => {
+        setDisabledSubtitleTracks((tracks) => ({ ...tracks, [track]: !tracks[track] }));
+    }, []);
+
+    const handleToggleRecording = useCallback(() => {
+        toggleSelectMiningInterval(PostMineAction.showAnkiDialog);
+    }, [toggleSelectMiningInterval]);
+
+    const handleCopyCurrentSubtitle = useCallback(() => {
+        const showing = showSubtitlesRef.current;
+        if (!showing.length || !copySubtitleText(showing)) return;
+        setAlert({
+            open: true,
+            notifications: [
+                {
+                    message: {
+                        locKey: 'info.copiedSubtitle',
+                        replacements: { text: showing.map((s) => s.text).join('\n') },
+                    },
+                    severity: 'info',
+                },
+            ],
+        });
+    }, []);
+
+    const touchSelectedTokenStatusColors = touchSelectedToken
+        ? playbackSettings.dictionaryTracks[touchSelectedToken.track]?.dictionaryTokenStatusColors
+        : undefined;
 
     const elementForSubtitle = (subtitle: IndexedSubtitleModel, visible: boolean) => (
         <CachedShowingSubtitle
@@ -2381,8 +2581,9 @@ export default function VideoPlayer({
     };
     const topSubtitleElements = displaySubtitles ? subtitleElementsWithAlignment('top') : [];
     const bottomSubtitleElements = displaySubtitles ? subtitleElementsWithAlignment('bottom') : [];
+    const mobileOverlayVisible = isMobile && (!playing() || mineIntervalStartTimestamp !== undefined);
     const mobileOverlayModel = () => {
-        if (!isMobile || (playing() && mineIntervalStartTimestamp === undefined)) {
+        if (!mobileOverlayVisible) {
             return undefined;
         }
 
@@ -2408,7 +2609,12 @@ export default function VideoPlayer({
             themeType: settings.themeType,
         };
     };
-    const baseBottomSubtitleOffset = !playing() && isMobile ? overlayContainerHeight : 0;
+    const topSubtitleMinOffset: number | string = !mobileOverlayVisible
+        ? 0
+        : topSafeAreaEnabled
+          ? `calc(${overlayContainerHeight}px + ${iosStatusBarClearanceTop})`
+          : overlayContainerHeight;
+    const bottomSubtitleMinOffset = bottomControlsHeight > 0 ? bottomControlsHeight + bottomControlsSubtitleGapPx : 0;
     const alertAnchor = subtitleAlignments[0] === 'top' ? 'bottom' : 'top';
     const playbackAlert = (
         <Alert
@@ -2430,13 +2636,15 @@ export default function VideoPlayer({
                     size="small"
                     color="inherit"
                     style={{ pointerEvents: 'auto', marginLeft: 12 }}
-                    onClick={() => void playbackEngineRef.current?.resumePlaybackPosition()}
+                    onClick={() => {
+                        if (canSeek()) void playbackEngineRef.current?.resumePlaybackPosition();
+                    }}
                 >
                     {t('info.resumePlaybackButton')}
                 </Button>
             </>
         ),
-        [pendingPlaybackPosition, t]
+        [canSeek, pendingPlaybackPosition, t]
     );
 
     if (!playerChannelSubscribed || lastControlType === undefined) {
@@ -2451,6 +2659,7 @@ export default function VideoPlayer({
                     '--asb-video-width': `${windowWidth}px`,
                 } as React.CSSProperties
             }
+            onClick={isMobile ? handleContainerClick : undefined}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             className={`${classes.root} ${ASB_TOKEN_CONTAINER_CLASS}`}
@@ -2484,34 +2693,72 @@ export default function VideoPlayer({
                 {videoLoadNotifications.loading && <MuiAlert severity="info">{t('info.videoLoadingDelayed')}</MuiAlert>}
             </AlertStack>
             <MobileVideoOverlay
-                ref={mobileOverlayRef}
                 model={mobileOverlayModel()}
                 className={classes.mobileOverlay}
-                anchor="bottom"
-                tooltipsEnabled={true}
+                anchor="top"
+                tooltipsEnabled={!isMobile}
                 initialControlType={lastControlType}
                 flexDirection="column"
                 onScrollToControlType={setLastControlType}
                 onMineSubtitle={() => inferAndExecuteMiningBehavior(settings.clickToMineDefaultAction)}
+                onToggleRecording={handleToggleRecording}
+                onCopyCurrentSubtitle={handleCopyCurrentSubtitle}
+                onTakeScreenshot={lastMinedRecord ? handleTakeScreenshot : undefined}
                 onOffset={handleOffsetChange}
                 onPlaybackRate={handlePlaybackRateChange}
+                seekDuration={miscSettings.seekDuration}
+                speedChangeStep={miscSettings.speedChangeStep}
                 recipes={hasSubtitles && supportsDictionaryPlayback ? miscSettings.recipes : undefined}
                 activeRecipeId={miscSettings.activeRecipeId}
                 onRecipeSelected={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                 onPlayModeSelected={handlePlayMode}
                 onSeek={handleSeekByTimestamp}
                 onToggleSubtitles={handleSubtitlesToggle}
+                subtitleTracks={subtitleTrackItems}
+                onToggleSubtitleTrack={handleToggleSubtitleTrack}
+                selectedToken={touchSelectedToken}
+                selectedTokenStatusColors={touchSelectedTokenStatusColors}
+                onMarkTokenStatus={handleMarkTouchTokenStatus}
+                onToggleTokenIgnored={handleToggleTouchTokenIgnored}
+                onClearSelectedToken={clearTouchSelectedToken}
+                onPlayModeSelectorOpened={handlePlayModeSelectorOpened}
+                onPlayModeSelectorClosed={handlePlayModeSelectorClosed}
             />
             <video
+                playsInline
                 preload="auto"
                 controls={false}
-                onClick={handleClick}
-                onDoubleClick={handleDoubleClick}
+                onClick={isMobile ? undefined : handleClick}
+                onDoubleClick={isMobile ? undefined : handleDoubleClick}
                 className={showCursor ? classes.video : `${classes.cursorHidden} ${classes.video}`}
                 ref={videoRefCallback}
                 src={videoFile}
                 onMouseOver={handleVideoMouseOver}
             />
+            {/* iOS defers loading <video> until play() and blocks programmatic muted priming when Auto-Play Video Previews is off (plus muted priming interferes with converted audio), so show a Play button until frame 0 loads. */}
+            {showIosPlayOverlay && (
+                <IconButton
+                    aria-label="Play"
+                    className={classes.iosPlayOverlayButton}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        handlePlay();
+                    }}
+                >
+                    <PlayArrowIcon style={{ fontSize: 48 }} />
+                </IconButton>
+            )}
+            {doubleTapSeekIndicator && (
+                <div
+                    aria-hidden="true"
+                    className={`${classes.doubleTapSeekIndicator} ${
+                        doubleTapSeekIndicator.side === 'left' ? classes.doubleTapSeekLeft : classes.doubleTapSeekRight
+                    }`}
+                >
+                    {doubleTapSeekIndicator.side === 'left' ? <FastRewindIcon /> : <FastForwardIcon />}
+                    <span>{formatDoubleTapSeekDelta(doubleTapSeekIndicator.deltaMs)}</span>
+                </div>
+            )}
             {/* this audio replaces the video's own audio track when the browser can't decode it */}
             {convertedAudioInUse && <audio preload="auto" style={{ display: 'none' }} ref={externalAudioRefCallback} />}
             {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
@@ -2536,7 +2783,7 @@ export default function VideoPlayer({
                 <SubtitleContainer
                     alignment={'top'}
                     subtitleSettings={subtitleSettings}
-                    baseOffset={0}
+                    minOffset={topSubtitleMinOffset}
                     subtitleZIndex={settings.subtitleAboveThumbnail}
                 >
                     {topSubtitleElements}
@@ -2544,10 +2791,9 @@ export default function VideoPlayer({
             )}
             {bottomSubtitleElements.length > 0 && (
                 <SubtitleContainer
-                    ref={bottomSubtitleContainerRef}
                     alignment={'bottom'}
                     subtitleSettings={subtitleSettings}
-                    baseOffset={baseBottomSubtitleOffset}
+                    minOffset={bottomSubtitleMinOffset}
                     subtitleZIndex={settings.subtitleAboveThumbnail}
                 >
                     {bottomSubtitleElements}
@@ -2557,30 +2803,29 @@ export default function VideoPlayer({
                 videoWidth={videoWidth}
                 videoHeight={videoHeight}
                 mousePositionRef={mousePositionRef}
+                onBottomControlsHeightChange={setBottomControlsHeight}
                 clock={clock}
                 length={lengthMs}
                 bufferedMs={convertedAudio.state === 'transcoding' ? (audioSeekableRange?.end ?? 0) : undefined}
                 audioTracks={convertedAudio.required ? undefined : audioTracks}
                 selectedAudioTrack={selectedAudioTrack}
-                subtitlesToggle={subtitles && subtitles.length > 0}
+                subtitlesToggle={!isMobile && subtitles && subtitles.length > 0}
                 subtitlesEnabled={displaySubtitles}
-                offsetEnabled={hasSubtitles}
+                offsetEnabled={!isMobile && hasSubtitles}
                 offset={offset}
                 playbackRate={videoRef.current?.playbackRate ?? 1}
-                playbackRateEnabled={true}
-                fullscreenEnabled={true}
+                playbackRateEnabled={!isMobile}
+                fullscreenEnabled={fullscreenSupported}
                 fullscreen={fullscreen}
-                closeEnabled={!popOut}
                 popOut={popOut}
-                volumeEnabled={true}
+                volumeEnabled={!isMobile}
                 popOutEnabled={!isMobile}
-                playModeEnabled={hasSubtitles}
+                playModeEnabled={!isMobile && hasSubtitles}
                 playModes={playModes}
                 previewEnabled={settings.thumbnailPreview}
-                hideSubtitlePlayerToggleEnabled={
-                    subtitles?.length > 0 && !popOut && !fullscreen && !notEnoughRoomForSubtitlePlayer
-                }
+                hideSubtitlePlayerToggleEnabled={hideSubtitlePlayerToggleEnabled}
                 subtitlePlayerHidden={subtitlePlayerHidden}
+                subtitlePlayerStacked={stackedPortrait}
                 onPlay={handlePlay}
                 onPause={handlePause}
                 onSeek={handleSeek}
@@ -2592,26 +2837,25 @@ export default function VideoPlayer({
                 onOffsetChange={handleOffsetChange}
                 onPlaybackRateChange={handlePlaybackRateChange}
                 onPopOutToggle={handlePopOutToggle}
-                recipes={hasSubtitles && supportsDictionaryPlayback ? miscSettings.recipes : undefined}
+                recipes={!isMobile && hasSubtitles && supportsDictionaryPlayback ? miscSettings.recipes : undefined}
                 activeRecipeId={miscSettings.activeRecipeId}
                 onRecipeSelect={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                 onPlayMode={handlePlayMode}
-                onClose={handleClose}
                 onHideSubtitlePlayerToggle={handleHideSubtitlePlayerToggle}
                 playbackPreferences={playbackPreferences}
                 showOnMouseMovement={false}
-                theaterModeToggleEnabled={!popOut && !fullscreen}
+                theaterModeToggleEnabled={theaterModeToggleEnabled}
                 theaterModeEnabled={appBarHidden}
+                topSafeAreaEnabled={topSafeAreaEnabled}
+                bottomSafeAreaEnabled={!stackedPortraitWithSubtitles}
                 onTheaterModeToggle={handleTheaterModeToggle}
                 subtitleAlignment={subtitleAlignments[0]}
                 subtitleAlignmentEnabled={subtitleAlignments.length === 1}
                 onSubtitleAlignment={handleSubtitleAlignment}
-                hideToolbar={isMobile}
-                onLoadFiles={popOut ? undefined : handleLoadFiles}
                 onLoadSubtitles={popOut ? undefined : handleLoadSubtitles}
                 blurOverlayEnabled={blurOverlayVisible}
                 onBlurOverlayToggle={handleBlurOverlayToggle}
-                timestampPreviewEnabled={!isMobile}
+                timestampPreviewEnabled={true}
             />
         </div>
     );

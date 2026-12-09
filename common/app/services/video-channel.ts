@@ -64,6 +64,7 @@ export default class VideoChannel {
     private paused: boolean;
     private latestPlaybackState?: PlaybackStateFromVideoMessage;
     private _isReady: boolean;
+    private _firstFrameLoaded = false;
     private readyCallbacks: ((paused: boolean) => void)[];
     private playCallbacks: ((echo: boolean) => void)[];
     private pauseCallbacks: ((echo: boolean) => void)[];
@@ -100,7 +101,6 @@ export default class VideoChannel {
         states: TokenState[],
         applyStates: ApplyStrategy
     ) => void)[];
-    private loadFilesCallbacks: (() => void)[];
     private loadSubtitlesCallbacks: (() => void)[];
     private playModesCallbacks: ((modes: Set<PlayMode>) => void)[];
     private cardUpdatedDialogCallbacks: (() => void)[];
@@ -116,6 +116,8 @@ export default class VideoChannel {
     selectedAudioTrack?: string;
     playModes: Set<PlayMode>;
     duration: number;
+    videoWidth?: number;
+    videoHeight?: number;
     _playbackRate: number;
 
     constructor(protocol: VideoProtocol) {
@@ -147,7 +149,6 @@ export default class VideoChannel {
         this.subtitlesUpdatedCallbacks = [];
         this.subtitleSourceCallbacks = [];
         this.saveTokenLocalCallbacks = [];
-        this.loadFilesCallbacks = [];
         this.loadSubtitlesCallbacks = [];
         this.playModesCallbacks = [];
         this.cardUpdatedDialogCallbacks = [];
@@ -158,6 +159,8 @@ export default class VideoChannel {
                 case 'ready': {
                     const readyMessage = event.data as ReadyFromVideoMessage;
                     this.duration = readyMessage.duration;
+                    this.videoWidth = readyMessage.videoWidth;
+                    this.videoHeight = readyMessage.videoHeight;
                     this.paused = readyMessage.paused;
                     this._isReady = true;
                     this.audioTracks = readyMessage.audioTracks;
@@ -188,6 +191,7 @@ export default class VideoChannel {
                     const readyStateMessage = event.data as ReadyStateFromVideoMessage;
 
                     this.readyState = readyStateMessage.value;
+                    this._firstFrameLoaded ||= this.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
                     if (this.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA) {
                         this.oncanplay?.(new Event('canplay'));
                     }
@@ -338,12 +342,6 @@ export default class VideoChannel {
                     }
                     break;
                 }
-                case 'loadFiles': {
-                    for (const callback of this.loadFilesCallbacks) {
-                        callback();
-                    }
-                    break;
-                }
                 case 'loadSubtitles': {
                     for (const callback of this.loadSubtitlesCallbacks) {
                         callback();
@@ -404,6 +402,11 @@ export default class VideoChannel {
     /** Whether this channel has received its initial ready message and is still open. */
     get isReady(): boolean {
         return this._isReady;
+    }
+
+    /** Tracks actual media readiness. The initial ready message can arrive with only metadata. */
+    get firstFrameLoaded(): boolean {
+        return this._firstFrameLoaded;
     }
 
     onReady(callback: (paused: boolean) => void) {
@@ -533,11 +536,6 @@ export default class VideoChannel {
     ) {
         this.saveTokenLocalCallbacks.push(callback);
         return () => this._remove(callback, this.saveTokenLocalCallbacks);
-    }
-
-    onLoadFiles(callback: () => void) {
-        this.loadFilesCallbacks.push(callback);
-        return () => this._remove(callback, this.loadFilesCallbacks);
     }
 
     onLoadSubtitles(callback: () => void) {
@@ -932,6 +930,7 @@ export default class VideoChannel {
 
     close() {
         this._isReady = false;
+        this._firstFrameLoaded = false;
         this.audioSeekableRange = undefined;
         this.duration = 0;
         this.protocol.postMessage({ command: 'close' });
@@ -956,7 +955,6 @@ export default class VideoChannel {
         this.toggleSubtitleTrackInListCallbacks = [];
         this.subtitlesUpdatedCallbacks = [];
         this.subtitleSourceCallbacks = [];
-        this.loadFilesCallbacks = [];
         this.playModesCallbacks = [];
         this.cardUpdatedDialogCallbacks = [];
         this.cardExportedDialogCallbacks = [];

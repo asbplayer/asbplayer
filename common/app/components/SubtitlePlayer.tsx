@@ -16,8 +16,9 @@ import type {
 } from 'react-virtuoso';
 import { TableVirtuoso } from 'react-virtuoso';
 import { useResize } from '@project/common/app/hooks/use-resize';
-import type { ScreenLocation } from '@project/common/app/hooks/use-dragging';
-import { useDragging } from '@project/common/app/hooks/use-dragging';
+import type { ResizeOrientation } from '@project/common/app/hooks/use-resize';
+import { useMultiFingerHold } from '@project/common/app/hooks/use-multi-finger-hold';
+import { useSubtitleMultiSelect } from '@project/common/app/hooks/use-subtitle-multi-select';
 import { useTranslation } from 'react-i18next';
 import type {
     DisplaySubtitleModel,
@@ -28,7 +29,7 @@ import type {
     PlaybackState,
 } from '@project/common';
 import { PostMineAction } from '@project/common';
-import type { AsbplayerSettings, DictionaryTrack, TokenAnnotationConfig } from '@project/common/settings';
+import type { AsbplayerSettings, DictionaryTrack, TokenAnnotationConfig, TokenStatus } from '@project/common/settings';
 import {
     effectiveSubtitleListCustomization,
     SubtitleListTimestampDisplay,
@@ -37,7 +38,6 @@ import {
 import {
     surroundingSubtitles,
     mockSurroundingSubtitles,
-    surroundingSubtitlesAroundInterval,
     extractText,
     copySubtitleText,
     enabledSubtitlesInDisplayOrder,
@@ -61,6 +61,8 @@ import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
+import LabelOutlinedIcon from '@mui/icons-material/LabelOutlined';
+import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -71,7 +73,6 @@ import Tooltip from '@project/common/components/Tooltip';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import type Clock from '@project/common/playback/media/clock';
-import { useAppBarHeight } from '@project/common/hooks/use-app-bar-height';
 import type { MineSubtitleParams } from '@project/common/app/hooks/use-app-external-commands';
 import { useSubtitleFind } from '@project/common/app/hooks/use-subtitle-find';
 import { isMobile } from 'react-device-detect';
@@ -83,63 +84,25 @@ import type {
     ForceCaptureKind,
 } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';
-import { clampSubtitlePlayerWidth } from '@project/common/app/components/video-subtitle-split';
+import { clampSubtitlePlayerSize } from '@project/common/app/components/video-subtitle-split';
 import { useTokenSelection } from '@project/common/app/hooks/use-token-selection';
+import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
+import { useTouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';
+import TokenStatusMenu from '@project/common/components/TokenStatusMenu';
 import '@project/common/app/components/subtitles.css';
 
 let lastKnownWidth: number | undefined;
-export const minSubtitlePlayerWidth = 200;
-const calculateInitialWidth = () => lastKnownWidth ?? Math.max(350, 0.25 * window.innerWidth);
+// Mobile needs this low so narrow remaining dimensions can still make videos flush with the display.
+export const minSubtitlePlayerSize = 150;
+const calculateDefaultWidth = () => lastKnownWidth ?? Math.max(350, 0.25 * window.innerWidth);
 
-const lineIntersects = (a1: number, b1: number, a2: number, b2: number) => {
-    if (a1 === a2 || b1 === b2) {
-        return true;
-    }
-
-    if (a1 < a2) {
-        return b1 >= a2;
-    }
-
-    return b2 >= a1;
-};
-
-const intersects = (startLocation: ScreenLocation, endLocation: ScreenLocation, element: HTMLElement) => {
-    const selectionRect = {
-        x: Math.min(startLocation.clientX, endLocation.clientX),
-        y: Math.min(startLocation.clientY, endLocation.clientY),
-        width: Math.abs(startLocation.clientX - endLocation.clientX),
-        height: Math.abs(startLocation.clientY - endLocation.clientY),
-    };
-    const elementRect = element.getBoundingClientRect();
-    return (
-        lineIntersects(
-            selectionRect.x,
-            selectionRect.x + selectionRect.width,
-            elementRect.x,
-            elementRect.x + elementRect.width
-        ) &&
-        lineIntersects(
-            selectionRect.y,
-            selectionRect.y + selectionRect.height,
-            elementRect.y,
-            elementRect.y + elementRect.height
-        )
-    );
-};
-
-interface StylesProps {
-    resizable: boolean;
-    appBarHidden: boolean;
-    appBarHeight: number;
-}
-
-const useSubtitlePlayerStyles = makeStyles<Theme, StylesProps, string>((theme) => ({
+const useSubtitlePlayerStyles = makeStyles<Theme>((theme) => ({
     container: {
-        height: ({ appBarHidden, appBarHeight }) => (appBarHidden ? '100dvh' : `calc(100dvh - ${appBarHeight}px)`),
+        height: '100%',
         position: 'relative',
         overflow: 'hidden',
         backgroundColor: theme.palette.background.default,
-        width: ({ resizable }) => (resizable ? 'auto' : '100%'),
+        width: '100%',
         '&:focus': {
             outline: 'none',
         },
@@ -320,7 +283,7 @@ const SubtitleScroller = React.forwardRef<HTMLDivElement, ScrollerProps & Contex
             <div
                 {...rest}
                 ref={ref}
-                style={{ ...style, overflowX: 'auto' }}
+                style={{ ...style, overflowX: 'auto', overscrollBehaviorY: 'contain' }}
                 onWheel={markUserScroll}
                 onTouchStart={startUserScroll}
                 onTouchEnd={endUserScroll}
@@ -473,19 +436,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
 
     return (
         <>
-            {selectionState === undefined ? (
-                <Tooltip
-                    disabled={!showCopyButton}
-                    enterDelay={1500}
-                    enterNextDelay={1500}
-                    title={t('subtitlePlayer.multiSubtitleSelectHelp')}
-                    placement="top"
-                >
-                    <TableCell className={className}>{content}</TableCell>
-                </Tooltip>
-            ) : (
-                <TableCell className={className}>{content}</TableCell>
-            )}
+            <TableCell className={className}>{content}</TableCell>
             {showCopyButton && (
                 <TableCell className={classes.copyButton}>
                     <IconButton disabled={selectionState !== undefined} onClick={(e) => onCopySubtitle(e, index)}>
@@ -563,6 +514,23 @@ interface SubtitleFindBarProps {
     onClose: () => void;
 }
 
+const floatingBarSx = (theme: Theme, { gap, paddingLeft }: { gap: number; paddingLeft: number }) => ({
+    position: 'absolute',
+    top: theme.spacing(1),
+    right: theme.spacing(2),
+    // Keep the bar within the panel (e.g. a narrow side panel), leaving an equal margin on both sides.
+    maxWidth: `calc(100% - ${theme.spacing(4)})`,
+    boxSizing: 'border-box',
+    zIndex: 10,
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(gap),
+    paddingLeft: theme.spacing(paddingLeft),
+    paddingRight: theme.spacing(0.5),
+    paddingTop: theme.spacing(0.5),
+    paddingBottom: theme.spacing(0.5),
+});
+
 const SubtitleFindBar = ({
     inputRef,
     query,
@@ -575,25 +543,7 @@ const SubtitleFindBar = ({
     onClose,
 }: SubtitleFindBarProps) => {
     return (
-        <Paper
-            elevation={6}
-            sx={(theme) => ({
-                position: 'absolute',
-                top: theme.spacing(1),
-                right: theme.spacing(2),
-                // Keep the bar within the panel (e.g. a narrow side panel), leaving an equal margin on both sides.
-                maxWidth: `calc(100% - ${theme.spacing(4)})`,
-                boxSizing: 'border-box',
-                zIndex: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: theme.spacing(0.25),
-                paddingLeft: theme.spacing(1),
-                paddingRight: theme.spacing(0.5),
-                paddingTop: theme.spacing(0.5),
-                paddingBottom: theme.spacing(0.5),
-            })}
-        >
+        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.25, paddingLeft: 1 })}>
             <TextField
                 inputRef={inputRef}
                 autoFocus
@@ -640,25 +590,77 @@ const SubtitleFindBar = ({
     );
 };
 
+interface SubtitleSelectionBarProps {
+    selectedCount: number;
+    mineLabel: string;
+    cancelLabel: string;
+    onMine: () => void;
+    onCancel: () => void;
+}
+
+const SubtitleSelectionBar = ({
+    selectedCount,
+    mineLabel,
+    cancelLabel,
+    onMine,
+    onCancel,
+}: SubtitleSelectionBarProps) => {
+    return (
+        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.75, paddingLeft: 1.25 })}>
+            <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+                {selectedCount}
+            </Typography>
+            <Button
+                size="small"
+                variant="contained"
+                color="primary"
+                startIcon={<NoteAddIcon fontSize="small" />}
+                onClick={onMine}
+            >
+                {mineLabel}
+            </Button>
+            <IconButton size="small" aria-label={cancelLabel} onClick={onCancel}>
+                <CloseIcon fontSize="small" />
+            </IconButton>
+        </Paper>
+    );
+};
+
 interface ResizeHandleProps extends React.HTMLAttributes<HTMLDivElement> {
     isResizing: boolean;
+    orientation: ResizeOrientation;
 }
 
 const ResizeHandle = React.forwardRef(function ResizeHandle(
-    { isResizing, style, ...rest }: ResizeHandleProps,
+    { isResizing, orientation, style, ...rest }: ResizeHandleProps,
     ref: ForwardedRef<HTMLDivElement>
 ) {
+    const thickness = isResizing ? 30 : isMobile ? 20 : 5;
+    const axisStyle: React.CSSProperties =
+        orientation === 'vertical'
+            ? {
+                  left: 0,
+                  top: 0,
+                  height: thickness,
+                  width: '100%',
+                  cursor: 'row-resize',
+              }
+            : {
+                  top: 0,
+                  left: isResizing ? -15 : -2.5,
+                  width: thickness,
+                  height: '100%',
+                  cursor: 'col-resize',
+              };
     return (
         <div
             ref={ref}
             style={{
                 ...style,
                 position: 'absolute',
-                top: 0,
-                width: isResizing ? 30 : isMobile ? 20 : 5,
-                left: isResizing ? -15 : -2.5,
-                height: '100%',
-                cursor: 'col-resize',
+                touchAction: 'none',
+                zIndex: 5,
+                ...axisStyle,
             }}
             {...rest}
         />
@@ -687,11 +689,14 @@ interface SubtitlePlayerProps {
     ) => void;
     onOffsetChange: (offset: number) => void;
     onToggleSubtitleTrack: (track: number) => void;
+    onMarkTokenStatus: (token: string, track: number, status: TokenStatus) => void;
+    onToggleTokenIgnored: (token: string, track: number) => void;
     onAutoCopySubtitles: (subtitles: SubtitleModel[]) => void;
     onMouseOver: (e: React.MouseEvent) => void;
     onMouseOut: (e: React.MouseEvent) => void;
     onResizeStart?: () => void;
-    onResizeEnd?: (width: number) => void;
+    onResize?: (size: number) => void;
+    onResizeEnd?: (size: number) => void;
     subtitles: DisplaySubtitleModel[];
     subtitleCollection: SubtitleAnnotations | SubtitleCollection<DisplaySubtitleModel>;
     playbackState?: PlaybackState;
@@ -700,10 +705,10 @@ interface SubtitlePlayerProps {
     onJumpToSubtitleHandled?: () => void;
     compressed: boolean;
     resizable: boolean;
+    resizeOrientation?: ResizeOrientation;
     showCopyButton: boolean;
     loading: boolean;
     drawerOpen: boolean;
-    appBarHidden: boolean;
     displayHelp?: string;
     disableKeyEvents: boolean;
     disableMiningBinds: boolean;
@@ -712,8 +717,10 @@ interface SubtitlePlayerProps {
     disabledSubtitleTracks: { [track: number]: boolean };
     settings: AsbplayerSettings;
     keyBinder: KeyBinder;
-    maxResizeWidth: number;
-    initialWidth?: number;
+    maxResizeSize: number;
+    minResizeSize: number;
+    snapResizeSize?: number;
+    initialSize?: number;
     externalCommands?: ExternalCommandDispatcher;
 }
 
@@ -726,10 +733,13 @@ export default function SubtitlePlayer({
     onCopy,
     onOffsetChange,
     onToggleSubtitleTrack,
+    onMarkTokenStatus,
+    onToggleTokenIgnored,
     onAutoCopySubtitles,
     onMouseOver,
     onMouseOut,
     onResizeStart,
+    onResize,
     onResizeEnd,
     subtitles,
     subtitleCollection,
@@ -739,10 +749,10 @@ export default function SubtitlePlayer({
     onJumpToSubtitleHandled,
     compressed,
     resizable,
+    resizeOrientation = 'horizontal',
     showCopyButton,
     loading,
     drawerOpen,
-    appBarHidden,
     displayHelp,
     disableKeyEvents,
     disableMiningBinds,
@@ -751,8 +761,10 @@ export default function SubtitlePlayer({
     disabledSubtitleTracks,
     settings,
     keyBinder,
-    maxResizeWidth,
-    initialWidth,
+    maxResizeSize,
+    minResizeSize,
+    snapResizeSize,
+    initialSize,
     externalCommands,
 }: SubtitlePlayerProps) {
     useRecipeKeyBindings(keyBinder, settings, onSettingsChanged, disableKeyEvents, subtitles);
@@ -820,7 +832,6 @@ export default function SubtitlePlayer({
     const highlightedSubtitleIndexesRef = useRef<ReadonlySet<number>>(new Set());
     const autoCopySubtitleIndexesRef = useRef<ReadonlySet<number>>(new Set());
     const [currentSubtitleIndexes, setCurrentSubtitleIndexes] = useState<ReadonlySet<number>>(new Set());
-    const [selectedSubtitleIndexes, setSelectedSubtitleIndexes] = useState<boolean[]>();
     const [highlightedJumpToSubtitleIndex, setHighlightedJumpToSubtitleIndex] = useState<number>();
     const disableKeyEventsRef = useRef<boolean>(disableKeyEvents);
     disableKeyEventsRef.current = disableKeyEvents;
@@ -833,8 +844,7 @@ export default function SubtitlePlayer({
     const requestAnimationRef = useRef<number>(undefined);
     const drawerOpenRef = useRef<boolean>(undefined);
     drawerOpenRef.current = drawerOpen;
-    const appBarHeight = useAppBarHeight();
-    const classes = useSubtitlePlayerStyles({ resizable, appBarHidden, appBarHeight });
+    const classes = useSubtitlePlayerStyles();
     const onAutoCopySubtitlesRef = useRef<(subtitles: SubtitleModel[]) => void>(undefined);
     onAutoCopySubtitlesRef.current = onAutoCopySubtitles;
     const tokenSelectionCurrentTime = useCallback(() => clock.time({ maxMs: length }), [clock, length]);
@@ -1401,17 +1411,64 @@ export default function SubtitlePlayer({
         );
     }, [mineCard, keyBinder, disableKeyEvents, disableMiningBinds]);
 
-    const handleClick = useCallback((index: number) => {
-        const currentSubtitles = subtitleListRef.current;
-        if (!currentSubtitles) {
-            return;
-        }
+    const containerRef = useRef<HTMLDivElement>(null);
+    const { size, setSize, enableResize, cancelPendingTouchResize, isResizing } = useResize({
+        initialSize: () => {
+            if (initialSize !== undefined) {
+                return maxResizeSize >= minResizeSize
+                    ? clampSubtitlePlayerSize(initialSize, minResizeSize, maxResizeSize)
+                    : initialSize;
+            }
+            return calculateDefaultWidth();
+        },
+        minSize: minResizeSize,
+        maxSize: maxResizeSize,
+        snapSize: snapResizeSize,
+        resizable,
+        orientation: resizeOrientation,
+        growthDirection: resizeOrientation === 'vertical' ? 'positive' : 'negative',
+        touchTargetRef: containerRef,
+        onResizeStart,
+        onResize,
+        onResizeEnd,
+    });
 
-        onSeekRef.current(
-            currentSubtitles[index].start,
-            !clockRef.current.running && highlightedSubtitleIndexesRef.current.has(index)
-        );
-    }, []);
+    const {
+        dragging,
+        touchSelectedIndexes,
+        selectedSubtitleIndexes,
+        toggleTouchSelectedIndex,
+        mineTouchSelection,
+        clearTouchSelection,
+    } = useSubtitleMultiSelect({
+        containerRef,
+        scrollerElementRef,
+        subtitles,
+        disabledSubtitleTracks,
+        surroundingSubtitlesCountRadius: settings.surroundingSubtitlesCountRadius,
+        surroundingSubtitlesTimeRadius: settings.surroundingSubtitlesTimeRadius,
+        showCopyButton,
+        disableKeyEvents,
+        isResizing,
+        onMine: onCopy,
+    });
+
+    const handleClick = useCallback(
+        (index: number) => {
+            if (toggleTouchSelectedIndex(index)) return;
+
+            const currentSubtitles = subtitleListRef.current;
+            if (!currentSubtitles) {
+                return;
+            }
+
+            onSeekRef.current(
+                currentSubtitles[index].start,
+                !clockRef.current.running && highlightedSubtitleIndexesRef.current.has(index)
+            );
+        },
+        [toggleTouchSelectedIndex]
+    );
 
     // Avoid re-rendering the entire subtitle table by having handleCopy operate on refs
     const calculateSurroundingSubtitlesForIndexRef = useRef(calculateSurroundingSubtitlesForIndex);
@@ -1440,22 +1497,31 @@ export default function SubtitlePlayer({
         );
     }, []);
 
-    const { width, setWidth, enableResize, isResizing } = useResize({
-        initialWidth: calculateInitialWidth,
-        minWidth: minSubtitlePlayerWidth,
-        maxWidth: maxResizeWidth,
-        onResizeStart,
-        onResizeEnd,
-    });
+    // Track the active orientation so rotating from portrait does not record portrait height as lastKnownWidth.
+    const appliedOrientationRef = useRef<ResizeOrientation>(resizeOrientation);
 
     useEffect(() => {
-        if (!resizable || initialWidth === undefined || maxResizeWidth < minSubtitlePlayerWidth) {
+        if (resizeOrientation === 'horizontal' && appliedOrientationRef.current === 'horizontal') {
+            lastKnownWidth = size;
+        }
+    }, [size, maxResizeSize, resizeOrientation]);
+
+    useEffect(() => {
+        const orientationChanged = appliedOrientationRef.current !== resizeOrientation;
+        appliedOrientationRef.current = resizeOrientation;
+
+        if (!resizable || maxResizeSize < minResizeSize) {
             return;
         }
 
-        const clampedInitialWidth = clampSubtitlePlayerWidth(initialWidth, minSubtitlePlayerWidth, maxResizeWidth);
-        setWidth(clampedInitialWidth);
-    }, [resizable, initialWidth, maxResizeWidth, setWidth]);
+        if (initialSize !== undefined) {
+            setSize(clampSubtitlePlayerSize(initialSize, minResizeSize, maxResizeSize));
+        } else if (orientationChanged) {
+            setSize(clampSubtitlePlayerSize(calculateDefaultWidth(), minResizeSize, maxResizeSize));
+        } else {
+            setSize((current) => clampSubtitlePlayerSize(current, minResizeSize, maxResizeSize));
+        }
+    }, [resizable, resizeOrientation, initialSize, minResizeSize, maxResizeSize, setSize]);
 
     // Scroll to selected subtitle when layout changes
     useEffect(() => {
@@ -1464,88 +1530,39 @@ export default function SubtitlePlayer({
             scrollToCurrentSubtitle();
         }, 50);
         return () => clearTimeout(timer);
-    }, [width, scrollToCurrentSubtitle]);
+    }, [size, scrollToCurrentSubtitle]);
 
+    const { openFind, inputRef: findInputRef } = find;
+    const handleThreeFingerHold = useCallback(() => {
+        cancelPendingTouchResize();
+        clearTouchSelection();
+        openFind();
+    }, [cancelPendingTouchResize, clearTouchSelection, openFind]);
+
+    const handleThreeFingerHoldRelease = useCallback(() => {
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
+    }, [findInputRef]);
+
+    useMultiFingerHold({
+        targetRef: containerRef,
+        touchCount: 3,
+        enabled: !disableKeyEvents && !isResizing && !find.open && hasSubtitles,
+        onHold: handleThreeFingerHold,
+        onReleaseAfterHold: handleThreeFingerHoldRelease,
+    });
+
+    const { selectedToken: touchSelectedToken, clearSelectedToken: clearTouchSelectedToken } = useTouchSelectedToken({
+        enabled: isMobile && hasSubtitles && !touchSelectedIndexes,
+        scopeRef: containerRef,
+    });
+    const [tokenMenuAnchorEl, setTokenMenuAnchorEl] = useState<HTMLElement | null>(null);
     useEffect(() => {
-        lastKnownWidth = width;
-    }, [width, maxResizeWidth]);
-
-    const { dragging, draggingStartLocation, draggingCurrentLocation } = useDragging({ holdToDragMs: 750 });
-
-    useEffect(() => {
-        if (
-            !dragging ||
-            !draggingStartLocation ||
-            !draggingCurrentLocation ||
-            isResizing ||
-            !showCopyButton ||
-            disableKeyEvents
-        ) {
-            setSelectedSubtitleIndexes(undefined);
-            return;
-        }
-
-        const subtitleCount = subtitleListRef.current?.length ?? 0;
-        const selected = new Array<boolean>(subtitleCount).fill(false);
-        const scroller = scrollerElementRef.current;
-        if (scroller) {
-            for (const row of scroller.querySelectorAll<HTMLElement>('tr[data-item-index]')) {
-                const rowIndex = Number(row.getAttribute('data-item-index'));
-                if (Number.isNaN(rowIndex)) continue;
-                if (rowIndex >= subtitleCount) continue;
-                if (!intersects(draggingStartLocation, draggingCurrentLocation, row)) continue;
-                selected[rowIndex] = true;
-            }
-        }
-
-        setSelectedSubtitleIndexes(selected);
-    }, [dragging, draggingStartLocation, draggingCurrentLocation, isResizing, showCopyButton, disableKeyEvents]);
-
-    useEffect(() => {
-        if (
-            subtitles !== undefined &&
-            !dragging &&
-            selectedSubtitleIndexes !== undefined &&
-            selectedSubtitleIndexes.length > 0
-        ) {
-            const selectedSubtitles = selectedSubtitleIndexes
-                .map((selected, index) => (selected ? subtitles[index] : undefined))
-                .filter((s) => s !== undefined)
-                .filter((s) => !disabledSubtitleTracks[s.track]) as SubtitleModel[];
-
-            if (selectedSubtitles.length > 0) {
-                const startTimestamp = Math.min(...selectedSubtitles.map((s) => s.start));
-                const endTimestamp = Math.max(...selectedSubtitles.map((s) => s.end));
-                const { surroundingSubtitles } = surroundingSubtitlesAroundInterval(
-                    subtitles,
-                    startTimestamp,
-                    endTimestamp,
-                    settings.surroundingSubtitlesCountRadius,
-                    settings.surroundingSubtitlesTimeRadius
-                );
-
-                if (surroundingSubtitles) {
-                    const mergedSubtitle = {
-                        text: selectedSubtitles.map((s) => s.text).join('\n'),
-                        start: startTimestamp,
-                        end: endTimestamp,
-                        originalStart: Math.min(...selectedSubtitles.map((s) => s.originalStart)),
-                        originalEnd: Math.max(...selectedSubtitles.map((s) => s.originalEnd)),
-                        track: 0,
-                    };
-                    onCopy(mergedSubtitle, surroundingSubtitles, PostMineAction.showAnkiDialog, true);
-                }
-            }
-        }
-    }, [
-        dragging,
-        disabledSubtitleTracks,
-        selectedSubtitleIndexes,
-        subtitles,
-        settings.surroundingSubtitlesCountRadius,
-        settings.surroundingSubtitlesTimeRadius,
-        onCopy,
-    ]);
+        if (!touchSelectedToken) setTokenMenuAnchorEl(null);
+    }, [touchSelectedToken]);
+    const touchSelectedTokenStatusColors = touchSelectedToken
+        ? playbackSettings.dictionaryTracks[touchSelectedToken.track]?.dictionaryTokenStatusColors
+        : undefined;
 
     const subtitleListCustomization = effectiveSubtitleListCustomization(
         settings,
@@ -1620,15 +1637,26 @@ export default function SubtitlePlayer({
 
     return (
         <Paper
+            ref={containerRef}
             square
             className={`${classes.container} ${ASB_TOKEN_CONTAINER_CLASS}`}
             tabIndex={-1}
             style={{
-                width: resizable ? width : 'auto',
+                width: resizable && resizeOrientation === 'horizontal' ? size : '100%',
+                height: '100%',
                 userSelect: isResizing || dragging ? 'none' : undefined,
             }}
         >
-            {find.open && (
+            {touchSelectedIndexes && (
+                <SubtitleSelectionBar
+                    selectedCount={touchSelectedIndexes.size}
+                    mineLabel={t('action.mine')}
+                    cancelLabel={t('action.cancel')}
+                    onMine={mineTouchSelection}
+                    onCancel={clearTouchSelection}
+                />
+            )}
+            {find.open && !touchSelectedIndexes && (
                 <SubtitleFindBar
                     inputRef={find.inputRef}
                     query={find.query}
@@ -1642,8 +1670,44 @@ export default function SubtitlePlayer({
                 />
             )}
             {subtitleContent}
+            {touchSelectedToken && !touchSelectedIndexes && (
+                <>
+                    <IconButton
+                        {...{ [ASB_TOKEN_ACTION_ATTRIBUTE]: '' }}
+                        aria-label={touchSelectedToken.token}
+                        onClick={(event) => setTokenMenuAnchorEl(event.currentTarget)}
+                        sx={{
+                            position: 'absolute',
+                            right: 12,
+                            bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+                            zIndex: 10,
+                            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+                            color: '#fff',
+                            '&:hover': { backgroundColor: 'rgba(0, 0, 0, 0.85)' },
+                        }}
+                    >
+                        <LabelOutlinedIcon />
+                    </IconButton>
+                    <TokenStatusMenu
+                        anchorEl={tokenMenuAnchorEl}
+                        selectedToken={touchSelectedToken}
+                        statusColors={touchSelectedTokenStatusColors}
+                        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+                        transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                        onClose={() => setTokenMenuAnchorEl(null)}
+                        onMarkStatus={onMarkTokenStatus}
+                        onToggleIgnored={onToggleTokenIgnored}
+                        onActionComplete={clearTouchSelectedToken}
+                    />
+                </>
+            )}
             {resizable && (
-                <ResizeHandle isResizing={isResizing} onMouseDown={enableResize} onTouchStart={enableResize} />
+                <ResizeHandle
+                    isResizing={isResizing}
+                    orientation={resizeOrientation}
+                    onMouseDown={enableResize}
+                    onTouchStart={enableResize}
+                />
             )}
         </Paper>
     );

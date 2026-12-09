@@ -1145,3 +1145,40 @@ it('keeps failed embedded tracks selected in sources so reopening the picker ret
     await flush();
     expect(extract).toHaveBeenCalledTimes(2);
 });
+
+it('unloads all loaded video and subtitle sources without clearing saved session handles', async () => {
+    const onSourcesApplied = vi.fn();
+    controller.dispose();
+    controller = new MediaSourcesController({
+        subtitleHost: { extractSubtitles: extract },
+        sessionStore: session,
+        onSourcesApplied,
+        onError,
+    });
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL');
+    const file = subtitle('ja');
+    controller.loadSourceFiles([video, file]);
+    await flush();
+    const videoUrl = controller.getState().sources.videoFileUrl;
+    expect(videoUrl).toBeDefined();
+    expect(controller.getState().sources.subtitleTracks).toHaveLength(1);
+
+    session.retain.mockClear();
+    onSourcesApplied.mockClear();
+
+    controller.unloadAll();
+    const state = controller.getState();
+    expect(state.sources.videoFile).toBeUndefined();
+    expect(state.sources.videoFileUrl).toBeUndefined();
+    expect(state.sources.subtitleTracks).toEqual([]);
+    expect(state.picker.open).toBe(false);
+    expect(state.embeddedSelection).toBeUndefined();
+    expect(revokeSpy).toHaveBeenCalledWith(videoUrl);
+    expect(session.retain).not.toHaveBeenCalled();
+    expect(onSourcesApplied).toHaveBeenCalledWith({
+        sources: state.sources,
+        newVideo: false,
+        loadingSources: [],
+        resetJumpToSubtitle: true,
+    });
+});

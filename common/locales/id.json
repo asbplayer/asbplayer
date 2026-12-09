@@ -122,7 +122,8 @@
         "miningHistory": "Riwayat Penambangan",
         "settings": "Pengaturan",
         "submitIssue": "Laporkan Masalah",
-        "copyLastError": "Salin Galat Terakhir"
+        "copyLastError": "Salin Galat Terakhir",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Sesuaikan offset takarir sebesar ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Perataan Takarir",
         "toggleSubtitles": "Tampilkan/Sembunyikan Takarir",
         "playbackMode": "Mode Pemutaran",
-        "unloadVideo": "Lepaskan Video",
         "selectAudioTrack": "Pilih Trek Audio",
         "selectVideoElement": "Pilih Elemen Video Streaming",
         "popOut": "Keluarkan",
@@ -370,8 +370,9 @@
     },
     "landing": {
         "cta": "Seret dan letakkan berkas takarir dan media, atau <1>jelajahi</1>.",
-        "extensionNotInstalled": "Pasang <1>ekstensi Chrome</1> untuk menyinkronkan takarir dengan video streaming.",
+        "extensionNotInstalled": "Pasang <1>ekstensi</1> untuk menyinkronkan takarir dengan video streaming.",
         "extensionUpdateAvailable": "Tersedia <1>pembaruan</1> untuk ekstensi.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Tidak ada takarir",
         "videoElementsDetected": "Muat takarir ke dalam video untuk mulai menggunakan asbplayer.",
         "noVideoElementsDetected": "Tidak ada video yang terdeteksi.",
@@ -828,9 +829,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Klik, tahan, dan seret untuk menambang beberapa takarir sekaligus"
     },
     "app": {
         "pwaUpdatePromptTitle": "Pembaruan aplikasi",

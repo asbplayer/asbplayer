@@ -122,7 +122,8 @@
         "miningHistory": "Historique de minage",
         "settings": "Paramètres",
         "submitIssue": "Signaler un problème",
-        "copyLastError": "Copier la dernière erreur"
+        "copyLastError": "Copier la dernière erreur",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Ajuster le décalage des sous-titres par ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Alignement des sous-titres",
         "toggleSubtitles": "Activer/désactiver les sous-titres",
         "playbackMode": "Mode de lecture",
-        "unloadVideo": "Décharger la vidéo",
         "selectAudioTrack": "Sélectionner une piste audio",
         "selectVideoElement": "Sélectionner l’élément vidéo en streaming",
         "popOut": "Détacher",
@@ -370,8 +370,9 @@
     },
     "landing": {
         "cta": "Glissez-déposez des fichiers de sous-titres et multimédia, ou <1>parcourir</1>.",
-        "extensionNotInstalled": "Installer l'<1>extension Chrome</1> pour synchroniser les sous-titres avec la vidéo en streaming.",
+        "extensionNotInstalled": "Installer l'<1>extension</1> pour synchroniser les sous-titres avec la vidéo en streaming.",
         "extensionUpdateAvailable": "Une <1>mise à jour</1> de l’extension est disponible.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Pas de sous-titres",
         "videoElementsDetected": "Chargez des sous-titres sur une vidéo pour commencer à utiliser asbplayer.",
         "noVideoElementsDetected": "Aucune vidéo détectée.",
@@ -828,9 +829,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Cliquez, maintenez et faites glisser pour extraire plusieurs sous-titres"
     },
     "app": {
         "pwaUpdatePromptTitle": "Mise à jour de l'application",

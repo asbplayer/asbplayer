@@ -2,6 +2,7 @@ import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-s
 import { useMediaSources } from '@project/common/app/hooks/use-media-sources';
 import type { SourcesAppliedEvent } from '@project/common/app/services/media-sources-controller';
 import project from '@project/common/project';
+import { docsUrl } from '@project/common/util/project';
 import { asbError, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
@@ -56,6 +57,7 @@ import Bar from '@project/common/app/components/Bar';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import CopyHistory from '@project/common/app/components/CopyHistory';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 import StatisticsDrawer from '@project/common/components/StatisticsDrawer';
 import LandingPage from '@project/common/app/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/components/Player';
@@ -71,6 +73,7 @@ import { LocalizedError } from '@project/common/app/components/localized-error';
 import { useCopyHistory } from '@project/common/app/hooks/use-copy-history';
 import { useCardAudioSources } from '@project/common/app/hooks/use-card-audio-sources';
 import { useI18n } from '@project/common/app/hooks/use-i18n';
+import { useDocumentThemeColor } from '@project/common/app/hooks/use-document-theme-color';
 import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
 import { useAnki } from '@project/common/app/hooks/use-anki';
 import { usePlaybackPreferences } from '@project/common/app/hooks/use-playback-preferences';
@@ -82,7 +85,7 @@ import { localMediaId } from '@project/common/external-commands/media';
 import { ExtensionBridgedCopyHistoryRepository } from '@project/common/app/services/extension-bridged-copy-history-repository';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history';
 import { supportsFileSystemAccess, showFilePicker, resolveFiles } from '@project/common/file-system-access';
-import { isMobile } from 'react-device-detect';
+import { isAndroid, isMobile } from 'react-device-detect';
 import type { GlobalState } from '@project/common/global-state';
 import mp3WorkerFactory from '@project/common/audio-clip/mp3-encoder-worker.ts?worker';
 import pgsParserWorkerFactory from '@project/common/subtitle-reader/pgs-parser-worker.ts?worker';
@@ -106,14 +109,22 @@ import {
     audioExtensions,
     videoExtensions,
     subtitleExtensions,
+    inputAcceptFileExtensions,
 } from '@project/common/app/services/media-sources';
 
-const extensionUrl = project.extension.chrome.storeUrl;
+const extensionUrl = isFirefox
+    ? isAndroid
+        ? project.extension.firefoxAndroid.storeUrl
+        : project.extension.firefox.storeUrl
+    : project.extension.chrome.storeUrl;
 const fileExtensionPattern = /\.[^.]+$/;
 
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
         flexGrow: 1,
+        minHeight: 0,
+        position: 'relative',
+        overflow: 'hidden',
         transition: theme.transitions.create('margin', {
             easing: theme.transitions.easing.sharp,
             duration: theme.transitions.duration.leavingScreen,
@@ -128,8 +139,6 @@ const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
         marginRight: drawerWidth,
     }),
 }));
-
-const inputAcceptFileExtensions = [...subtitleExtensions, ...audioExtensions, ...videoExtensions].join(',');
 
 async function extractDropFileHandles(items: DataTransferItemList): Promise<FileSystemFileHandle[] | undefined> {
     if (!window.isSecureContext) return; // Chromium error due to getAsFileSystemHandle: RESULT_CODE_KILLED_BAD_MESSAGE
@@ -226,8 +235,9 @@ function AppStatisticsOverlay({
     dictionaryProvider,
     mediaId,
     dictionaryTracks,
+    appBarHidden,
     ...rest
-}: StatisticsOverlayProps & { mediaId: string; dictionaryTracks: DictionaryTrack[] }) {
+}: StatisticsOverlayProps & { mediaId: string; dictionaryTracks: DictionaryTrack[]; appBarHidden: boolean }) {
     const [position, setPosition] = useState({ x: 0, y: 0 });
 
     useEffect(() => {
@@ -260,7 +270,7 @@ function AppStatisticsOverlay({
                 onMoveBy={handleMoveBy}
                 sx={{
                     position: 'absolute',
-                    top: 8,
+                    top: appBarHidden ? `calc(8px + ${iosStatusBarClearanceTop})` : 8,
                     left: '50%',
                     transform: `translateX(calc(-50% + ${position.x}px)) translateY(${position.y}px)`,
                 }}
@@ -709,10 +719,13 @@ function App({
     const handleOpenCopyHistory = useCallback(async () => {
         const toggleInAppCopyHistory = async () => {
             await refreshCopyHistory();
+            setStatisticsOpen(false);
             setCopyHistoryOpen((copyHistoryOpen) => !copyHistoryOpen);
             setVideoFullscreen(false);
         };
-        if (isFirefox) {
+        if (isMobile) {
+            await toggleInAppCopyHistory();
+        } else if (isFirefox) {
             // Firefox doesn't support opening the side panel with a button from the app.
             // So update the side panel state if it happens to be open,
             // otherwise open the in-app drawer.
@@ -729,10 +742,13 @@ function App({
     }, [extension, refreshCopyHistory, isSidePanelOpen]);
     const handleOpenStatistics = useCallback(() => {
         const toggleInAppStatistics = () => {
+            setCopyHistoryOpen(false);
             setStatisticsOpen((statisticsOpen) => !statisticsOpen);
             setVideoFullscreen(false);
         };
-        if (isFirefox) {
+        if (isMobile) {
+            toggleInAppStatistics();
+        } else if (isFirefox) {
             // Firefox doesn't support opening the side panel with a button from the app.
             // So update the side panel state if it happens to be open,
             // otherwise open the in-app drawer.
@@ -776,6 +792,7 @@ function App({
             return;
         }
 
+        if (isMobile) setStatisticsOpen(false);
         openStatisticsOverlay();
     }, [handleCloseStatisticsOverlay, openStatisticsOverlay, statisticsOverlayOpen]);
     const handleCloseCopyHistory = useCallback(() => setCopyHistoryOpen(false), []);
@@ -835,6 +852,20 @@ function App({
         },
         [dictionaryProvider, extension.id, mediaSourcesController]
     );
+
+    const [playerSessionKey, setPlayerSessionKey] = useState<number>(0);
+
+    const handleClose = useCallback(() => {
+        mediaSourcesController.unloadAll();
+        void dictionaryProvider.publishStatisticsSnapshot(extension.id, undefined);
+        setSubtitles([]);
+        setTab(undefined);
+        setRewindSubtitle(undefined);
+        setStatisticsOverlayOpen(false);
+        setVideoFullscreen(false);
+        setVideoPopOut(false);
+        setPlayerSessionKey((key) => key + 1);
+    }, [dictionaryProvider, extension.id, mediaSourcesController]);
 
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
@@ -935,6 +966,7 @@ function App({
     const handleSelectCopyHistoryItem = useCallback(
         (item: CopyHistoryItem) => {
             handleJumpToSubtitle(item.subtitle, item.subtitleFileName);
+            if (isMobile) setCopyHistoryOpen(false);
         },
         [handleJumpToSubtitle]
     );
@@ -1568,7 +1600,9 @@ function App({
         onOfflineReady: handleOfflineReady,
     });
     const handleCloseStatistics = useCallback(() => setStatisticsOpen(false), []);
+    const handleStatisticsSeekRequested = useCallback(async () => setStatisticsOpen(false), []);
     const handleViewAnnotationSettings = useCallback(() => {
+        if (isMobile) setStatisticsOpen(false);
         setSettingsDialogScrollToId('annotation');
         setSettingsDialogOpen(true);
     }, []);
@@ -1609,6 +1643,20 @@ function App({
         );
     }, [keyBinder, ankiDialogOpen, subtitlePicker.open, mediaSourcesController]);
 
+    const appBarHidden = sources.videoFile !== undefined && ((theaterMode && !videoPopOut) || videoFullscreen);
+    const mobileDialogOpen =
+        settingsDialogOpen || copyHistoryOpen || statisticsOpen || ankiDialogOpen || subtitlePicker.open;
+    const effectiveDrawerOpen = !isMobile && (copyHistoryOpen || statisticsOpen) && !videoFullscreen;
+
+    useDocumentThemeColor({
+        disabled: inVideoPlayer,
+        appBarHidden,
+        mobileDialogOpen,
+        i18nInitialized,
+        paperColor: theme.palette.background.paper,
+        paletteMode: theme.palette.mode,
+    });
+
     if (!i18nInitialized) {
         return null;
     }
@@ -1617,8 +1665,6 @@ function App({
     const nothingLoaded =
         tab === undefined &&
         ((loading && !videoFrameRef.current) || (sources.subtitleTracks.length === 0 && !sources.videoFile));
-    const appBarHidden = sources.videoFile !== undefined && ((theaterMode && !videoPopOut) || videoFullscreen);
-    const effectiveDrawerOpen = (copyHistoryOpen || statisticsOpen) && !videoFullscreen;
     const lastSelectedAnkiExportMode =
         !extension.installed || extension.supportsLastSelectedAnkiExportModeSetting
             ? settings.lastSelectedAnkiExportMode
@@ -1675,10 +1721,11 @@ function App({
                             )}
                         </>
                     ) : (
-                        <Paper square>
+                        <Paper square sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
                             <CopyHistory
+                                asDialog={isMobile}
                                 items={copyHistoryItems}
-                                open={effectiveDrawerOpen}
+                                open={copyHistoryOpen}
                                 drawerWidth={drawerWidth}
                                 sources={sources}
                                 onClose={handleCloseCopyHistory}
@@ -1691,6 +1738,7 @@ function App({
                                 onAnki={handleAnki}
                             />
                             <StatisticsDrawer
+                                asDialog={isMobile}
                                 mediaId={extension.id}
                                 open={statisticsOpen}
                                 settings={settings}
@@ -1700,9 +1748,10 @@ function App({
                                 drawerWidth={drawerWidth}
                                 onViewAnnotationSettings={handleViewAnnotationSettings}
                                 onOpenOverlay={handleOpenStatisticsOverlay}
+                                onSeekWasRequested={isMobile ? handleStatisticsSeekRequested : undefined}
                                 onClose={handleCloseStatistics}
                                 mediaInfoFetcher={fetchStatisticsMediaInfo}
-                                sx={{ p: 2 }}
+                                sx={isMobile ? undefined : { p: 2 }}
                             />
                             {ankiDialogCard && (
                                 <AnkiDialog
@@ -1787,6 +1836,7 @@ function App({
                                 drawerOpen={effectiveDrawerOpen}
                                 hidden={appBarHidden}
                                 canDownloadSubtitles={sources.canDownloadSubtitles}
+                                onClose={nothingLoaded ? undefined : handleClose}
                                 onOpenCopyHistory={handleOpenCopyHistory}
                                 onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
                                 onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
@@ -1813,31 +1863,27 @@ function App({
                                 hidden
                             />
                             <Content drawerWidth={drawerWidth} drawerOpen={effectiveDrawerOpen}>
-                                <Paper square style={{ width: '100%', height: '100%', position: 'relative' }}>
-                                    {nothingLoaded && (
-                                        <LandingPage
-                                            latestExtensionVersion={project.releases.extension.publishedVersion}
-                                            extensionUrl={extensionUrl}
-                                            extension={extension}
-                                            loading={loading}
-                                            dragging={dragging}
-                                            appBarHidden={appBarHidden}
-                                            videoElements={availableTabs ?? []}
-                                            canRestoreLastSession={canRestoreLastFileSession}
-                                            onFileSelector={handleOpenFiles}
-                                            onVideoElementSelected={handleVideoElementSelected}
-                                            onRestoreLastSession={handleRestoreLastSession}
-                                            onOpenSubtitleTrackSelector={handleOpenSubtitleTrackSelector}
-                                        />
-                                    )}
-                                    <DragOverlay
-                                        dragging={dragging}
-                                        appBarHidden={appBarHidden}
-                                        logoUrl={logoUrl}
+                                {nothingLoaded && (
+                                    <LandingPage
+                                        latestExtensionVersion={project.releases.extension.publishedVersion}
+                                        extensionUrl={isMobile && !isFirefox ? undefined : extensionUrl}
+                                        mobileGuideUrl={
+                                            isMobile ? docsUrl(settings.language, 'docs/guides/mobile') : undefined
+                                        }
+                                        extension={extension}
                                         loading={loading}
+                                        dragging={dragging}
+                                        videoElements={availableTabs ?? []}
+                                        canRestoreLastSession={canRestoreLastFileSession}
+                                        onFileSelector={handleOpenFiles}
+                                        onVideoElementSelected={handleVideoElementSelected}
+                                        onRestoreLastSession={handleRestoreLastSession}
+                                        onOpenSubtitleTrackSelector={handleOpenSubtitleTrackSelector}
                                     />
-                                </Paper>
+                                )}
+                                <DragOverlay dragging={dragging} logoUrl={logoUrl} loading={loading} />
                                 <Player
+                                    key={playerSessionKey}
                                     supportsDictionaryPlayback={supportsDictionaryPlayback}
                                     audioTranscodeHost={audioTranscodeHost}
                                     subtitlePickerOpen={subtitlePicker.open}
@@ -1876,13 +1922,13 @@ function App({
                                             mediaId={extension.id}
                                             dictionaryProvider={dictionaryProvider}
                                             dictionaryTracks={settings.dictionaryTracks}
+                                            appBarHidden={appBarHidden}
                                             onOpenStatistics={handleOpenStatistics}
                                             onReceivedSnapshot={handleReceivedStatisticsSnapshot}
                                             onSnapshotCleared={handleStatisticsOverlaySnapshotCleared}
                                             onClose={handleCloseStatisticsOverlay}
                                         />
                                     }
-                                    onLoadFiles={handleOpenFiles}
                                     onLoadSubtitles={handleOpenSubtitleTrackSelector}
                                     tab={tab}
                                     availableTabs={availableTabs ?? []}

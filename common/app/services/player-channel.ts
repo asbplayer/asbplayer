@@ -465,7 +465,9 @@ export default class PlayerChannel {
         paused: boolean,
         playbackRate: number,
         audioTracks: AudioTrackModel[] | undefined,
-        selectedAudioTrack: string | undefined
+        selectedAudioTrack: string | undefined,
+        videoWidth?: number,
+        videoHeight?: number
     ) {
         const message: ReadyFromVideoMessage = {
             command: 'ready',
@@ -475,6 +477,8 @@ export default class PlayerChannel {
             audioTracks: audioTracks,
             selectedAudioTrack: selectedAudioTrack,
             playbackRate: playbackRate,
+            videoWidth: videoWidth,
+            videoHeight: videoHeight,
         };
 
         this.channel?.postMessage(message);
@@ -602,10 +606,6 @@ export default class PlayerChannel {
     tokenSelectionFocus = () => {
         this.channel?.postMessage({ command: 'tokenSelectionFocus' });
     };
-
-    loadFiles() {
-        this.channel?.postMessage({ command: 'loadFiles' });
-    }
 
     loadSubtitles() {
         this.channel?.postMessage({ command: 'loadSubtitles' });

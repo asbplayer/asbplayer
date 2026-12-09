@@ -6,6 +6,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import SettingsForm from '@project/common/components/SettingsForm';
+import { fullScreenDialogSlotProps } from '@project/common/components/PanelDialog';
 import { useLocalFontFamilies } from '@project/common/hooks';
 import type { Anki } from '@project/common/anki';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
@@ -18,6 +19,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import type { Theme } from '@mui/material/styles';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { isMobile } from 'react-device-detect';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import { useAnnotationTutorial } from '@project/common/hooks/use-annotation-tutorial';
@@ -81,7 +83,8 @@ export default function SettingsDialog({
     const { t } = useTranslation();
     const classes = useStyles();
     const theme = useTheme();
-    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const smallScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const fullScreen = isMobile || smallScreen;
 
     const {
         updateLocalFontsPermission,
@@ -98,7 +101,15 @@ export default function SettingsDialog({
     const { inAnnotationTutorial, handleAnnotationTutorialSeen } = useAnnotationTutorial({ globalStateProvider });
 
     return (
-        <Dialog open={open} maxWidth="md" fullWidth fullScreen={fullScreen} className={classes.root} onClose={onClose}>
+        <Dialog
+            open={open}
+            maxWidth="md"
+            fullWidth
+            fullScreen={fullScreen}
+            className={classes.root}
+            slotProps={fullScreenDialogSlotProps(fullScreen)}
+            onClose={onClose}
+        >
             <Toolbar>
                 <Typography variant="h6" className={classes.title}>
                     {t('settings.title')}

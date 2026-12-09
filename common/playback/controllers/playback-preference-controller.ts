@@ -6,6 +6,7 @@ const theaterModeKey = 'theaterMode';
 const displaySubtitlesKey = 'displaySubtitles';
 const hideSubtitleListKey = 'hideSubtitleList';
 const subtitlePlayerWidthKey = 'subtitlePlayerWidth';
+const portraitVideoHeightKey = 'portraitVideoHeight';
 const defaultVolume = 100;
 
 /** Owns playback preferences that are local to the playback UI. */
@@ -73,5 +74,24 @@ export default class PlaybackPreferenceController {
     set subtitlePlayerWidth(width: number) {
         asbTrace('playback/preferences', 'Changed subtitle player width preference', { width });
         this.storage.set(subtitlePlayerWidthKey, String(width));
+    }
+
+    get portraitVideoHeight(): number | undefined {
+        const value = this.storage.get(portraitVideoHeightKey);
+
+        if (value === null) {
+            return undefined;
+        }
+
+        return Number(value);
+    }
+
+    set portraitVideoHeight(height: number | undefined) {
+        asbTrace('playback/preferences', 'Changed portrait video height preference', { height });
+        if (height === undefined) {
+            this.storage.delete(portraitVideoHeightKey);
+            return;
+        }
+        this.storage.set(portraitVideoHeightKey, String(height));
     }
 }

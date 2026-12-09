@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import BugReportIcon from '@mui/icons-material/BugReport';
+import CloseIcon from '@mui/icons-material/Close';
 import TutorialIcon from '@project/common/components/TutorialIcon';
 import IconButton from '@mui/material/IconButton';
 import HistoryIcon from '@mui/icons-material/History';
@@ -29,6 +30,8 @@ import Popover from '@mui/material/Popover';
 import ErrorIcon from '@mui/icons-material/Error';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import { clipboardWrite } from '@project/common/util/clipboard';
+import useConfirmation from '@project/common/hooks/use-confirmation';
+import { iosStatusBarClearanceTop } from '@project/common/components/PanelDialog';
 
 interface BarProps {
     drawerWidth: number;
@@ -38,6 +41,7 @@ interface BarProps {
     canDownloadSubtitles: boolean;
     lastError?: any;
     lang: string;
+    onClose?: () => void;
     onFileSelector?: () => void;
     onDownloadSubtitleFilesAsSrt: () => void;
     onDownloadSubtitleTimeline: () => void;
@@ -55,11 +59,12 @@ const useStyles = makeStyles<Theme, StyleProps, string>((theme) => ({
     title: {
         flexGrow: 1,
     },
-    leftButton: {
-        marginRight: theme.spacing(1),
-    },
     appBar: {
-        background: 'linear-gradient(150deg, #ff1f62, #49007a 160%)',
+        backgroundColor: '#ff1f62',
+        backgroundImage: 'linear-gradient(150deg, #ff1f62, #49007a 160%)',
+        paddingTop: iosStatusBarClearanceTop,
+        paddingLeft: 'env(safe-area-inset-left)',
+        paddingRight: 'env(safe-area-inset-right)',
         transition: theme.transitions.create(['margin', 'width'], {
             easing: theme.transitions.easing.sharp,
             duration: theme.transitions.duration.leavingScreen,
@@ -99,6 +104,13 @@ const useStyles = makeStyles<Theme, StyleProps, string>((theme) => ({
             textDecoration: 'none',
         },
     },
+    closeButtonConfirming: {
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.6)',
+        '&:hover': {
+            backgroundColor: 'rgba(255, 255, 255, 0.3)',
+        },
+    },
 }));
 
 interface CopyHistoryTooltipStylesProps {
@@ -135,6 +147,7 @@ export default function Bar({
     canDownloadSubtitles,
     lastError,
     lang,
+    onClose,
     onOpenSettings,
     onOpenCopyHistory,
     onDownloadSubtitleFilesAsSrt,
@@ -144,6 +157,22 @@ export default function Bar({
 }: BarProps) {
     const classes = useStyles({ drawerWidth });
     const { t } = useTranslation();
+
+    const [closeTooltipHovered, setCloseTooltipHovered] = useState<boolean>(false);
+    const {
+        confirming: confirmingClose,
+        confirm: handleCloseClick,
+        reset: resetCloseConfirmation,
+    } = useConfirmation(() => {
+        setCloseTooltipHovered(false);
+        onClose?.();
+    });
+    useEffect(() => {
+        if (!onClose || hidden) {
+            resetCloseConfirmation();
+            setCloseTooltipHovered(false);
+        }
+    }, [onClose, hidden, resetCloseConfirmation]);
 
     const [downloadMenuAnchorEl, setDownloadMenuAnchorEl] = useState<HTMLElement>();
     const [downloadMenuOpen, setDownloadMenuOpen] = useState<boolean>(false);
@@ -195,16 +224,43 @@ export default function Bar({
     return (
         <>
             <AppBar
-                position="static"
-                className={`${classes.appBar}${drawerOpen ? ` ${classes.appBarShift}` : ''}${hidden ? ` ${classes.hide}` : ''}`}
+                position="sticky"
+                className={[classes.appBar, drawerOpen && classes.appBarShift, hidden && classes.hide]
+                    .filter(Boolean)
+                    .join(' ')}
             >
                 <Toolbar>
-                    {canDownloadSubtitles && (
-                        <Tooltip title={t('action.downloadSubtitlesAsSrt')}>
+                    {onClose && (
+                        <Tooltip
+                            title={t(confirmingClose ? 'bar.confirmClose' : 'action.close')}
+                            open={confirmingClose || closeTooltipHovered}
+                            onOpen={() => setCloseTooltipHovered(true)}
+                            onClose={() => setCloseTooltipHovered(false)}
+                            arrow
+                            placement="bottom-start"
+                            disableFocusListener
+                            disableTouchListener
+                        >
                             <IconButton
                                 edge="start"
                                 color="inherit"
-                                className={classes.leftButton}
+                                sx={{
+                                    marginRight: canDownloadSubtitles ? '-12px' : 1,
+                                }}
+                                className={confirmingClose ? classes.closeButtonConfirming : undefined}
+                                aria-label={t(confirmingClose ? 'bar.confirmClose' : 'action.close')}
+                                onClick={handleCloseClick}
+                            >
+                                <CloseIcon />
+                            </IconButton>
+                        </Tooltip>
+                    )}
+                    {canDownloadSubtitles && (
+                        <Tooltip title={t('action.downloadSubtitlesAsSrt')}>
+                            <IconButton
+                                edge={onClose ? false : 'start'}
+                                color="inherit"
+                                sx={{ marginRight: 1 }}
                                 onClick={handleDownloadMenuOpen}
                             >
                                 <SaveAltIcon />

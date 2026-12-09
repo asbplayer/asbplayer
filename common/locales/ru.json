@@ -122,7 +122,8 @@
         "miningHistory": "История майнинга",
         "settings": "Настройки",
         "submitIssue": "Сообщить о проблеме",
-        "copyLastError": "Скопировать последнюю ошибку"
+        "copyLastError": "Скопировать последнюю ошибку",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Корректировать задержку субтитров на ±100 мс",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Расположение субтитров",
         "toggleSubtitles": "Показать/скрыть субтитры",
         "playbackMode": "Режим воспроизведения",
-        "unloadVideo": "Выгрузить видео",
         "selectAudioTrack": "Выбрать аудиодорожку",
         "selectVideoElement": "Выбрать элемент с видео",
         "popOut": "Видео в отдельном окне",
@@ -370,8 +370,9 @@
     },
     "landing": {
         "cta": "Перетащите медиафайлы и файлы субтитров или <1>выберите</1> их.",
-        "extensionNotInstalled": "Установите <1>расширение для Chrome</1>, чтобы синхронизировать субтитры с потоковым видео.",
+        "extensionNotInstalled": "Установите <1>расширение</1>, чтобы синхронизировать субтитры с потоковым видео.",
         "extensionUpdateAvailable": "Доступно <1>обновление</1> для расширения.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Субтитры отсутствуют",
         "videoElementsDetected": "Загрузите субтитры в видео, чтобы начать использовать asbplayer.",
         "noVideoElementsDetected": "Видео не обнаружено.",
@@ -828,9 +829,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Нажмите, удерживайте и перетащите, чтобы смайнить несколько субтитров"
     },
     "app": {
         "pwaUpdatePromptTitle": "Обновление плеера",

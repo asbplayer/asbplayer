@@ -122,7 +122,8 @@
         "miningHistory": "Mining History",
         "settings": "Settings",
         "submitIssue": "Submit Issue",
-        "copyLastError": "Copy Last Error"
+        "copyLastError": "Copy Last Error",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Adjust subtitle offset by ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Subtitle Alignment",
         "toggleSubtitles": "Toggle Subtitles",
         "playbackMode": "Playback Mode",
-        "unloadVideo": "Unload Video",
         "selectAudioTrack": "Select Audio Track",
         "selectVideoElement": "Select Streaming Video Element",
         "popOut": "Pop Out",
@@ -370,8 +370,9 @@
     },
     "landing": {
         "cta": "Drag and drop subtitle and media files, or <1>browse</1>.",
-        "extensionNotInstalled": "Install the <1>Chrome extension</1> to sync subtitles with streaming video.",
+        "extensionNotInstalled": "Install the <1>extension</1> to sync subtitles with streaming video.",
         "extensionUpdateAvailable": "An extension <1>update</1> is available.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "No subtitles",
         "videoElementsDetected": "Load subtitles onto a video to start using asbplayer.",
         "noVideoElementsDetected": "No videos detected.",
@@ -828,9 +829,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch and promotes all word status up one level each rewatch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Click, hold, and drag to mine multiple subtitles"
     },
     "app": {
         "pwaUpdatePromptTitle": "App update",

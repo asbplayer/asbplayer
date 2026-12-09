@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
+import { isMobile } from 'react-device-detect';
 import { useOverlayBounds } from '@project/common/app/hooks/use-overlay-bounds';
 
 // Resizable, draggable blur mask that stays within its container and auto-hides its handles when idle
 
-const HANDLE_SIZE = 12;
+const HANDLE_SIZE = isMobile ? 18 : 12;
 const MIN_WIDTH = 60;
 const MIN_HEIGHT = 30;
 
@@ -29,6 +30,7 @@ const useStyles = makeStyles<Theme>(() => ({
         height: HANDLE_SIZE,
         background: 'rgba(255,255,255,0.7)',
         borderRadius: 2,
+        touchAction: 'none',
         zIndex: 3,
     },
 }));
@@ -70,7 +72,8 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
     const [size, setSize] = useState<Size>({ width: 400, height: 80 });
     const [showHandles, setShowHandles] = useState<boolean>(true);
 
-    // Mutable refs used during drag/resize so we don't re-render on every mousemove
+    // Mutable refs used during drag/resize so we don't re-render on every pointermove
+    const activePointerIdRef = useRef<number | null>(null);
     const isDraggingRef = useRef(false);
     const activeResizeDirRef = useRef<ResizeDir | null>(null);
     const dragStart = useRef<Position>({ x: 0, y: 0 });
@@ -107,9 +110,14 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
     }, []);
 
     // Begin drag: remember start positions for delta calculations
-    const onMouseDownDrag = useCallback(
-        (e: React.MouseEvent) => {
+    const onPointerDownDrag = useCallback(
+        (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (activePointerIdRef.current !== null) return;
             e.preventDefault();
+            e.stopPropagation();
+            activePointerIdRef.current = e.pointerId;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
             isDraggingRef.current = true;
             dragStart.current = { x: e.clientX, y: e.clientY };
             posStart.current = { ...pos };
@@ -119,10 +127,14 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
     );
 
     // Begin resize: store starting box and which edge/corner is active
-    const onMouseDownResize = useCallback(
-        (dir: ResizeDir) => (e: React.MouseEvent) => {
+    const onPointerDownResize = useCallback(
+        (dir: ResizeDir) => (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (activePointerIdRef.current !== null) return;
             e.preventDefault();
             e.stopPropagation();
+            activePointerIdRef.current = e.pointerId;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
             activeResizeDirRef.current = dir;
             dragStart.current = { x: e.clientX, y: e.clientY };
             posStart.current = { ...pos };
@@ -136,7 +148,8 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
         // Start auto-hide timer and wire global listeners for drag/resize
         resetAutoHideTimer();
 
-        const onMouseMove = (e: MouseEvent) => {
+        const onPointerMove = (e: PointerEvent) => {
+            if (activePointerIdRef.current !== e.pointerId) return;
             const activeBounds = boundsRef.current ?? containerBounds();
             const clientX = activeBounds
                 ? Math.min(
@@ -186,9 +199,11 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
             }
         };
 
-        const onMouseUp = () => {
+        const onPointerUp = (e: PointerEvent) => {
+            if (activePointerIdRef.current !== e.pointerId) return;
             const wasDragging = isDraggingRef.current;
             const wasResizing = activeResizeDirRef.current;
+            activePointerIdRef.current = null;
             isDraggingRef.current = false;
             activeResizeDirRef.current = null;
 
@@ -198,11 +213,11 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
             }
         };
 
-        const onGlobalClick = (e: MouseEvent) => {
-            // Hide handles if clicking outside the overlay
-            const target = e.target as Element;
+        const onGlobalPointerDown = (e: PointerEvent) => {
+            // Hide handles when interacting outside the overlay
+            const target = e.target as Node | null;
             const overlayElement = overlayRef.current;
-            if (overlayElement && !overlayElement.contains(target)) {
+            if (overlayElement && target && !overlayElement.contains(target)) {
                 setShowHandles(false);
                 if (autoHideTimeoutRef.current) {
                     clearTimeout(autoHideTimeoutRef.current);
@@ -210,18 +225,25 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
             }
         };
 
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
-        window.addEventListener('click', onGlobalClick);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+        window.addEventListener('pointerdown', onGlobalPointerDown);
         return () => {
-            window.removeEventListener('mousemove', onMouseMove);
-            window.removeEventListener('mouseup', onMouseUp);
-            window.removeEventListener('click', onGlobalClick);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('pointerdown', onGlobalPointerDown);
             if (autoHideTimeoutRef.current) {
                 clearTimeout(autoHideTimeoutRef.current);
             }
         };
     }, [clampPos, clampSizeToBounds, size, resetAutoHideTimer, containerBounds, boundsRef]);
+
+    const handleTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+        // Prevent dragging/resizing the blur mask from bubbling to document-level subtitle swipe listeners.
+        e.stopPropagation();
+    }, []);
 
     // Clicking the overlay restores handles if they were hidden
     const handleMouseClick = useCallback(() => {
@@ -241,7 +263,8 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
                 border: showHandles ? '2px dashed rgba(255,255,255,0.35)' : 'none',
                 cursor: showHandles ? 'move' : 'default',
             }}
-            onMouseDown={onMouseDownDrag}
+            onPointerDown={onPointerDownDrag}
+            onTouchStart={handleTouchStart}
             onClick={handleMouseClick}
         >
             {showHandles &&
@@ -259,7 +282,7 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
                                 width: handleWidth,
                                 height: handleHeight,
                             }}
-                            onMouseDown={onMouseDownResize(dir)}
+                            onPointerDown={onPointerDownResize(dir)}
                         />
                     );
                 })}

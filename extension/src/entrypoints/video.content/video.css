@@ -58,7 +58,7 @@ div.asbplayer-fullscreen-subtitles > span {
     filter: blur(10px);
 }
 
-.asbplayer-subtitles-blurred:hover {
+.asbplayer-subtitles-blurred.asb-subtitle-touch-hover {
     filter: none;
 }
 
@@ -67,28 +67,64 @@ div.asbplayer-fullscreen-subtitles > span {
     display: none;
 }
 
-:is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):is(:hover, .asb-subtitle-token-selected)
+:is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):is(
+        .asb-subtitle-token-selected,
+        .asb-subtitle-touch-hover
+    )
     .asb-token-hover-cue
     > .asb-token-base {
     display: none;
 }
 
-:is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):is(:hover, .asb-subtitle-token-selected)
+:is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):is(
+        .asb-subtitle-token-selected,
+        .asb-subtitle-touch-hover
+    )
     .asb-token-hover-cue
     > .asb-token-on-cue-hover {
     display: inline;
 }
 
 :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
-    .asb-token-hover-word:is(:hover, .asb-token-selected)
+    .asb-token-hover-word:is(.asb-token-selected, .asb-token-touch-hover)
     > :is(.asb-token-base, .asb-token-on-cue-hover) {
     display: none;
 }
 
 :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
-    .asb-token-hover-word:is(:hover, .asb-token-selected)
+    .asb-token-hover-word:is(.asb-token-selected, .asb-token-touch-hover)
     > .asb-token-on-word-hover {
     display: inline;
+}
+
+@media (hover: hover) {
+    .asbplayer-subtitles-blurred:hover {
+        filter: none;
+    }
+
+    :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):hover
+        .asb-token-hover-cue
+        > .asb-token-base {
+        display: none;
+    }
+
+    :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles):hover
+        .asb-token-hover-cue
+        > .asb-token-on-cue-hover {
+        display: inline;
+    }
+
+    :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
+        .asb-token-hover-word:hover
+        > :is(.asb-token-base, .asb-token-on-cue-hover) {
+        display: none;
+    }
+
+    :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
+        .asb-token-hover-word:hover
+        > .asb-token-on-word-hover {
+        display: inline;
+    }
 }
 
 :is(.asb-subtitles, .asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
@@ -104,10 +140,18 @@ div.asbplayer-fullscreen-subtitles > span {
 }
 
 /* Document focus is tracked on our overlays without making the host body focusable. */
-.asb-overlay-document-focused
-    :is(.asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
-    :is(.asb-token-highlight:hover, .asb-token-selected) {
+.asb-overlay-document-focused :is(.asbplayer-subtitles, .asbplayer-fullscreen-subtitles) .asb-token-selected,
+:is(.asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
+    :is(.asb-token-highlight.asb-token-touch-hover, .asb-token-touch-hover .asb-token-highlight) {
     background-color: rgb(0, 123, 255) !important;
+}
+
+@media (hover: hover) {
+    .asb-overlay-document-focused
+        :is(.asbplayer-subtitles, .asbplayer-fullscreen-subtitles)
+        .asb-token-highlight:hover {
+        background-color: rgb(0, 123, 255) !important;
+    }
 }
 
 .asb-token-container:focus-within {
@@ -206,9 +250,16 @@ div.asbplayer-fullscreen-subtitles > span {
     -webkit-text-fill-color: white;
 }
 
-.asb-gloss-popup:hover::after,
-.asb-token-selected .asb-gloss-popup::after {
+.asb-gloss-popup.asb-token-touch-hover::after,
+.asb-token-selected .asb-gloss-popup::after,
+.asb-token-touch-hover .asb-gloss-popup::after {
     display: block;
+}
+
+@media (hover: hover) {
+    .asb-gloss-popup:hover::after {
+        display: block;
+    }
 }
 
 .asb-pitch-accent {
@@ -427,7 +478,8 @@ div.asbplayer-fullscreen-subtitles > span {
 
 .asb-playback-paused .asbplayer-subtitles .asb-token-adaptive-hidden,
 .asb-playback-paused .asbplayer-fullscreen-subtitles .asb-token-adaptive-hidden,
-.asb-subtitle-token-selected .asb-token-adaptive-hidden {
+.asb-subtitle-token-selected .asb-token-adaptive-hidden,
+.asb-subtitle-touch-hover .asb-token-adaptive-hidden {
     visibility: visible;
 }
 

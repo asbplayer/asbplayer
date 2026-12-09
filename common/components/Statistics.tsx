@@ -2012,14 +2012,16 @@ export default function Statistics({
     return (
         <Paper
             square
-            sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                flexGrow: 1,
-                gap: 2,
-                boxShadow: 'none',
-                ...(sx ?? {}),
-            }}
+            sx={[
+                {
+                    display: 'flex',
+                    flexDirection: 'column',
+                    flexGrow: 1,
+                    gap: 2,
+                    boxShadow: 'none',
+                },
+                ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+            ]}
         >
             {!loadingSnapshots && !hasSnapshots && (
                 <Stack

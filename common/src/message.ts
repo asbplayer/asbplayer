@@ -411,6 +411,8 @@ export interface ReadyFromVideoMessage extends Message {
     readonly audioTracks?: AudioTrackModel[];
     readonly selectedAudioTrack?: string;
     readonly playbackRate: number;
+    readonly videoWidth?: number;
+    readonly videoHeight?: number;
 }
 
 export interface DurationFromVideoMessage extends Message {

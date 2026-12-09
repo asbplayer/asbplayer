@@ -122,7 +122,8 @@
         "miningHistory": "Cronologia Estrazione",
         "settings": "Impostazioni",
         "submitIssue": "Invia Problema",
-        "copyLastError": "Copia Ultimo Errore"
+        "copyLastError": "Copia Ultimo Errore",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Regola il ritardo del sottotitolo di ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Allineamento sottotitoli",
         "toggleSubtitles": "Mostra/Nascondi sottotitoli",
         "playbackMode": "Modalità riproduzione",
-        "unloadVideo": "Smonta video",
         "selectAudioTrack": "Seleziona traccia audio",
         "selectVideoElement": "Seleziona elemento video in streaming",
         "popOut": "Estrai in finestra",
@@ -370,8 +370,9 @@
     },
     "landing": {
         "cta": "Trascina e rilascia file di sottotitoli e media, o <1>sfoglia</1>.",
-        "extensionNotInstalled": "Installa l'<1>estensione Chrome</1> per sincronizzare i sottotitoli con lo streaming video.",
+        "extensionNotInstalled": "Installa l'<1>estensione</1> per sincronizzare i sottotitoli con lo streaming video.",
         "extensionUpdateAvailable": "È disponibile un <1>aggiornamento</1> dell'estensione.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Nessun sottotitolo",
         "videoElementsDetected": "Carica i sottotitoli su un video per iniziare a usare asbplayer.",
         "noVideoElementsDetected": "Nessun video rilevato.",
@@ -828,9 +829,6 @@
             "sentenceStatistics": "Con quanta facilità questo contenuto può essere estratto.",
             "projectedRewatch": "Assume che tutte le frasi i+1 non raccolte siano state estratte dalla visione precedente."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Clicca, tieni premuto e trascina per estrarre più sottotitoli"
     },
     "app": {
         "pwaUpdatePromptTitle": "Aggiornamento app",
