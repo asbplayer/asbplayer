@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import { makePlaybackPlanInput, makeSubtitle } from '@project/common/playback/playback-test-utils';
 import { buildPlaybackPlan } from '@project/common/playback/plan/playback-plan';
 import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';

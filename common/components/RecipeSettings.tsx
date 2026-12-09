@@ -38,7 +38,7 @@ import UploadIcon from '@mui/icons-material/Upload';
 import CloseIcon from '@mui/icons-material/Close';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import RecipeSelect from '@project/common/components/RecipeSelect';
 import RecipeSummary from '@project/common/components/RecipeSummary';
 import NoWrapButton from '@project/common/components/NoWrapButton';

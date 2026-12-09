@@ -1,13 +1,13 @@
-import { resizeCanvas, trimBlackBarsFromCanvas } from '@project/common/src/image-transformer';
+import { resizeCanvas, trimBlackBarsFromCanvas } from '@project/common/media/image-transformer';
 import {
     CancelledMediaFragmentDataRenderingError,
     createVideoElement,
     disposeVideoElement,
     makeMediaFragmentFileName,
     mediaFragmentErrorForFile,
-} from '@project/common/src/media-fragment-base';
-import type { MediaFragmentData } from '@project/common/src/media-fragment-base';
-import type { FileModel, MediaFragmentErrorCode } from '@project/common/src/model';
+} from '@project/common/media-fragment/media-fragment-base';
+import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
+import type { FileModel, MediaFragmentErrorCode } from '@project/common/model';
 
 export const defaultJpegCompressionQuality = 0.85;
 

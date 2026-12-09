@@ -1,4 +1,4 @@
-import type { CopyHistoryItem, SubtitleModel } from '@project/common/src/model';
+import type { CopyHistoryItem, SubtitleModel } from '@project/common/model';
 import type { Card, SubtitleCue } from '@project/common/external-commands/commands';
 
 export const filterByTracks = (subtitles: SubtitleModel[], trackNumbers: number[] | undefined) => {

@@ -1,4 +1,4 @@
-import type { SubtitleModel } from '@project/common/src/model';
+import type { SubtitleModel } from '@project/common/model';
 import { buildSubtitleTracks } from '@project/common/util';
 import type {
     BoundMedia,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import OffscreenDomCache from '@project/common/src/offscreen-dom-cache';
+import { OffscreenDomCache } from '@project/common/offscreen-dom-cache';
 
 afterEach(() => document.body.replaceChildren());
 

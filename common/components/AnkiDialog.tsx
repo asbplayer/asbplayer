@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import makeStyles from '@mui/styles/makeStyles';
 import type { SubtitleModel, CardModel, AnkiExportMode } from '@project/common';
 import { useClampTimestampInterval } from '@project/common/hooks/use-clamp-timestamp-interval';
-import { MediaFragment } from '@project/common';
+import { MediaFragment } from '@project/common/media-fragment';
 import type { AnkiSettings, Profile } from '@project/common/settings';
 import { sortedAnkiFieldModels } from '@project/common/settings';
 import { AudioClip } from '@project/common/audio-clip';

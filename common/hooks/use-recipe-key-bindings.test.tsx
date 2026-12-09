@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { defaultSettings } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import type { SubtitleModel } from '@project/common';
 import { useRecipeKeyBindings } from '@project/common/hooks/use-recipe-key-bindings';
 

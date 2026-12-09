@@ -28,7 +28,7 @@ import type {
     IndexedSubtitleModel,
     PlaybackState,
 } from '@project/common';
-import { PostMineAction } from '@project/common';
+import { PostMineAction } from '@project/common/model';
 import type { AsbplayerSettings, DictionaryTrack, TokenAnnotationConfig, TokenStatus } from '@project/common/settings';
 import {
     effectiveSubtitleListCustomization,

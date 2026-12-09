@@ -2,7 +2,10 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
+import {
+    DictionaryBuildWaniKaniCacheStateErrorCode,
+    DictionaryBuildWaniKaniCacheStateType,
+} from '@project/common/message';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenState, TokenStatus } from '@project/common/settings';
 import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';

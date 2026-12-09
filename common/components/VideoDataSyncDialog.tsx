@@ -21,7 +21,7 @@ import makeStyles from '@mui/styles/makeStyles';
 import Switch from '@mui/material/Switch';
 import LabelWithHoverEffect from '@project/common/components/LabelWithHoverEffect';
 import type { ConfirmedVideoDataSubtitleTrack, VideoDataSubtitleTrack } from '@project/common';
-import { VideoDataUiOpenReason } from '@project/common';
+import { VideoDataUiOpenReason } from '@project/common/model';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isMobile } from 'react-device-detect';

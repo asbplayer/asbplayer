@@ -1,13 +1,13 @@
 import {
-    default as MediaFragment,
+    MediaFragment,
     isWebmMediaFragmentSupported,
     resolveWebmMediaFragmentRange,
-} from '@project/common/src/media-fragment';
+} from '@project/common/media-fragment';
 import {
     minWebmMediaFragmentDurationMs,
     preferredWebmMediaFragmentMimeType,
-} from '@project/common/src/media-fragment-base';
-import type { CardModel } from '@project/common/src/model';
+} from '@project/common/media-fragment/media-fragment-base';
+import type { CardModel } from '@project/common/model';
 import { afterEach, expect, it } from 'vitest';
 import { addBlobUrl } from '@project/common/blob-url';
 

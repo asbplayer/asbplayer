@@ -1,4 +1,4 @@
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import { AutoPauseResumeMode, SubtitleVisibility } from '@project/common/settings';
 import type { IndexedSubtitleModel } from '@project/common';
 import type { PlaybackPlanInput } from '@project/common/playback/plan/playback-plan';

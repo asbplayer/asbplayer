@@ -1,5 +1,5 @@
 import AudioClip, { audioModelFromCard } from '@project/common/audio-clip/audio-clip';
-import { AudioErrorCode } from '@project/common';
+import { AudioErrorCode } from '@project/common/model';
 import type { AudioModel, CardModel, FileModel } from '@project/common';
 import { addBlobUrl } from '@project/common/blob-url';
 import { beforeAll, describe, expect, it, vi } from 'vitest';

@@ -1,5 +1,5 @@
-import { WebmFileMediaFragmentData } from '@project/common/src/webm-file-media-fragment-data';
-import type { FileModel } from '@project/common/src/model';
+import { WebmFileMediaFragmentData } from '@project/common/media-fragment/webm-file-media-fragment-data';
+import type { FileModel } from '@project/common/model';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 type Listener = (event: Event) => void;

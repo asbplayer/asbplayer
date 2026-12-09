@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/util/log';
 import type { CopySubtitleMessage, SubtitleModel } from '@project/common';
-import { PostMineAction } from '@project/common';
+import { PostMineAction } from '@project/common/model';
 import type { DefaultKeyBinder, KeyBinder, RecipeShortcut } from '@project/common/key-binder';
 import type { SeekableTracks, TokenJumpTarget, TokenStatus } from '@project/common/settings';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';

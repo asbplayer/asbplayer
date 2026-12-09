@@ -10,7 +10,7 @@ import RecipeSettings from '@project/common/components/RecipeSettings';
 import PlaybackSettingsTab from '@project/common/components/PlaybackSettingsTab';
 import { defaultSettings, recipeImportUrl } from '@project/common/settings';
 import type { AsbplayerSettings, Recipe } from '@project/common/settings';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { TextEncoder, TextDecoder } from 'util';

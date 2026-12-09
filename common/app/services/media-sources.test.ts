@@ -4,7 +4,7 @@ import type { ConfirmedVideoDataSubtitleTrack, SerializedSubtitleFile } from '@p
 import { MediaSources, decodeSubtitleSourceFiles } from '@project/common/app/services/media-sources';
 import { LocalizedError } from '@project/common/app/components/localized-error';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import { makeSubtitle } from '@project/common/playback/playback-test-utils';
 import { embeddedDescriptor, embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-source';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';

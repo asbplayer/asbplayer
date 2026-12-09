@@ -24,7 +24,7 @@ import {
 import type { AsbplayerSettings } from '@project/common/settings';
 import { isTrackSeekable } from '@project/common/util/bitset';
 
-import { AutoPausePreference } from '@project/common';
+import { AutoPausePreference } from '@project/common/model';
 import SettingsSection, { SettingsSubSection } from '@project/common/components/SettingsSection';
 import ResponsiveSettingsStack from '@project/common/components/ResponsiveSettingsStack';
 import LabelWithHoverEffect from '@project/common/components/LabelWithHoverEffect';

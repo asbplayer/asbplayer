@@ -26,7 +26,7 @@ import { isTrackAutoCopyable } from '@project/common/util/bitset';
 import { exportSettings, mergeImportedSettings, validateSettings } from '@project/common/settings/import-export';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import { WebSocketClient } from '@project/common/external-commands';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';

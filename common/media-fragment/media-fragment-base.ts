@@ -1,6 +1,6 @@
 import { asbWarn } from '@project/common/util/log';
-import type { FileModel } from '@project/common/src/model';
-import { MediaFragmentErrorCode } from '@project/common/src/model';
+import type { FileModel } from '@project/common/model';
+import { MediaFragmentErrorCode } from '@project/common/model';
 import { isActiveBlobUrl } from '@project/common/blob-url';
 
 const maxPrefixLength = 24;

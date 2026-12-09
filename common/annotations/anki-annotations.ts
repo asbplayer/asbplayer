@@ -1,7 +1,7 @@
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 import { setsEqual } from '@project/common/util';
 import type { DictionaryBuildAnkiCacheState, DictionaryBuildAnkiCacheStateError, Fetcher } from '@project/common';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
+import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common/message';
 import { Anki } from '@project/common/anki';
 import type { AsbplayerSettings, DictionaryTrack, SettingsProvider } from '@project/common/settings';
 import { dictionaryStatusCollectionEnabled } from '@project/common/settings';

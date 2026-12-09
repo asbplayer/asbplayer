@@ -9,11 +9,18 @@ module.exports = {
             to: { circular: true },
         },
         {
+            name: 'no-self-barrel',
+            severity: 'error',
+            comment: 'Import from the defining module when inside common, not from the common package barrel.',
+            from: { path: '^common/', pathNot: '^common/index[.]ts$' },
+            to: { path: '^common/index[.]ts$' },
+        },
+        {
             name: 'domain-no-ui',
             severity: 'error',
             comment: 'Domain modules must not depend on the UI layer.',
             from: {
-                path: '^common/(settings|dictionary-db|dictionary-statistics|playback|annotations|util|src|anki|yomitan|wanikani|subtitle-reader|subtitle-collection|subtitle-sources|audio-clip|audio-transcode|media-probe|embedded-subtitles|external-commands|key-binder|copy-history|file-selector|file-system-access|global-state|pages)/',
+                path: '^common/(settings|dictionary-db|dictionary-statistics|playback|annotations|util|model|command|message|fetcher|media|media-fragment|offscreen-dom-cache|anki|yomitan|wanikani|subtitle-reader|subtitle-collection|subtitle-sources|audio-clip|audio-transcode|media-probe|embedded-subtitles|external-commands|key-binder|copy-history|file-selector|file-system-access|global-state|pages)/',
             },
             to: { path: '^common/(components|app|hooks|theme)/' },
         },

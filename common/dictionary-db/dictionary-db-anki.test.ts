@@ -2,7 +2,7 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
+import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common/message';
 import type { DictionaryBuildAnkiCacheState } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenStatus } from '@project/common/settings';

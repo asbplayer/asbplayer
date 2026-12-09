@@ -10,7 +10,7 @@ import type {
     DictionaryBuildAnkiCacheProgress,
     Progress,
 } from '@project/common';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
+import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common/message';
 import type { AsbplayerSettings, DictionaryTrack } from '@project/common/settings';
 import {
     dictionaryStatusCollectionEnabled,

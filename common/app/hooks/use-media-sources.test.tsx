@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { TextDecoder } from 'util';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import type { FileWithId } from '@project/common/file-selector';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
 import { mkv, mkvTrack } from '@project/common/media-probe/test-media';

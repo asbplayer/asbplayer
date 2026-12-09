@@ -1,5 +1,5 @@
 import type { IndexedSubtitleModel } from '@project/common';
-import { OffscreenDomCache } from '@project/common';
+import { OffscreenDomCache } from '@project/common/offscreen-dom-cache';
 import { ASB_SUBTITLE_INDEX_ATTRIBUTE } from '@project/common/annotations';
 import { restorableTokenSelectionInRoot, selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
 import type { RestorableTokenSelection } from '@project/common/annotations/dom-token-selection';

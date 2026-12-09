@@ -3,7 +3,7 @@ import { TextDecoder, TextEncoder } from 'util';
 import { strFromU8, unzipSync } from 'fflate';
 
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings';
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 

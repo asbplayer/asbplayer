@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectBlackBars } from '@project/common/src/black-bars';
+import { detectBlackBars } from '@project/common/media/black-bars';
 
 interface Bars {
     top?: number;

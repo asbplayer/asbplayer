@@ -1,4 +1,4 @@
-import type { AudioModel, MediaFragmentModel, SubtitleTrack } from '@project/common/src/model';
+import type { AudioModel, MediaFragmentModel, SubtitleTrack } from '@project/common/model';
 
 export type { SubtitleTrack };
 

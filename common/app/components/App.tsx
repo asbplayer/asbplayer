@@ -35,13 +35,8 @@ import type {
     ConfirmedVideoDataSubtitleTrack,
     VideoDataSubtitleTrack,
 } from '@project/common';
-import {
-    imageModelFromCard,
-    MediaFragment,
-    PostMineAction,
-    MediaFragmentErrorCode,
-    VideoDataUiOpenReason,
-} from '@project/common';
+import { imageModelFromCard, MediaFragment } from '@project/common/media-fragment';
+import { PostMineAction, MediaFragmentErrorCode, VideoDataUiOpenReason } from '@project/common/model';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import { createTheme } from '@project/common/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';

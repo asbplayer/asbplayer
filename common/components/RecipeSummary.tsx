@@ -19,7 +19,7 @@ import SettingsTextField from '@project/common/components/SettingsTextField';
 import { playbackModeLabelLocKey } from '@project/common/playback/controllers/playback-mode-controller';
 import { subtitleVisibilityLocKey } from '@project/common/playback/controllers/subtitle-visibility-controller';
 import { autoPauseResumeModeLocKey } from '@project/common/playback/controllers/auto-pause-controller';
-import { AutoPausePreference } from '@project/common';
+import { AutoPausePreference } from '@project/common/model';
 
 const labels: Record<string, string> = {
     autoPauseFixedDurationMs: 'settings.autoPauseFixedDuration',

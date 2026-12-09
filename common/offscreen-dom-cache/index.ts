@@ -3,7 +3,7 @@
  * Preserve unchanged nodes and external edits. Cached ruby must remain readable through innerText:
  * content-visibility: hidden makes those readings empty in Chrome.
  */
-export default class OffscreenDomCache {
+export class OffscreenDomCache {
     private offscreenElement?: HTMLElement;
     private readonly _cachedContentElements = new Map<string, HTMLElement>();
 

@@ -18,7 +18,7 @@ import { activeRecipe, settingsWithActiveRecipe, defaultSettings } from '@projec
 import { isTrackSeekable } from '@project/common/util/bitset';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import { indexCuesByKey, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState, SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';

@@ -83,13 +83,13 @@ import type {
     DictionaryBuildWaniKaniCacheState,
     DictionaryBuildWaniKaniCacheStateError,
     DictionaryBuildWaniKaniCacheStats,
-} from '@project/common/src/message';
+} from '@project/common/message';
 import {
     DictionaryBuildAnkiCacheStateErrorCode,
     DictionaryBuildAnkiCacheStateType,
     DictionaryBuildWaniKaniCacheStateErrorCode,
     DictionaryBuildWaniKaniCacheStateType,
-} from '@project/common/src/message';
+} from '@project/common/message';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import DictionaryImport from '@project/common/components/DictionaryImport';
 import type { InternalToken } from '@project/common/annotations';

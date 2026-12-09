@@ -9,7 +9,7 @@ import {
     STERM_AND_NEWLINES_REGEX,
 } from '@project/common/util';
 import type { Fetcher, Progress } from '@project/common';
-import { HttpFetcher } from '@project/common';
+import { HttpFetcher } from '@project/common/fetcher';
 import type { DictionaryTrack } from '@project/common/settings';
 import { coerce, lt, gte } from 'semver';
 

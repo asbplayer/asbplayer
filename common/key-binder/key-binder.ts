@@ -1,4 +1,4 @@
-import type { SubtitleModel } from '@project/common/src/model';
+import type { SubtitleModel } from '@project/common/model';
 import hotkeys from 'hotkeys-js';
 import type { KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/common/settings';
 import { TokenState, TokenStatus } from '@project/common/settings';

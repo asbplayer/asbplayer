@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DisplaySubtitleModel, SubtitleModel } from '@project/common';
-import { PostMineAction } from '@project/common';
+import type { DisplaySubtitleModel, SubtitleModel } from '@project/common/model';
+import { PostMineAction } from '@project/common/model';
 import { surroundingSubtitlesAroundInterval } from '@project/common/util';
 import type { ScreenLocation } from '@project/common/app/hooks/use-dragging';
 import { useDragging } from '@project/common/app/hooks/use-dragging';

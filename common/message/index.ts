@@ -35,8 +35,8 @@ import type {
     BrowserFeatures,
     IndexedSubtitleModel,
     AudioErrorCode,
-} from '@project/common/src/model';
-import type { AsbPlayerToVideoCommandV2 } from '@project/common/src/command';
+} from '@project/common/model';
+import type { AsbPlayerToVideoCommandV2 } from '@project/common/command';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
 import type {
     Response as ExternalResponse,

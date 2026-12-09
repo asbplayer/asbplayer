@@ -9,7 +9,7 @@ import {
 import { fieldsEqual } from '@project/common/util/field-comparison';
 import type { FieldComparators } from '@project/common/util/field-comparison';
 
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel, Token } from '@project/common';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
 

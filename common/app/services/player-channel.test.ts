@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PlayMode, PostMineAction } from '@project/common';
+import { PlayMode, PostMineAction } from '@project/common/model';
 import type { Message, SubtitleModel } from '@project/common';
 import PlayerChannel from '@project/common/app/services/player-channel';
 import { defaultSettings } from '@project/common/settings';

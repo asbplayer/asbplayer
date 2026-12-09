@@ -1,11 +1,14 @@
-import { JpegFileMediaFragmentData } from '@project/common/src/jpeg-file-media-fragment-data';
-import { CancelledMediaFragmentDataRenderingError, createVideoElement } from '@project/common/src/media-fragment-base';
-import type { FileModel } from '@project/common/src/model';
+import { JpegFileMediaFragmentData } from '@project/common/media-fragment/jpeg-file-media-fragment-data';
+import {
+    CancelledMediaFragmentDataRenderingError,
+    createVideoElement,
+} from '@project/common/media-fragment/media-fragment-base';
+import type { FileModel } from '@project/common/model';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { MockedFunction } from 'vitest';
 
-vi.mock('@project/common/src/media-fragment-base', async () => {
-    const actual: object = await vi.importActual('@project/common/src/media-fragment-base');
+vi.mock('@project/common/media-fragment/media-fragment-base', async () => {
+    const actual: object = await vi.importActual('@project/common/media-fragment/media-fragment-base');
     return {
         ...actual,
         createVideoElement: vi.fn(),

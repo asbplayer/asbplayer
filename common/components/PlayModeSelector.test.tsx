@@ -6,7 +6,7 @@ import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import type { Recipe } from '@project/common/settings';
 import PlaybackModeButton from '@project/common/components/PlaybackModeButton';
 import PlaybackModeSelector from '@project/common/components/PlaybackModeSelector';

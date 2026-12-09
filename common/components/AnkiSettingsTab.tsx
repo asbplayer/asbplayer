@@ -26,7 +26,7 @@ import type {
     CustomAnkiFieldSettings,
 } from '@project/common/settings';
 import { sortedAnkiFieldModels } from '@project/common/settings';
-import type { CardModel } from '@project/common/src/model';
+import type { CardModel } from '@project/common/model';
 import { Direction, TutorialStep } from '@project/common/components/settings-model';
 import { Anki, exportCard } from '@project/common/anki';
 import Stack from '@mui/material/Stack';

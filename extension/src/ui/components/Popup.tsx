@@ -10,7 +10,7 @@ import Button from '@mui/material/Button';
 import type { ButtonProps } from '@mui/material/Button';
 import ButtonGroup from '@mui/material/ButtonGroup';
 import { useTranslation } from 'react-i18next';
-import type { Fetcher } from '@project/common/src/fetcher';
+import type { Fetcher } from '@project/common/fetcher';
 import { useLocalFontFamilies } from '@project/common/hooks';
 import { Anki } from '@project/common/anki';
 import { useSupportedLanguages } from '@project/extension/src/ui/hooks/use-supported-languages';

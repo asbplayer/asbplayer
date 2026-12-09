@@ -16,7 +16,7 @@ import NavigateBeforeIcon from '@mui/icons-material/NavigateBefore';
 import NavigateNextIcon from '@mui/icons-material/NavigateNext';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import { ControlType, PostMineAction } from '@project/common';
+import { ControlType, PostMineAction } from '@project/common/model';
 import type { MobileOverlayModel, PlayMode } from '@project/common';
 import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
 import type { TouchSelectedToken } from '@project/common/app/hooks/use-touch-selected-token';

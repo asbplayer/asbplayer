@@ -1,15 +1,15 @@
-import type { CardModel, FileModel, MediaFragmentModel } from '@project/common/src/model';
-import { MediaFragmentErrorCode } from '@project/common/src/model';
+import type { CardModel, FileModel, MediaFragmentModel } from '@project/common/model';
+import { MediaFragmentErrorCode } from '@project/common/model';
 import { isActiveBlobUrl } from '@project/common/blob-url';
 import { download } from '@project/common/util/util';
-import { JpegFileMediaFragmentData } from '@project/common/src/jpeg-file-media-fragment-data';
-import { WebmFileMediaFragmentData } from '@project/common/src/webm-file-media-fragment-data';
-import type { MediaFragmentData } from '@project/common/src/media-fragment-base';
+import { JpegFileMediaFragmentData } from '@project/common/media-fragment/jpeg-file-media-fragment-data';
+import { WebmFileMediaFragmentData } from '@project/common/media-fragment/webm-file-media-fragment-data';
+import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
 import {
     makeMediaFragmentFileName,
     minWebmMediaFragmentDurationMs,
     preferredWebmMediaFragmentMimeType,
-} from '@project/common/src/media-fragment-base';
+} from '@project/common/media-fragment/media-fragment-base';
 
 export type MediaFragmentFormat = 'jpeg' | 'webm' | 'webp';
 
@@ -158,7 +158,7 @@ export class Base64MediaFragmentData implements MediaFragmentData {
     dispose() {}
 }
 
-export default class MediaFragment {
+export class MediaFragment {
     private readonly data: MediaFragmentData;
 
     constructor(data: MediaFragmentData) {

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { Mocked } from 'vitest';
 import { TextDecoder, TextEncoder } from 'util';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import type { ConfirmedVideoDataSubtitleTrack, DisplaySubtitleModel } from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
 import type { FileSessionRecord } from '@project/common/file-system-access';

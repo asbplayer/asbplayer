@@ -6,7 +6,7 @@ import IconButton from '@mui/material/IconButton';
 import FileCopyIcon from '@mui/icons-material/FileCopy';
 import { useTranslation } from 'react-i18next';
 import type { MediaFragment } from '@project/common';
-import { MediaFragmentErrorCode } from '@project/common';
+import { MediaFragmentErrorCode } from '@project/common/model';
 import type { Theme } from '@mui/material/styles';
 import { useImageData } from '@project/common/hooks/use-image-data';
 import Tooltip from '@project/common/components/Tooltip';

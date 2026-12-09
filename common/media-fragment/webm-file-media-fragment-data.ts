@@ -8,9 +8,9 @@ import {
     minWebmMediaFragmentDurationMs,
     preferredWebmMediaFragmentMimeType,
     mediaFragmentErrorForFile,
-} from '@project/common/src/media-fragment-base';
-import type { MediaFragmentData } from '@project/common/src/media-fragment-base';
-import type { FileModel, MediaFragmentErrorCode } from '@project/common/src/model';
+} from '@project/common/media-fragment/media-fragment-base';
+import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
+import type { FileModel, MediaFragmentErrorCode } from '@project/common/model';
 
 const videoSeekEpsilonSeconds = 0.001;
 const defaultCaptureFrameRate = 24;

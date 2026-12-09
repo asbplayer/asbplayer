@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel, Token } from '@project/common';
 import type { DictionaryPlaybackConfig } from '@project/common/settings';
 import {

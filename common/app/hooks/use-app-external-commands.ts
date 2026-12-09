@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/util/log';
 import type { WebSocketClientSettings } from '@project/common/settings';
-import type { CardTextFieldValues, PostMineAction } from '@project/common/src/model';
+import type { CardTextFieldValues, PostMineAction } from '@project/common/model';
 import type { ExternalCommandMessage } from '@project/common';
 import { WebSocketClient, ExternalCommandDispatcher } from '@project/common/external-commands';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';

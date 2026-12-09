@@ -4,7 +4,7 @@ import SubtitleOffsetInput from '@project/common/components/SubtitleOffsetInput'
 import TimeDisplay from '@project/common/components/TimeDisplay';
 import type { MutableRefObject } from 'react';
 import { useCallback, useEffect, useRef } from 'react';
-import { ControlType } from '..';
+import { ControlType } from '@project/common/model';
 
 const containerHeight = 40;
 const scrollThreshold = containerHeight / 2 + 1;

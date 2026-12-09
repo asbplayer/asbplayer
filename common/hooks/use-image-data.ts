@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/util/log';
 import type { MediaFragment } from '@project/common';
-import { CancelledMediaFragmentDataRenderingError } from '@project/common';
+import { CancelledMediaFragmentDataRenderingError } from '@project/common/media-fragment';
 import { useEffect, useState } from 'react';
 
 const mediaFragmentDimensionsLoader = (

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import VideoDataSyncDialog from '@project/common/components/VideoDataSyncDialog';
-import { VideoDataUiOpenReason } from '@project/common';
+import { VideoDataUiOpenReason } from '@project/common/model';
 import type { ConfirmedVideoDataSubtitleTrack, VideoDataSubtitleTrack } from '@project/common';
 import { DefaultFileSelector } from '@project/common/file-selector';
 import { initialGlobalState } from '@project/common/global-state';

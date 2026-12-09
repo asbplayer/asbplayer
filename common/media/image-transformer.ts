@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/util/log';
-import type { RectModel } from '@project/common/src/model';
-import { detectBlackBars } from '@project/common/src/black-bars';
+import type { RectModel } from '@project/common/model';
+import { detectBlackBars } from '@project/common/media/black-bars';
 
 // Crops detected letterbox/pillarbox bars out of the canvas in place. Returns true if the canvas was cropped.
 export const trimBlackBarsFromCanvas = (canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): boolean => {

@@ -1,11 +1,5 @@
-import type {
-    AnkiExportMode,
-    PlayMode,
-    PostMineAction,
-    PostMinePlayback,
-    SubtitleHtml,
-} from '@project/common/src/model';
-import { AutoPausePreference } from '@project/common/src/model';
+import type { AnkiExportMode, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
+import { AutoPausePreference } from '@project/common/model';
 import { arrayEquals } from '@project/common/util/array-equals';
 import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
 import type { FieldComparators } from '@project/common/util/field-comparison';

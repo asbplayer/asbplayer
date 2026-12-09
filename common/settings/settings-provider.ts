@@ -22,13 +22,7 @@ import {
     defaultDictionaryTracks,
     ensureDictionaryTracksConsistency,
 } from '@project/common/settings/settings-dictionary';
-import {
-    AutoPausePreference,
-    PlayMode,
-    PostMineAction,
-    PostMinePlayback,
-    SubtitleHtml,
-} from '@project/common/src/model';
+import { AutoPausePreference, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
 
 // @ts-expect-error: navigator.userAgentData is not yet in the TypeScript lib.dom.d.ts
 const isMacOs = (navigator.userAgentData?.platform ?? navigator.platform)?.toUpperCase()?.indexOf('MAC') > -1;

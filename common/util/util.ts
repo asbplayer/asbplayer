@@ -13,7 +13,7 @@ import type {
     Token,
     Tokenization,
     TokenReading,
-} from '@project/common/src/model';
+} from '@project/common/model';
 import type { AutoCopyableTracks, SeekableTracks, TextSubtitleSettings } from '@project/common/settings';
 import { isTrackAutoCopyable, isTrackSeekable } from '@project/common/util/bitset';
 import { compareField, fieldsEqual } from '@project/common/util/field-comparison';

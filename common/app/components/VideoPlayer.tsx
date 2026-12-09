@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isIOS, isMobile } from 'react-device-detect';
 import { makeStyles } from '@mui/styles';
 import { useWindowSize } from '@project/common/app/hooks/use-window-size';
-import { PostMineAction, PlayMode, PostMinePlayback } from '@project/common';
+import { PostMineAction, PlayMode, PostMinePlayback } from '@project/common/model';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import type {
     FileModel,
@@ -100,7 +100,7 @@ import type { AlertNotification } from '@project/common/app/components/Alert';
 import { useStreamingAudio } from '@project/common/app/hooks/use-streaming-audio';
 import { useVideoLoadNotifications } from '@project/common/app/hooks/use-video-load-notifications';
 import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
-import type { TranscodedAudioPayload } from '@project/common/src/message';
+import type { TranscodedAudioPayload } from '@project/common/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import FastForwardIcon from '@mui/icons-material/FastForward';

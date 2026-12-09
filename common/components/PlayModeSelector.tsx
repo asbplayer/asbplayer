@@ -10,7 +10,7 @@ import MuiListItemIcon from '@mui/material/ListItemIcon';
 import type { ListItemIconProps } from '@mui/material/ListItemIcon';
 import Popover from '@mui/material/Popover';
 import type { PopoverProps } from '@mui/material/Popover';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import MuiListItemText from '@mui/material/ListItemText';
 import type { ListItemTextProps } from '@mui/material/ListItemText';
 import Box from '@mui/material/Box';

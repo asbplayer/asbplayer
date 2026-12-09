@@ -24,7 +24,7 @@ import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
 import type { CopyHistoryItem } from '@project/common';
 import { AudioClip } from '@project/common/audio-clip';
-import { MediaFragment } from '@project/common';
+import { MediaFragment } from '@project/common/media-fragment';
 import type { MediaSources } from '@project/common/app/services/media-sources';
 
 interface CopyHistoryListProps {
