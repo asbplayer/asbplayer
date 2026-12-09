@@ -276,6 +276,7 @@ export const defaultSettings: AsbplayerSettings = {
         npoStart: {},
         drtv: {},
         tv2Play: {},
+        viaplay: {},
     },
     webSocketClientEnabled: false,
     webSocketServerUrl: `ws://${project.services.webSocket.host}:${project.services.webSocket.port}${project.services.webSocket.path}`,
