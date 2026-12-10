@@ -135,6 +135,7 @@ export default function SettingsDialog({
                     extensionSupportsAutoPauseResume={extension.supportsAutoPauseResume}
                     extensionSupportsExportCardBind={extension.supportsExportCardBind}
                     extensionSupportsPageSettings={extension.supportsPageSettings}
+                    extensionSupportsExtendedPageSettings={extension.supportsExtendedPageSettings}
                     extensionSupportsDictionary={extension.supportsDictionary}
                     extensionSupportsDictionaryBrowser={extension.supportsDictionaryBrowser}
                     extensionSupportsDictionaryWaniKani={extension.supportsDictionaryWaniKani}
@@ -155,6 +156,7 @@ export default function SettingsDialog({
                     }
                     extensionSupportsAnimatedImageCapture={extension.supportsAnimatedImageCapture}
                     pageConfigs={extension.pageConfig}
+                    globalStateProvider={globalStateProvider}
                     insideApp
                     appVersionRepoPath={import.meta.env.VITE_APP_VERSION_REPO_PATH}
                     chromeKeyBinds={extension.extensionCommands}

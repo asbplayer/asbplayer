@@ -8,7 +8,7 @@ SCRIPTPATH="$(
 CONFIGPATH=$SCRIPTPATH/../extension/src/pages.json
 PAGESCRIPTSPATH=$SCRIPTPATH/../extension/src/entrypoints
 
-for page in $(jq -r ".pages[].script" $CONFIGPATH); do
+for page in $(jq -r ".pages[].pageScript" $CONFIGPATH); do
     if [[ $page = "null" ]]; then
         continue
     fi

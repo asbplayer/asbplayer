@@ -1,4 +1,4 @@
-import { pageMetadata } from '.';
+import { matchingBuiltInPageKey, pageMetadata } from '.';
 import { expect, it } from 'vitest';
 
 it('page csp rule ids are distinct', () => {
@@ -7,4 +7,22 @@ it('page csp rule ids are distinct', () => {
         expect(!(metadata.disableCspRuleId in seenRuleIds));
         seenRuleIds[metadata.disableCspRuleId] = true;
     }
+});
+
+it('matches built-in pages by host regex or additional hosts', () => {
+    const pageConfigs = {
+        netflix: { hostRegex: 'www\\.netflix\\.com' },
+        plex: { hostRegex: '(plex.*)|(:32400$)' },
+        twitch: { hostRegex: 'www\\.twitch\\.tv' },
+        broken: { hostRegex: '[unclosed' },
+    };
+
+    expect(matchingBuiltInPageKey('www.netflix.com', pageConfigs)).toBe('netflix');
+    expect(matchingBuiltInPageKey('www.twitch.tv', pageConfigs)).toBe('twitch');
+    expect(
+        matchingBuiltInPageKey('media.home.arpa', pageConfigs, {
+            plex: { additionalHosts: ['media.home.arpa'] },
+        })
+    ).toBe('plex');
+    expect(matchingBuiltInPageKey('unsupported.example', pageConfigs)).toBeUndefined();
 });

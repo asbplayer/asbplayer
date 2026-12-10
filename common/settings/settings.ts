@@ -567,10 +567,13 @@ export interface PageConfig {
     syncAllowedAtHash?: string;
     searchShadowRootsForVideoElements?: boolean;
     allowVideoElementsWithBlankSrc?: boolean;
+    videoSrcChangesIndicateNewVideo?: boolean;
+    preferredVideoElementSelector?: string;
     autoSyncEnabled?: boolean;
     autoSyncVideoSrc?: string;
     autoSyncElementId?: string;
     ignoreVideoElementsClass?: string;
+    ignoreVideoElementsSelector?: string;
 }
 
 export interface SettingsFormPageConfig extends PageConfig {

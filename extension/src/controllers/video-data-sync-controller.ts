@@ -34,7 +34,7 @@ import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-
 import { isOnTutorialPage } from '@/services/tutorial';
 import { subtitleFileExtensionForUrl } from '@/pages/util';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
-import { setGenericSubtitleParserOptionsForHost } from '@/services/generic-subtitle-parser';
+import { setGenericSubtitleParserOptionsForHost } from '@project/common/global-state/generic-pages';
 
 declare global {
     function cloneInto(obj: any, targetScope: any, options?: any): any;

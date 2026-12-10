@@ -1,12 +1,14 @@
 import rawPagesConfig from '@project/extension/src/pages.json';
 import type { PublicPath } from 'wxt/browser';
+import { asbWarn } from '@project/common/util/log';
+import { parseRegExp } from '@project/common/util/pattern';
 import { isOnTutorialPage } from '@project/extension/src/services/tutorial';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { SettingsProvider } from '@project/common/settings';
-import type { SettingsFormPageConfig, PageSettings } from '@project/common/settings';
-import type { GenericParseType } from '@project/common/global-state';
+import type { MutablePageConfig, SettingsFormPageConfig, PageSettings } from '@project/common/settings';
+import type { GenericPageConfig } from '@project/common/global-state';
 import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
-import { genericSubtitleParserOptionsForHost } from '@project/extension/src/services/generic-subtitle-parser';
+import { genericPageConfigForHost } from '@project/common/global-state/generic-pages';
 
 interface PageConfigFile {
     pages: PageConfig[];
@@ -16,6 +18,24 @@ const pagesConfig = rawPagesConfig as PageConfigFile; // JSON imports widen stri
 
 const baseGenericPageScript = 'base-generic-page.js';
 const aggressiveGenericPageScript = 'aggressive-generic-page.js';
+
+const safeRegExpTest = (pattern: string, value: string, field: string): boolean => {
+    const regex = parseRegExp(pattern);
+    if (!regex) {
+        asbWarn('pages', `Invalid regex for ${field}: ${pattern}`);
+        return false;
+    }
+    return regex.test(value);
+};
+
+const safeElementMatches = (element: Element, selector: string, field: string): boolean => {
+    try {
+        return element.matches(selector);
+    } catch (error) {
+        asbWarn('pages', `Invalid CSS selector for ${field}: ${selector}`, error);
+        return false;
+    }
+};
 
 export interface PageConfig {
     // Regex for URLs where script should be loaded
@@ -65,13 +85,15 @@ export interface PageConfig {
         // Video src string regex for video elements that should be considered for auto-sync
         videoSrc?: string;
 
-        // Video element ID regex for video elements that should be considered for auto-sync
+        // Exact video element ID for video elements that should be considered for auto-sync
         elementId?: string;
     };
 
     ignoreVideoElements?: {
         // CSS classes that should cause video elements to be ignored for binding
         class?: string;
+        // CSS selector that should cause video elements to be ignored for binding
+        selector?: string;
         // Styles that should cause video elements to be ignored for binding
         style?: { [key: string]: string };
     };
@@ -83,39 +105,45 @@ export interface PageConfig {
 const settings = new SettingsProvider(new ExtensionSettingsStorage());
 const globalState = new ExtensionGlobalStateProvider();
 
+/** Applies user settings, shared by built-in page overrides and All Other Sites, on top of a page config. */
+function pageConfigWithOverrides(page: PageConfig, overrides: MutablePageConfig): PageConfig {
+    const autoSyncHasOverrides =
+        (overrides.autoSyncEnabled ?? overrides.autoSyncVideoSrc ?? overrides.autoSyncElementId) !== undefined;
+    const autoSync = autoSyncHasOverrides
+        ? {
+              enabled: overrides.autoSyncEnabled ?? page.autoSync?.enabled ?? false,
+              videoSrc: overrides.autoSyncVideoSrc ?? page.autoSync?.videoSrc,
+              elementId: overrides.autoSyncElementId ?? page.autoSync?.elementId,
+          }
+        : page.autoSync;
+
+    const ignoreVideoElements =
+        overrides.ignoreVideoElementsSelector !== undefined
+            ? { ...page.ignoreVideoElements, selector: overrides.ignoreVideoElementsSelector }
+            : page.ignoreVideoElements;
+
+    return {
+        ...page,
+        syncAllowedAtPath: overrides.syncAllowedAtPath ?? page.syncAllowedAtPath,
+        syncAllowedAtHash: overrides.syncAllowedAtHash ?? page.syncAllowedAtHash,
+        searchShadowRootsForVideoElements:
+            overrides.searchShadowRootsForVideoElements ?? page.searchShadowRootsForVideoElements,
+        allowVideoElementsWithBlankSrc: overrides.allowVideoElementsWithBlankSrc ?? page.allowVideoElementsWithBlankSrc,
+        videoSrcChangesIndicateNewVideo:
+            overrides.videoSrcChangesIndicateNewVideo ?? page.videoSrcChangesIndicateNewVideo,
+        preferredVideoElementSelector: overrides.preferredVideoElementSelector ?? page.preferredVideoElementSelector,
+        autoSync,
+        ignoreVideoElements,
+    };
+}
+
 async function pageConfigsMergedWithSettingsOverrides(): Promise<PageConfigFile> {
     const pageSettings = await settings.getSingle('streamingPages');
     const mergedPages = pagesConfig.pages.map((page) => {
         const settingsPage = pageSettings[page.key as keyof PageSettings];
-        const overrides = settingsPage.overrides;
-
-        if (overrides === undefined) {
-            return {
-                ...page,
-                literalHosts: settingsPage.additionalHosts,
-            };
-        }
-
-        const autoSyncHasOverrides =
-            (overrides.autoSyncEnabled ?? overrides.autoSyncVideoSrc ?? overrides.autoSyncElementId) !== undefined;
-        const autoSync = autoSyncHasOverrides
-            ? {
-                  enabled: overrides.autoSyncEnabled ?? page.autoSync?.enabled ?? false,
-                  videoSrc: overrides.autoSyncVideoSrc ?? page.autoSync?.videoSrc,
-                  elementId: overrides.autoSyncElementId ?? page.autoSync?.elementId,
-              }
-            : page.autoSync;
-
         return {
-            ...page,
+            ...pageConfigWithOverrides(page, settingsPage.overrides ?? {}),
             literalHosts: settingsPage.additionalHosts,
-            syncAllowedAtPath: overrides.syncAllowedAtPath ?? page.syncAllowedAtPath,
-            syncAllowedAtHash: overrides.syncAllowedAtHash ?? page.syncAllowedAtHash,
-            searchShadowRootsForVideoElements:
-                overrides.searchShadowRootsForVideoElements ?? page.searchShadowRootsForVideoElements,
-            allowVideoElementsWithBlankSrc:
-                overrides.allowVideoElementsWithBlankSrc ?? page.allowVideoElementsWithBlankSrc,
-            autoSync,
         };
     });
 
@@ -124,43 +152,32 @@ async function pageConfigsMergedWithSettingsOverrides(): Promise<PageConfigFile>
 
 export async function currentPageDelegate(): Promise<PageDelegate> {
     const urlObj = new URL(window.location.href);
-    const [mergedPageConfig, genericSubtitleParserOptions] = await Promise.all([
+    const [mergedPageConfig, genericPage] = await Promise.all([
         pageConfigsMergedWithSettingsOverrides(),
-        genericSubtitleParserOptionsForHost(globalState, urlObj.host),
+        genericPageConfigForHost(globalState, urlObj.host),
     ]);
     return pageDelegateForUrl(mergedPageConfig.pages, urlObj, {
         tutorial: isOnTutorialPage(),
-        genericSubtitleParser: genericSubtitleParserOptions.parse,
+        genericPage,
     });
 }
 
 interface PageDelegateOptions {
     tutorial: boolean;
-    genericSubtitleParser: GenericParseType;
+    genericPage: GenericPageConfig;
 }
 
 export function pageDelegateForUrl(
     pages: readonly PageConfig[],
     urlObj: URL,
-    { tutorial, genericSubtitleParser }: PageDelegateOptions
+    { tutorial, genericPage }: PageDelegateOptions
 ): PageDelegate {
-    const aggressiveGenericSubtitleParserEnabled = genericSubtitleParser === 'aggressive';
-    const genericPageConfig = (page?: PageConfig): PageConfig => ({
-        ...page,
-        host: page?.host ?? urlObj.host,
-        pageScript: aggressiveGenericSubtitleParserEnabled ? aggressiveGenericPageScript : baseGenericPageScript,
-        generic: true,
-        refreshSubtitleDataOnPickerOpen: true,
-        searchShadowRootsForVideoElements:
-            page?.searchShadowRootsForVideoElements ?? aggressiveGenericSubtitleParserEnabled,
-        autoSync: { ...page?.autoSync, enabled: false },
-    });
-
     for (const page of pages) {
-        const regex = new RegExp(page.host);
-        if (regex.test(urlObj.host) || (page.literalHosts !== undefined && page.literalHosts.includes(urlObj.host))) {
-            if (page.pageScript !== undefined) return new PageDelegate(page, urlObj);
-            return new PageDelegate(genericSubtitleParser !== 'off' ? genericPageConfig(page) : page, urlObj);
+        if (
+            safeRegExpTest(page.host, urlObj.host, 'host') ||
+            (page.literalHosts !== undefined && page.literalHosts.includes(urlObj.host))
+        ) {
+            return new PageDelegate(page, urlObj);
         }
     }
 
@@ -177,15 +194,19 @@ export function pageDelegateForUrl(
         );
     }
 
-    return new PageDelegate(
-        genericSubtitleParser !== 'off'
-            ? genericPageConfig()
-            : {
-                  host: urlObj.host,
-                  autoSync: { enabled: false },
-              },
-        urlObj
-    );
+    const genericEnabled = genericPage.parse !== 'off';
+    const aggressiveGenericSubtitleParserEnabled = genericPage.parse === 'aggressive';
+    const genericPageConfig: PageConfig = {
+        host: urlObj.host,
+        ...(genericEnabled && {
+            pageScript: aggressiveGenericSubtitleParserEnabled ? aggressiveGenericPageScript : baseGenericPageScript,
+            generic: true,
+            refreshSubtitleDataOnPickerOpen: true,
+            searchShadowRootsForVideoElements: aggressiveGenericSubtitleParserEnabled,
+        }),
+        autoSync: { enabled: false },
+    };
+    return new PageDelegate(pageConfigWithOverrides(genericPageConfig, genericPage), urlObj);
 }
 
 export class PageDelegate {
@@ -211,8 +232,15 @@ export class PageDelegate {
         }
 
         if (
-            this.config.ignoreVideoElements.class !== undefined &&
+            this.config.ignoreVideoElements.class &&
             element.classList.contains(this.config.ignoreVideoElements.class)
+        ) {
+            return true;
+        }
+
+        if (
+            this.config.ignoreVideoElements.selector &&
+            safeElementMatches(element, this.config.ignoreVideoElements.selector, 'ignoreVideoElements.selector')
         ) {
             return true;
         }
@@ -230,17 +258,22 @@ export class PageDelegate {
 
     videoElementPreference(element: HTMLMediaElement) {
         const selector = this.config.preferredVideoElementSelector;
-        return selector === undefined || element.matches(selector) ? 0 : 1;
+        return !selector || safeElementMatches(element, selector, 'preferredVideoElementSelector') ? 0 : 1;
     }
 
     canAutoSync(element: HTMLMediaElement) {
         return (
             this.config.autoSync !== undefined &&
             this.config.autoSync.enabled &&
-            (this.config.preferredVideoElementSelector === undefined ||
-                element.matches(this.config.preferredVideoElementSelector)) &&
-            (this.config.autoSync.elementId === undefined || element.id === this.config.autoSync.elementId) &&
-            (this.config.autoSync.videoSrc === undefined || new RegExp(this.config.autoSync.videoSrc).test(element.src))
+            (!this.config.preferredVideoElementSelector ||
+                safeElementMatches(
+                    element,
+                    this.config.preferredVideoElementSelector,
+                    'preferredVideoElementSelector'
+                )) &&
+            (!this.config.autoSync.elementId || element.id === this.config.autoSync.elementId) &&
+            (!this.config.autoSync.videoSrc ||
+                safeRegExpTest(this.config.autoSync.videoSrc, element.src, 'autoSync.videoSrc'))
         );
     }
 
@@ -248,10 +281,10 @@ export class PageDelegate {
         let hashMatch = true;
         let pathMatch = true;
         if (this.config.syncAllowedAtHash) {
-            hashMatch = new RegExp(this.config.syncAllowedAtHash).test(this.url.hash);
+            hashMatch = safeRegExpTest(this.config.syncAllowedAtHash, this.url.hash, 'syncAllowedAtHash');
         }
         if (this.config.syncAllowedAtPath) {
-            pathMatch = new RegExp(this.config.syncAllowedAtPath).test(this.url.pathname);
+            pathMatch = safeRegExpTest(this.config.syncAllowedAtPath, this.url.pathname, 'syncAllowedAtPath');
         }
         return hashMatch && pathMatch;
     }
@@ -273,10 +306,13 @@ export const settingsPageConfigs: { [K in keyof PageSettings]: SettingsFormPageC
             syncAllowedAtHash: config.syncAllowedAtHash,
             searchShadowRootsForVideoElements: config.searchShadowRootsForVideoElements,
             allowVideoElementsWithBlankSrc: config.allowVideoElementsWithBlankSrc,
+            videoSrcChangesIndicateNewVideo: config.videoSrcChangesIndicateNewVideo,
+            preferredVideoElementSelector: config.preferredVideoElementSelector,
             autoSyncEnabled: config.autoSync?.enabled,
             autoSyncVideoSrc: config.autoSync?.videoSrc,
             autoSyncElementId: config.autoSync?.elementId,
             ignoreVideoElementsClass: config.ignoreVideoElements?.class,
+            ignoreVideoElementsSelector: config.ignoreVideoElements?.selector,
             faviconUrl: chrome.runtime.getURL(`/page-favicons/${config.key}.ico`),
         };
         return [config.key, settingsFormPageConfig];

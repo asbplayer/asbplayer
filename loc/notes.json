@@ -785,7 +785,16 @@
         "externalConnections.help": "Helper text linking to the external extensions guide. The <docs></docs> tags wrap a link and must be kept in the translation.",
         "externalConnections.incomingRequest": "Dialog text shown when an external extension requests to connect to asbplayer.",
         "externalConnections.extensionDetailsHelper": "Helper text telling the user where to view an extension's details. {{address}} is the browser's extension details page (for example 'about:addons'); on Chromium browsers the <0></0> tags wrap the extension's ID as a link instead. The tags must be kept in the translation.",
-        "externalConnections.warning": "Warning in the connection approval dialog. {{id}} is the requesting extension's ID. The <0></0> tags wrap the ID and must be kept in the translation."
+        "externalConnections.warning": "Warning in the connection approval dialog. {{id}} is the requesting extension's ID. The <0></0> tags wrap the ID and must be kept in the translation.",
+        "extension.settings.pages.allOtherSites": "Row title in streaming video page settings for configuring sites without a dedicated built-in integration.",
+        "extension.settings.pages.siteHost": "Input label for a website host name (with optional port) in the All Other Sites settings dialog.",
+        "extension.settings.pages.invalidHost": "Validation error shown when the user enters a host that is malformed or includes a protocol or URL path.",
+        "extension.settings.pages.handledByBuiltInIntegration": "Message shown when a host is already covered by a dedicated built-in site integration. {{site}} is the built-in site name.",
+        "extension.settings.pages.preferredVideoElementSelector": "Input label for a CSS selector matching preferred video elements to prioritize for syncing.",
+        "extension.settings.pages.videoSrcChangesIndicateNewVideo": "Switch label indicating that a change to a video element src attribute should be treated as a new video even if the page URL does not change.",
+        "extension.settings.pages.autoSyncVideoSrc": "Input label for a regular expression matching video element src attributes eligible for auto-loading subtitles.",
+        "extension.settings.pages.autoSyncElementId": "Input label for the exact HTML element ID of a video element eligible for auto-loading subtitles.",
+        "extension.settings.pages.ignoreVideoElementsSelector": "Input label for a CSS selector matching video elements that should be ignored when binding."
     },
     "extension": {
         "extensionDescription.message": "Description displayed for extension in browser's extension manager.",

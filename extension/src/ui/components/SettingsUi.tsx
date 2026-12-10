@@ -29,6 +29,7 @@ const SettingsUi = () => {
                 <SettingsPage
                     dictionaryProvider={dictionaryProvider}
                     logProvider={extensionLogProvider}
+                    globalStateProvider={globalStateProvider}
                     settings={settings}
                     onSettingsChanged={onSettingsChanged}
                     inTutorial={inTutorial}

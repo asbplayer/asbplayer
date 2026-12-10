@@ -195,7 +195,7 @@ export default defineContentScript({
                 : undefined;
 
             const videoSelectController = new VideoSelectController(bindings, {
-                isBindingsSorted: page.config.preferredVideoElementSelector !== undefined,
+                isBindingsSorted: Boolean(page.config.preferredVideoElementSelector),
             });
             videoSelectController.bind();
 

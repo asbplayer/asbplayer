@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "Allow video elements with blank src",
                 "youtube": {
                     "targetLanguages": "Target language codes for machine translation"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {

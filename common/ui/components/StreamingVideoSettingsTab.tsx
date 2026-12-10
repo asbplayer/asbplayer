@@ -15,14 +15,18 @@ import { useTranslation } from 'react-i18next';
 import type { AsbplayerSettings, Page, PageSettings, YoutubePage } from '@project/common/settings';
 import { SubtitleListPreference } from '@project/common/settings';
 import Paper from '@mui/material/Paper';
-import { pageMetadata } from '@project/common/pages';
+import { matchingBuiltInPageKey, pageMetadata } from '@project/common/pages';
 import Badge from '@mui/material/Badge';
 import IconButton from '@mui/material/IconButton';
+import LanguageIcon from '@mui/icons-material/Language';
 import TuneIcon from '@mui/icons-material/Tune';
 import type { PageConfigMap } from '@project/common/ui/components/SettingsForm';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import PageSettingsForm from '@project/common/ui/components/PageSettingsForm';
+import GenericPagesSettingsForm from '@project/common/ui/components/GenericPagesSettingsForm';
 import SettingsSection from '@project/common/ui/components/SettingsSection';
+import type { GlobalStateProvider } from '@project/common/global-state';
+import useGenericPages from '@project/common/ui/hooks/use-generic-pages';
 
 const pageSettingsHasModifications = (page: Page) => {
     return (
@@ -44,8 +48,10 @@ interface Props {
     insideApp?: boolean;
     extensionSupportsOverlay?: boolean;
     extensionSupportsPageSettings?: boolean;
+    extensionSupportsExtendedPageSettings: boolean;
     extensionSupportsAnimatedImageCapture?: boolean;
     pageConfigs?: PageConfigMap;
+    globalStateProvider: GlobalStateProvider;
 }
 
 const StreamingVideoSettingsTab: React.FC<Props> = ({
@@ -55,8 +61,10 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
     insideApp,
     extensionSupportsOverlay,
     extensionSupportsPageSettings,
+    extensionSupportsExtendedPageSettings,
     extensionSupportsAnimatedImageCapture,
     pageConfigs,
+    globalStateProvider,
 }) => {
     const { t } = useTranslation();
     const {
@@ -78,6 +86,21 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
     } = settings;
     const [pageSettingsFormKey, setPageSettingsFormKey] = useState<keyof PageSettings>('netflix');
     const [pageSettingsFormOpen, setPageSettingsFormOpen] = useState<boolean>(false);
+    const [genericPagesFormOpen, setGenericPagesFormOpen] = useState<boolean>(false);
+    const showAllOtherSites = Boolean(extensionSupportsExtendedPageSettings && pageConfigs);
+    const {
+        pages: genericPages,
+        updatePage: handleGenericPageChanged,
+        removePage: handleGenericPageRemoved,
+    } = useGenericPages(showAllOtherSites ? globalStateProvider : undefined);
+
+    const genericPagesHasModifications = useMemo(() => {
+        if (!pageConfigs || !genericPages) return false;
+        return Object.keys(genericPages).some(
+            (host) => matchingBuiltInPageKey(host, pageConfigs, streamingPages) === undefined
+        );
+    }, [genericPages, pageConfigs, streamingPages]);
+
     return (
         <>
             {extensionSupportsPageSettings && pageConfigs && pageSettingsFormKey && (
@@ -87,10 +110,23 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                     page={settings.streamingPages[pageSettingsFormKey]}
                     hasModifications={pageSettingsHasModifications(settings.streamingPages[pageSettingsFormKey])}
                     defaultPageConfig={pageConfigs[pageSettingsFormKey]}
+                    extensionSupportsExtendedPageSettings={extensionSupportsExtendedPageSettings}
                     onClose={() => setPageSettingsFormOpen(false)}
                     onPageChanged={(key, page) =>
                         onSettingsChanged({ streamingPages: { ...streamingPages, [key]: page } })
                     }
+                />
+            )}
+            {showAllOtherSites && pageConfigs && (
+                <GenericPagesSettingsForm
+                    open={genericPagesFormOpen}
+                    loaded={genericPages !== undefined}
+                    pages={genericPages ?? {}}
+                    pageConfigs={pageConfigs}
+                    streamingPages={streamingPages}
+                    onClose={() => setGenericPagesFormOpen(false)}
+                    onPageChanged={handleGenericPageChanged}
+                    onPageRemoved={handleGenericPageRemoved}
                 />
             )}
             <Stack spacing={1}>
@@ -313,6 +349,43 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                                             </TableRowWithHoverEffect>
                                         );
                                     })}
+                                    {showAllOtherSites && (
+                                        <TableRowWithHoverEffect
+                                            key="all-other-sites"
+                                            onClick={() => setGenericPagesFormOpen(true)}
+                                        >
+                                            <TableCell
+                                                sx={{
+                                                    width: 48,
+                                                    p: 0,
+                                                }}
+                                            >
+                                                <LanguageIcon
+                                                    sx={{
+                                                        fontSize: 24,
+                                                        display: 'block',
+                                                        ml: '18px',
+                                                        mr: '6px',
+                                                    }}
+                                                />
+                                            </TableCell>
+                                            <TableCell align="left">
+                                                {t('extension.settings.pages.allOtherSites')}
+                                            </TableCell>
+                                            <TableCell align="right">
+                                                <Badge
+                                                    invisible={!genericPagesHasModifications}
+                                                    color="warning"
+                                                    badgeContent=" "
+                                                    variant="dot"
+                                                >
+                                                    <IconButton>
+                                                        <TuneIcon />
+                                                    </IconButton>
+                                                </Badge>
+                                            </TableCell>
+                                        </TableRowWithHoverEffect>
+                                    )}
                                 </TableBody>
                             </Table>
                         </TableContainer>

@@ -25,6 +25,7 @@ import { settingsPageConfigs } from '@/services/pages';
 import { openExtensionShortcuts } from '@/services/extension-shortcuts';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
+import type { GlobalStateProvider } from '@project/common/global-state';
 import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
@@ -48,6 +49,7 @@ const noOp = () => {};
 interface Props {
     dictionaryProvider: DictionaryProvider;
     logProvider: LogProvider;
+    globalStateProvider: GlobalStateProvider;
     settings: AsbplayerSettings;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     profiles: Profile[];
@@ -70,6 +72,7 @@ const extensionTestCard: () => Promise<CardModel> = () => {
 const SettingsPage = ({
     dictionaryProvider,
     logProvider,
+    globalStateProvider,
     settings,
     inTutorial,
     inAnnotationTutorial,
@@ -130,6 +133,7 @@ const SettingsPage = ({
                         extensionSupportsAutoPauseResume
                         extensionSupportsExportCardBind
                         extensionSupportsPageSettings
+                        extensionSupportsExtendedPageSettings
                         extensionSupportsAnimatedImageCapture={!isFirefoxBuild}
                         extensionSupportsDictionary
                         extensionSupportsDictionaryBrowser
@@ -153,6 +157,7 @@ const SettingsPage = ({
                         profiles={profileContext.profiles}
                         activeProfile={profileContext.activeProfile}
                         pageConfigs={settingsPageConfigs}
+                        globalStateProvider={globalStateProvider}
                         localFontsAvailable={localFontsAvailable}
                         localFontsPermission={localFontsPermission}
                         localFontFamilies={localFontFamilies}

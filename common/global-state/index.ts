@@ -3,6 +3,8 @@
 // "Global state" exists for other kinds of key/value pairs that should
 // not be affected by settings profiles. For example: FTUE state.
 
+import type { MutablePageConfig } from '@project/common/settings';
+
 export enum AnnotationTutorialState {
     hasNotSeen = 0,
     shouldSee = 1,
@@ -23,11 +25,14 @@ export interface OnlineSubtitleSourceConfig {
 
 export type GenericParseType = 'off' | 'base' | 'aggressive';
 
+/** Settings for a site without a built-in integration, using the same fields as built-in page overrides. */
+export interface GenericPageConfig extends MutablePageConfig {
+    parse: GenericParseType;
+}
+
 export interface GenericSubtitleParserState {
     pages: {
-        [host: string]: {
-            parse: GenericParseType;
-        };
+        [host: string]: GenericPageConfig;
     };
 }
 

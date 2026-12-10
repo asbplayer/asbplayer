@@ -302,6 +302,7 @@ const Popup = ({
                             extensionSupportsAutoPauseResume
                             extensionSupportsExportCardBind
                             extensionSupportsPageSettings
+                            extensionSupportsExtendedPageSettings
                             extensionSupportsDictionary
                             extensionSupportsDictionaryBrowser
                             extensionSupportsDictionaryWaniKani
@@ -325,6 +326,7 @@ const Popup = ({
                             profiles={profilesContext.profiles}
                             activeProfile={profilesContext.activeProfile}
                             pageConfigs={settingsPageConfigs}
+                            globalStateProvider={globalStateProvider}
                             localFontsAvailable={localFontsAvailable}
                             localFontsPermission={localFontsPermission}
                             localFontFamilies={localFontFamilies}
