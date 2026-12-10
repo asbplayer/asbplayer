@@ -104,8 +104,11 @@ it('leaves original media and sources owned by other documents alone', async () 
     const video = createBlobUrl(audioBlob());
     const external = URL.createObjectURL(audioBlob());
     sources.push(video, external);
-    const card = cardFor();
-    card.file = { ...card.file!, blobUrl: video, transcodedAudio: { blobUrl: external, complete: true } };
+    const base = cardFor();
+    const card: CardModel = {
+        ...base,
+        file: { ...base.file!, blobUrl: video, transcodedAudio: { blobUrl: external, complete: true } },
+    };
     await render([card]);
     await render([]);
     expect(isActiveBlobUrl(video)).toBe(true);

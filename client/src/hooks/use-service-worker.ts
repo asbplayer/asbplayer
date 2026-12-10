@@ -22,7 +22,7 @@ export const useServiceWorker = ({ onNeedRefresh, onOfflineReady }: Params) => {
                 onOfflineReady();
             },
         });
-        setUpdateFunction({ fn: updateSW });
+        setUpdateFunction({ fn: () => void updateSW() });
     }, [onNeedRefresh, onOfflineReady]);
 
     return { doUpdate: updateFunction.fn };

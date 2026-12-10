@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from '@project/common/ui/theme';
 import Clock from '@project/common/playback/media/clock';
-import type PlaybackPreferenceController from '@project/common/app/services/playback-preference-controller';
+import type PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 
 const deviceDetect = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('react-device-detect', () => deviceDetect);

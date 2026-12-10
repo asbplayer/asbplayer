@@ -67,7 +67,7 @@ import { useTranslation } from 'react-i18next';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
 import { useCardAudioSources } from '@project/common/app/ui/hooks/use-card-audio-sources';
-import { useI18n } from '@project/common/app/ui/hooks/use-i18n';
+import { useI18n } from '@project/client/src/hooks/use-i18n';
 import { useDocumentThemeColor } from '@project/common/app/ui/hooks/use-document-theme-color';
 import { useAppKeyBinder } from '@project/common/app/ui/hooks/use-app-key-binder';
 import { useAnki } from '@project/common/app/ui/hooks/use-anki';
@@ -86,7 +86,7 @@ import mp3WorkerFactory from '@project/common/audio-clip/mp3-encoder-worker.ts?w
 import pgsParserWorkerFactory from '@project/common/subtitle-reader/pgs-parser-worker.ts?worker';
 import CssBaseline from '@mui/material/CssBaseline';
 import { StyledEngineProvider } from '@mui/material/styles';
-import { useServiceWorker } from '@project/common/app/ui/hooks/use-service-worker';
+import { useServiceWorker } from '@project/client/src/hooks/use-service-worker';
 import NeedRefreshDialog from '@project/common/app/ui/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';

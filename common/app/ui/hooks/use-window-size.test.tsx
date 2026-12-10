@@ -35,13 +35,13 @@ afterEach(async () => {
     if (originalClientWidthDescriptor) {
         Object.defineProperty(document.documentElement, 'clientWidth', originalClientWidthDescriptor);
     } else {
-        delete (document.documentElement as Partial<HTMLElement>).clientWidth;
+        Reflect.deleteProperty(document.documentElement, 'clientWidth');
     }
 
     if (originalOrientationDescriptor) {
         Object.defineProperty(window.screen, 'orientation', originalOrientationDescriptor);
     } else {
-        delete (window.screen as Partial<Screen>).orientation;
+        Reflect.deleteProperty(window.screen, 'orientation');
     }
 
     globalThis.ResizeObserver = originalResizeObserver;

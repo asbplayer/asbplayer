@@ -4,7 +4,12 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SubtitleHtml } from '@project/common/model';
-import type { DisplaySubtitleModel, LoadableSubtitleTrack, SubtitleSourceMessage } from '@project/common';
+import type {
+    DisplaySubtitleModel,
+    LoadableSubtitleTrack,
+    SubtitleSourceMessage,
+    SubtitleSourceToVideoMessage,
+} from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import VideoChannel from '@project/common/app/services/video-channel';
@@ -333,7 +338,10 @@ describe('useSubtitleTracks React integration', () => {
         expect(container.querySelector('header')?.textContent).toBe('||remote.ass');
         expect(container.querySelector('header')?.getAttribute('data-downloads')).toBe('false');
         const receive = (update: SubtitleSourceMessage['update']) =>
-            act(async () => protocol.onMessage?.({ data: { command: 'subtitleSource', update } }));
+            act(async () => {
+                const message: SubtitleSourceToVideoMessage = { command: 'subtitleSource', update };
+                protocol.onMessage?.({ data: message });
+            });
         await receive({
             type: 'cues',
             track: 2,

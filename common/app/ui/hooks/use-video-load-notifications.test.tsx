@@ -21,6 +21,8 @@ const conversionFor = (state: AudioConversionState, conversionId = 1): Transcode
             return { state: 'idle', required: false };
         case 'failed':
             return { state: 'failed', required: true };
+        case 'pending':
+            return { state: 'pending', required: false };
         case 'transcoding':
             return { state: 'transcoding', conversionId, required: true };
         case 'ready':

@@ -23,7 +23,7 @@ class Protocol implements VideoProtocol {
 
     close() {}
 
-    receive(message: Message) {
+    receive<T extends Message>(message: T) {
         this.onMessage?.({ data: message });
     }
 
