@@ -1,6 +1,5 @@
 {
     "compilerOptions": {
-        "outDir": "./dist",
         "lib": ["DOM", "DOM.Iterable", "ESNext"],
         "target": "ESNext",
         "module": "ESNext",
@@ -10,8 +9,9 @@
         "skipLibCheck": true,
         "downlevelIteration": true,
         "moduleResolution": "Bundler",
-        "resolveJsonModule": true
+        "resolveJsonModule": true,
+        "noEmit": true
     },
     "include": ["./**/*"],
-    "exclude": ["dist", "coverage", "node_modules", "app"]
+    "exclude": ["dist", "coverage", "node_modules"]
 }
