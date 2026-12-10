@@ -20,18 +20,16 @@ on:
         required: false
         type: string
 
-model: gpt-6-luna
-max-ai-credits: 10000 # AWF's per-run hard cap; -1 fails AWF config validation
+model: go/deepseek-v4.1-flash
+max-ai-credits: 10000 # Applies to AWF-proxied inference only; this engine calls OpenCode Go directly
 engine:
-  id: codex
+  id: opencode-go
   env:
-    OPENAI_BASE_URL: https://opencode.ai/zen/go/v1
-    OPENAI_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
-  # OpenCode Zen rejects model query-suffix params (model "gpt-6-luna?effort=high"
-  # yields ModelError "not supported"), so attach reasoning effort as a codex
-  # config override instead.
-  args:
-    - '-c model_reasoning_effort="high"'
+    OPENCODE_ALLOW_BASH: "1"
+
+imports:
+  - shared/opencode-go.md
+  - shared/opencode-go-ripgrep.md
 
 timeout-minutes: 60
 
@@ -60,7 +58,7 @@ safe-outputs:
     max: 1
 
 tools:
-  bash: ["*"] # codex engine does not support bash allow-listing; network sandbox + safe-outputs bound this
+  bash: ["*"] # OpenCode can only enforce full bash disable; this workflow opts in via engine.env
   github:
     toolsets: [issues, repos]
     min-integrity: none # This workflow is allowed to examine and act on any issues
