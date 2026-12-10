@@ -6,7 +6,7 @@ import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import type { ExtensionMessage } from '@project/common/app';
-import { useChromeExtension } from '@project/common/app';
+import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import Paper from '@mui/material/Paper';

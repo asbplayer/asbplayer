@@ -30,7 +30,7 @@ import type { BulkExportStartedPayload } from '@project/extension/src/controller
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 import { AudioClip } from '@project/common/audio-clip';
 import type { ChromeExtension } from '@project/common/app';
-import { useCopyHistory } from '@project/common/app';
+import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { MediaSources } from '@project/common/media-sources';
 import { ExtensionCopyHistoryRepository } from '@project/extension/src/services/copy-history-repository';

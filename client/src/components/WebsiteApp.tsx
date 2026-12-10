@@ -1,5 +1,5 @@
 import type { Fetcher } from '@project/common';
-import { useChromeExtension } from '@project/common/app';
+import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
 import RootApp from '@project/client/src/components/RootApp';
 import { useEffect, useMemo } from 'react';
 import { AppExtensionDictionaryStorage } from '@project/common/app/services/app-extension-dictionary-storage';

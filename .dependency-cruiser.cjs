@@ -42,7 +42,7 @@ module.exports = {
             comment: 'App code outside a ui directory must not depend on UI.',
             from: {
                 path: '^common/app/',
-                pathNot: `^common/app/index[.]ts$|${commonUiPath}`,
+                pathNot: commonUiPath,
             },
             to: { path: commonUiPath },
         },
