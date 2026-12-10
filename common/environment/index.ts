@@ -4,4 +4,4 @@ export const isFirefox = navigator.userAgent.toLowerCase().includes('firefox');
 export const isMacOs = (navigator.userAgentData?.platform ?? navigator.platform)?.toUpperCase()?.indexOf('MAC') > -1;
 
 export const isMobile =
-    navigator.userAgent.toLowerCase().includes('android') ?? (navigator as any).userAgentData?.mobile ?? false;
+    navigator.userAgent.toLowerCase().includes('android') || ((navigator as any).userAgentData?.mobile ?? false);

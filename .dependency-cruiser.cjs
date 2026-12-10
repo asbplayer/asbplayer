@@ -1,5 +1,6 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
 
+// Matches common/ui and nested ui directories such as common/app/ui.
 const commonUiPath = '^common/.*/ui(/|$)|^common/ui(/|$)';
 
 module.exports = {
@@ -33,7 +34,7 @@ module.exports = {
             severity: 'error',
             comment: 'Shared UI must not depend on the app layer.',
             from: { path: '^common/ui/' },
-            to: { path: '^common/app/|^common/app/index[.]ts$' },
+            to: { path: '^common/app/' },
         },
         {
             name: 'app-no-ui',
