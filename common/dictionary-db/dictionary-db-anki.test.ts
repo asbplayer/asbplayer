@@ -2,7 +2,10 @@ import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common/message';
+import {
+    DictionaryBuildAnkiCacheStateErrorCode,
+    DictionaryBuildAnkiCacheStateType,
+} from '@project/common/protocol/message';
 import type { DictionaryBuildAnkiCacheState } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenStatus } from '@project/common/settings';
@@ -18,7 +21,7 @@ const { mockAnkiInstances, mockAnkiOverrides, mockYomitanInstances, mockYomitanO
     }));
 
 vi.mock('uuid', () => ({ v4: () => `test-build-id-${++mockBuildIdCount.value}` }));
-vi.mock('@project/common/anki', () => ({
+vi.mock('@project/common/integrations/anki', () => ({
     Anki: vi.fn(function (settings) {
         const instance = {
             settings,
@@ -43,7 +46,7 @@ vi.mock('@project/common/anki', () => ({
     escapeAnkiDeckQuery: (query: string) => query.replace(/"/g, '\\"'),
     escapeAnkiQuery: (query: string) => query.replace(/"/g, '\\"'),
 }));
-vi.mock('@project/common/yomitan', () => ({
+vi.mock('@project/common/integrations/yomitan', () => ({
     Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,
@@ -59,7 +62,7 @@ vi.mock('@project/common/yomitan', () => ({
         return instance;
     }),
 }));
-vi.mock('@project/common/yomitan/yomitan', () => ({
+vi.mock('@project/common/integrations/yomitan/yomitan', () => ({
     Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,

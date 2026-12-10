@@ -10,7 +10,7 @@ import type {
 import { subtitleSourceNames, subtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { base64ToBlob } from '@project/common/base64';
+import { base64ToBlob } from '@project/common/util/base64';
 import type { FileWithId } from '@project/common/file-selector';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';

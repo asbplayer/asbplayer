@@ -25,7 +25,7 @@ import {
     makeToken,
 } from '@project/common/annotations/annotations-test-utils';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import {
     ApplyStrategy,
     DictionaryTokenSource,

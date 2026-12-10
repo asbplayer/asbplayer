@@ -23,7 +23,7 @@ import type {
 } from '@project/common';
 import { VideoDataUiOpenReason } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
-import { base64ToBlob, bufferToBase64 } from '@project/common/base64';
+import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
 import type Binding from '@project/extension/src/services/binding';
 import { currentPageDelegate } from '@project/extension/src/services/pages';
 import type UiFrame from '@project/extension/src/services/ui-frame';

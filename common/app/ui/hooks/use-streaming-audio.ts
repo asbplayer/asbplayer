@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { createStreamingAudio, supportsStreamingAudio } from '@project/common/audio-transcode/streaming-audio';
 import type { AudioSeekableRange, StreamingAudioSource } from '@project/common/audio-transcode/streaming-audio';
 import { asbTrace } from '@project/common/util/log';

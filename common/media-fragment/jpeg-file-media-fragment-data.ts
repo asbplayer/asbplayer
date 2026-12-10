@@ -1,4 +1,4 @@
-import { resizeCanvas, trimBlackBarsFromCanvas } from '@project/common/media/image-transformer';
+import { resizeCanvas, trimBlackBarsFromCanvas } from '@project/common/image-processing/image-transformer';
 import {
     CancelledMediaFragmentDataRenderingError,
     createVideoElement,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { CardModel } from '@project/common';
-import { isActiveBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { isActiveBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 
 /** Release converted sources after history, dialogs and active exports have discarded them. */
 export const useCardAudioSources = (cards: readonly CardModel[]) => {

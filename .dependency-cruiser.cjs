@@ -1,4 +1,7 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
+
+const commonUiPath = '^common/.*/ui(/|$)|^common/ui(/|$)';
+
 module.exports = {
     forbidden: [
         {
@@ -18,25 +21,29 @@ module.exports = {
         {
             name: 'domain-no-ui',
             severity: 'error',
-            comment: 'Domain modules must not depend on the UI layer.',
+            comment: 'Anything outside a ui directory and the app shell must not depend on UI.',
             from: {
-                path: '^common/(settings|dictionary-db|dictionary-statistics|playback|annotations|util|model|command|message|fetcher|media|media-fragment|offscreen-dom-cache|anki|yomitan|wanikani|subtitle-reader|subtitle-collection|subtitle-sources|audio-clip|audio-transcode|media-probe|embedded-subtitles|external-commands|key-binder|copy-history|file-selector|file-system-access|global-state|pages)/',
+                path: '^common/',
+                pathNot: `^common/app/|${commonUiPath}`,
             },
-            to: { path: '^common/(ui|app)/' },
+            to: { path: `${commonUiPath}|^common/app/` },
         },
         {
             name: 'ui-no-app',
             severity: 'error',
-            comment: 'Shared UI must not depend on the app shell.',
+            comment: 'Shared UI must not depend on the app layer.',
             from: { path: '^common/ui/' },
-            to: { path: '^common/app/' },
+            to: { path: '^common/app/|^common/app/index[.]ts$' },
         },
         {
-            name: 'app-services-no-app-ui',
+            name: 'app-no-ui',
             severity: 'error',
-            comment: 'App services must not depend on app UI.',
-            from: { path: '^common/app/services/' },
-            to: { path: '^common/app/ui/' },
+            comment: 'App code outside a ui directory must not depend on UI.',
+            from: {
+                path: '^common/app/',
+                pathNot: `^common/app/index[.]ts$|${commonUiPath}`,
+            },
+            to: { path: commonUiPath },
         },
     ],
     options: {

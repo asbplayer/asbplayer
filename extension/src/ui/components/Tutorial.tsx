@@ -19,7 +19,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import type { AsbPlayerToVideoCommandV2, RequestSubtitlesMessage } from '@project/common';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import { asbError } from '@project/common/util/log';
-import { isFirefox } from '@project/common/browser-detection';
+import { isFirefox } from '@project/common/environment';
 import { docsUrl } from '@project/common/util/project';
 
 const settingsProvider = new SettingsProvider(new ExtensionSettingsStorage());

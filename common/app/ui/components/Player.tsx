@@ -69,7 +69,7 @@ import { useWindowSize } from '@project/common/app/ui/hooks/use-window-size';
 import { useSubtitleTracks } from '@project/common/app/ui/hooks/use-subtitle-tracks';
 import { useSubtitlePickerPlayback } from '@project/common/app/ui/hooks/use-subtitle-picker-playback';
 import { useAppBarHeight } from '@project/common/ui/hooks/use-app-bar-height';
-import { createBlobUrl } from '@project/common/blob-url';
+import { createBlobUrl } from '@project/common/util/blob-url';
 import type { MiningContext } from '@project/common/app/services/mining-context';
 import type { SeekTimestampCommand, ExternalCommandDispatcher } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';

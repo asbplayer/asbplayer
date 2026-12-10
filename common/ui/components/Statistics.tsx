@@ -64,8 +64,8 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt';
 import Link from '@mui/material/Link';
-import { WaniKani } from '@project/common/wanikani';
-import type { WaniKaniUser } from '@project/common/wanikani';
+import { WaniKani } from '@project/common/integrations/wanikani';
+import type { WaniKaniUser } from '@project/common/integrations/wanikani';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 
 export interface MediaInfo {

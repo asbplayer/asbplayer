@@ -15,7 +15,7 @@ import type {
 import { SettingsProvider } from '@project/common/settings';
 import { captureArea } from '@/services/animated-webp-capture';
 import { FrameInfoBroadcaster, FrameInfoListener } from '@/services/frame-info';
-import { cropAndResize } from '@project/common/media/image-transformer';
+import { cropAndResize } from '@project/common/image-processing/image-transformer';
 import { TabAnkiUiController } from '@/controllers/tab-anki-ui-controller';
 import { StatisticsOverlayController } from '@/controllers/statistics-overlay-controller';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';

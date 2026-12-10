@@ -10,7 +10,7 @@ import type { AsbplayerSettings, PageConfig, PageSettings, Profile } from '@proj
 import { isMobile } from 'react-device-detect';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
-import type { Anki } from '@project/common/anki';
+import type { Anki } from '@project/common/integrations/anki';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import About from '@project/common/ui/components/About';
 import { TutorialStep } from '@project/common/ui/components/settings-model';

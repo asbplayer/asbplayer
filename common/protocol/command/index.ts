@@ -1,4 +1,4 @@
-import type { Message, TabsMessage } from '@project/common/message';
+import type { Message, TabsMessage } from '@project/common/protocol/message';
 
 export interface Command<T extends Message> {
     readonly sender: string;

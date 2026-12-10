@@ -16,7 +16,7 @@ import Switch from '@mui/material/Switch';
 import MuiAlert from '@mui/material/Alert';
 import type { DictionaryTrack, TokenStatus, Profile } from '@project/common/settings';
 import { getFullyKnownTokenStatus, NUM_TOKEN_STATUSES, TokenState, ApplyStrategy } from '@project/common/settings';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import type {

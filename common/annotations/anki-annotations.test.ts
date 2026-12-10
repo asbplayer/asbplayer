@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common/message';
+import {
+    DictionaryBuildAnkiCacheStateErrorCode,
+    DictionaryBuildAnkiCacheStateType,
+} from '@project/common/protocol/message';
 import type { Fetcher } from '@project/common';
 import { AnkiAnnotations } from '@project/common/annotations/anki-annotations';
 import { makeDictionaryTrack, makeSettings, makeStorage } from '@project/common/annotations/annotations-test-utils';

@@ -19,10 +19,14 @@ import {
     isWaniKaniSource,
     TokenStatus,
 } from '@project/common/settings';
-import type { WaniKaniAssignment, WaniKaniSpacedRepetitionSystem, WaniKaniSubject } from '@project/common/wanikani';
-import type { Yomitan } from '@project/common/yomitan';
+import type {
+    WaniKaniAssignment,
+    WaniKaniSpacedRepetitionSystem,
+    WaniKaniSubject,
+} from '@project/common/integrations/wanikani';
+import type { Yomitan } from '@project/common/integrations/yomitan';
 import Dexie from 'dexie';
-import type { CardInfo } from '@project/common/anki';
+import type { CardInfo } from '@project/common/integrations/anki';
 
 /**
  * This file only contains the public interface functions and types.

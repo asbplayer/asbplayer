@@ -14,7 +14,7 @@ import Switch from '@mui/material/Switch';
 import EditIcon from '@mui/icons-material/Edit';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import NumericSettingInput from '@project/common/ui/components/NumericSettingInput';
-import { isFirefox } from '@project/common/browser-detection';
+import { isFirefox } from '@project/common/environment';
 import React, { useMemo, useEffect, useCallback, useState, useRef } from 'react';
 import KeyBindRelatedSetting from '@project/common/ui/components/KeyBindRelatedSetting';
 import SettingsSection from '@project/common/ui/components/SettingsSection';

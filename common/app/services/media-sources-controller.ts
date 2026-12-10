@@ -9,7 +9,7 @@ import { embeddedSubtitleProducer } from '@project/common/embedded-subtitles/emb
 import type { EmbeddedSubtitleTrack } from '@project/common/media-probe/subtitle-probe';
 import { probeAudioTracks } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
-import { createBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { FileSession } from '@project/common/app/services/file-session';
 import type { FileSessionStore } from '@project/common/app/services/file-session';
 import { MediaSources, getExtension } from '@project/common/media-sources';

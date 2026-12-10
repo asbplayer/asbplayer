@@ -1,5 +1,5 @@
 import type { Fetcher } from '@project/common';
-import { Anki } from '@project/common/anki';
+import { Anki } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import { useMemo } from 'react';
 

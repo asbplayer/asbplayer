@@ -62,7 +62,7 @@ import {
 import { asbError } from '@project/common/util/log';
 import { normalizedLookupTerms } from '@project/common/util';
 import { getTokenStatus } from '@project/common/dictionary-db/token-status';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import Box from '@mui/material/Box';
 
 type SortField = 'token' | 'lemmas' | 'source' | 'status' | 'states' | 'track' | 'cardIds' | 'noteIds' | 'suspended';

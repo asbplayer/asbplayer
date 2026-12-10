@@ -11,7 +11,7 @@ import {
 } from '@project/common/annotations/annotations-test-utils';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { defaultSettings, TokenStatus } from '@project/common/settings';
 import type { SettingsProvider, SubtitlesWidthUnit } from '@project/common/settings';
 import SubtitleController from '@project/extension/src/controllers/subtitle-controller';

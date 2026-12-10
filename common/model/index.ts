@@ -2,7 +2,7 @@ import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtit
 import type { AnkiSettings, TokenState, TokenStatus } from '@project/common/settings';
 import type { GenericParseType, OnlineSubtitleSourceConfig } from '@project/common/global-state';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
-import type { PitchAccentPosition } from '@project/common/yomitan';
+import type { PitchAccentPosition } from '@project/common/integrations/yomitan';
 
 type Profile = { name: string };
 

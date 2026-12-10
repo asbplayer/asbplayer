@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     DictionaryBuildWaniKaniCacheStateErrorCode,
     DictionaryBuildWaniKaniCacheStateType,
-} from '@project/common/message';
+} from '@project/common/protocol/message';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { DictionaryTokenSource, TokenState, TokenStatus } from '@project/common/settings';
 import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
@@ -18,7 +18,7 @@ const { mockWaniKaniInstances, mockWaniKaniOverrides, mockYomitanInstances, mock
 }));
 
 vi.mock('uuid', () => ({ v4: () => 'test-build-id' }));
-vi.mock('@project/common/wanikani', () => {
+vi.mock('@project/common/integrations/wanikani', () => {
     class WaniKaniApiError extends Error {
         readonly status: number;
         readonly code?: number;
@@ -47,7 +47,7 @@ vi.mock('@project/common/wanikani', () => {
         }),
     };
 });
-vi.mock('@project/common/yomitan/yomitan', () => ({
+vi.mock('@project/common/integrations/yomitan/yomitan', () => ({
     Yomitan: vi.fn(function (dt) {
         const instance = {
             dt,
@@ -64,8 +64,8 @@ vi.mock('@project/common/yomitan/yomitan', () => ({
     }),
 }));
 
-import { WaniKaniApiError } from '@project/common/wanikani';
-import type { WaniKaniAssignment, WaniKaniSubject } from '@project/common/wanikani';
+import { WaniKaniApiError } from '@project/common/integrations/wanikani';
+import type { WaniKaniAssignment, WaniKaniSubject } from '@project/common/integrations/wanikani';
 import {
     DictionaryDB,
     _buildIdHealthCheck,

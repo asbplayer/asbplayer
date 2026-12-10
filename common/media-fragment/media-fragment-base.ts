@@ -1,7 +1,7 @@
 import { asbWarn } from '@project/common/util/log';
 import type { FileModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
-import { isActiveBlobUrl } from '@project/common/blob-url';
+import { isActiveBlobUrl } from '@project/common/util/blob-url';
 
 const maxPrefixLength = 24;
 const videoReadyTimeoutMs = 5_000;

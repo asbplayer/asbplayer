@@ -36,7 +36,7 @@ import type {
     IndexedSubtitleModel,
     AudioErrorCode,
 } from '@project/common/model';
-import type { AsbPlayerToVideoCommandV2 } from '@project/common/command';
+import type { AsbPlayerToVideoCommandV2 } from '@project/common/protocol/command';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
 import type {
     Response as ExternalResponse,

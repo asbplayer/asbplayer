@@ -6,7 +6,7 @@ import { Blob as ReadableBlob, resolveObjectURL } from 'node:buffer';
 import { URL as NodeURL } from 'node:url';
 import type { CardModel, CopyHistoryItem } from '@project/common';
 import { AudioClip } from '@project/common/audio-clip';
-import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { useCardAudioSources } from '@project/common/app/ui/hooks/use-card-audio-sources';
 import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
 import type { CopyHistoryRepository } from '@project/common/copy-history';

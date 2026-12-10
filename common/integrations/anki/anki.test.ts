@@ -1,4 +1,4 @@
-import type { CardInfo, NoteInfo } from '@project/common/anki';
+import type { CardInfo, NoteInfo } from '@project/common/integrations/anki';
 import {
     Anki,
     DuplicateNoteError,
@@ -6,7 +6,7 @@ import {
     escapeAnkiQuery,
     exportCard,
     inheritHtmlMarkup,
-} from '@project/common/anki';
+} from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
 import { extractText, sourceString } from '@project/common/util';

@@ -11,7 +11,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import Checkbox from '@mui/material/Checkbox';
 import Button from '@mui/material/Button';
 import { useTranslation } from 'react-i18next';
-import type { Anki, NoteInfo } from '@project/common/anki';
+import type { Anki, NoteInfo } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import Dialog from '@mui/material/Dialog';
 import Toolbar from '@mui/material/Toolbar';

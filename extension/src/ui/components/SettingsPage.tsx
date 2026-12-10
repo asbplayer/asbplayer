@@ -14,7 +14,7 @@ import { useCommandKeyBinds } from '@project/extension/src/ui/hooks/use-command-
 import { useLocalFontFamilies } from '@project/common/ui/hooks';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import Paper from '@mui/material/Paper';
-import { Anki } from '@project/common/anki';
+import { Anki } from '@project/common/integrations/anki';
 import { useSupportedLanguages } from '@project/extension/src/ui/hooks/use-supported-languages';
 import SettingsProfileSelectMenu from '@project/common/ui/components/SettingsProfileSelectMenu';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';

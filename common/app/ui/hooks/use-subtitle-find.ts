@@ -5,7 +5,7 @@ import type { DisplaySubtitleModel } from '@project/common';
 import { dictionaryTrackEnabled } from '@project/common/settings';
 import type { DictionaryTrack } from '@project/common/settings';
 import { normalizedLookupTerms, normalizeSearchText } from '@project/common/util';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { findTokenContainingSearch } from '@project/common/annotations/token-navigation';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import type { TokenSelectionRequestOptions } from '@project/common/app/ui/hooks/use-token-selection';

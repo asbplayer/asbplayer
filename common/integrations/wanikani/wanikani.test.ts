@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Fetcher } from '@project/common';
-import type { WaniKaniApiError, WaniKaniAssignment, WaniKaniSubject } from '@project/common/wanikani/wanikani';
-import { WaniKani } from '@project/common/wanikani/wanikani';
+import type {
+    WaniKaniApiError,
+    WaniKaniAssignment,
+    WaniKaniSubject,
+} from '@project/common/integrations/wanikani/wanikani';
+import { WaniKani } from '@project/common/integrations/wanikani/wanikani';
 
 const collection = <T>(
     data: T[],

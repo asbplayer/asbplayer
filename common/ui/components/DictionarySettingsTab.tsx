@@ -63,10 +63,10 @@ import {
     tokenAnnotationStyleValues,
     dictionaryTrackEnabled,
 } from '@project/common/settings';
-import type { Anki } from '@project/common/anki';
-import type { WaniKaniUser } from '@project/common/wanikani';
-import { WaniKani } from '@project/common/wanikani';
-import { Yomitan } from '@project/common/yomitan';
+import type { Anki } from '@project/common/integrations/anki';
+import type { WaniKaniUser } from '@project/common/integrations/wanikani';
+import { WaniKani } from '@project/common/integrations/wanikani';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import ColorPickerField from '@project/common/ui/components/ColorPickerField';
@@ -83,13 +83,13 @@ import type {
     DictionaryBuildWaniKaniCacheState,
     DictionaryBuildWaniKaniCacheStateError,
     DictionaryBuildWaniKaniCacheStats,
-} from '@project/common/message';
+} from '@project/common/protocol/message';
 import {
     DictionaryBuildAnkiCacheStateErrorCode,
     DictionaryBuildAnkiCacheStateType,
     DictionaryBuildWaniKaniCacheStateErrorCode,
     DictionaryBuildWaniKaniCacheStateType,
-} from '@project/common/message';
+} from '@project/common/protocol/message';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import DictionaryImport from '@project/common/ui/components/DictionaryImport';
 import type { InternalToken } from '@project/common/annotations';

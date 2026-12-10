@@ -12,7 +12,7 @@ import ButtonGroup from '@mui/material/ButtonGroup';
 import { useTranslation } from 'react-i18next';
 import type { Fetcher } from '@project/common/fetcher';
 import { useLocalFontFamilies } from '@project/common/ui/hooks';
-import { Anki } from '@project/common/anki';
+import { Anki } from '@project/common/integrations/anki';
 import { useSupportedLanguages } from '@project/extension/src/ui/hooks/use-supported-languages';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { isFirefoxBuild } from '@/services/build-flags';

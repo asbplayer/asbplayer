@@ -1,6 +1,6 @@
 import type { CardModel, FileModel, MediaFragmentModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
-import { isActiveBlobUrl } from '@project/common/blob-url';
+import { isActiveBlobUrl } from '@project/common/util/blob-url';
 import { download } from '@project/common/util/util';
 import { JpegFileMediaFragmentData } from '@project/common/media-fragment/jpeg-file-media-fragment-data';
 import { WebmFileMediaFragmentData } from '@project/common/media-fragment/webm-file-media-fragment-data';

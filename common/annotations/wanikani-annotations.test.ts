@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     DictionaryBuildWaniKaniCacheStateErrorCode,
     DictionaryBuildWaniKaniCacheStateType,
-} from '@project/common/message';
+} from '@project/common/protocol/message';
 import { makeDictionaryTrack, makeStorage } from '@project/common/annotations/annotations-test-utils';
 import { WaniKaniAnnotations } from '@project/common/annotations/wanikani-annotations';
 import { DictionaryProvider } from '@project/common/dictionary-db';

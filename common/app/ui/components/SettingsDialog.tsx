@@ -8,7 +8,7 @@ import type ChromeExtension from '@project/common/app/services/chrome-extension'
 import SettingsForm from '@project/common/ui/components/SettingsForm';
 import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
 import { useLocalFontFamilies } from '@project/common/ui/hooks';
-import type { Anki } from '@project/common/anki';
+import type { Anki } from '@project/common/integrations/anki';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import { supportedLanguages, testCard } from '@project/common/settings';
 import SettingsProfileSelectMenu from '@project/common/ui/components/SettingsProfileSelectMenu';

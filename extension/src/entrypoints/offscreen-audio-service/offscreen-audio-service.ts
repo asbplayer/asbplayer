@@ -24,7 +24,7 @@ import {
     takeArmedAnimatedWebpCapture,
 } from '@/services/animated-webp-capture';
 import { Mp3Encoder } from '@project/common/audio-clip';
-import { base64ToBlob, bufferToBase64 } from '@project/common/base64';
+import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
 import { mp3WorkerFactory } from '@/services/mp3-worker-factory';
 
 configureExtensionLogProvider();

@@ -100,7 +100,7 @@ import type { AlertNotification } from '@project/common/app/ui/components/Alert'
 import { useStreamingAudio } from '@project/common/app/ui/hooks/use-streaming-audio';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
-import type { TranscodedAudioPayload } from '@project/common/message';
+import type { TranscodedAudioPayload } from '@project/common/protocol/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import FastForwardIcon from '@mui/icons-material/FastForward';

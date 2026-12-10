@@ -28,7 +28,7 @@ import type {
 import { sortedAnkiFieldModels } from '@project/common/settings';
 import type { CardModel } from '@project/common/model';
 import { Direction, TutorialStep } from '@project/common/ui/components/settings-model';
-import { Anki, exportCard } from '@project/common/anki';
+import { Anki, exportCard } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 

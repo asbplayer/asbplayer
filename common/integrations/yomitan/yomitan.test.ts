@@ -16,8 +16,8 @@ import type {
     TermHeadword,
     TermSource,
     TokenPartResult,
-} from '@project/common/yomitan';
-import { Yomitan, filterYomitanDictionaries, splitTextForTokenization } from '@project/common/yomitan';
+} from '@project/common/integrations/yomitan';
+import { Yomitan, filterYomitanDictionaries, splitTextForTokenization } from '@project/common/integrations/yomitan';
 
 const testDictionaryTrack = (overrides: Partial<DictionaryTrack> = {}): DictionaryTrack => ({
     ...defaultSettings.dictionaryTracks[0],

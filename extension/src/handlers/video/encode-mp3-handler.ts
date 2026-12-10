@@ -9,7 +9,7 @@ import type {
     VideoToExtensionCommand,
 } from '@project/common';
 import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
-import { base64ToBlob, bufferToBase64 } from '@project/common/base64';
+import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
 
 export default class EncodeMp3Handler {
     constructor() {}

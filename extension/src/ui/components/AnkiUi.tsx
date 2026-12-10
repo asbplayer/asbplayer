@@ -35,11 +35,11 @@ import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
-import type { ExportParams } from '@project/common/anki';
-import { Anki } from '@project/common/anki';
+import type { ExportParams } from '@project/common/integrations/anki';
+import { Anki } from '@project/common/integrations/anki';
 import { v4 as uuidv4 } from 'uuid';
-import { base64ToBlob, blobToBase64 } from '@project/common/base64';
-import { isMobile } from '@project/common/device-detection/mobile';
+import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
+import { isMobile } from '@project/common/environment';
 import { StyledEngineProvider } from '@mui/material/styles';
 import LogoIcon from '@project/common/ui/components/LogoIcon';
 

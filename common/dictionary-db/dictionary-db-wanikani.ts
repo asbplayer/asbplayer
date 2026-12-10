@@ -11,12 +11,16 @@ import type {
 import {
     DictionaryBuildWaniKaniCacheStateErrorCode,
     DictionaryBuildWaniKaniCacheStateType,
-} from '@project/common/message';
+} from '@project/common/protocol/message';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { dictionaryStatusCollectionEnabled, DictionaryTokenSource, isWaniKaniSource } from '@project/common/settings';
-import type { WaniKaniAssignment, WaniKaniSpacedRepetitionSystem, WaniKaniSubject } from '@project/common/wanikani';
-import { WaniKani, WaniKaniApiError } from '@project/common/wanikani';
-import { Yomitan } from '@project/common/yomitan';
+import type {
+    WaniKaniAssignment,
+    WaniKaniSpacedRepetitionSystem,
+    WaniKaniSubject,
+} from '@project/common/integrations/wanikani';
+import { WaniKani, WaniKaniApiError } from '@project/common/integrations/wanikani';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { v4 as uuidv4 } from 'uuid';
 import type {
     _DictionaryDatabase,

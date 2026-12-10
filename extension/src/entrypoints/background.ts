@@ -67,7 +67,7 @@ import { CaptureStreamAudioRecorder, OffscreenAudioRecorder } from '@/services/a
 import RequestModelHandler from '@/handlers/mobile-overlay/request-model-handler';
 import CurrentTabHandler from '@/handlers/current-tab-handler';
 import UpdateMobileOverlayModelHandler from '@/handlers/video/update-mobile-overlay-model-handler';
-import { isMobile } from '@project/common/device-detection/mobile';
+import { isMobile } from '@project/common/environment';
 import { enqueueUpdateAlert } from '@/services/update-alert';
 import RequestSubtitlesHandler from '@/handlers/asbplayerv2/request-subtitles-handler';
 import RequestCurrentSubtitleHandler from '@/handlers/asbplayerv2/request-current-subtitle-handler';

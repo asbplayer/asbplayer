@@ -41,7 +41,7 @@ import type { ForceCaptureKind } from '@project/common/external-commands/command
 import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
-import type { ExportParams } from '@project/common/anki';
+import type { ExportParams } from '@project/common/integrations/anki';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
 import Alert from '@project/common/app/ui/components/Alert';
@@ -62,7 +62,7 @@ import type { SeekRequest } from '@project/common/app/ui/components/VideoPlayer'
 import VideoPlayer from '@project/common/app/ui/components/VideoPlayer';
 import type { AlertColor } from '@mui/material/Alert';
 import type VideoChannel from '@project/common/app/services/video-channel';
-import { addBlobUrl } from '@project/common/blob-url';
+import { addBlobUrl } from '@project/common/util/blob-url';
 import { useTranslation } from 'react-i18next';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
@@ -90,7 +90,7 @@ import { useServiceWorker } from '@project/client/src/hooks/use-service-worker';
 import NeedRefreshDialog from '@project/common/app/ui/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
-import { isFirefox } from '@project/common/browser-detection';
+import { isFirefox } from '@project/common/environment';
 import type { StatisticsOverlayProps } from '@project/common/ui/components/StatisticsOverlay';
 import StatisticsOverlay from '@project/common/ui/components/StatisticsOverlay';
 import OneUncollectedSentenceDetailsDialog from '@project/common/ui/components/OneUncollectedSentenceDetailsDialog';

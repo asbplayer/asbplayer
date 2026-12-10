@@ -6,7 +6,7 @@ import {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 import { mergeSubtitleAnnotations, needsReset } from '@project/common/annotations/subtitle-annotations';
 import type { IndexedSubtitleModel } from '@project/common';

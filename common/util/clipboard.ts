@@ -1,4 +1,4 @@
-import { base64ToBlob, blobToBase64 } from '@project/common/base64';
+import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
 
 const maxTextLength = 64 * 1024;
 const maxPngBytes = 24 * 1024 * 1024;

@@ -9,7 +9,7 @@ import {
 } from '@project/common/media-fragment/media-fragment-base';
 import type { CardModel } from '@project/common/model';
 import { afterEach, expect, it } from 'vitest';
-import { addBlobUrl } from '@project/common/blob-url';
+import { addBlobUrl } from '@project/common/util/blob-url';
 
 const originalMediaRecorder = (globalThis as any).MediaRecorder;
 const originalCaptureStream = (HTMLCanvasElement.prototype as any).captureStream;

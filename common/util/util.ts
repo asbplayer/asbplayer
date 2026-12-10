@@ -21,7 +21,7 @@ import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { TokenStatus } from '@project/common/settings/settings-dictionary';
 import type { Progress } from '..';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
-import type { PitchAccentPosition } from '@project/common/yomitan';
+import type { PitchAccentPosition } from '@project/common/integrations/yomitan';
 
 export interface AnimationFrameRetryOptions {
     runImmediately?: boolean;
