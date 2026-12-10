@@ -1,0 +1,38 @@
+---
+slug: 1.24.0-released
+title: Extension v1.24.0 released
+authors: [killergerbah]
+tags: []
+---
+
+Extension v1.24.0 was released last week.
+
+<!-- truncate -->
+
+Playback, mining, and subtitle detection all got attention in this release:
+
+- [@ShanaryS](https://github.com/ShanaryS) added a configurable keybind to copy the current subtitle to clipboard.
+- [@ShanaryS](https://github.com/ShanaryS) also added an option to update the sentence when updating the last card for cards that share the same subtitle text.
+- [@ShanaryS](https://github.com/ShanaryS) made Plex embedded subtitles load progressively, so cues appear as they are fetched instead of minutes later when the entire track has loaded. This also paved the way for the local video player to support progressive subtitle loading via ffmpeg.
+- [@ShanaryS](https://github.com/ShanaryS) fixed Disney+ player detection.
+- [@cbgmvinicius](https://github.com/cbgmvinicius) modified generic subtitle detection to look for metadata in inline scripts, so more sites work without a dedicated integration.
+- [@5upernova-heng](https://github.com/5upernova-heng) made it possible to jump to the mined timestamp by clicking a mining history entry.
+- [@killergerbah](https://github.com/killergerbah) made it possible for external tools and browser extensions to capture media programmatically. See the [external API reference](/docs/reference/external-api).
+
+Firefox got some major fixes:
+
+- [@cbgmvinicius](https://github.com/cbgmvinicius) fixed the custom CSS property suggestions being empty on Firefox.
+- [@killergerbah](https://github.com/killergerbah) fixed asbplayer context menu commands disappearing on Firefox.
+
+Acknowledging quality-of-life changes as well:
+
+- [@ShanaryS](https://github.com/ShanaryS) made subtitle annotations render much faster as subtitles change.
+- [@killergerbah](https://github.com/killergerbah) moved settings validation from jsonschema to zod and made it more compatible with older exports.
+- Documentation is now localized in all the languages asbplayer supports. Native speakers should feel free to submit localization improvements to the [GitHub repo](https://github.com/asbplayer/asbplayer).
+
+Finally, [@ShanaryS](https://github.com/ShanaryS) expanded the webapp's ffmpeg integration: embedded subtitle and audio tracks are now usable from asbplayer's local video player.
+
+Welcome to first-time contributor [@5upernova-heng](https://github.com/5upernova-heng).
+
+Thanks to all contributors both old and new for making this release possible. Full release notes for v1.24.0 are [here](https://github.com/asbplayer/asbplayer/releases/tag/v1.24.0).
+
