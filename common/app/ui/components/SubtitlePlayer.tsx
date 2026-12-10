@@ -62,7 +62,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import LabelOutlinedIcon from '@mui/icons-material/LabelOutlined';
-import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -503,6 +502,7 @@ const subtitleTableComponents: TableComponents<DisplaySubtitleModel, SubtitleRow
 };
 
 interface SubtitleFindBarProps {
+    visible: boolean;
     inputRef: React.RefObject<HTMLInputElement | null>;
     query: string;
     placeholder: string;
@@ -531,7 +531,32 @@ const floatingBarSx = (theme: Theme, { gap, paddingLeft }: { gap: number; paddin
     paddingBottom: theme.spacing(0.5),
 });
 
+interface FloatingBarProps {
+    visible: boolean;
+    gap: number;
+    paddingLeft: number;
+    children: React.ReactNode;
+}
+
+// Mounted always because unmounting an elevated bar over the scroller left ghost pixels on mobile
+const FloatingBar = ({ visible, gap, paddingLeft, children }: FloatingBarProps) => (
+    <Paper
+        elevation={6}
+        aria-hidden={!visible}
+        inert={!visible}
+        sx={(theme) => ({
+            ...floatingBarSx(theme, { gap, paddingLeft }),
+            opacity: visible ? 1 : 0,
+            willChange: 'opacity',
+            pointerEvents: visible ? 'auto' : 'none',
+        })}
+    >
+        {children}
+    </Paper>
+);
+
 const SubtitleFindBar = ({
+    visible,
     inputRef,
     query,
     placeholder,
@@ -543,10 +568,9 @@ const SubtitleFindBar = ({
     onClose,
 }: SubtitleFindBarProps) => {
     return (
-        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.25, paddingLeft: 1 })}>
+        <FloatingBar visible={visible} gap={0.25} paddingLeft={1}>
             <TextField
                 inputRef={inputRef}
-                autoFocus
                 variant="standard"
                 placeholder={placeholder}
                 value={query}
@@ -586,11 +610,18 @@ const SubtitleFindBar = ({
             <IconButton size="small" onClick={onClose}>
                 <CloseIcon fontSize="small" />
             </IconButton>
-        </Paper>
+        </FloatingBar>
     );
 };
 
+const selectionBarControlSx = (theme: Theme) => ({
+    width: theme.spacing(4),
+    height: theme.spacing(4),
+    flexShrink: 0,
+});
+
 interface SubtitleSelectionBarProps {
+    visible: boolean;
     selectedCount: number;
     mineLabel: string;
     cancelLabel: string;
@@ -599,6 +630,7 @@ interface SubtitleSelectionBarProps {
 }
 
 const SubtitleSelectionBar = ({
+    visible,
     selectedCount,
     mineLabel,
     cancelLabel,
@@ -606,23 +638,39 @@ const SubtitleSelectionBar = ({
     onCancel,
 }: SubtitleSelectionBarProps) => {
     return (
-        <Paper elevation={6} sx={(theme) => floatingBarSx(theme, { gap: 0.75, paddingLeft: 1.25 })}>
-            <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+        <FloatingBar visible={visible} gap={0.75} paddingLeft={0.5}>
+            <Typography
+                variant="caption"
+                sx={(theme) => ({
+                    ...selectionBarControlSx(theme),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    backgroundColor: theme.palette.action.selected,
+                    fontWeight: 600,
+                    userSelect: 'none',
+                })}
+            >
                 {selectedCount}
             </Typography>
-            <Button
+            <IconButton
                 size="small"
-                variant="contained"
-                color="primary"
-                startIcon={<NoteAddIcon fontSize="small" />}
+                aria-label={mineLabel}
                 onClick={onMine}
+                sx={(theme) => ({
+                    ...selectionBarControlSx(theme),
+                    backgroundColor: theme.palette.primary.main,
+                    color: theme.palette.primary.contrastText,
+                    '&:hover': { backgroundColor: theme.palette.primary.dark },
+                })}
             >
-                {mineLabel}
-            </Button>
-            <IconButton size="small" aria-label={cancelLabel} onClick={onCancel}>
+                <NoteAddIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" aria-label={cancelLabel} onClick={onCancel} sx={selectionBarControlSx}>
                 <CloseIcon fontSize="small" />
             </IconButton>
-        </Paper>
+        </FloatingBar>
     );
 };
 
@@ -1647,28 +1695,26 @@ export default function SubtitlePlayer({
                 userSelect: isResizing || dragging ? 'none' : undefined,
             }}
         >
-            {touchSelectedIndexes && (
-                <SubtitleSelectionBar
-                    selectedCount={touchSelectedIndexes.size}
-                    mineLabel={t('action.mine')}
-                    cancelLabel={t('action.cancel')}
-                    onMine={mineTouchSelection}
-                    onCancel={clearTouchSelection}
-                />
-            )}
-            {find.open && !touchSelectedIndexes && (
-                <SubtitleFindBar
-                    inputRef={find.inputRef}
-                    query={find.query}
-                    placeholder={t('action.findPlaceholder')}
-                    resultsLabel={find.resultsLabel}
-                    hasMatches={find.matches.length > 0}
-                    onQueryChange={find.setQuery}
-                    onNext={find.next}
-                    onPrevious={find.previous}
-                    onClose={find.close}
-                />
-            )}
+            <SubtitleSelectionBar
+                visible={!!touchSelectedIndexes}
+                selectedCount={touchSelectedIndexes?.size ?? 0}
+                mineLabel={t('action.mine')}
+                cancelLabel={t('action.cancel')}
+                onMine={mineTouchSelection}
+                onCancel={clearTouchSelection}
+            />
+            <SubtitleFindBar
+                visible={find.open && !touchSelectedIndexes}
+                inputRef={find.inputRef}
+                query={find.query}
+                placeholder={t('action.findPlaceholder')}
+                resultsLabel={find.resultsLabel}
+                hasMatches={find.matches.length > 0}
+                onQueryChange={find.setQuery}
+                onNext={find.next}
+                onPrevious={find.previous}
+                onClose={find.close}
+            />
             {subtitleContent}
             {touchSelectedToken && !touchSelectedIndexes && (
                 <>
