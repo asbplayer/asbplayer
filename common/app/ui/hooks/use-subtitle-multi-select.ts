@@ -104,6 +104,7 @@ export const useSubtitleMultiSelect = ({
 
     const { dragging, draggingStartLocation, draggingCurrentLocation } = useDragging({
         holdToDragMs: 750,
+        targetRef: scrollerElementRef,
     });
 
     const handleTwoFingerHold = useCallback(

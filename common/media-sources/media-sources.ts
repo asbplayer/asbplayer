@@ -12,13 +12,21 @@ import type { SubtitleSourceStatus } from '@project/common/subtitle-reader/subti
 import type SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { base64ToBlob } from '@project/common/util/base64';
 import type { FileWithId } from '@project/common/file-selector';
+import type { FileSystemFileHandleWithId } from '@project/common/file-system-access';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import { subtitleSourceMatches } from '@project/common/embedded-subtitles/subtitle-source';
 import { isEmptySubtitleSlot } from '@project/common/util';
+import { audioExtensions, subtitleExtensions, videoExtensions } from '@project/common/media-sources/media-file-types';
 
 /** A selected media source. Omitted track indexes assign each subtitle file its own track. */
 export type MediaSourceFile = FileWithId & { track?: number };
+
+export type SubscribeToFileLaunches = (options: {
+    signal: AbortSignal;
+    onFiles: (files: FileWithId[], handles: FileSystemFileHandleWithId[]) => void;
+    onError: (error: unknown) => void;
+}) => void;
 
 /** A complete subtitle file or a fragment, assigned to one subtitle track. */
 export type SubtitleSourceFile = FileWithId & { track: number };
@@ -32,27 +40,9 @@ type MediaSubtitleSource =
       }
     | { readonly kind: 'remote'; readonly names: string[]; readonly status: SubtitleSourceStatus };
 
-export const videoExtensions = ['.mkv', '.mp4', '.m4v', '.avi', '.webm'] as const;
-export const audioExtensions = ['.mp3', '.m4a', '.aac', '.flac', '.ogg', '.wav', '.opus', '.m4b'] as const;
-export const subtitleExtensions = [
-    '.srt',
-    '.ass',
-    '.vtt',
-    '.sup',
-    `.${ffmpegSubtitleFormats.image.extension}`,
-    '.nfvtt',
-    '.nfimsc',
-    '.ytxml',
-    '.ytsrv3',
-    '.dfxp',
-    '.ttml2',
-    '.bbjson',
-] as const;
-
 export const VIDEO_EXT_SET: ReadonlySet<string> = new Set(videoExtensions);
 export const AUDIO_EXT_SET: ReadonlySet<string> = new Set(audioExtensions);
 export const SUBTITLE_EXT_SET: ReadonlySet<string> = new Set(subtitleExtensions);
-export const inputAcceptFileExtensions = [...subtitleExtensions, ...audioExtensions, ...videoExtensions].join(',');
 
 export const getExtension = (fileName: string) => {
     const index = fileName.lastIndexOf('.');

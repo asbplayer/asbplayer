@@ -172,7 +172,7 @@ describe('Controls mobile visibility and stacked layout', () => {
         expect(onShow).toHaveBeenLastCalledWith(false);
     });
 
-    it('uses up/down subtitle list toggle arrows in stacked portrait mode and respects safe-area flags', async () => {
+    it('places the portrait subtitle list toggle in the bottom controls whether the list is shown or hidden', async () => {
         deviceDetect.isMobile = true;
         const theme = createTheme('dark');
         const clock = new Clock(() => 0);
@@ -217,13 +217,15 @@ describe('Controls mobile visibility and stacked layout', () => {
             topSafeAreaEnabled: false,
             bottomSafeAreaEnabled: false,
         });
-        expect(container.querySelector('[data-testid="ArrowDownwardIcon"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="ArrowForwardIcon"]')).toBeNull();
+        const hideToggle = container.querySelector('button[aria-label="controls.hideSubtitlePlayer"]');
+        expect(hideToggle?.querySelector('[data-testid="ExpandMoreIcon"]')).not.toBeNull();
+        expect(hideToggle?.getAttribute('aria-expanded')).toBe('true');
         const topBar = container.querySelector<HTMLElement>('.MuiGrid-container');
         expect(topBar?.style.paddingTop).toBe('');
         const subContainer = Array.from(container.querySelectorAll<HTMLElement>('div')).find((el) =>
             el.className.includes('subContainer')
         );
+        expect(subContainer?.contains(hideToggle)).toBe(true);
         expect(subContainer?.style.paddingBottom).toBe('0px');
 
         await renderControls({
@@ -232,8 +234,18 @@ describe('Controls mobile visibility and stacked layout', () => {
             topSafeAreaEnabled: true,
             bottomSafeAreaEnabled: true,
         });
-        expect(container.querySelector('[data-testid="ArrowUpwardIcon"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="ArrowBackIcon"]')).toBeNull();
+        const showToggle = container.querySelector('button[aria-label="controls.showSubtitlePlayer"]');
+        expect(showToggle?.querySelector('[data-testid="ExpandLessIcon"]')).not.toBeNull();
+        expect(showToggle?.getAttribute('aria-expanded')).toBe('false');
+        expect(subContainer?.contains(showToggle)).toBe(true);
+
+        await renderControls({
+            subtitlePlayerHidden: true,
+            subtitlePlayerStacked: false,
+            topSafeAreaEnabled: false,
+            bottomSafeAreaEnabled: true,
+        });
+        expect(topBar?.querySelector('[data-testid="ArrowBackIcon"]')).not.toBeNull();
     });
 
     it('reports bottom controls height while visible and resets to 0 when hidden', async () => {

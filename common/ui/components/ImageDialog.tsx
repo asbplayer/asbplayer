@@ -1,44 +1,23 @@
-import React, { useState, useLayoutEffect } from 'react';
-import makeStyles from '@mui/styles/makeStyles';
+import React from 'react';
+import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardMedia from '@mui/material/CardMedia';
+import { isMobile } from 'react-device-detect';
 import type { MediaFragment } from '@project/common';
+import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { useImageData } from '@project/common/ui/hooks/use-image-data';
 import Slider from '@mui/material/Slider';
 import Modal from '@mui/material/Modal';
 import { humanReadableTime } from '@project/common/util';
 import Tooltip from '@project/common/ui/components/Tooltip';
 
-interface ImageDimensions {
-    width: number;
-    height: number;
-}
-
-const useStyles = makeStyles(() => ({
-    image: ({ width, height }: ImageDimensions) => ({
-        width: width,
-        height: height,
-        backgroundSize: 'contain',
-    }),
-}));
-
-// https://stackoverflow.com/questions/19014250/rerender-view-on-browser-resize-with-react
-function useWindowSize() {
-    const [size, setSize] = useState([0, 0]);
-
-    useLayoutEffect(() => {
-        function updateSize() {
-            setSize([window.innerWidth, window.innerHeight]);
-        }
-
-        window.addEventListener('resize', updateSize);
-        updateSize();
-
-        return () => window.removeEventListener('resize', updateSize);
-    }, []);
-
-    return size;
-}
+const previewPadding = {
+    paddingTop: 'max(16px, env(safe-area-inset-top))',
+    paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
+    paddingLeft: 'max(16px, env(safe-area-inset-left))',
+    paddingRight: 'max(16px, env(safe-area-inset-right))',
+};
+const mobileSliderSpacePx = 64;
 
 interface Props {
     open: boolean;
@@ -74,55 +53,50 @@ export default function ImageDialog({
     onTimestampIntervalChange,
 }: Props) {
     const { width, height, dataUrl } = useImageData({ image, smoothTransition: true });
-    const [windowWidth, windowHeight] = useWindowSize();
+    const [windowWidth, windowHeight] = useWindowSize(open && !isMobile);
 
-    let resizeRatio;
-
-    if (width > 0 && height > 0) {
-        resizeRatio = Math.min(1, Math.min(windowWidth / (2 * width), windowHeight / (2 * height)));
-    } else {
-        resizeRatio = 1;
-    }
-
-    const classes = useStyles({ width: width * resizeRatio, height: height * resizeRatio });
-
-    if (!image || !dataUrl || !open) {
+    if (!image || !dataUrl || !open || width <= 0 || height <= 0) {
         return null;
     }
 
     const webm = image.extension === 'webm';
-
-    const animated = image.animated;
+    const showTimestampSlider = interval !== undefined && image.canChangeTimestamp && !image.animated;
+    const showIntervalSlider =
+        webm && interval !== undefined && timestampInterval !== undefined && onTimestampIntervalChange !== undefined;
+    const sliderSpace = (Number(showTimestampSlider) + Number(showIntervalSlider)) * mobileSliderSpacePx;
+    const aspectRatio = width / height;
+    const availableMobileHeight = `100dvh - ${previewPadding.paddingTop} - ${previewPadding.paddingBottom} - ${sliderSpace}px`;
+    const previewWidth = isMobile
+        ? `min(${width}px, 100%, calc((${availableMobileHeight}) * ${aspectRatio}))`
+        : Math.min(width, windowWidth / 2, (windowHeight / 2) * aspectRatio);
+    const mediaStyle = { display: 'block', width: '100%', aspectRatio, backgroundSize: 'contain' };
 
     return (
         <div>
-            <Modal disableRestoreFocus style={{ width: '100vw', height: '100dvh' }} open={open} onClose={onClose}>
-                <div
-                    style={{
-                        position: 'absolute',
-                        width: width * resizeRatio,
-                        height: height * resizeRatio,
-                        top: '50%',
-                        left: '50%',
-                        transform: 'translate(-50%, -50%)',
-                    }}
-                >
+            <Modal
+                disableRestoreFocus
+                sx={{ display: 'grid', placeItems: 'center', ...(isMobile ? previewPadding : undefined) }}
+                open={open}
+                onClose={onClose}
+            >
+                <Box sx={{ width: previewWidth, ...(isMobile && { '& .MuiSlider-root': { mt: 2 } }) }}>
                     <Card>
                         {webm ? (
                             <video
-                                className={classes.image}
+                                style={mediaStyle}
                                 src={dataUrl}
                                 title={image.name}
                                 controls
                                 autoPlay
                                 loop
                                 muted
+                                playsInline
                             />
                         ) : (
-                            <CardMedia className={classes.image} image={dataUrl} title={image.name} style={{}} />
+                            <CardMedia image={dataUrl} title={image.name} style={mediaStyle} />
                         )}
                     </Card>
-                    {interval && image.canChangeTimestamp && !animated && (
+                    {showTimestampSlider && (
                         <Slider
                             slots={{ valueLabel: ValueLabelComponent }}
                             color="primary"
@@ -137,7 +111,7 @@ export default function ImageDialog({
                             track={false}
                         />
                     )}
-                    {webm && interval && timestampInterval && onTimestampIntervalChange && (
+                    {showIntervalSlider && (
                         <Slider
                             slots={{ valueLabel: ValueLabelComponent }}
                             color="primary"
@@ -151,7 +125,7 @@ export default function ImageDialog({
                             valueLabelDisplay="on"
                         />
                     )}
-                </div>
+                </Box>
             </Modal>
         </div>
     );

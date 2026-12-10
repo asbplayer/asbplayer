@@ -6,11 +6,11 @@ import { makeStyles, withStyles } from '@mui/styles';
 import { useTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import BlurOnIcon from '@mui/icons-material/BlurOn';
 import BlurOffIcon from '@mui/icons-material/BlurOff';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Fade from '@mui/material/Fade';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
@@ -23,6 +23,7 @@ import Popover from '@mui/material/Popover';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import AspectRatioIcon from '@mui/icons-material/AspectRatio';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
+import PictureInPictureAltIcon from '@mui/icons-material/PictureInPictureAlt';
 import PauseIcon from '@mui/icons-material/Pause';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import QueueMusicIcon from '@mui/icons-material/QueueMusic';
@@ -701,6 +702,7 @@ interface ControlsProps {
     fullscreenEnabled?: boolean;
     fullscreen?: boolean;
     onFullscreenToggle?: () => void;
+    pictureInPicture?: { active: boolean; toggle: () => void };
     hideSubtitlePlayerToggleEnabled?: boolean;
     subtitlePlayerHidden?: boolean;
     subtitlePlayerStacked?: boolean;
@@ -765,6 +767,7 @@ export default function Controls({
     fullscreenEnabled,
     fullscreen,
     onFullscreenToggle,
+    pictureInPicture,
     hideSubtitlePlayerToggleEnabled,
     subtitlePlayerHidden,
     subtitlePlayerStacked = false,
@@ -1062,10 +1065,28 @@ export default function Controls({
           : 'env(safe-area-inset-bottom)';
     let subtitlePlayerToggleIcon: React.ReactNode;
     if (subtitlePlayerStacked) {
-        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ArrowUpwardIcon /> : <ArrowDownwardIcon />;
+        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ExpandLessIcon /> : <ExpandMoreIcon />;
     } else {
         subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ArrowBackIcon /> : <ArrowForwardIcon />;
     }
+    const subtitlePlayerToggleLabel = t(
+        subtitlePlayerHidden ? 'controls.showSubtitlePlayer' : 'controls.hideSubtitlePlayer'
+    );
+    const subtitlePlayerToggle = hideSubtitlePlayerToggleEnabled && (
+        <Tooltip title={subtitlePlayerToggleLabel}>
+            <IconButton
+                color="inherit"
+                className={subtitlePlayerStacked ? undefined : classes.topButton}
+                aria-label={subtitlePlayerToggleLabel}
+                aria-expanded={!subtitlePlayerHidden}
+                onClick={onHideSubtitlePlayerToggle}
+                onMouseOver={handleMouseOver}
+                onMouseOut={handleMouseOut}
+            >
+                {subtitlePlayerToggleIcon}
+            </IconButton>
+        </Tooltip>
+    );
 
     return (
         <React.Fragment>
@@ -1110,25 +1131,7 @@ export default function Controls({
                                 </IconButton>
                             </Tooltip>
                         )}
-                        {hideSubtitlePlayerToggleEnabled && (
-                            <Tooltip
-                                title={
-                                    subtitlePlayerHidden
-                                        ? t('controls.showSubtitlePlayer')
-                                        : t('controls.hideSubtitlePlayer')
-                                }
-                            >
-                                <IconButton
-                                    color="inherit"
-                                    className={classes.topButton}
-                                    onClick={onHideSubtitlePlayerToggle}
-                                    onMouseOver={handleMouseOver}
-                                    onMouseOut={handleMouseOut}
-                                >
-                                    {subtitlePlayerToggleIcon}
-                                </IconButton>
-                            </Tooltip>
-                        )}
+                        {!subtitlePlayerStacked && subtitlePlayerToggle}
                     </Grid>
                 </Grid>
             </Fade>
@@ -1236,6 +1239,7 @@ export default function Controls({
                                 </Grid>
                             )}
                             <Grid item style={{ flexGrow: 1 }}></Grid>
+                            {subtitlePlayerStacked && subtitlePlayerToggle && <Grid item>{subtitlePlayerToggle}</Grid>}
                             <ResponsiveButtonGroup>
                                 {subtitleAlignmentEnabled && subtitleAlignment !== undefined && (
                                     <Tooltip title={t('controls.subtitleAlignment')}>
@@ -1296,6 +1300,18 @@ export default function Controls({
                                         recipes={onRecipeSelect ? recipes : undefined}
                                         activeRecipeId={activeRecipeId}
                                     />
+                                )}
+                                {pictureInPicture && (
+                                    <Tooltip title="PiP">
+                                        <IconButton
+                                            aria-label="PiP"
+                                            aria-pressed={pictureInPicture.active}
+                                            color={pictureInPicture.active ? 'primary' : 'inherit'}
+                                            onClick={pictureInPicture.toggle}
+                                        >
+                                            <PictureInPictureAltIcon className={classes.button} />
+                                        </IconButton>
+                                    </Tooltip>
                                 )}
                                 {popOutEnabled && (
                                     <Tooltip title={popOut ? t('controls.popIn') : t('controls.popOut')}>

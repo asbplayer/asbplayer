@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
-import { useWindowSize } from '@project/common/app/ui/hooks/use-window-size';
+import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
 import type {
     FileModel,
@@ -97,7 +97,7 @@ import OneUncollectedSentenceDetailsDialog from '@project/common/ui/components/O
 import VideoDataSyncDialog from '@project/common/ui/components/VideoDataSyncDialog';
 import type { FileWithId } from '@project/common/file-selector';
 import { DefaultFileSelector } from '@project/common/file-selector';
-import type { MediaSourceFile } from '@project/common/media-sources';
+import type { MediaSourceFile, SubscribeToFileLaunches } from '@project/common/media-sources';
 import {
     MediaSources,
     decodeSubtitleSourceFiles,
@@ -174,6 +174,7 @@ async function extractDropFileHandles(items: DataTransferItemList): Promise<File
 
 interface RenderVideoProps {
     searchParams: URLSearchParams;
+    artworkUrl: string;
     supportsDictionaryPlayback: boolean;
     settingsProvider: SettingsProvider;
     settings: AsbplayerSettings;
@@ -297,6 +298,7 @@ interface Props {
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     audioTranscodeHost: AudioTranscodeHost;
     subtitleHost: SubtitleHost;
+    subscribeToFileLaunches: SubscribeToFileLaunches;
     profile?: string;
     profiles: Profile[];
     activeProfile?: string;
@@ -318,6 +320,7 @@ function App({
     fetcher,
     audioTranscodeHost,
     subtitleHost,
+    subscribeToFileLaunches,
     onSettingsChanged,
     profile,
     onGlobalStateChanged,
@@ -1580,6 +1583,22 @@ function App({
 
     const { initialized: i18nInitialized } = useI18n({ language: settings.language });
 
+    useEffect(() => {
+        if (inVideoPlayer || !i18nInitialized) return;
+        const subscription = new AbortController();
+        subscribeToFileLaunches({
+            signal: subscription.signal,
+            onFiles: (files, handles) => {
+                const signal = mediaSourcesController.fileRequestSignal({ forDraft: false });
+                void mediaSourcesController
+                    .acceptFileRequest(files, handles, { forDraft: false, signal })
+                    .catch(handleError);
+            },
+            onError: handleError,
+        });
+        return () => subscription.abort();
+    }, [i18nInitialized, inVideoPlayer, subscribeToFileLaunches, mediaSourcesController, handleError]);
+
     const handleDismissShowAnkiDialogQuickSelectFtue = useCallback(() => {
         onGlobalStateChanged({ ftueHasSeenAnkiDialogQuickSelectV2: true });
     }, [onGlobalStateChanged]);
@@ -1684,6 +1703,7 @@ function App({
                         <>
                             <RenderVideo
                                 supportsDictionaryPlayback={supportsDictionaryPlayback}
+                                artworkUrl={logoUrl}
                                 searchParams={searchParams}
                                 settingsProvider={settingsProvider}
                                 settings={settings}

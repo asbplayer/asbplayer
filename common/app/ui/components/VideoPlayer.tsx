@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { isIOS, isMobile } from 'react-device-detect';
 import { makeStyles } from '@mui/styles';
-import { useWindowSize } from '@project/common/app/ui/hooks/use-window-size';
+import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { PostMineAction, PlayMode, PostMinePlayback } from '@project/common/model';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import type {
@@ -108,6 +108,7 @@ import FastRewindIcon from '@mui/icons-material/FastRewind';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useSubtitleDomCache } from '@project/common/app/ui/hooks/use-subtitle-dom-cache';
 import { useAppKeyBinder } from '@project/common/app/ui/hooks/use-app-key-binder';
+import { useVideoMediaSession } from '@project/common/app/ui/hooks/use-video-media-session';
 import { useRecipeKeyBindings } from '@project/common/ui/hooks/use-recipe-key-bindings';
 import { useDoubleTapSeek } from '@project/common/app/ui/hooks/use-double-tap-seek';
 import { useSwipe } from '@project/common/app/ui/hooks/use-swipe';
@@ -124,6 +125,7 @@ import { useResumePlaybackSnackbar } from '@project/common/app/ui/hooks/use-resu
 import { useStableDictionaryTracks, useSubtitleStyles } from '@project/common/app/ui/hooks/use-subtitle-styles';
 import { useTokenSelection } from '@project/common/app/ui/hooks/use-token-selection';
 import { useFullscreen } from '@project/common/app/ui/hooks/use-fullscreen';
+import { isVideoInPictureInPicture, usePictureInPicture } from '@project/common/app/ui/hooks/use-picture-in-picture';
 import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
 import { useTouchSelectedToken } from '@project/common/app/ui/hooks/use-touch-selected-token';
 import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
@@ -414,6 +416,7 @@ interface Props {
     extension: ChromeExtension;
     supportsDictionaryPlayback: boolean;
     videoFile: string;
+    artworkUrl: string;
     channel: string;
     popOut: boolean;
     miningContext: MiningContext;
@@ -473,6 +476,7 @@ export default function VideoPlayer({
     extension,
     supportsDictionaryPlayback,
     videoFile,
+    artworkUrl,
     channel,
     popOut,
     miningContext,
@@ -622,10 +626,12 @@ export default function VideoPlayer({
         subtitles?.length > 0 && !popOut && !fullscreen && !notEnoughRoomForSubtitlePlayer;
     const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
     const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
+    const bottomSafeAreaEnabled = !stackedPortraitWithSubtitles;
     const narrowMobileOverlay = isMobile && windowWidth < 500;
     const theaterModeToggleEnabled = !popOut && !fullscreen;
     const leftTopButtonCount = theaterModeToggleEnabled ? 1 : 0;
-    const rightTopButtonCount = (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled ? 1 : 0);
+    const rightTopButtonCount =
+        (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled && !stackedPortrait ? 1 : 0);
     const mobileOverlayAsymmetryOffset = narrowMobileOverlay ? (rightTopButtonCount - leftTopButtonCount) * 40 : 0;
     const classes = useStyles({
         topSafeAreaEnabled,
@@ -722,6 +728,8 @@ export default function VideoPlayer({
 
     const onErrorRef = useRef(onError);
     onErrorRef.current = onError;
+
+    const pictureInPicture = usePictureInPicture(video);
 
     const notifyPlaybackRate = useCallback(
         (options: ReturnType<PlaybackEngine<IndexedSubtitleModel>['playbackRateChanged']>) => {
@@ -890,8 +898,10 @@ export default function VideoPlayer({
         };
         const playbackEngine = new PlaybackEngine({
             settingsProvider,
+            videoIsVisible: () => !video.ownerDocument.hidden || isVideoInPictureInPicture(video),
             appIntegration: extension.supportsAppIntegration,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: isIOS,
             subtitles: subtitlesRef.current,
             sources: subtitleStream.current.sourceStates(),
             playbackModesDisabled: false,
@@ -1086,9 +1096,12 @@ export default function VideoPlayer({
         playbackEngine.externalAudioChanged(externalAudioStateRef.current);
         asbTrace('playback/video-player', 'Binding video playback owner');
         playbackEngine.bind();
+        const onVisibilityChange = () => playbackEngine.visibilityChanged();
+        video.ownerDocument.addEventListener('visibilitychange', onVisibilityChange);
 
         return () => {
             asbTrace('playback/video-player', 'Unbinding video playback owner');
+            video.ownerDocument.removeEventListener('visibilitychange', onVisibilityChange);
             playbackEngine.unbind();
             if (playbackEngineRef.current === playbackEngine) {
                 playbackEngineRef.current = undefined;
@@ -1405,6 +1418,17 @@ export default function VideoPlayer({
         [canSeek, playerChannel]
     );
 
+    const publishMediaSessionPlayback = useVideoMediaSession({
+        video,
+        title: videoFileName,
+        fallbackArtworkUrl: artworkUrl,
+        durationMs: lengthMs,
+        seekIntervalSeconds: miscSettings.seekDuration,
+        onPlay: handlePlay,
+        onPause: handlePause,
+        onSeek: handleSeekByTimestamp,
+    });
+
     const tokenSelectionCurrentTime = useCallback(() => clock.time({ maxMs: lengthMs }), [clock, lengthMs]);
     const tokenSelectionSeekableTracks = useCallback(
         () => playbackSettings.seekableTracks,
@@ -1497,6 +1521,7 @@ export default function VideoPlayer({
     );
 
     playbackStateChangedRef.current = (state) => {
+        publishMediaSessionPlayback({ paused: state.paused, timestampMs: state.timestampMs, playbackRate: clock.rate });
         const hiddenSubtitleIndexes = state.hiddenSubtitleIndexes ?? [];
         const visibleSubtitleIndexes = state.showingSubtitleIndexes.filter(
             (index) => !hiddenSubtitleIndexes.includes(index)
@@ -2609,12 +2634,16 @@ export default function VideoPlayer({
             themeType: settings.themeType,
         };
     };
-    const topSubtitleMinOffset: number | string = !mobileOverlayVisible
-        ? 0
-        : topSafeAreaEnabled
-          ? `calc(${overlayContainerHeight}px + ${iosStatusBarClearanceTop})`
-          : overlayContainerHeight;
-    const bottomSubtitleMinOffset = bottomControlsHeight > 0 ? bottomControlsHeight + bottomControlsSubtitleGapPx : 0;
+    const topOverlayClearance = mobileOverlayVisible ? overlayContainerHeight : 0;
+    const topSubtitleMinOffset =
+        isMobile && topSafeAreaEnabled
+            ? `calc(${topOverlayClearance}px + ${iosStatusBarClearanceTop})`
+            : topOverlayClearance;
+    const bottomControlsClearance = bottomControlsHeight > 0 ? bottomControlsHeight + bottomControlsSubtitleGapPx : 0;
+    const bottomSubtitleMinOffset =
+        isMobile && bottomSafeAreaEnabled
+            ? `max(${bottomControlsClearance}px, env(safe-area-inset-bottom))`
+            : bottomControlsClearance;
     const alertAnchor = subtitleAlignments[0] === 'top' ? 'bottom' : 'top';
     const playbackAlert = (
         <Alert
@@ -2817,6 +2846,7 @@ export default function VideoPlayer({
                 playbackRateEnabled={!isMobile}
                 fullscreenEnabled={fullscreenSupported}
                 fullscreen={fullscreen}
+                pictureInPicture={pictureInPicture}
                 popOut={popOut}
                 volumeEnabled={!isMobile}
                 popOutEnabled={!isMobile}
@@ -2847,7 +2877,7 @@ export default function VideoPlayer({
                 theaterModeToggleEnabled={theaterModeToggleEnabled}
                 theaterModeEnabled={appBarHidden}
                 topSafeAreaEnabled={topSafeAreaEnabled}
-                bottomSafeAreaEnabled={!stackedPortraitWithSubtitles}
+                bottomSafeAreaEnabled={bottomSafeAreaEnabled}
                 onTheaterModeToggle={handleTheaterModeToggle}
                 subtitleAlignment={subtitleAlignments[0]}
                 subtitleAlignmentEnabled={subtitleAlignments.length === 1}

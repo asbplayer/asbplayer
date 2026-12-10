@@ -61,6 +61,42 @@ it('starts at default settings', async () => {
     expect(initialSettings.keyBindSet.jumpToNextToken).toEqual({ keys: 'Q+E' });
 });
 
+it('uses supplied defaults for missing subtitle settings while preserving saved values', async () => {
+    const storage = new MockSettingsStorage();
+    const defaults = {
+        subtitleSize: 24,
+        subtitleOutlineThickness: 1.5,
+        subtitlePositionOffset: 0,
+        dictionaryTracks: defaultSettings.dictionaryTracks.map((track) => ({
+            ...track,
+            dictionaryTokenStylingThickness: 2,
+        })),
+    };
+    const provider = new SettingsProvider(storage, defaults);
+    expect(await provider.get(['subtitleSize', 'subtitleOutlineThickness', 'subtitlePositionOffset'])).toEqual({
+        subtitleSize: 24,
+        subtitleOutlineThickness: 1.5,
+        subtitlePositionOffset: 0,
+    });
+    expect(
+        (await provider.getSingle('dictionaryTracks')).map((track) => track.dictionaryTokenStylingThickness)
+    ).toEqual([2, 2, 2]);
+
+    storage.setData({
+        subtitleSize: 30,
+        subtitleOutlineThickness: 0,
+        dictionaryTracks: [
+            { ...defaultSettings.dictionaryTracks[0], dictionaryTokenStylingThickness: 4 },
+            defaultSettings.dictionaryTracks[1],
+        ],
+        subtitleTracksV2: [{ subtitleSize: 28 }],
+    });
+    const settings = await provider.getAll();
+    expect(settings).toMatchObject({ subtitleSize: 30, subtitleOutlineThickness: 0, subtitlePositionOffset: 0 });
+    expect(settings.subtitleTracksV2[0]).toMatchObject({ subtitleSize: 28, subtitleOutlineThickness: 1.5 });
+    expect(settings.dictionaryTracks.map((track) => track.dictionaryTokenStylingThickness)).toEqual([4, 3, 2]);
+});
+
 it('keeps playback-owned settings separate from UI settings', () => {
     expect(saveOnlySettings).toEqual(['lastSubtitleOffset', 'lastPlaybackModes', 'lastPlaybackPositions']);
     expect(saveOnlySettings).not.toContain('playbackRate');

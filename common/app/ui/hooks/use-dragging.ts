@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { RefObject } from 'react';
 
 export interface ScreenLocation {
     clientX: number;
@@ -7,9 +8,10 @@ export interface ScreenLocation {
 
 export interface DraggingOptions {
     holdToDragMs: number;
+    targetRef: RefObject<HTMLElement | null>;
 }
 
-export const useDragging = ({ holdToDragMs }: DraggingOptions) => {
+export const useDragging = ({ holdToDragMs, targetRef }: DraggingOptions) => {
     const [dragging, setDragging] = useState<boolean>(false);
     const [holding, setHolding] = useState<boolean>(false);
     const [draggingStartLocation, setDraggingStartLocation] = useState<ScreenLocation>();
@@ -44,6 +46,7 @@ export const useDragging = ({ holdToDragMs }: DraggingOptions) => {
 
     useEffect(() => {
         const enableDragging = (e: MouseEvent) => {
+            if (!(e.target instanceof Node) || !targetRef.current?.contains(e.target)) return;
             // Must be left-click and far enough to the left to avoid
             // triggering drag due to scrolling
             if (e.button === 0 && e.clientX <= window.innerWidth - 50) {
@@ -66,7 +69,7 @@ export const useDragging = ({ holdToDragMs }: DraggingOptions) => {
             window.removeEventListener('mouseup', disableDragging);
             window.removeEventListener('mouseleave', disableDragging);
         };
-    }, []);
+    }, [targetRef]);
 
     useEffect(() => {
         if (!dragging) {
