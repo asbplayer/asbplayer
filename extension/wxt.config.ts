@@ -158,6 +158,7 @@ export default defineConfig({
                         'vkvideo-page.js',
                         'dreaming-page.js',
                         'npo-start-page.js',
+                        'tv2-play-page.js',
                         'anki-ui.js',
                         'mp3-encoder-worker.js',
                         'pgs-parser-worker.js',

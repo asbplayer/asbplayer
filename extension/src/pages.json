@@ -298,6 +298,17 @@
             "autoSync": {
                 "enabled": true
             }
+        },
+        {
+            "key": "tv2Play",
+            "host": "play\\.tv2\\.dk",
+            "pageScript": "tv2-play-page.js",
+            "syncAllowedAtPath": "^/afspil/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true,
+                "videoSrc": "^blob:.+"
+            }
         }
     ]
 }
