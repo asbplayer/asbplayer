@@ -62,7 +62,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import LabelOutlinedIcon from '@mui/icons-material/LabelOutlined';
-import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -615,6 +614,12 @@ const SubtitleFindBar = ({
     );
 };
 
+const selectionBarControlSx = (theme: Theme) => ({
+    width: theme.spacing(4),
+    height: theme.spacing(4),
+    flexShrink: 0,
+});
+
 interface SubtitleSelectionBarProps {
     visible: boolean;
     selectedCount: number;
@@ -633,20 +638,36 @@ const SubtitleSelectionBar = ({
     onCancel,
 }: SubtitleSelectionBarProps) => {
     return (
-        <FloatingBar visible={visible} gap={0.75} paddingLeft={1.25}>
-            <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
+        <FloatingBar visible={visible} gap={0.75} paddingLeft={0.5}>
+            <Typography
+                variant="caption"
+                sx={(theme) => ({
+                    ...selectionBarControlSx(theme),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    backgroundColor: theme.palette.action.selected,
+                    fontWeight: 600,
+                    userSelect: 'none',
+                })}
+            >
                 {selectedCount}
             </Typography>
-            <Button
+            <IconButton
                 size="small"
-                variant="contained"
-                color="primary"
-                startIcon={<NoteAddIcon fontSize="small" />}
+                aria-label={mineLabel}
                 onClick={onMine}
+                sx={(theme) => ({
+                    ...selectionBarControlSx(theme),
+                    backgroundColor: theme.palette.primary.main,
+                    color: theme.palette.primary.contrastText,
+                    '&:hover': { backgroundColor: theme.palette.primary.dark },
+                })}
             >
-                {mineLabel}
-            </Button>
-            <IconButton size="small" aria-label={cancelLabel} onClick={onCancel}>
+                <NoteAddIcon fontSize="small" />
+            </IconButton>
+            <IconButton size="small" aria-label={cancelLabel} onClick={onCancel} sx={selectionBarControlSx}>
                 <CloseIcon fontSize="small" />
             </IconButton>
         </FloatingBar>
