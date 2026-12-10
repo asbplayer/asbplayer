@@ -32,10 +32,15 @@ export const subscribeToFileLaunches: SubscribeToFileLaunches = ({ signal, onFil
     const share = pendingLaunchedShare();
 
     async function receiveShare(claim: Promise<File[] | undefined>) {
-        const files = await claim;
+        const result = await claim.then(
+            (files) => ({ files }),
+            (error: unknown) => ({ error })
+        );
         if (signal.aborted || launchedShare !== claim) return;
         launchedShare = undefined;
 
+        if ('error' in result) throw result.error;
+        const { files } = result;
         if (!files) throw new Error('Could not open the shared files. Try sharing them again.');
         onFiles(
             files.map((file) => ({ file, id: crypto.randomUUID() })),

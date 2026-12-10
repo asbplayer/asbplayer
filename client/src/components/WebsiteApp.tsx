@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { AppExtensionDictionaryStorage } from '@project/common/app/services/app-extension-dictionary-storage';
 import { AppExtensionSettingsStorage } from '@project/common/app/services/app-extension-settings-storage';
 import { AppExtensionGlobalStateProvider } from '@project/common/app/services/app-extension-global-state-provider';
-import { defaultDictionaryTracks, SettingsProvider } from '@project/common/settings';
+import { mobileSubtitleSettings, SettingsProvider } from '@project/common/settings';
 import { isMobile } from 'react-device-detect';
 import { configureLogProvider, LogProvider } from '@project/common/util/log';
 import { LocalDictionaryStorage } from '@project/client/src/local-dictionary-storage';
@@ -21,13 +21,8 @@ interface Props {
     fetcher: Fetcher;
 }
 
-const mobileSubtitleDefaults = {
-    subtitleSize: 24,
-    subtitleShadowThickness: 2,
-    subtitlePositionOffset: 0,
-    topSubtitlePositionOffset: 0,
-    dictionaryTracks: defaultDictionaryTracks.map((track) => ({ ...track, dictionaryTokenStylingThickness: 2 })),
-};
+// The player moves subtitles clear of its controls when they appear, so no offset is needed.
+const mobileSubtitleDefaults = { ...mobileSubtitleSettings, subtitlePositionOffset: 0, topSubtitlePositionOffset: 0 };
 
 const WebsiteApp = (props: Props) => {
     const extension = useChromeExtension({ component: 'application' });

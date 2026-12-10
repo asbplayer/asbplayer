@@ -282,6 +282,13 @@ export const defaultSettings: AsbplayerSettings = {
     dictionaryTracks: defaultDictionaryTracks,
 };
 
+/** Smaller subtitles for phone screens. The app and the extension each add subtitle offsets suited to their players. */
+export const mobileSubtitleSettings = {
+    subtitleSize: 24,
+    subtitleShadowThickness: 2,
+    dictionaryTracks: defaultDictionaryTracks.map((track) => ({ ...track, dictionaryTokenStylingThickness: 2 })),
+} satisfies Partial<AsbplayerSettings>;
+
 export interface AnkiFieldUiModel {
     key: string;
     field: AnkiField;

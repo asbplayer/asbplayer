@@ -38,6 +38,11 @@ export default class BackgroundPlaybackController {
         if (this.callbacks.videoState().paused) this.commandedPlay = true;
     }
 
+    /** A rejected play() fires no event to consume the command, so the next play would be taken as commanded. */
+    playFailed(): void {
+        this.commandedPlay = false;
+    }
+
     videoEvent(event: VideoPlaybackEvent): void {
         switch (event) {
             case 'pause': {

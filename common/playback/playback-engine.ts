@@ -1426,6 +1426,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         try {
             await this.callbacks.play();
         } catch (error) {
+            this.backgroundPlaybackController.playFailed();
             if (error instanceof Error && error.name === 'AbortError' && pauseOperationId !== this.pauseOperationId) {
                 asbTrace('playback/player', 'Video play interrupted by a requested pause', { error });
                 return;

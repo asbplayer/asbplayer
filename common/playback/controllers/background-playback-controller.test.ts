@@ -39,6 +39,11 @@ function playingVideo({ enabled = true } = {}) {
         controller.pauseCommanded({ forBuffering });
         if (!video.paused) browserPause();
     });
+    // Mirrors PlaybackEngine when the video rejects play(), as it does when autoplay is blocked.
+    const rejectedPlay = () => {
+        controller.playCommanded();
+        controller.playFailed();
+    };
     const controller = new BackgroundPlaybackController(enabled, {
         videoState: () => video,
         videoIsVisible: () => visible,
@@ -47,6 +52,7 @@ function playingVideo({ enabled = true } = {}) {
     });
     return {
         play,
+        rejectedPlay,
         pause,
         browserPause,
         browserPlay,
@@ -142,6 +148,18 @@ it('keeps plays that asbplayer requested, plays after a browser pause, and plays
     video.pause();
     video.browserPlay();
     vi.advanceTimersByTime(5_000);
+    video.setVisible(true);
+
+    expect(video.pause).toHaveBeenCalledTimes(2);
+});
+
+it('pauses again when the browser resumes a deliberately paused video after asbplayer failed to play it', () => {
+    const video = playingVideo();
+    video.setVisible(false);
+    video.pause();
+    video.rejectedPlay();
+
+    video.browserPlay();
     video.setVisible(true);
 
     expect(video.pause).toHaveBeenCalledTimes(2);

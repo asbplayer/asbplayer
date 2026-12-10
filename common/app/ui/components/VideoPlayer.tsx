@@ -169,6 +169,10 @@ const useStyles = makeStyles<Theme, VideoPlayerStyleProps>(() => ({
     cursorHidden: {
         cursor: 'none',
     },
+    // The browser draws a picture-in-picture notice in the inline video, which would sit under the controls.
+    inPictureInPicture: {
+        opacity: 0,
+    },
     mobileOverlay: ({ topSafeAreaEnabled, narrowMobileOverlay, mobileOverlayAsymmetryOffset }) => ({
         position: 'absolute',
         zIndex: 10,
@@ -2759,7 +2763,13 @@ export default function VideoPlayer({
                 controls={false}
                 onClick={isMobile ? undefined : handleClick}
                 onDoubleClick={isMobile ? undefined : handleDoubleClick}
-                className={showCursor ? classes.video : `${classes.cursorHidden} ${classes.video}`}
+                className={[
+                    classes.video,
+                    !showCursor && classes.cursorHidden,
+                    pictureInPicture?.active && classes.inPictureInPicture,
+                ]
+                    .filter(Boolean)
+                    .join(' ')}
                 ref={videoRefCallback}
                 src={videoFile}
                 onMouseOver={handleVideoMouseOver}

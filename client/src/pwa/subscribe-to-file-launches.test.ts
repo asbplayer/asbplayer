@@ -37,3 +37,23 @@ it('gives a share to the next subscription when the first is cancelled while cla
     await Promise.resolve();
     expect(later.onFiles).not.toHaveBeenCalled();
 });
+
+it('reports a share that could not be claimed once, not again on every subscription', async () => {
+    vi.resetModules();
+    const { subscribeToFileLaunches } = await import('@project/client/src/pwa/subscribe-to-file-launches');
+    const failure = new Error('IndexedDB unavailable');
+    takeSharedFiles.mockRejectedValue(failure);
+    history.replaceState(null, '', '/?shared-files=share-id');
+    const subscribe = () => {
+        const onError = vi.fn();
+        subscribeToFileLaunches({ signal: new AbortController().signal, onFiles: vi.fn(), onError });
+        return onError;
+    };
+
+    const first = subscribe();
+    await vi.waitFor(() => expect(first).toHaveBeenCalledExactlyOnceWith(failure));
+    const second = subscribe();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(second).not.toHaveBeenCalled();
+});

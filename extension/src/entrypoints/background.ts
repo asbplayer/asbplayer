@@ -43,7 +43,7 @@ import type {
     ToggleVideoSelectMessage,
 } from '@project/common';
 import { PostMineAction } from '@project/common';
-import { SettingsProvider } from '@project/common/settings';
+import { mobileSubtitleSettings, SettingsProvider } from '@project/common/settings';
 import { toAppLanguage } from '@project/common/util/project';
 import { fetchSupportedLanguages, primeLocalization } from '@/services/localization-fetcher';
 import VideoDisappearedHandler from '@/handlers/video/video-disappeared-handler';
@@ -144,11 +144,10 @@ export default defineBackground(() => {
             if (isMobile) {
                 // Set reasonable defaults for mobile
                 await settings.set({
+                    ...mobileSubtitleSettings,
                     streamingTakeScreenshot: false, // Kiwi Browser does not support captureVisibleTab
-                    subtitleSize: 18,
                     subtitlePositionOffset: 25,
                     topSubtitlePositionOffset: 25,
-                    subtitlesWidth: 100,
                 });
             }
 
