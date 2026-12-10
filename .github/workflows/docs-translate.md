@@ -19,13 +19,16 @@ on:
         required: false
         type: string
 
-model: gpt-6-luna
-max-ai-credits: 10000 # AWF's hard cap; a bootstrap run translating a full locale (~18k words) should fit, incremental runs use far less
+model: go/deepseek-v4.1-flash
+max-ai-credits: 10000 # Applies to AWF-proxied inference only; this engine calls OpenCode Go directly
 engine:
-  id: codex
+  id: opencode-go
   env:
-    OPENAI_BASE_URL: https://opencode.ai/zen/go/v1
-    OPENAI_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+    OPENCODE_ALLOW_BASH: "1"
+
+imports:
+  - shared/opencode-go.md
+  - shared/opencode-go-ripgrep.md
 
 checkout:
   # Full history: the create_pull_request merge-base computation needs origin/main
@@ -48,7 +51,7 @@ safe-outputs:
       - "docs/i18n/**"
 
 tools:
-  bash: ["*"] # codex engine does not support bash allow-listing; network sandbox + safe-outputs bound this
+  bash: ["*"] # OpenCode can only enforce full bash disable; this workflow opts in via engine.env
 
 timeout-minutes: 90
 
