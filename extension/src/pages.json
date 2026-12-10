@@ -298,6 +298,16 @@
             "autoSync": {
                 "enabled": true
             }
+        },
+        {
+            "key": "drtv",
+            "host": "www\\.dr\\.dk",
+            "pageScript": "drtv-page.js",
+            "syncAllowedAtPath": "^/drtv/se/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true
+            }
         }
     ]
 }
