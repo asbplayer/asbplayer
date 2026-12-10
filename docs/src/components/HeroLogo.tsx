@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './HeroLogo.module.css';
 
-// Inline copy of the app's LogoIcon (common/components/LogoIcon.tsx):
+// Inline copy of the app's LogoIcon (common/ui/components/LogoIcon.tsx):
 // gradient background, white glyph path. Duplicated here so the docs hero
 // can show the brand mark without pulling MUI into the docs bundle.
 export default function HeroLogo(): ReactNode {

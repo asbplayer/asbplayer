@@ -1,6 +1,5 @@
 {
     "compilerOptions": {
-        "outDir": "./dist",
         "lib": ["DOM", "DOM.Iterable", "ESNext"],
         "target": "ESNext",
         "module": "ESNext",
@@ -10,7 +9,9 @@
         "skipLibCheck": true,
         "downlevelIteration": true,
         "moduleResolution": "Bundler",
-        "resolveJsonModule": true
+        "resolveJsonModule": true,
+        "noEmit": true
     },
-    "include": ["./src/**/*", "decs.d.ts", "vite-env.d.ts", "plausible.d.ts"]
+    "include": ["./**/*"],
+    "exclude": ["dist", "coverage", "node_modules"]
 }

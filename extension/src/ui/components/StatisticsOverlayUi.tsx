@@ -2,17 +2,17 @@ import project from '@project/common/project';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import type { ExtensionMessage } from '@project/common/app';
-import { useChromeExtension } from '@project/common/app/hooks/use-chrome-extension';
+import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { asbError } from '@project/common/util/log';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import StatisticsOverlay from '@project/common/components/StatisticsOverlay';
+import StatisticsOverlay from '@project/common/ui/components/StatisticsOverlay';
 import type {
     CloseStatisticsOverlayMessage,
     Message,

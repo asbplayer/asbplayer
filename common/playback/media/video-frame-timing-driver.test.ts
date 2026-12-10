@@ -6,7 +6,7 @@ import PlaybackTimelineCursor from '@project/common/playback/timeline/playback-t
 import VideoFrameTimingDriver from '@project/common/playback/media/video-frame-timing-driver';
 import type { VideoFrameTimingSource } from '@project/common/playback/media/video-frame-timing-driver';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel } from '@project/common';
 import type { TimingDriverCallbacks, TimingDriverEventCallbacks } from '@project/common/playback/media/timing-driver';
 

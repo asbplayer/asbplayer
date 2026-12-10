@@ -13,13 +13,15 @@ import type {
     Token,
     Tokenization,
     TokenReading,
-} from '@project/common/src/model';
+} from '@project/common/model';
 import type { AutoCopyableTracks, SeekableTracks, TextSubtitleSettings } from '@project/common/settings';
-import { isTrackAutoCopyable, isTrackSeekable } from '@project/common/settings/settings';
-import { TokenStatus } from '@project/common/settings/settings-dictionary';
+import { isTrackAutoCopyable, isTrackSeekable } from '@project/common/util/bitset';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
+import type { TokenStatus } from '@project/common/settings/settings-dictionary';
 import type { Progress } from '..';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
-import type { PitchAccentPosition } from '@project/common/yomitan';
+import type { PitchAccentPosition } from '@project/common/integrations/yomitan';
 
 export interface AnimationFrameRetryOptions {
     runImmediately?: boolean;
@@ -201,39 +203,6 @@ export function mapSubtitlesForDisplay<T extends Pick<SubtitleModel, 'track' | '
         }
     }
     return result;
-}
-
-/** Requires a comparator for every field, including optional fields. */
-export type FieldComparators<T> = {
-    [K in keyof T]-?: (a: T[K], b: T[K]) => boolean;
-};
-
-export function compareField<T, K extends keyof T>(key: K, a: T, b: T, comparators: FieldComparators<T>): boolean {
-    return comparators[key](a[key], b[key]);
-}
-
-/**
- * Compares fields using the supplied table, independent of object key order.
- * Alternative comparators can accept differences such as presentation-only changes.
- */
-export function fieldsEqual<T extends object>(
-    a: T | undefined,
-    b: T | undefined,
-    comparators: FieldComparators<T>,
-    alternativeComparators?: FieldComparators<T>
-): boolean {
-    if (a === b) return true;
-    if (!a || !b) return false;
-    for (const key in comparators) {
-        const field = key as keyof T;
-        if (
-            !compareField(field, a, b, comparators) &&
-            (!alternativeComparators || !compareField(field, a, b, alternativeComparators))
-        ) {
-            return false;
-        }
-    }
-    return true;
 }
 
 export function keysAreEqual(a: any, b: any) {
@@ -1206,46 +1175,6 @@ export const tokenStatusSelectionLabels = (
 
     return labels;
 };
-
-/**
- * We prefer the highest status for a given token (e.g. duplicate anki cards)
- */
-export function getTokenStatus(
-    statuses: TokenStatusInfo[],
-    dictionaryAnkiTreatSuspended: TokenStatus | 'NORMAL'
-): TokenStatus {
-    if (statuses.length && dictionaryAnkiTreatSuspended !== 'NORMAL') {
-        const unsuspended = statuses.filter((status) => !status.suspended);
-        if (!unsuspended.length) return dictionaryAnkiTreatSuspended;
-        statuses = unsuspended;
-    }
-    if (statuses.some((c) => c.status === TokenStatus.MATURE)) return TokenStatus.MATURE;
-    if (statuses.some((c) => c.status === TokenStatus.YOUNG)) return TokenStatus.YOUNG;
-    if (statuses.some((c) => c.status === TokenStatus.GRADUATED)) return TokenStatus.GRADUATED;
-    if (statuses.some((c) => c.status === TokenStatus.LEARNING)) return TokenStatus.LEARNING;
-    return TokenStatus.UNKNOWN;
-}
-
-export function dedupeTokenStatusInfos(statuses: TokenStatusInfo[]): TokenStatusInfo[] | undefined {
-    if (!statuses.length) return;
-    const seen = new Set<string>();
-    const deduped: TokenStatusInfo[] = [];
-    for (const status of statuses) {
-        const key = JSON.stringify([
-            status.cardId,
-            status.waniKani?.subjectId,
-            status.waniKani?.subjectLevel,
-            status.waniKani?.assignmentId,
-            status.waniKani?.availableAt,
-            status.status,
-            status.suspended,
-        ]);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        deduped.push(status);
-    }
-    return deduped;
-}
 
 /**
  * Normalize a string for dictionary lookup, currently only by case folding.

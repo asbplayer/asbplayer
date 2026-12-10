@@ -2,8 +2,8 @@
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AudioClip from '@project/common/audio-clip/audio-clip';
 import type { CardModel, FileModel } from '@project/common';
-import { AudioErrorCode } from '@project/common';
-import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { AudioErrorCode } from '@project/common/model';
+import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { webmHeader } from '@project/common/audio-transcode/test-host';
 import { finalizeWebmAudio } from '@project/common/audio-transcode/webm-audio';
 

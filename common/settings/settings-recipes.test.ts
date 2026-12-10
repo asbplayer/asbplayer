@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gzipSync } from 'zlib';
 import { TextEncoder, TextDecoder } from 'util';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import {
     defaultSettings,
     deleteRecipe,
@@ -16,8 +16,8 @@ import {
     recipeFromSettings,
     SettingsProvider,
     updateRecipeDraft,
-    isTrackSeekable,
 } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 import type { AsbplayerSettings, Recipe } from '@project/common/settings';
 
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';

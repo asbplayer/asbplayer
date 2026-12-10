@@ -1,7 +1,7 @@
 import { isKanaOnly, normalizeToken } from '@project/common/util';
 import type { DictionaryTrack, TokenState } from '@project/common/settings';
 import { DictionaryTokenSource, TokenMatchStrategy } from '@project/common/settings';
-import type { Yomitan } from '@project/common/yomitan';
+import type { Yomitan } from '@project/common/integrations/yomitan';
 import { TokenCollection, TokenCollectionArray } from '@project/common/annotations/token-collection';
 
 /**

@@ -1,6 +1,9 @@
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 import type { DictionaryBuildWaniKaniCacheState, DictionaryBuildWaniKaniCacheStateError } from '@project/common';
-import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
+import {
+    DictionaryBuildWaniKaniCacheStateErrorCode,
+    DictionaryBuildWaniKaniCacheStateType,
+} from '@project/common/protocol/message';
 import type { DictionaryTrack } from '@project/common/settings';
 import { dictionaryStatusCollectionEnabled } from '@project/common/settings';
 import type { DictionaryProvider } from '@project/common/dictionary-db';

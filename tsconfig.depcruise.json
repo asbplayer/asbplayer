@@ -1,0 +1,14 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "@project/common": ["common/index.ts"],
+            "@project/common/*": ["common/*"],
+            "@project/ffmpeg": ["ffmpeg/src/index.ts"],
+            "@project/ffmpeg/*": ["ffmpeg/src/*"],
+            "@project/client/*": ["client/src/*"],
+            "@project/extension/*": ["extension/src/*"],
+            "@/*": ["extension/src/*"]
+        }
+    }
+}

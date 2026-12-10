@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import SubtitleReader, { sanitizeSubtitleHtml } from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 
 const file = (name: string, text: string) => ({ name, text: async () => text }) as unknown as File;
 

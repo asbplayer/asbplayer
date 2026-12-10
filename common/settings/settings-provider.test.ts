@@ -12,7 +12,7 @@ import {
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
 import { describe, expect, it } from 'vitest';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
 
 it('adjusts each feature’s status and state trigger lengths without losing rules or selections', async () => {

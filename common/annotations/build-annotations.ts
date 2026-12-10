@@ -45,7 +45,7 @@ import {
 import type { DictionaryProvider, TokenResults } from '@project/common/dictionary-db';
 import { DictionaryStatistics } from '@project/common/dictionary-statistics';
 import type { SubtitleSlice } from '@project/common/subtitle-collection';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import type { InternalToken } from '@project/common/annotations/render-annotations';
 import { TrackState } from '@project/common/annotations/track-state';
 import { resolveTokenStatus } from '@project/common/annotations/token-collection';

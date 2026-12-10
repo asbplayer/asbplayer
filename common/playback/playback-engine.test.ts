@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { clearAutoPauseTokenSelectionInRoot, selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 import { AutoPauseResumeMode, defaultSettings, isSaveOnlySettings, SubtitleVisibility } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
@@ -1011,7 +1011,7 @@ describe('pause token selection', () => {
         async (userTokenStart) => {
             vi.useFakeTimers();
             const style = document.createElement('style');
-            style.textContent = readFileSync(join(__dirname, '../app/components/subtitles.css'), 'utf8');
+            style.textContent = readFileSync(join(__dirname, '../ui/components/subtitles.css'), 'utf8');
             const root = document.createElement('div');
             root.className = 'asb-token-container';
             root.innerHTML =

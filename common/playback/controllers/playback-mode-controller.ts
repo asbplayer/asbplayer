@@ -1,4 +1,4 @@
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import { asbTrace } from '@project/common/util/log';
 
 export interface PlayModeTransition {

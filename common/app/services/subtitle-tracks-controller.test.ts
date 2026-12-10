@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SubtitleHtml } from '@project/common';
-import type { DisplaySubtitleModel, LoadableSubtitleTrack, SubtitleSourceMessage } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
+import type {
+    DisplaySubtitleModel,
+    LoadableSubtitleTrack,
+    SubtitleSourceMessage,
+    SubtitleSourceToVideoMessage,
+} from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleStream } from '@project/common/subtitle-reader/subtitle-stream';
@@ -48,8 +53,10 @@ describe('SubtitleTracksController', () => {
         },
         onSourcesChanged,
     });
-    const receive = (update: SubtitleSourceMessage['update']) =>
-        protocol.onMessage?.({ data: { command: 'subtitleSource', update } });
+    const receive = (update: SubtitleSourceMessage['update']) => {
+        const message: SubtitleSourceToVideoMessage = { command: 'subtitleSource', update };
+        protocol.onMessage?.({ data: message });
+    };
     const annotate = () => {
         options.subtitles = options.subtitles?.map((cue) => ({
             ...cue,

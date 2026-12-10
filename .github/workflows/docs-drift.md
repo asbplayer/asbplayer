@@ -108,7 +108,7 @@ The full git history is available locally.
 | --- | --- |
 | Key bindings (app) | `common/settings/settings.ts` `KeyBindSet` interface; default values in the `keyBindSet` block in `common/settings/settings-provider.ts` |
 | Key bindings (extension) | `ChromeBoundKeyBindName` in `common/settings/settings.ts` and its usages (e.g. `chromeCommandBindsToKeyBinds`), plus the extension's command definitions |
-| Settings and their defaults | `common/settings/settings.ts` `Settings` interface; defaults in `common/settings/settings-provider.ts`; UI labels/wording in `common/locales/en.json` and components under `common/components/`, `common/app/components/` |
+| Settings and their defaults | `common/settings/settings.ts` `Settings` interface; defaults in `common/settings/settings-provider.ts`; UI labels/wording in `common/locales/en.json` and components under `common/ui/components/`, `common/app/ui/components/` |
 | Released features | `docs/blog/*.mdx` release posts, git tags, and git history |
 | Merged PR authors | `merged-pr-authors.txt` |
 

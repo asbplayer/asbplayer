@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeSubtitle, makeTimeline as timeline } from '@project/common/playback/playback-test-utils';
-import PlaybackTimeline, { firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline';
+import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
+import { firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline-index';
 
 describe('PlaybackTimeline', () => {
     it('has no state for zero subtitles', () => {

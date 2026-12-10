@@ -10,7 +10,6 @@ import {
     autoPausePreferenceForCheckboxChange,
     calculateSeekableTracksValue,
     effectiveSubtitleListCustomization,
-    isTrackSeekable,
     maxSubtitlesWidth,
     subtitlesWidthCssValue,
     SubtitleListTimestampDisplay,
@@ -18,8 +17,9 @@ import {
 } from '.';
 import type { AutoPausePreferenceEdge } from '.';
 import { describe, expect, it } from 'vitest';
-import { AutoPausePreference } from '@project/common/src/model';
+import { AutoPausePreference } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings/settings-provider';
+import { isTrackSeekable } from '@project/common/util/bitset';
 
 it('compares dictionary playback fields by value regardless of object key order', () => {
     const config = defaultSettings.dictionaryTracks[0].dictionaryPlaybackConfig;

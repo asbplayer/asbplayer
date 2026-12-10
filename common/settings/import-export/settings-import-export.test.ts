@@ -18,7 +18,7 @@ import { defaultSettings } from '@project/common/settings/settings-provider';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 
 it('validates the default settings', () => {
     validateSettings(defaultSettings);

@@ -24,7 +24,7 @@ import {
     themeTypes,
     VideoSubtitleSplitBehavior,
 } from '@project/common/settings/settings';
-import { ankiExportModes, SubtitleHtml } from '@project/common/src/model';
+import { ankiExportModes, SubtitleHtml } from '@project/common/model';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import { defaultSettings, ensureConsistencyOnRead } from '@project/common/settings/settings-provider';
 import { asbTrace } from '@project/common/util/log';

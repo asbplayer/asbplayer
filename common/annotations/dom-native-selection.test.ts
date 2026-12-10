@@ -179,7 +179,7 @@ const tapTouch = (target: EventTarget, x = 10, y = 10) => {
 describe('touch hover annotations', () => {
     it('reveals cue and word hover annotations on tap, switches words, toggles off, and clears outside', () => {
         const style = document.createElement('style');
-        style.textContent = readFileSync(join(__dirname, '../app/components/subtitles.css'), 'utf8');
+        style.textContent = readFileSync(join(__dirname, '../ui/components/subtitles.css'), 'utf8');
         const container = document.createElement('div');
         container.innerHTML = `<span class="asbplayer-subtitles">
             <span class="${ASB_TOKEN_HOVER_CLASS} ${ASB_TOKEN_HOVER_CUE_CLASS} ${ASB_TOKEN_HOVER_WORD_CLASS}" data-word="first">

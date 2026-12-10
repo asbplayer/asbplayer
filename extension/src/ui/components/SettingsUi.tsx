@@ -3,9 +3,9 @@ import CssBaseline from '@mui/material/CssBaseline';
 import { useSettings } from '@project/extension/src/ui/hooks/use-settings';
 import { useMemo } from 'react';
 import SettingsPage from '@project/extension/src/ui/components/SettingsPage';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { StyledEngineProvider } from '@mui/material/styles';
-import { useAnnotationTutorial } from '@project/common/hooks/use-annotation-tutorial';
+import { useAnnotationTutorial } from '@project/common/ui/hooks/use-annotation-tutorial';
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { extensionLogProvider } from '@/services/extension-log-provider';
 

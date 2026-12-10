@@ -8,7 +8,7 @@ import type { FileWithId } from '@project/common/file-selector';
 import type { FileSessionRecord } from '@project/common/file-system-access';
 import { IndexedDBFileSessionRepository, restoreSessionFiles } from '@project/common/file-system-access';
 import { embeddedDescriptor, embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-source';
-import { LocalizedError } from '@project/common/app/components/localized-error';
+import { LocalizedError } from '@project/common/util/localized-error';
 import { FileSession } from '@project/common/app/services/file-session';
 import type { FileSessionStore } from '@project/common/app/services/file-session';
 

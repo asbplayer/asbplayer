@@ -9,7 +9,7 @@ import { removeSubtitleHtml } from '@project/common/util';
 import { WebVTT } from 'videojs-vtt.js';
 import { XMLParser } from 'fast-xml-parser';
 import type { LoadableSubtitleTrack, SubtitleTextImage, Token, Tokenization } from '@project/common';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import DOMPurify from 'dompurify';
 

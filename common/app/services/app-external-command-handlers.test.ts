@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SubtitleModel } from '@project/common/src/model';
+import type { SubtitleModel } from '@project/common/model';
 import { appExternalCommandHandlers } from '@project/common/app/services/app-external-command-handlers';
 import { localMediaId } from '@project/common/external-commands/media';
 import { SettingsProvider } from '@project/common/settings';

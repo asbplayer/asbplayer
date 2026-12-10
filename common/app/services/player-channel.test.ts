@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PlayMode, PostMineAction } from '@project/common';
+import { PlayMode, PostMineAction } from '@project/common/model';
 import type { Message, SubtitleModel } from '@project/common';
 import PlayerChannel from '@project/common/app/services/player-channel';
 import { defaultSettings } from '@project/common/settings';
@@ -83,13 +83,13 @@ describe('PlayerChannel playback state', () => {
         const audio = new Blob(['converted audio']);
 
         // Conversion can start and finish before the playback frame attaches its listener.
-        owner.transcodedAudio({ state: 'transcoding', required: true, codecName: 'E-AC-3' });
-        owner.transcodedAudio({ audio, state: 'ready', required: true, codecName: 'E-AC-3' });
+        owner.transcodedAudio({ state: 'transcoding', conversionId: 1, required: true, codecName: 'E-AC-3' });
+        owner.transcodedAudio({ audio, state: 'ready', conversionId: 1, required: true, codecName: 'E-AC-3' });
         player.onTranscodedAudio((message) => received.push(message));
         player.requestTranscodedAudio();
         protocol.onMessage?.({ data: broadcastChannel.sent[0] });
 
-        expect(received).toEqual([{ required: true, audio, state: 'ready', codecName: 'E-AC-3' }]);
+        expect(received).toEqual([{ required: true, audio, state: 'ready', conversionId: 1, codecName: 'E-AC-3' }]);
 
         owner.transcodedAudio({ state: 'failed', required: true, codecName: 'E-AC-3' });
         expect(received.at(-1)).toEqual({ required: true, state: 'failed', codecName: 'E-AC-3' });

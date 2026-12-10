@@ -1,7 +1,7 @@
 import { muxAnimatedWebp } from '@project/common';
 import type { CaptureArea, CaptureViewport, RectModel } from '@project/common';
 import AudioRecorder from '@project/extension/src/services/audio-recorder';
-import { bufferToBase64 } from '@project/common/base64';
+import { bufferToBase64 } from '@project/common/util/base64';
 
 const animatedWebpMaxFrames = 90;
 

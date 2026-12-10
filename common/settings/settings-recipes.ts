@@ -16,7 +16,7 @@ import { AutoPauseResumeMode, PauseOnHoverMode, SubtitleVisibility } from '@proj
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import type { RecipeShortcut } from '@project/common/key-binder';
 
-import { AutoPausePreference, PlayMode } from '@project/common/src/model';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 
 export const maximumRecipeNameLength = 100;
 const maximumRecipeImportHashLength = 16 * 1024;

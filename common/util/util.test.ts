@@ -9,8 +9,6 @@ import {
     buildSubtitleTracks,
     clamp,
     compareSubtitlesForDisplay,
-    compareField,
-    fieldsEqual,
     computeStyles,
     computeStyleString,
     download,
@@ -59,7 +57,8 @@ import {
     timeDurationDisplay,
     clampMediaTimestamp,
 } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { TextSubtitleSettings } from '@project/common/settings';
 import { calculateAutoCopyableTracksValue, calculateSeekableTracksValue } from '@project/common/settings';
 import type { Progress } from '@project/common';

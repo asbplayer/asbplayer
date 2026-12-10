@@ -131,14 +131,14 @@ import SubtitleController from '@project/extension/src/controllers/subtitle-cont
 import BulkExportController from '@project/extension/src/controllers/bulk-export-controller';
 import VideoDataSyncController from '@project/extension/src/controllers/video-data-sync-controller';
 import AudioRecorder, { TimedRecordingInProgressError } from '@project/extension/src/services/audio-recorder';
-import { isMobile } from '@project/common/device-detection/mobile';
+import { isMobile } from '@project/common/environment';
 import { OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { i18nInit } from '@project/extension/src/services/i18n';
 import i18n from 'i18next';
 import KeyBindings from '@project/extension/src/services/key-bindings';
 import { shouldShowUpdateAlert } from '@project/extension/src/services/update-alert';
-import { bufferToBase64 } from '@project/common/base64';
+import { bufferToBase64 } from '@project/common/util/base64';
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import { DictionaryProvider } from '@project/common/dictionary-db/dictionary-provider';
 import { ExtensionDictionaryStorage } from '@project/extension/src/services/extension-dictionary-storage';

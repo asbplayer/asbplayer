@@ -5,7 +5,7 @@
  */
 
 import type { FileWithId } from '@project/common/file-selector';
-import type { MediaSourceFile } from '@project/common/app/services/media-sources';
+import type { MediaSourceFile } from '@project/common/media-sources';
 import type {
     FileSessionRecord,
     FileSystemFileHandleWithId,

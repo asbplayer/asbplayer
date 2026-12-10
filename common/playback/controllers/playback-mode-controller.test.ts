@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import PlaybackModeController, {
     formatPlaybackModeNotifications,
     playbackModesSummaryNotificationKey,

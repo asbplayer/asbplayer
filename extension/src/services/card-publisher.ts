@@ -14,7 +14,7 @@ import { PostMineAction } from '@project/common';
 import type { AnkiSettings, SettingsProvider } from '@project/common/settings';
 import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
-import { exportCard, DuplicateNoteError } from '@project/common/anki';
+import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 
 export class CardPublisher {

@@ -1,4 +1,4 @@
-import type { SubtitleTrack } from '@project/common/src/model';
+import type { SubtitleTrack } from '@project/common/model';
 
 const cyrb53 = (str: string) => {
     let h1 = 0xdeadbeef;

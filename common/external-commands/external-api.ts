@@ -1,4 +1,4 @@
-import type { PostMineAction } from '@project/common/src/model';
+import type { PostMineAction } from '@project/common/model';
 import type {
     BoundMedia,
     Card,
@@ -194,7 +194,7 @@ export const boundMediaSchema = z.object({
 // Method params and results
 // ---------------------------------------------------------------------------
 
-// Keep in sync with the PostMineAction enum in @project/common/src/model. Not modeled on the
+// Keep in sync with the PostMineAction enum in @project/common/model. Not modeled on the
 // enum itself: TS enums cannot be loaded by Node's type-stripping (which runs the OpenRPC
 // generator importing this module), and zod's JSON Schema output for numeric enums is
 // unrepresentable.

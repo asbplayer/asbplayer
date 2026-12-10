@@ -11,7 +11,8 @@ import {
 } from '@project/common/settings';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
 import { asbTrace } from '@project/common/util/log';
-import { getTokenStatus, dedupeTokenStatusInfos, isKanaOnly, normalizeToken } from '@project/common/util';
+import { isKanaOnly, normalizeToken } from '@project/common/util';
+import { getTokenStatus, dedupeTokenStatusInfos } from '@project/common/dictionary-db/token-status';
 import type { TrackState } from '@project/common/annotations/track-state';
 
 /**

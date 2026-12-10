@@ -155,7 +155,7 @@ export default [
             parser: typescriptParser,
             parserOptions: {
                 project: [
-                    './common/tsconfig.eslint.json',
+                    './common/tsconfig.json',
                     './client/tsconfig.eslint.json',
                     './extension/tsconfig.eslint.json',
                     './ffmpeg/tsconfig.eslint.json',

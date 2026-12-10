@@ -7,6 +7,12 @@ import type { Fetcher } from '@project/common';
 import type { SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
+import type { DictionaryCachePipelines } from '@project/common/dictionary-db/dictionary-db';
+
+const unusedCachePipelines: DictionaryCachePipelines = {
+    buildAnkiCache: async () => {},
+    buildWaniKaniCache: async () => {},
+};
 import { makeAnkiCardRecord, makeTokenRecord, privateDb } from '@project/common/dictionary-db/dictionary-db-test-utils';
 import { BuildAnnotations } from '@project/common/annotations/build-annotations';
 import type { BuildAnnotationsOptions, InternalSubtitleModel } from '@project/common/annotations/build-annotations';
@@ -19,7 +25,7 @@ import {
     makeToken,
 } from '@project/common/annotations/annotations-test-utils';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import {
     ApplyStrategy,
     DictionaryTokenSource,
@@ -922,7 +928,7 @@ describe('BuildAnnotations public boundary', () => {
                 )
             );
             settingsProvider = new SettingsProvider(settingsStorage);
-            dictionaryDB = new DictionaryDB(settingsProvider);
+            dictionaryDB = new DictionaryDB(settingsProvider, unusedCachePipelines);
         });
 
         afterEach(async () => {

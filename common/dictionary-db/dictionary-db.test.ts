@@ -4,7 +4,7 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { ApplyStrategy, DictionaryTokenSource, TokenState, TokenStatus } from '@project/common/settings';
-import type { DictionaryLocalTokenInput } from '@project/common/dictionary-db/dictionary-db';
+import type { DictionaryCachePipelines, DictionaryLocalTokenInput } from '@project/common/dictionary-db/dictionary-db';
 import { DictionaryDB, LOCAL_TOKEN_TRACK } from '@project/common/dictionary-db/dictionary-db';
 import {
     makeAnkiCardRecord,
@@ -23,6 +23,11 @@ import {
     track,
 } from '@project/common/dictionary-db/dictionary-db-test-utils';
 
+const unusedCachePipelines: DictionaryCachePipelines = {
+    buildAnkiCache: async () => {},
+    buildWaniKaniCache: async () => {},
+};
+
 describe('DictionaryDB', () => {
     let dictionaryDB: DictionaryDB;
     let settings: AsbplayerSettings;
@@ -30,10 +35,13 @@ describe('DictionaryDB', () => {
     beforeEach(async () => {
         await Dexie.delete('DictionaryDatabase');
         settings = makeSettings([makeDictionaryTrack()]);
-        dictionaryDB = new DictionaryDB({
-            getAll: vi.fn(async () => settings),
-            getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
-        } as any);
+        dictionaryDB = new DictionaryDB(
+            {
+                getAll: vi.fn(async () => settings),
+                getSingle: vi.fn(async (key: keyof AsbplayerSettings) => settings[key]),
+            } as any,
+            unusedCachePipelines
+        );
     });
 
     afterEach(async () => {

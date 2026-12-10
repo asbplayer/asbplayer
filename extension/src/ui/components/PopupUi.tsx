@@ -7,7 +7,7 @@ import type {
     PopupToExtensionCommand,
     SettingsUpdatedMessage,
 } from '@project/common';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { asbError } from '@project/common/util/log';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
@@ -17,7 +17,7 @@ import { ExtensionSettingsStorage } from '@project/extension/src/services/extens
 import Popup from '@project/extension/src/ui/components/Popup';
 import { useRequestingActiveTabPermission } from '@project/extension/src/ui/hooks/use-requesting-active-tab-permission';
 import { isMobile } from 'react-device-detect';
-import { useSettingsProfileContext } from '@project/common/hooks/use-settings-profile-context';
+import { useSettingsProfileContext } from '@project/common/ui/hooks/use-settings-profile-context';
 import { StyledEngineProvider } from '@mui/material/styles';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';

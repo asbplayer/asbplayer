@@ -36,7 +36,7 @@ import { MockStorageArea } from '@project/extension/src/services/mock-storage-ar
 import { uiFrameForHtml } from '@project/extension/src/services/ui-frame';
 import { subtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
 import type { InternalToken } from '@project/common/annotations/render-annotations';
-import { MediaSources } from '@project/common/app/services/media-sources';
+import { MediaSources } from '@project/common/media-sources';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 
 // `vi.mock` factories run before the module body, so shared state must use `vi.hoisted`.

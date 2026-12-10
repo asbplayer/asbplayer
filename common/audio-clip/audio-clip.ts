@@ -3,11 +3,11 @@ import { download } from '@project/common/util';
 import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
 
 import type { AudioModel, CardModel, FileModel, TranscodedAudioModel, TranscodedAudioState } from '@project/common';
-import { AudioErrorCode } from '@project/common';
+import { AudioErrorCode } from '@project/common/model';
 import { snapshotMiningAudio } from '@project/common/audio-transcode/mining-audio';
-import { createBlobUrl, isActiveBlobUrl } from '@project/common/blob-url';
-import { base64ToBlob, blobToBase64 } from '@project/common/base64';
-import { isFirefox } from '@project/common/browser-detection';
+import { createBlobUrl, isActiveBlobUrl } from '@project/common/util/blob-url';
+import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
+import { isFirefox } from '@project/common/environment';
 
 const maxPrefixLength = 24;
 
