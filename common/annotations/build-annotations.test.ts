@@ -920,7 +920,7 @@ describe('BuildAnnotations public boundary', () => {
                 makeSettings(
                     makeDictionaryTracks(
                         makeDictionaryTrack({
-                            dictionaryColorizeSubtitles: true,
+                            dictionaryCollectWords: true,
                             dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
                             dictionaryAnkiSentenceTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
                         })
@@ -1235,6 +1235,74 @@ describe('BuildAnnotations public boundary', () => {
         await waitForAsyncBuild();
 
         expect(updated).toHaveBeenCalledWith([expect.objectContaining({ index: 0 })], expect.any(Array));
+    });
+
+    it('refreshes a token again when it is modified while its refresh is querying the dictionary', async () => {
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        const staleQuery = deferred<ReturnType<typeof record>>();
+        storage.getBulk.mockReturnValueOnce(staleQuery.promise);
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        build.tokensWereModified(['word']);
+        const refreshing = build.buildInitial();
+        await vi.waitFor(() => expect(storage.getBulk).toHaveBeenCalledTimes(2));
+        build.tokensWereModified(['word']); // Saved again after the refresh read the dictionary
+        staleQuery.resolve(record(TokenStatus.LEARNING));
+        await expect(refreshing).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.LEARNING);
+
+        await expect(build.buildInitial()).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+    });
+
+    it('refreshes a modified token after its refresh build fails and is retried', async () => {
+        let now = 100_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        const tokenizeBulk = vi
+            .spyOn(Yomitan.prototype, 'tokenizeBulk')
+            .mockRejectedValueOnce(new Error('tokenize failed'));
+        try {
+            build.tokensWereModified(['word']);
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+            now += 10_001;
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+        } finally {
+            tokenizeBulk.mockRestore();
+        }
     });
 
     it('only builds enabled dictionary tracks', async () => {

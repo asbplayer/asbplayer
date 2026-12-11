@@ -1,3 +1,6 @@
+import type { IndexedSubtitleModel } from '@project/common';
+import { subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
+
 export const ASB_TOKEN_CLASS = 'asb-token';
 export const ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS = 'asb-token-adaptive-hidden';
 export const ASB_PLAYBACK_PAUSED_CLASS = 'asb-playback-paused';
@@ -15,9 +18,11 @@ export const ASB_TOKEN_NATIVE_SELECTION_CLASS = 'asb-token-native-selection';
 export const ASB_SUBTITLE_TOKEN_SELECTED_CLASS = 'asb-subtitle-token-selected';
 export const ASB_SUBTITLE_TOUCH_HOVER_CLASS = 'asb-subtitle-touch-hover';
 export const ASB_SUBTITLE_INDEX_ATTRIBUTE = 'data-asb-subtitle-index';
+export const ASB_SUBTITLE_KEY_ATTRIBUTE = 'data-asb-subtitle-key';
 export const ASB_SUBTITLE_COPY_CUE_ATTRIBUTE = 'data-asb-subtitle-copy-cue';
 export const ASB_TOKEN_ACTION_ATTRIBUTE = 'data-asb-token-action';
 export const ASB_TOKEN_START_ATTRIBUTE = 'data-asb-token-start';
+export const ASB_TOKEN_FEEDBACK_ATTRIBUTE = 'data-asb-token-feedback';
 export const ASB_READING_CLASS = 'asb-reading';
 export const ASB_FREQUENCY_CLASS = 'asb-frequency';
 export const ASB_GLOSS_CLASS = 'asb-gloss';
@@ -35,6 +40,18 @@ export const ASB_TOKEN_CONTAINER_CLASS = 'asb-token-container';
 export const ASB_OVERLAY_DOCUMENT_FOCUSED_CLASS = 'asb-overlay-document-focused';
 
 export const hoverWordSelector = `.${ASB_TOKEN_HOVER_CLASS}`;
+
+const tokenSelectionScopeSelector = [
+    `.${ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS}`,
+    `.${ASB_SUBTITLE_CONTAINER_TOP_CLASS}`,
+    `.${ASB_TOKEN_CONTAINER_CLASS}`,
+].join(', ');
+
+export const tokenSelectionScopeFor = (element: Element): Element | null =>
+    element.closest(tokenSelectionScopeSelector);
+
+export const subtitleDomKey = (cue: IndexedSubtitleModel): string =>
+    encodeURIComponent(JSON.stringify(subtitleKey(cue)));
 
 export const elementForNode = (node: Node | null): Element | null => {
     if (!node) return null;

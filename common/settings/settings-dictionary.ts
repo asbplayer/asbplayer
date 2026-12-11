@@ -507,6 +507,7 @@ export function dictionaryTrackEnabled(dt: DictionaryTrack): boolean {
         ) ||
         dictionaryPlaybackFeatureEnabled(dt.dictionaryPlaybackConfig, 'selectOnPause') ||
         dt.dictionaryPlaybackConfig.fastForward.rateByComprehension.enabled ||
+        dt.dictionaryCollectWords ||
         dt.dictionaryTokenAnnotationConfig.colorizeEnabled ||
         dt.dictionaryTokenAnnotationConfig.onStatuses.some((s) => Object.values(s).some((v) => v)) ||
         dt.dictionaryTokenAnnotationConfig.onStates.some((s) => Object.values(s).some((v) => v)) ||
@@ -522,7 +523,13 @@ export function dictionaryStatusCollectionEnabled(dt: DictionaryTrack, options: 
         if (onStatuses.some((status) => status.enabled)) return true;
         if (includeStates && onStates.some((state) => state.enabled)) return true;
     }
-    if (dt.dictionaryTokenAnnotationConfig.colorizeEnabled || dt.dictionaryAutoGenerateStatistics) return true;
+    if (
+        dt.dictionaryCollectWords ||
+        dt.dictionaryTokenAnnotationConfig.colorizeEnabled ||
+        dt.dictionaryAutoGenerateStatistics
+    ) {
+        return true;
+    }
     const { onStatuses, onStates } = dt.dictionaryTokenAnnotationConfig;
     for (const annotation of Object.keys(onStatuses[0]) as (keyof TokenAnnotationTriggerOptions)[]) {
         const numStatusEnabled = onStatuses.filter((s) => s[annotation]).length;
@@ -593,6 +600,7 @@ export const dictionaryAnkiTreatSuspendedNormal = 'NORMAL' as const;
 export type DictionaryAnkiTreatSuspended = TokenStatus | typeof dictionaryAnkiTreatSuspendedNormal;
 
 export interface DictionaryTrack {
+    readonly dictionaryCollectWords: boolean;
     /** @deprecated Use dictionaryTokenAnnotationConfig.colorizeEnabled */
     readonly dictionaryColorizeSubtitles: boolean;
     readonly dictionaryAutoGenerateStatistics: boolean;
@@ -634,6 +642,7 @@ export interface DictionarySettings {
 }
 
 const dictionaryTrackComparators: FieldComparators<DictionaryTrack> = {
+    dictionaryCollectWords: (a, b) => a === b,
     dictionaryColorizeSubtitles: (a, b) => a === b,
     dictionaryAutoGenerateStatistics: (a, b) => a === b,
     dictionaryColorizeOnHoverOnly: (a, b) => a === b,
@@ -676,6 +685,7 @@ export function areDictionaryTracksEqual(dt1: DictionaryTrack | undefined, dt2: 
 }
 
 const dictionaryTrackRenderOnlyComparators: FieldComparators<DictionaryTrack> = {
+    dictionaryCollectWords: () => true,
     dictionaryColorizeSubtitles: () => true,
     dictionaryAutoGenerateStatistics: () => false,
     dictionaryColorizeOnHoverOnly: () => true,
@@ -782,6 +792,7 @@ const makeDefaultDictionaryPlaybackConfig = (): DictionaryTrack['dictionaryPlayb
 };
 
 const defaultDictionaryTrackSettings: DictionaryTrack = {
+    dictionaryCollectWords: false,
     dictionaryColorizeSubtitles: false,
     dictionaryAutoGenerateStatistics: false,
     dictionaryColorizeOnHoverOnly: false,
@@ -947,6 +958,10 @@ export const ensureDictionaryTracksConsistency = (
         }
         if (dt.dictionaryTokenAnnotationConfig.colorizeEnabled !== dt.dictionaryColorizeSubtitles) {
             dt.dictionaryTokenAnnotationConfig.colorizeEnabled = dt.dictionaryColorizeSubtitles;
+        }
+        // Legacy tracks used coloring to enable collection.
+        if (dt.dictionaryCollectWords === undefined) {
+            (dt as any).dictionaryCollectWords = dt.dictionaryTokenAnnotationConfig.colorizeEnabled;
         }
 
         // Default for new settings

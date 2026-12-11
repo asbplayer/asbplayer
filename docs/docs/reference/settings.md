@@ -340,7 +340,7 @@ Imported words are considered local and take priority over the external sources 
 The import dialog supports pasting arbitrary text (asbplayer will tokenize it) and importing previously-exported files.
 
 :::tip
-You can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
+With [**Collect words from subtitles**](#collect-words-from-subtitles) enabled, you can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
 :::
 
 ### Export Words {#export-words}
@@ -374,6 +374,16 @@ To clear the WaniKani word database entries for a track, [follow these steps](..
 ### Subtitle track {#annotation-track}
 
 Selects which subtitle track these annotation settings apply to.
+
+### Collect words from subtitles {#collect-words-from-subtitles}
+
+Enables marking word statuses and toggling **Ignored** on the selected track. Use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) on a hovered or keyboard-selected word, or tap a word and open the tag menu on [mobile](../guides/mobile.md#mobile-overlay). The track needs a working [Yomitan connection](../guides/annotation.md#setup).
+
+With coloring off, a marker appears above the word to indicate its new status or state.
+
+:::info
+Keyboard shortcuts need the player to have focus. If they do nothing, click the player to focus it. Shortcuts work for either the video or the subtitle list (but not both at the same time), depending on where the focus is. [**Highlight words on hover**](#highlight-words-on-hover) shows which word a shortcut applies to.
+:::
 
 ### Colorize subtitles based on known words {#colorize-subtitles-based-on-known-words}
 
@@ -572,13 +582,7 @@ Controls the thickness (in pixels) of **Underline**, **Overline**, and **Outline
 
 ### Highlight words on hover {#highlight-words-on-hover}
 
-:::info
-This highlight reflects the focus asbplayer has to register keyboard shortcuts. If the highlight does not appear, you may need to click on the player to focus it. Keyboard shortcuts only work for either the video or the subtitle list (but not both at the same time) depending on where the focus is.
-
-The highlight exists primarily to help you understand which word you're hovering over for collection. As such it requires that the hover target must be a word and that you have coloring enabled.
-:::
-
-If enabled, hovering a word will highlight it which helps you understand how yomitan has tokenized it.
+Highlights the word under your pointer while the video or subtitle list has focus. This shows how Yomitan splits the subtitle into words.
 
 ### Only display word color on hover {#only-display-word-color-on-hover}
 

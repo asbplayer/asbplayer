@@ -1233,6 +1233,30 @@ const DictionarySettingsTab: React.FC<Props> = ({
                                     sx={{ flexGrow: 1 }}
                                     control={
                                         <Switch
+                                            checked={selectedDictionary.dictionaryCollectWords}
+                                            onChange={(e) => {
+                                                const newTracks = [...dictionaryTracks];
+                                                newTracks[selectedDictionaryTrack] = {
+                                                    ...selectedDictionary,
+                                                    dictionaryCollectWords: e.target.checked,
+                                                };
+                                                void onSettingChanged('dictionaryTracks', newTracks);
+                                            }}
+                                        />
+                                    }
+                                    label={t('settings.dictionaryCollectWords')}
+                                    labelPlacement="start"
+                                />
+                            </Box>
+                            <Box sx={{ display: 'flex', width: '100%' }}>
+                                <KeyboardShortcutLink
+                                    onClick={onViewKeyboardShortcuts}
+                                    sx={{ display: 'inline-block', ml: -1 }}
+                                />
+                                <SwitchLabelWithHoverEffect
+                                    sx={{ flexGrow: 1 }}
+                                    control={
+                                        <Switch
                                             checked={selectedDictionary.dictionaryTokenAnnotationConfig.colorizeEnabled}
                                             onChange={(e) => {
                                                 const colorizeEnabled = e.target.checked;

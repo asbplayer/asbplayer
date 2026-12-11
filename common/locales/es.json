@@ -590,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki word database",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Collect words from subtitles",
         "dictionaryColorizeSubtitles": "Colorize subtitles based on known words",
         "dictionaryAutoGenerateStatistics": "Generate statistics automatically",
         "dictionaryColorizeOnHoverOnly": "On Hover Only",

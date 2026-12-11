@@ -42,7 +42,7 @@ type HoverCase = [HoverAnnotation, string, AnnotationToggles, ReturnType<typeof 
 const renderToken = (
     fullText: string,
     token: ReturnType<typeof makeToken>,
-    dt = makeDictionaryTrack(),
+    dt = makeDictionaryTrack({ dictionaryHighlightOnHover: false }),
     allowAsciiReading = false
 ) => {
     const annotations = getAnnotationsForRender(dt, 'video');
@@ -81,7 +81,11 @@ const makeInternalToken = (overrides: Partial<InternalToken> = {}): InternalToke
 });
 
 const makeAnnotationTrack = (toggles: AnnotationToggles, overrides: Partial<DictionaryTrack> = {}) => {
-    const dt = makeDictionaryTrack(overrides);
+    const dt = makeDictionaryTrack({
+        dictionaryCollectWords: toggles.color ?? false,
+        dictionaryHighlightOnHover: toggles.color ?? false,
+        ...overrides,
+    });
     dt.dictionaryTokenAnnotationConfig.colorizeEnabled = toggles.color ?? false;
     for (const config of dt.dictionaryTokenAnnotationConfig.onStatuses) {
         config.reading = toggles.reading ?? false;
@@ -311,7 +315,9 @@ describe('rich text rendering', () => {
             { adaptiveWordVisibilityEnabled: true }
         );
 
-        expect(tokenVariant(rendered.get(0)?.richText, 'base')).toBe('<span data-asb-token-start="0">語学</span>');
+        expect(tokenVariant(rendered.get(0)?.richText, 'base')).toBe(
+            '<span class="asb-token asb-token-highlight" data-asb-token-start="0">語学</span>'
+        );
         expect(tokenVariant(rendered.get(0)?.richText, 'cue')).toContain('asb-token');
     });
 
@@ -794,7 +800,9 @@ describe('rich text rendering', () => {
             { adaptiveWordVisibilityEnabled: true }
         ).get(0);
 
-        expect(tokenVariant(rendered?.richText, 'base')).toBe('<span data-asb-token-start="0">語学</span>');
+        expect(tokenVariant(rendered?.richText, 'base')).toBe(
+            '<span class="asb-token asb-token-highlight" data-asb-token-start="0">語学</span>'
+        );
         expect(tokenVariant(rendered?.richText, 'cue')).toBe(
             '<span class="asb-token asb-token-highlight" data-asb-token-start="0" style="text-decoration: UNDERLINE #33445566 3px;">語学</span>'
         );
@@ -990,9 +998,8 @@ describe('rich text rendering', () => {
                         { adaptiveWordVisibilityEnabled: true }
                     ).get(0);
 
-                    expect(tokenVariant(rendered?.richText, 'base')).toBe(
-                        '<span data-asb-token-start="0">' + text + '</span>'
-                    );
+                    const plainToken = `<span ${toggles.color ? 'class="asb-token asb-token-highlight" ' : ''}data-asb-token-start="0">${text}</span>`;
+                    expect(tokenVariant(rendered?.richText, 'base')).toBe(plainToken);
                     expect(tokenVariant(rendered?.richText, hoverPerToken ? 'word' : 'cue')).toBe(
                         toggles.color ? html : `<span data-asb-token-start="0">${html}</span>`
                     );

@@ -10,6 +10,7 @@ import {
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
     ASB_TOKEN_START_ATTRIBUTE,
     ASB_TOKEN_BASE_CLASS,
+    ASB_TOKEN_HIGHLIGHT_CLASS,
     ASB_TOKEN_HOVER_CLASS,
     ASB_TOKEN_HOVER_WORD_CLASS,
     ASB_TOKEN_NATIVE_SELECTION_CLASS,
@@ -47,31 +48,46 @@ describe('native selection and token shortcuts', () => {
 });
 
 describe('rendered annotations and token shortcuts', () => {
-    it('selects but does not collect a rendered token when color is disabled', () => {
-        const subtitle = makeSubtitle({
-            text: 'word',
-            tokenization: { tokens: [makeToken({ pos: [0, 4] })] },
-        });
-        const richText = renderRichTextOntoSubtitles(
-            [subtitle],
-            'video',
-            makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: false })),
-            { adaptiveWordVisibilityEnabled: true }
-        ).get(subtitle.index)?.richText;
-        const wrapper = document.createElement('div');
-        wrapper.dataset.track = '0';
-        wrapper.setAttribute(ASB_SUBTITLE_INDEX_ATTRIBUTE, String(subtitle.index));
-        wrapper.innerHTML = richText ?? '';
-        document.body.append(wrapper);
-        const token = wrapper.querySelector(`[${ASB_TOKEN_START_ATTRIBUTE}]`) as HTMLElement;
-        const hoveredToken = new HoveredToken();
+    it.each([
+        { color: false, collect: false, highlight: true },
+        { color: false, collect: true, highlight: false },
+        { color: true, collect: false, highlight: true },
+    ])(
+        'selects a token with coloring $color, collection $collect, and highlighting $highlight',
+        ({ color, collect, highlight }) => {
+            const subtitle = makeSubtitle({
+                text: 'word',
+                tokenization: { tokens: [makeToken({ pos: [0, 4] })] },
+            });
+            const richText = renderRichTextOntoSubtitles(
+                [subtitle],
+                'video',
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryAutoGenerateStatistics: true,
+                        dictionaryColorizeSubtitles: color,
+                        dictionaryCollectWords: collect,
+                        dictionaryHighlightOnHover: highlight,
+                    })
+                ),
+                { adaptiveWordVisibilityEnabled: true }
+            ).get(subtitle.index)?.richText;
+            const wrapper = document.createElement('div');
+            wrapper.dataset.track = '0';
+            wrapper.setAttribute(ASB_SUBTITLE_INDEX_ATTRIBUTE, String(subtitle.index));
+            wrapper.innerHTML = richText ?? '';
+            document.body.append(wrapper);
+            const token = wrapper.querySelector(`[${ASB_TOKEN_START_ATTRIBUTE}]`) as HTMLElement;
+            const hoveredToken = new HoveredToken();
 
-        hoveredToken.handleMouseOver({ target: token } as unknown as MouseEvent);
+            hoveredToken.handleMouseOver({ target: token } as unknown as MouseEvent);
 
-        expect(selectTokenInRoot(wrapper, { subtitleIndex: subtitle.index, tokenStart: 0 })).toBe(true);
-        expect(hoveredToken.parse()).toBeNull();
-        wrapper.remove();
-    });
+            expect(selectTokenInRoot(wrapper, { subtitleIndex: subtitle.index, tokenStart: 0 })).toBe(true);
+            expect(hoveredToken.parse()).toEqual(collect ? { token: 'word', track: 0, element: token } : null);
+            expect(token.classList.contains(ASB_TOKEN_HIGHLIGHT_CLASS)).toBe(highlight);
+            wrapper.remove();
+        }
+    );
 
     it.each([false, true])('selects the word or cue variant and parses the token with coloring: %s', (colorize) => {
         const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: colorize });
@@ -106,11 +122,13 @@ describe('rendered annotations and token shortcuts', () => {
         };
         expect(selectTokenInRoot(wrapper, { subtitleIndex: subtitle.index, tokenStart: 3 })).toBe(true);
         expect(selectedVariant(ASB_TOKEN_ON_WORD_HOVER_CLASS)).toBeInstanceOf(HTMLElement);
-        expect(hovered.parse()).toEqual(colorize ? { token: '学習', track: 0 } : null);
+        if (colorize) expect(hovered.parse()).toMatchObject({ token: '学習', track: 0 });
+        else expect(hovered.parse()).toBeNull();
         expect(wrapper.querySelectorAll(`.${ASB_TOKEN_HOVER_CLASS}.${ASB_TOKEN_SELECTED_CLASS}`)).toHaveLength(1);
         expect(selectTokenInRoot(wrapper, { subtitleIndex: subtitle.index, tokenStart: 0 })).toBe(true);
         expect(selectedVariant(ASB_TOKEN_ON_CUE_HOVER_CLASS)).toBeInstanceOf(HTMLElement);
-        expect(hovered.parse()).toEqual(colorize ? { token: '語学', track: 0 } : null);
+        if (colorize) expect(hovered.parse()).toMatchObject({ token: '語学', track: 0 });
+        else expect(hovered.parse()).toBeNull();
         clearTokenSelectionInRoot(wrapper);
         expect(wrapper.querySelector(`.${ASB_TOKEN_SELECTED_CLASS}`)).toBeNull();
         wrapper.remove();

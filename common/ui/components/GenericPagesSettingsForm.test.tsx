@@ -39,7 +39,8 @@ const makePageConfigs = (): PageConfigMap => {
     return Object.fromEntries(entries) as PageConfigMap;
 };
 
-describe('StreamingVideoSettingsTab All Other Sites', () => {
+// Each test renders the whole streaming settings tab, which takes up to ~4 s in jsdom while the suite runs in parallel.
+describe('StreamingVideoSettingsTab All Other Sites', { timeout: 15_000 }, () => {
     let container: HTMLDivElement;
     let root: Root;
 

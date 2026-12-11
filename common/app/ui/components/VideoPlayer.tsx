@@ -80,10 +80,13 @@ import {
     renderRichTextOntoSubtitles,
     ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
+    ASB_SUBTITLE_KEY_ATTRIBUTE,
     ASB_PLAYBACK_PAUSED_CLASS,
     ASB_TOKEN_CONTAINER_CLASS,
+    subtitleDomKey,
 } from '@project/common/annotations';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
+import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import { bindNativeTokenSelection, clearTouchHoverInRoot } from '@project/common/annotations/dom-native-selection';
 import type { TokenJumpMatch } from '@project/common/annotations/token-navigation';
 import Clock from '@project/common/playback/media/clock';
@@ -309,7 +312,7 @@ const showingSubtitleHtml = (
     const rendered = renderRichTextOntoSubtitles([subtitle], 'video', dictionaryTracks, {
         adaptiveWordVisibilityEnabled,
     })?.get(subtitle.index);
-    return `<span class="${allSubtitleClasses}" style="${subtitleStyles}" data-track="${subtitle.track}" ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitle.index}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}>${rendered?.richText ?? subtitle.text}</span>`;
+    return `<span class="${allSubtitleClasses}" style="${subtitleStyles}" data-track="${subtitle.track}" ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitle.index}" ${ASB_SUBTITLE_KEY_ATTRIBUTE}="${subtitleDomKey(subtitle)}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}>${rendered?.richText ?? subtitle.text}</span>`;
 };
 
 interface CachedShowingSubtitleProps {
@@ -2499,6 +2502,7 @@ export default function VideoPlayer({
             (event, tokenStatus) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, tokenStatus);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -2513,6 +2517,7 @@ export default function VideoPlayer({
             (event) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, null);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -2542,18 +2547,20 @@ export default function VideoPlayer({
 
     const handleMarkTouchTokenStatus = useCallback(
         (token: string, track: number, status: TokenStatus) => {
+            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, status);
             void ensureStoragePersisted();
             playerChannel.saveTokenLocal(track, token, status, [], ApplyStrategy.ADD);
         },
-        [playerChannel]
+        [playerChannel, touchSelectedToken]
     );
 
     const handleToggleTouchTokenIgnored = useCallback(
         (token: string, track: number) => {
+            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, null);
             void ensureStoragePersisted();
             playerChannel.saveTokenLocal(track, token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
         },
-        [playerChannel]
+        [playerChannel, touchSelectedToken]
     );
 
     const subtitleTrackItems = useMemo(() => {

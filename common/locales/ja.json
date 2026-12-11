@@ -590,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Ankiの単語データベース",
         "dictionaryWaniKaniWordDatabase": "WaniKaniの単語データベース",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Collect words from subtitles",
         "dictionaryColorizeSubtitles": "単語の成熟度をもとに字幕を色づけます",
         "dictionaryAutoGenerateStatistics": "統計を自動的に生成",
         "dictionaryColorizeOnHoverOnly": "マウスカーソルを字幕に重ねるときにのみアノテーションを表示",

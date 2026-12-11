@@ -36,6 +36,7 @@ export const cloneAnnotationConfig = (track: DictionaryTrack) => ({
 export const makeDictionaryTrack = (overrides?: Partial<DictionaryTrack>): DictionaryTrack => {
     const track = {
         ...defaultSettings.dictionaryTracks[0],
+        dictionaryCollectWords: overrides?.dictionaryColorizeSubtitles ?? false,
         dictionaryAnkiDecks: [...defaultSettings.dictionaryTracks[0].dictionaryAnkiDecks],
         dictionaryAnkiWordFields: [...defaultSettings.dictionaryTracks[0].dictionaryAnkiWordFields],
         dictionaryAnkiSentenceFields: [...defaultSettings.dictionaryTracks[0].dictionaryAnkiSentenceFields],
