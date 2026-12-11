@@ -18,6 +18,18 @@ Stronę można też zainstalować na ekranie głównym jako progresywną aplikac
 Safari w systemie iOS nie obsługuje trwałych uchwytów do plików lokalnych (interfejsu File System Access API), dlatego po zamknięciu aplikacji funkcja **Przywróć ostatnią sesję** nie może automatycznie ponownie otworzyć lokalnych plików wideo. Rozpoczynając nową sesję, wybierz plik wideo ponownie w aplikacji Pliki.
 :::
 
+### Sterowanie multimediami i odtwarzanie w tle {#media-controls}
+
+Wideo pojawia się w sterowaniu multimediami urządzenia — na przykład na ekranie blokady, w Centrum sterowania w iOS lub w powiadomieniu multimedialnym w Androidzie — wraz z tytułem i klatką z wideo. Możesz tam odtwarzać, wstrzymywać, przewijać oraz przeskakiwać do tyłu lub do przodu o skonfigurowany [interwał wyszukiwania](../reference/settings.md#seek-interval-seconds). Odtwarzanie trwa po przełączeniu do innej aplikacji lub zablokowaniu ekranu.
+
+:::note
+W iOS odtwarzanie ze sterowania multimediami, gdy aplikacja działa w tle, przestaje działać, jeśli wideo było wstrzymane dłużej niż kilka sekund — niezależnie od tego, czy wstrzymasz je w aplikacji, czy w sterowaniu multimediami. Sterowanie multimediami pokazuje, że odtwarzanie trwa, ale nie ma dźwięku, a wideo się nie przesuwa. Otwórz aplikację, a następnie wstrzymaj i wznów odtwarzanie, aby kontynuować. To [błąd WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Obraz w obrazie {#picture-in-picture}
+
+Jeśli przeglądarka to obsługuje, dolne elementy sterowania pokazują przycisk **PiP**, który przenosi wideo do pływającego okna, dzięki czemu możesz dalej je oglądać, korzystając z innych aplikacji.
+
 ### Gesty wideo {#video-gestures}
 
 - **Jedno dotknięcie** wideo (lub obszaru z czarnymi pasami) przełącza odtwarzanie i pauzę.

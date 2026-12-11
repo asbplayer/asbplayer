@@ -12,3 +12,12 @@ El <a href={project.urls.app}>sitio web</a> se puede usar sin conexión gracias 
 ## Añadir a la pantalla de inicio {#add-to-home-screen}
 
 Como aplicación web progresiva, el sitio web se puede añadir a la pantalla de inicio de tu dispositivo móvil. Abre el menú del navegador (o el menú Compartir en iOS) y pulsa **Añadir a pantalla de inicio**.
+
+## Abrir archivos con la aplicación {#open-files}
+
+Una vez instalada, la aplicación puede recibir archivos de vídeo, audio y subtítulos desde fuera del navegador:
+
+- **Android**: comparte un archivo desde otra aplicación, como el gestor de archivos, y elige asbplayer en la hoja de compartir.
+- **Ordenador (Chrome y Edge)**: abre un archivo con asbplayer desde el menú **Abrir con** del gestor de archivos.
+
+Los archivos se cargan como si los hubieras seleccionado en la aplicación. iOS no admite ninguna de las dos opciones, así que selecciona los archivos desde dentro de la aplicación.

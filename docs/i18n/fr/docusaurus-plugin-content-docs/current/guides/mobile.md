@@ -18,6 +18,18 @@ Le site web peut également être installé sur l'écran d'accueil comme applica
 Safari sur iOS ne prend pas en charge les références persistantes aux fichiers locaux (l'API File System Access). **Restaurer la dernière session** ne peut donc pas rouvrir automatiquement les fichiers vidéo locaux après la fermeture de l'application. Sélectionnez de nouveau le fichier vidéo dans l'app Fichiers au début d'une nouvelle session.
 :::
 
+### Commandes multimédias et lecture en arrière-plan {#media-controls}
+
+La vidéo apparaît dans les commandes multimédias de votre appareil, notamment l'écran verrouillé, le Centre de contrôle sur iOS ou la notification multimédia sur Android, avec son titre et une image extraite de la vidéo. De là, vous pouvez lire, mettre en pause, parcourir la vidéo et avancer ou reculer selon l'[intervalle de recherche](../reference/settings.md#seek-interval-seconds) configuré. La lecture continue lorsque vous passez à une autre application ou verrouillez l'écran.
+
+:::note
+Sur iOS, la lecture depuis les commandes multimédias lorsque l'application est en arrière-plan ne fonctionne plus une fois que la vidéo est en pause depuis plus de quelques secondes, que vous l'ayez mise en pause dans l'application ou depuis les commandes multimédias. Les commandes multimédias indiquent que la vidéo est en cours de lecture, mais il n'y a pas de son et la vidéo n'avance pas. Ouvrez l'application, puis mettez en pause et relancez la lecture pour continuer. Il s'agit d'un [bug WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Image dans l'image {#picture-in-picture}
+
+Lorsque le navigateur le prend en charge, les commandes du bas affichent un bouton **PiP** qui place la vidéo dans une fenêtre flottante, pour que vous puissiez continuer à regarder tout en utilisant d'autres applications.
+
 ### Gestes vidéo {#video-gestures}
 
 - **Touchez une fois** la vidéo (ou les bandes noires) pour lancer ou mettre en pause la lecture.

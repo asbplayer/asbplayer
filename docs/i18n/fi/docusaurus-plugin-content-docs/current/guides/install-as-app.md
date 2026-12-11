@@ -12,3 +12,12 @@ import project from '@site/src/project';
 ## Lisää aloitusnäyttöön {#add-to-home-screen}
 
 Verkkosivuston voi lisätä mobiililaitteen aloitusnäyttöön progressiivisena verkkosovelluksena. Avaa selaimen valikko (iOS:ssä Jaa-valikko) ja napauta **Lisää aloitusnäyttöön**.
+
+## Tiedostojen avaaminen sovelluksella {#open-files}
+
+Kun sovellus on asennettu, se voi vastaanottaa video-, ääni- ja tekstitystiedostoja selaimen ulkopuolelta:
+
+- **Android**: jaa tiedosto toisesta sovelluksesta, kuten tiedostonhallinnasta, ja valitse asbplayer jakovalikosta.
+- **Työpöytä (Chrome ja Edge)**: avaa tiedosto asbplayerilla tiedostonhallinnan **Avaa ohjelmalla** -valikosta.
+
+Tiedostot latautuvat ikään kuin olisit valinnut ne sovelluksessa. iOS ei tue kumpaakaan, joten valitse tiedostot sovelluksen sisältä.

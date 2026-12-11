@@ -18,6 +18,18 @@ El sitio web también se puede instalar como aplicación web progresiva en la pa
 Safari en iOS no admite identificadores persistentes para archivos locales (la API File System Access), por lo que **Restaurar última sesión** no puede volver a abrir automáticamente archivos de vídeo locales después de cerrar la aplicación. Cuando inicies una sesión nueva, vuelve a seleccionar el archivo de vídeo desde la aplicación Archivos.
 :::
 
+### Controles multimedia y reproducción en segundo plano {#media-controls}
+
+El vídeo aparece en los controles multimedia de tu dispositivo, como la pantalla de bloqueo, el Centro de control en iOS o la notificación multimedia en Android, con su título y un fotograma del vídeo. Desde ahí puedes reproducir, pausar, desplazarte por la línea de tiempo y buscar hacia atrás o hacia adelante según el intervalo de [Búsqueda](../reference/settings.md#seek-interval-seconds) configurado. La reproducción continúa cuando cambias a otra aplicación o bloqueas la pantalla.
+
+:::note
+En iOS, la reproducción desde los controles multimedia mientras la aplicación está en segundo plano deja de funcionar cuando el vídeo lleva más de unos segundos en pausa, tanto si lo pausaste en la aplicación como desde los controles multimedia. Los controles multimedia muestran que se está reproduciendo, pero no hay sonido y el vídeo no avanza. Abre la aplicación, pausa y vuelve a reproducir para continuar. Es un [error de WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Imagen en imagen {#picture-in-picture}
+
+Cuando el navegador lo admite, los controles inferiores muestran un botón **PiP** que mueve el vídeo a una ventana flotante para que puedas seguir viéndolo mientras usas otras aplicaciones.
+
 ### Gestos de vídeo {#video-gestures}
 
 - **Un toque** en el vídeo (o en las bandas negras) alterna entre reproducir y pausar.

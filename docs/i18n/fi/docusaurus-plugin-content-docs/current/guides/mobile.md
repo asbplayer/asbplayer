@@ -18,6 +18,18 @@ Verkkosivuston voi myös asentaa aloitusnäyttöön progressiivisena verkkosovel
 iOS:n Safari ei tue paikallisten tiedostojen pysyviä kahvoja (File System Access API), joten **Palauta viimeisin istunto** ei voi avata paikallisia videotiedostoja automaattisesti uudelleen sovelluksen sulkemisen jälkeen. Valitse videotiedosto uudelleen Tiedostot-apista, kun aloitat uuden istunnon.
 :::
 
+### Mediasäätimet ja taustatoisto {#media-controls}
+
+Video näkyy laitteen mediasäätimissä, kuten lukitusnäytössä, iOS:n Ohjauskeskuksessa tai Androidin mediailmoituksessa, ja niissä näkyvät videon otsikko ja kuva. Sieltä voit toistaa, keskeyttää, kelata ja siirtyä taakse- tai eteenpäin määritetyn [hakuaskeleen](../reference/settings.md#seek-interval-seconds) verran. Toisto jatkuu, kun vaihdat toiseen sovellukseen tai lukitset näytön.
+
+:::note
+iOS:ssä mediasäätimistä toistaminen sovelluksen ollessa taustalla lakkaa toimimasta, kun videota on pidetty tauolla muutamaa sekuntia pidempään, riippumatta siitä, keskeytitkö sen sovelluksessa vai mediasäätimistä. Mediasäätimet näyttävät toistavan, mutta ääntä ei kuulu eikä video etene. Avaa sovellus, keskeytä toisto ja aloita se uudelleen jatkaaksesi. Tämä on [WebKit-virhe](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Kuva kuvassa {#picture-in-picture}
+
+Kun selain tukee sitä, alaosan säätimissä näkyy **PiP**-painike, joka siirtää videon kelluvaan ikkunaan, jotta voit jatkaa katsomista käyttäessäsi muita sovelluksia.
+
 ### Videon kosketuseleet {#video-gestures}
 
 - **Napauta kerran** videota (tai mustien palkkien aluetta), kun haluat käynnistää toiston tai keskeyttää sen.

@@ -18,6 +18,18 @@ Situs web juga dapat dipasang ke layar utama sebagai aplikasi web progresif untu
 Safari iOS tidak mendukung handel file lokal yang persisten (File System Access API), sehingga **Pulihkan sesi terakhir** tidak dapat membuka ulang file video lokal secara otomatis setelah aplikasi ditutup. Pilih kembali file video dari aplikasi File saat memulai sesi baru.
 :::
 
+### Kontrol media dan pemutaran latar belakang {#media-controls}
+
+Video muncul di kontrol media perangkat, seperti layar kunci, Pusat Kontrol di iOS, atau notifikasi media di Android, dengan judul dan bingkai dari video. Dari sana Anda dapat memutar, menjeda, menggeser, serta mencari ke belakang atau ke depan sesuai [interval pencarian](../reference/settings.md#seek-interval-seconds) yang dikonfigurasi. Pemutaran berlanjut saat Anda beralih ke aplikasi lain atau mengunci layar.
+
+:::note
+Di iOS, pemutaran dari kontrol media saat aplikasi berada di latar belakang tidak berfungsi setelah video dijeda lebih dari beberapa detik, baik Anda menjedanya di aplikasi maupun dari kontrol media. Kontrol media menampilkan video sedang diputar, tetapi tidak ada suara dan video tidak maju. Buka aplikasi, lalu jeda dan putar untuk melanjutkan. Ini adalah [bug WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Gambar dalam gambar {#picture-in-picture}
+
+Jika browser mendukungnya, kontrol di bagian bawah menampilkan tombol **PiP** yang memindahkan video ke jendela mengambang, sehingga Anda dapat terus menonton sambil menggunakan aplikasi lain.
+
 ### Gestur video {#video-gestures}
 
 - **Ketuk sekali** video (atau area letterbox) untuk beralih antara memutar dan menjeda.
