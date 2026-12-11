@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import Switch from '@mui/material/Switch';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
-import SettingsTextField from '@project/common/ui/components/SettingsTextField';
+import DeferredTextField from '@project/common/ui/components/DeferredTextField';
 import type { MutablePageConfig } from '@project/common/settings';
 import { isValidCssSelector, isValidRegExp } from '@project/common/util/pattern';
 
@@ -15,49 +14,6 @@ export interface PageIntegrationFieldsProps {
     additionalControls?: JSX.Element;
     onChange: <K extends keyof MutablePageConfig>(key: K, value: MutablePageConfig[K]) => void;
 }
-
-interface DeferredTextFieldProps {
-    label: string;
-    value: string;
-    validate?: (value: string) => boolean;
-    onCommit: (value: string) => void;
-}
-
-const DeferredTextField = ({ label, value, validate, onCommit }: DeferredTextFieldProps) => {
-    const [inputValue, setInputValue] = useState(value);
-    const editingRef = useRef(false);
-
-    useEffect(() => {
-        if (!editingRef.current) setInputValue(value);
-    }, [value]);
-
-    const valid = validate ? validate(inputValue) : true;
-
-    const commit = () => {
-        editingRef.current = false;
-        if (!valid) {
-            setInputValue(value);
-            return;
-        }
-        if (inputValue !== value) onCommit(inputValue);
-    };
-
-    return (
-        <SettingsTextField
-            label={label}
-            value={inputValue}
-            error={!valid}
-            onChange={(e) => {
-                editingRef.current = true;
-                setInputValue(e.target.value);
-            }}
-            onBlur={commit}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.target as HTMLElement).blur();
-            }}
-        />
-    );
-};
 
 const PageIntegrationFields = ({
     config,
