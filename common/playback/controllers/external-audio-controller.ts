@@ -13,6 +13,13 @@ const driftToleranceMs = 150;
 const resyncThresholdMs = 500;
 const driftCheckIntervalMs = 250;
 const seekToleranceMs = 25;
+// An iOS installed web app paused in the background for about 5 s cannot start audio from Now Playing until it is
+// opened again (https://bugs.webkit.org/show_bug.cgi?id=243258). Converted audio's play() stays pending or its clock
+// stands still, and audio the video plays itself does not start either. Setting navigator.audioSession.type to
+// 'playback' and sending Now Playing actions straight to the player instead of through the parent relay did not
+// help. Keeping audio playing while paused might, at the cost of battery and other apps' audio. So rather than let
+// the muted video run ahead silently, it is held until the audio clock moves.
+const audioStartTimeoutMs = 1_000;
 
 export interface ExternalAudioTrack {
     readonly active: boolean;
@@ -21,6 +28,7 @@ export interface ExternalAudioTrack {
 
 interface ExternalAudioControllerCallbacks {
     readonly videoState: () => VideoPlaybackState;
+    readonly videoIsVisible: () => boolean;
     readonly audioState: () => AudioPlaybackState;
     readonly play: () => Promise<void>;
     readonly pause: () => void;
@@ -42,6 +50,8 @@ export default class ExternalAudioController {
     private videoWaiting = false;
     private playbackFailureLogged = false;
     private initialAudioSeekPending = true;
+    private audioStartPending = false;
+    private audioClock?: { readonly timeMs: number; readonly stillSinceMs: number };
     private generation = 0;
     private interval?: ReturnType<typeof setInterval>;
 
@@ -59,6 +69,7 @@ export default class ExternalAudioController {
             pendingPositionMs: this.pendingPositionMs,
             videoWaiting: this.videoWaiting,
             initialAudioSeekPending: this.initialAudioSeekPending,
+            audioStartPending: this.audioStartPending,
             details,
         });
     }
@@ -78,6 +89,7 @@ export default class ExternalAudioController {
         this.callbacks.pauseAudio();
         this.resumeAfterBuffering = false;
         this.internallyPausing = false;
+        this.audioStartPending = false;
     }
 
     trackChanged(track: ExternalAudioTrack): void {
@@ -89,6 +101,7 @@ export default class ExternalAudioController {
         this.videoWaiting = false;
         clearInterval(this.interval);
         this.interval = undefined;
+        this.audioStartPending = false;
         if (!track.active) {
             this.resumeAfterBuffering = false;
             this.internallyPausing = false;
@@ -98,6 +111,9 @@ export default class ExternalAudioController {
 
     pauseRequested(): void {
         this.resumeAfterBuffering = false;
+        if (!this.audioStartPending) return;
+        this.audioStartPending = false;
+        this.callbacks.pauseAudio();
     }
 
     clampSeekMs(timestampMs: number, { restorePlaybackPosition = false }: PlaybackSeekOptions = {}): number {
@@ -121,7 +137,7 @@ export default class ExternalAudioController {
                 break;
             case 'pause':
             case 'ended':
-                this.callbacks.pauseAudio();
+                if (!this.audioStartPending) this.callbacks.pauseAudio(); // A hold keeps the pending audio play.
                 if (this.internallyPausing) this.internallyPausing = false;
                 else this.resumeAfterBuffering = false;
                 break;
@@ -138,11 +154,11 @@ export default class ExternalAudioController {
                     }
                     this.pendingPositionMs = undefined;
                 }
-                this.synchronizeTime();
+                this.synchronizeTime({ seeking: true });
                 break;
             }
             case 'seeked':
-                this.synchronizeTime();
+                this.synchronizeTime({ seeking: true });
                 if (!this.callbacks.videoState().paused) this.play();
                 break;
             case 'waiting':
@@ -181,7 +197,7 @@ export default class ExternalAudioController {
         if (!this.track.active) return;
         this.pendingPositionMs = this.track.streaming ? this.callbacks.videoState().currentTimeMs : undefined;
         this.callbacks.audioSettingsChanged(this.callbacks.videoState());
-        this.synchronizeTime();
+        this.synchronizeTime({ seeking: false });
         if (!this.callbacks.videoState().paused) this.play();
         else if (this.resumeAfterBuffering) this.canPlay();
         this.interval = setInterval(() => this.correctDrift(), driftCheckIntervalMs);
@@ -207,7 +223,7 @@ export default class ExternalAudioController {
         return audio.buffered.end > timestampMs + 50 && audio.buffered.start <= timestampMs + 20;
     }
 
-    private synchronizeTime(): void {
+    private synchronizeTime({ seeking }: { readonly seeking: boolean }): void {
         const audio = this.callbacks.audioState();
         const video = this.callbacks.videoState();
         const timestampMs = video.currentTimeMs;
@@ -215,6 +231,11 @@ export default class ExternalAudioController {
             this.callbacks.pauseAudio();
             return;
         }
+        // With the video hidden, drift is not visible but a corrective seek is audible. Synchronization resumes
+        // when the video is visible again.
+        const audioOnlyPlayback =
+            !this.track.streaming && !this.initialAudioSeekPending && !audio.paused && !this.callbacks.videoIsVisible();
+        if (audioOnlyPlayback && !seeking) return;
         if (this.track.streaming) {
             if (audio.buffered.start > timestampMs || audio.buffered.end <= timestampMs) return;
             this.pendingPositionMs = undefined;
@@ -227,10 +248,31 @@ export default class ExternalAudioController {
             if (initialSeek) this.trace('Initializing completed audio playback with a seek', { timestampMs });
             this.callbacks.seekAudio(timestampMs);
             this.initialAudioSeekPending = false;
+            // A seek is not the audio clock moving on its own, so it keeps the time the clock has stood still.
+            if (this.audioClock) {
+                this.audioClock = { ...this.audioClock, timeMs: this.callbacks.audioState().currentTimeMs };
+            }
         }
     }
 
+    /** Returns how long the audio clock has stood still, measured across calls and restarted when it moves. */
+    private audioClockStillMs(): number {
+        const timeMs = this.callbacks.audioState().currentTimeMs;
+        const nowMs = performance.now();
+        if (this.audioClock?.timeMs !== timeMs) this.audioClock = { timeMs, stillSinceMs: nowMs };
+        return nowMs - this.audioClock.stillSinceMs;
+    }
+
+    private holdForAudioStart(): void {
+        this.trace('Holding video until converted audio starts');
+        this.audioStartPending = true;
+        this.resumeAfterBuffering = true;
+        this.internallyPausing = true;
+        this.callbacks.pause();
+    }
+
     private pauseForAudio(): void {
+        this.audioStartPending = false;
         if (!this.callbacks.videoState().paused) {
             this.trace('Holding video for converted audio');
             this.resumeAfterBuffering = true;
@@ -262,7 +304,9 @@ export default class ExternalAudioController {
 
     private play(): void {
         this.videoWaiting = false;
-        this.synchronizeTime();
+        this.audioStartPending = false;
+        this.audioClock = undefined;
+        this.synchronizeTime({ seeking: false });
         if (!this.playable()) {
             this.pauseForAudio();
             return;
@@ -273,8 +317,8 @@ export default class ExternalAudioController {
 
     private canPlay(): void {
         if (this.callbacks.videoState().ready) this.videoWaiting = false;
-        this.synchronizeTime();
-        if (this.resumeAfterBuffering && this.playable() && !this.videoWaiting) {
+        this.synchronizeTime({ seeking: false });
+        if (this.resumeAfterBuffering && !this.audioStartPending && this.playable() && !this.videoWaiting) {
             this.trace('Converted audio available; resuming video');
             this.resumeAfterBuffering = false;
             void this.callbacks
@@ -288,6 +332,11 @@ export default class ExternalAudioController {
     private correctDrift(): void {
         this.callbacks.audioSettingsChanged(this.callbacks.videoState());
         if (this.resumeAfterBuffering) {
+            // Resume once the audio clock moves, or recover as from buffering if the audio stopped trying to play.
+            const audio = this.callbacks.audioState();
+            if (this.audioStartPending && (audio.paused || audio.currentTimeMs !== this.audioClock?.timeMs)) {
+                this.audioStartPending = false;
+            }
             this.canPlay();
             return;
         }
@@ -296,9 +345,17 @@ export default class ExternalAudioController {
             this.pauseForAudio();
             return;
         }
+        if (
+            !this.audioFinished() &&
+            !this.callbacks.audioState().paused &&
+            this.audioClockStillMs() >= audioStartTimeoutMs
+        ) {
+            this.holdForAudioStart();
+            return;
+        }
         const driftMs = Math.abs(this.callbacks.audioState().currentTimeMs - this.callbacks.videoState().currentTimeMs);
         if (driftMs > driftToleranceMs || (!this.track.streaming && this.initialAudioSeekPending)) {
-            this.synchronizeTime();
+            this.synchronizeTime({ seeking: false });
         }
         if (driftMs > resyncThresholdMs || this.callbacks.audioState().paused) this.playAudio();
     }

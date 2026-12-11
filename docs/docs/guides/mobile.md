@@ -18,6 +18,18 @@ As a progressive web app, the website can also be installed to your home screen 
 iOS Safari does not support persistent local file handles (the File System Access API), so **Restore last session** cannot automatically reopen local video files after closing the app. Select the video file again from the Files app when starting a new session.
 :::
 
+### Media controls and background playback {#media-controls}
+
+The video appears in your device's media controls, such as the lock screen, Control Center on iOS, or the media notification on Android, showing its title and a frame from the video. From there you can play, pause, scrub, and seek backward or forward by the configured [Seek interval](../reference/settings.md#seek-interval-seconds). Playback continues when you switch to another app or lock the screen.
+
+:::note
+On iOS, playing from the media controls while the app is in the background doesn't work once the video has been paused for more than a few seconds, whether you paused it in the app or from the media controls. The media controls show it playing, but there is no sound and the video doesn't advance. Open the app, then pause and play to continue. This is a [WebKit bug](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Picture-in-picture {#picture-in-picture}
+
+When the browser supports it, the bottom controls show a **PiP** button that moves the video into a floating window, so you can keep watching while using other apps.
+
 ### Video gestures {#video-gestures}
 
 - **Single tap** on the video (or letterbox area) toggles play and pause.

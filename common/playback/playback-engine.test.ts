@@ -258,6 +258,7 @@ async function makePlaybackEngine(
         settingsProvider,
         appIntegration: overrides.appIntegration ?? true,
         autoPauseCorrectionDisabled: overrides.autoPauseCorrectionDisabled ?? false,
+        guardBackgroundPlayback: false,
         subtitles,
         sources: [],
         playbackModesDisabled: overrides.playbackModesDisabled ?? false,
@@ -2774,6 +2775,7 @@ describe('PlaybackEngine', () => {
             } as unknown as SettingsProvider,
             appIntegration: true,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: false,
             subtitles: [subtitle],
             sources: [],
             playbackModesDisabled: false,
@@ -4172,6 +4174,7 @@ describe('external audio playback', () => {
     let initialized: boolean;
     let onPlaybackError: Mock<(error: unknown) => void>;
     let requestPlayback: ((paused: boolean) => void) | undefined;
+    let videoVisible: boolean;
     const createEngine = (
         getAll: SettingsProvider['getAll'] = async () => ({
             ...defaultSettings,
@@ -4186,11 +4189,13 @@ describe('external audio playback', () => {
             } as unknown as SettingsProvider,
             appIntegration: true,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: true,
             subtitles: initialSubtitles,
             sources: [],
             playbackModesDisabled: false,
             playbackModesSuppressed: false,
             playbackPositionKeys: ['video.mp4'],
+            videoIsVisible: () => videoVisible,
             timingDriver: new VideoFrameTimingDriver(
                 {
                     paused: () => video.paused,
@@ -4270,6 +4275,7 @@ describe('external audio playback', () => {
         audio = document.createElement('audio');
         videoPaused = false;
         audioPaused = true;
+        videoVisible = true;
         ready = HTMLMediaElement.HAVE_NOTHING;
         end = 0;
         duration = NaN;
@@ -4382,6 +4388,39 @@ describe('external audio playback', () => {
         await available(10);
         expect(videoPaused).toBe(true);
         expect(audioPaused).toBe(true);
+    });
+
+    it('lets the browser resume video held for converted audio but not video paused on request', async () => {
+        vi.useFakeTimers();
+        const setVideoVisible = (visible: boolean) => {
+            videoVisible = visible;
+            engine.visibilityChanged();
+        };
+        const browserPlay = async () => {
+            videoPaused = false;
+            await settle(() => video.dispatchEvent(new Event('play')));
+        };
+        await render({ streaming: false });
+        await available(10);
+        expect(videoPaused).toBe(false);
+        expect(audioPaused).toBe(false);
+
+        // The converted audio's clock stands still, as when iOS leaves its play pending.
+        await settle(() => vi.advanceTimersByTime(1_250));
+        expect(videoPaused).toBe(true);
+        expect(audioPaused).toBe(false);
+
+        setVideoVisible(false);
+        await browserPlay();
+        setVideoVisible(true);
+        expect(videoPaused).toBe(false);
+
+        await settle(() => requestPlayback?.(true));
+        expect(videoPaused).toBe(true);
+        setVideoVisible(false);
+        await browserPlay();
+        setVideoVisible(true);
+        expect(videoPaused).toBe(true);
     });
 
     it('allows retrying converted audio when the browser blocks autoplay', async () => {

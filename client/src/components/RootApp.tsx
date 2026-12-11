@@ -13,6 +13,7 @@ import type { DictionaryStorage } from '@project/common/dictionary-db';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { SubscribeToFileLaunches } from '@project/common/media-sources';
 
 interface Props {
     origin: string;
@@ -26,6 +27,7 @@ interface Props {
     logProvider: LogProvider;
     audioTranscodeHost: AudioTranscodeHost;
     subtitleHost: SubtitleHost;
+    subscribeToFileLaunches: SubscribeToFileLaunches;
 }
 
 const RootApp = ({
@@ -40,6 +42,7 @@ const RootApp = ({
     logProvider,
     audioTranscodeHost,
     subtitleHost,
+    subscribeToFileLaunches,
 }: Props) => {
     const dictionaryProvider = useMemo(() => new DictionaryProvider(dictionaryStorage), [dictionaryStorage]);
     const [settings, setSettings] = useState<AsbplayerSettings>();
@@ -119,6 +122,7 @@ const RootApp = ({
             logProvider={logProvider}
             audioTranscodeHost={audioTranscodeHost}
             subtitleHost={subtitleHost}
+            subscribeToFileLaunches={subscribeToFileLaunches}
             settingsProvider={settingsProvider}
             settings={settings}
             globalState={globalState}

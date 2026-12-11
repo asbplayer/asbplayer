@@ -44,6 +44,7 @@ import PlaybackPositionController from '@project/common/playback/controllers/pla
 import PlaybackStateController from '@project/common/playback/controllers/playback-state-controller';
 import TokenSelectionController from '@project/common/playback/controllers/token-selection-controller';
 import ExternalAudioController from '@project/common/playback/controllers/external-audio-controller';
+import BackgroundPlaybackController from '@project/common/playback/controllers/background-playback-controller';
 import type { ExternalAudioTrack } from '@project/common/playback/controllers/external-audio-controller';
 import PlaybackAudio from '@project/common/playback/media/playback-audio';
 import type { PlaybackAudioSource } from '@project/common/playback/media/playback-audio';
@@ -166,6 +167,11 @@ export interface PlaybackEngineOptions<T extends IndexedSubtitleModel> {
     readonly settingsProvider: SettingsProvider;
     readonly appIntegration: boolean;
     readonly autoPauseCorrectionDisabled: boolean;
+    /**
+     * Undoes the playback changes iOS makes on its own around a visibility change, which the owner reports
+     * through visibilityChanged.
+     */
+    readonly guardBackgroundPlayback: boolean;
     readonly subtitles: readonly T[];
     readonly sources: readonly SubtitleSourceState[];
     readonly playbackModesDisabled: boolean;
@@ -173,6 +179,11 @@ export interface PlaybackEngineOptions<T extends IndexedSubtitleModel> {
     readonly playbackPositionKeys: readonly string[];
     readonly callbacks: PlaybackEngineCallbacks;
     readonly timingDriver: TimingDriver;
+    /**
+     * Whether the video is on screen. Converted audio drift is left uncorrected while it is not.
+     * Media adapters without converted audio or a background playback guard can omit it.
+     */
+    readonly videoIsVisible?: () => boolean;
 }
 
 /**
@@ -194,6 +205,7 @@ export interface PlaybackEngineOptions<T extends IndexedSubtitleModel> {
  *     ├── SubtitleVisibilityController
  *     ├── TokenSelectionController
  *     ├── ExternalAudioController
+ *     ├── BackgroundPlaybackController
  *     ├── PlaybackAudio
  *     ├── PlaybackPlan
  *     └── PlaybackPlanExecutor
@@ -228,6 +240,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     private readonly playbackStateController: PlaybackStateController<T>;
     private readonly tokenSelectionController: TokenSelectionController;
     private readonly externalAudioController: ExternalAudioController;
+    private readonly backgroundPlaybackController: BackgroundPlaybackController;
     private readonly playbackAudio: PlaybackAudio;
     private externalAudioActive = false;
     private externalAudioError: (error: unknown) => void;
@@ -247,6 +260,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         settingsProvider,
         appIntegration,
         autoPauseCorrectionDisabled,
+        guardBackgroundPlayback,
         subtitles,
         sources,
         playbackModesDisabled,
@@ -254,6 +268,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         playbackPositionKeys,
         callbacks,
         timingDriver,
+        videoIsVisible = () => true,
     }: PlaybackEngineOptions<T>) {
         asbTrace('playback/lifecycle', 'Creating playback engine', {
             appIntegration,
@@ -281,6 +296,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         });
         this.externalAudioController = new ExternalAudioController({
             videoState: () => this.videoPlaybackState(),
+            videoIsVisible,
             audioState: () => this.playbackAudio.state(),
             play: () => this.play(),
             pause: () => this.pause({ forBuffering: true }),
@@ -296,6 +312,12 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                     muted: this.originalMuted ?? settings.muted,
                 }),
             onError: (error) => this.externalAudioError(error),
+        });
+        this.backgroundPlaybackController = new BackgroundPlaybackController(guardBackgroundPlayback, {
+            videoState: () => this.videoPlaybackState(),
+            videoIsVisible,
+            play: () => this.play(),
+            pause: () => this.pause(),
         });
         this.plan = this.buildPlan();
         this.subtitleVisibilityController = new SubtitleVisibilityController({
@@ -1381,21 +1403,30 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             void this.play().catch((error: unknown) => this.callbacks.onError(error));
         } else {
             this.externalAudioController.videoEvent(event);
+            this.backgroundPlaybackController.videoEvent(event);
             if (event === 'ended') this.playbackPositionController.playbackPaused();
         }
     };
 
+    /** Notifies that the page was hidden or shown. */
+    visibilityChanged(): void {
+        if (this.sessionOpen) this.backgroundPlaybackController.visibilityChanged();
+    }
+
     private pause({ forBuffering = false }: { readonly forBuffering?: boolean } = {}): void {
         if (!forBuffering) this.externalAudioController.pauseRequested();
+        this.backgroundPlaybackController.pauseCommanded({ forBuffering });
         ++this.pauseOperationId;
         this.callbacks.pause();
     }
 
     private async play(): Promise<void> {
         const pauseOperationId = this.pauseOperationId;
+        this.backgroundPlaybackController.playCommanded();
         try {
             await this.callbacks.play();
         } catch (error) {
+            this.backgroundPlaybackController.playFailed();
             if (error instanceof Error && error.name === 'AbortError' && pauseOperationId !== this.pauseOperationId) {
                 asbTrace('playback/player', 'Video play interrupted by a requested pause', { error });
                 return;

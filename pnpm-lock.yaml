@@ -330,6 +330,9 @@ importers:
         specifier: ^8.2.4
         version: 8.2.4(@types/node@24.13.3)(esbuild@0.27.3)(jiti@2.6.1)(terser@5.51.2)
     devDependencies:
+      fake-indexeddb:
+        specifier: ^6.0.1
+        version: 6.0.1
       vite-plugin-html:
         specifier: ^3.2.2
         version: 3.2.2(vite@8.2.4(@types/node@24.13.3)(esbuild@0.27.3)(jiti@2.6.1)(terser@5.51.2))
@@ -339,6 +342,15 @@ importers:
       vite-plugin-static-copy:
         specifier: ^3.3.0
         version: 3.3.0(vite@8.2.4(@types/node@24.13.3)(esbuild@0.27.3)(jiti@2.6.1)(terser@5.51.2))
+      workbox-core:
+        specifier: ^7.4.1
+        version: 7.4.1
+      workbox-precaching:
+        specifier: ^7.4.1
+        version: 7.4.1
+      workbox-routing:
+        specifier: ^7.4.1
+        version: 7.4.1
       workbox-window:
         specifier: ^7.4.0
         version: 7.4.0

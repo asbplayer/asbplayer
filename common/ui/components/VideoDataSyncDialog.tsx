@@ -643,7 +643,7 @@ export default function VideoDataSyncDialog({
                             )}
                             {audioTracks && audioTracks.length > 0 && (
                                 <>
-                                    <Grid item>
+                                    <Grid item sx={{ minWidth: 0, width: '100%' }}>
                                         <TextField
                                             select
                                             fullWidth
@@ -661,14 +661,27 @@ export default function VideoDataSyncDialog({
                                                     event.target.value === '' ? undefined : Number(event.target.value)
                                                 )
                                             }
-                                            SelectProps={{ displayEmpty: true }}
+                                            SelectProps={{
+                                                displayEmpty: true,
+                                                MenuProps: {
+                                                    slotProps: { paper: { sx: { maxWidth: 'calc(100% - 32px)' } } },
+                                                },
+                                            }}
                                             InputLabelProps={{ shrink: true }}
                                         >
                                             {audioTracks.length > 1 && (
                                                 <MenuItem value="">{t('settings.defaultProfile')}</MenuItem>
                                             )}
                                             {audioTracks.map((track) => (
-                                                <MenuItem key={track.trackIndex} value={track.trackIndex}>
+                                                <MenuItem
+                                                    key={track.trackIndex}
+                                                    value={track.trackIndex}
+                                                    sx={{
+                                                        display: 'block',
+                                                        whiteSpace: 'normal',
+                                                        overflowWrap: 'anywhere',
+                                                    }}
+                                                >
                                                     {[
                                                         genericSubtitleDisplayLabel(track.title, track.language, ''),
                                                         audioCodecDisplayName(track.codec),

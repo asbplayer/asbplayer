@@ -65,7 +65,7 @@ import type { SubtitlePlayerHandle } from '@project/common/app/ui/components/Sub
 import VideoChannel from '@project/common/app/services/video-channel';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import type PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
-import { useWindowSize } from '@project/common/app/ui/hooks/use-window-size';
+import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { useSubtitleTracks } from '@project/common/app/ui/hooks/use-subtitle-tracks';
 import { useSubtitlePickerPlayback } from '@project/common/app/ui/hooks/use-subtitle-picker-playback';
 import { useAppBarHeight } from '@project/common/ui/hooks/use-app-bar-height';
@@ -550,6 +550,7 @@ function PlayerComponent(
             settingsProvider,
             appIntegration: extension.supportsAppIntegration,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: false,
             subtitles: subtitlesRef.current ?? [],
             sources: sourceStatesRef.current,
             playbackModesDisabled: true,

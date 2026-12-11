@@ -521,6 +521,7 @@ export default class Binding {
             settingsProvider: this.settings,
             appIntegration: true,
             autoPauseCorrectionDisabled: this._pageBehavior.autoPauseCorrectionDisabled,
+            guardBackgroundPlayback: false,
             subtitles,
             sources: this.subtitleStream.sourceStates(),
             playbackModesDisabled: false,

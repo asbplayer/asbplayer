@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import project from '../project.json' with { type: 'json' };
 import { createFfmpegBuildConfig } from '@project/client/ffmpeg-build';
+import { mediaFileTypes } from '@project/common/media-sources/media-file-types';
+import { shareTargetField, shareTargetPath } from '@project/client/src/pwa/shared-files';
 
 export default defineConfig(async ({ mode, isPreview }) => {
     const env = loadEnv(mode, process.cwd());
@@ -56,12 +58,11 @@ export default defineConfig(async ({ mode, isPreview }) => {
                 ],
             }),
             VitePWA({
-                strategies: 'generateSW',
+                strategies: 'injectManifest',
+                srcDir: 'src',
+                filename: 'sw.ts',
                 registerType: 'prompt',
                 includeAssets: ['locales/*.json', 'background-colored.png'],
-                workbox: {
-                    maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-                },
                 manifest: {
                     short_name: project.names.short,
                     name: project.names.long,
@@ -88,19 +89,28 @@ export default defineConfig(async ({ mode, isPreview }) => {
                     theme_color: '#ff1f62',
                     background_color: '#121212',
                     orientation: 'any',
+                    file_handlers: [{ action: '.', accept: mediaFileTypes }],
+                    share_target: {
+                        action: `./${shareTargetPath}`,
+                        method: 'POST',
+                        enctype: 'multipart/form-data',
+                        params: {
+                            files: [
+                                {
+                                    name: shareTargetField,
+                                    accept: [...Object.keys(mediaFileTypes), ...Object.values(mediaFileTypes).flat()],
+                                },
+                            ],
+                        },
+                    },
                 },
                 devOptions: {
                     enabled: false,
                 },
-                workbox: {
+                injectManifest: {
                     maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-                    clientsClaim: true,
-                    cleanupOutdatedCaches: true,
-                    navigateFallback: 'index.html',
-                    navigateFallbackDenylist: [/\/ffmpeg\//],
                     globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,txt}'],
                     globIgnores: ['**/ffmpeg/**'],
-                    sourcemap: true,
                 },
             }),
         ],
