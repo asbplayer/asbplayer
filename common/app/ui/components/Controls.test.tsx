@@ -245,7 +245,7 @@ describe('Controls mobile visibility and stacked layout', () => {
             topSafeAreaEnabled: false,
             bottomSafeAreaEnabled: true,
         });
-        expect(topBar?.querySelector('[data-testid="ArrowBackIcon"]')).not.toBeNull();
+        expect(topBar?.querySelector('[data-testid="ChevronLeftIcon"]')).not.toBeNull();
     });
 
     it('reports bottom controls height while visible and resets to 0 when hidden', async () => {

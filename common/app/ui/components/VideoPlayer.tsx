@@ -147,7 +147,7 @@ interface ExperimentalHTMLVideoElement extends HTMLVideoElement {
 
 interface VideoPlayerStyleProps {
     topSafeAreaEnabled: boolean;
-    narrowMobileOverlay: boolean;
+    compactMobileOverlay: boolean;
     mobileOverlayAsymmetryOffset: number;
 }
 
@@ -173,12 +173,12 @@ const useStyles = makeStyles<Theme, VideoPlayerStyleProps>(() => ({
     inPictureInPicture: {
         opacity: 0,
     },
-    mobileOverlay: ({ topSafeAreaEnabled, narrowMobileOverlay, mobileOverlayAsymmetryOffset }) => ({
+    mobileOverlay: ({ topSafeAreaEnabled, compactMobileOverlay, mobileOverlayAsymmetryOffset }) => ({
         position: 'absolute',
         zIndex: 10,
-        top: topSafeAreaEnabled ? `calc(2px + ${iosStatusBarClearanceTop})` : 2,
+        top: topSafeAreaEnabled ? iosStatusBarClearanceTop : 0,
         marginRight: mobileOverlayAsymmetryOffset,
-        ...(narrowMobileOverlay
+        ...(compactMobileOverlay
             ? {
                   '& .MuiIconButton-root': {
                       paddingLeft: 5,
@@ -631,15 +631,17 @@ export default function VideoPlayer({
     const stackedPortraitWithSubtitles = stackedPortrait && !subtitlePlayerHidden && hasSubtitles;
     const topSafeAreaEnabled = fullscreen || (appBarHidden && !stackedPortraitWithSubtitles);
     const bottomSafeAreaEnabled = !stackedPortraitWithSubtitles;
-    const narrowMobileOverlay = isMobile && windowWidth < 500;
+    // With every button shown, the overlay only fits between the top buttons from about 380px wide.
+    const compactMobileOverlay = isMobile && windowWidth < 380;
     const theaterModeToggleEnabled = !popOut && !fullscreen;
     const leftTopButtonCount = theaterModeToggleEnabled ? 1 : 0;
     const rightTopButtonCount =
         (fullscreenSupported ? 1 : 0) + (hideSubtitlePlayerToggleEnabled && !stackedPortrait ? 1 : 0);
-    const mobileOverlayAsymmetryOffset = narrowMobileOverlay ? (rightTopButtonCount - leftTopButtonCount) * 40 : 0;
+    // Centers the overlay between the top buttons rather than on the player, so it clears them on narrow screens.
+    const mobileOverlayAsymmetryOffset = (rightTopButtonCount - leftTopButtonCount) * 40;
     const classes = useStyles({
         topSafeAreaEnabled,
-        narrowMobileOverlay,
+        compactMobileOverlay,
         mobileOverlayAsymmetryOffset,
     });
     const [subtitleAlignments, setSubtitleAlignments] = useState<SubtitleAlignment[]>(

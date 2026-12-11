@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { makeStyles, withStyles } from '@mui/styles';
 import { useTheme } from '@mui/material/styles';
 import type { Theme } from '@mui/material/styles';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import BlurOnIcon from '@mui/icons-material/BlurOn';
 import BlurOffIcon from '@mui/icons-material/BlurOff';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Fade from '@mui/material/Fade';
@@ -1067,7 +1067,7 @@ export default function Controls({
     if (subtitlePlayerStacked) {
         subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ExpandLessIcon /> : <ExpandMoreIcon />;
     } else {
-        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ArrowBackIcon /> : <ArrowForwardIcon />;
+        subtitlePlayerToggleIcon = subtitlePlayerHidden ? <ChevronLeftIcon /> : <ChevronRightIcon />;
     }
     const subtitlePlayerToggleLabel = t(
         subtitlePlayerHidden ? 'controls.showSubtitlePlayer' : 'controls.hideSubtitlePlayer'
