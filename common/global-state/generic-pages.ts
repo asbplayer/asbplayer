@@ -4,7 +4,8 @@ const validHostnameLabelPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /**
  * Validates and normalizes a literal URL host (hostname + optional port, matching `location.host`).
- * Rejects schemes, paths, queries, fragments, wildcards, and regexes.
+ * Drops default ports and a trailing slash.
+ * Rejects schemes, paths, queries, fragments, credentials, wildcards, and regexes.
  */
 export function normalizeGenericPageHost(input: string): string | undefined {
     let parsed: URL;
@@ -16,13 +17,17 @@ export function normalizeGenericPageHost(input: string): string | undefined {
 
     // Anything beyond a host, such as a scheme, path, query, or credentials, shows up in the rest of the URL
     if (parsed.href !== `http://${parsed.host}/`) return;
-    if (parsed.hostname.startsWith('[')) return parsed.host;
+
+    // Parsing as http only drops :80, but location.host also omits :443 on https pages
+    const port = parsed.port === '443' ? '' : parsed.port;
+    const host = port ? `${parsed.hostname}:${port}` : parsed.hostname;
+    if (parsed.hostname.startsWith('[')) return host;
 
     const labels = parsed.hostname.split('.');
     if (!labels.every((label) => validHostnameLabelPattern.test(label))) return;
-    if (labels.length === 1 && parsed.hostname !== 'localhost' && !parsed.port) return;
+    if (labels.length === 1 && parsed.hostname !== 'localhost' && !port) return;
 
-    return parsed.host;
+    return host;
 }
 
 export async function genericPageConfigForHost(

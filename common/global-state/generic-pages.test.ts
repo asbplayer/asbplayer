@@ -20,6 +20,9 @@ describe('normalizeGenericPageHost', () => {
         ['[::1]', '[::1]'],
         ['mediaserver:8096', 'mediaserver:8096'],
         ['example.com:80', 'example.com'],
+        ['example.com:443', 'example.com'],
+        ['[::1]:443', '[::1]'],
+        ['example.com/', 'example.com'],
         ['例え.jp', 'xn--r8jz45g.jp'],
     ])('normalizes valid host %s to %s', (input, expected) => {
         expect(normalizeGenericPageHost(input)).toBe(expected);
@@ -41,6 +44,8 @@ describe('normalizeGenericPageHost', () => {
         'example.com.',
         'example..com',
         'justaword',
+        'justaword:80',
+        'justaword:443',
         '*.example.com',
         '(www\\.)?example\\.com',
     ])('rejects invalid host %j', (input) => {
