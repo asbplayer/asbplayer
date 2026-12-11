@@ -18,6 +18,18 @@ O site também pode ser instalado na tela inicial como um aplicativo web progres
 O Safari no iOS não oferece suporte a referências persistentes a arquivos locais (a File System Access API), então **Restaurar última sessão** não pode reabrir automaticamente arquivos de vídeo locais após o fechamento do aplicativo. Selecione novamente o arquivo de vídeo pelo app Arquivos ao iniciar uma nova sessão.
 :::
 
+### Controles de mídia e reprodução em segundo plano {#media-controls}
+
+O vídeo aparece nos controles de mídia do dispositivo, como a tela de bloqueio, a Central de Controle no iOS ou a notificação de mídia no Android, mostrando o título e um quadro do vídeo. A partir daí, você pode reproduzir, pausar, navegar pela linha do tempo e buscar para trás ou para frente conforme o intervalo de [busca](../reference/settings.md#seek-interval-seconds) configurado. A reprodução continua quando você troca para outro aplicativo ou bloqueia a tela.
+
+:::note
+No iOS, a reprodução pelos controles de mídia com o aplicativo em segundo plano não funciona quando o vídeo fica em pausa por mais de alguns segundos, seja você pausado no aplicativo ou nos controles de mídia. Os controles de mídia mostram que está reproduzindo, mas não há som e o vídeo não avança. Abra o aplicativo, pause e reproduza novamente para continuar. Este é um [bug do WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Picture-in-picture {#picture-in-picture}
+
+Quando o navegador oferece suporte, os controles inferiores mostram um botão **PiP** que move o vídeo para uma janela flutuante, para você continuar assistindo enquanto usa outros aplicativos.
+
 ### Gestos de vídeo {#video-gestures}
 
 - **Toque uma vez** no vídeo (ou na área das barras pretas) para alternar entre reproduzir e pausar.

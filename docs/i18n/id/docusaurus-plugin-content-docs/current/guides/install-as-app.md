@@ -12,3 +12,12 @@ import project from '@site/src/project';
 ## Tambahkan ke layar utama {#add-to-home-screen}
 
 Situs web dapat ditambahkan ke layar utama perangkat seluler sebagai aplikasi web progresif. Buka menu browser (atau menu Bagikan di iOS), lalu ketuk **Tambahkan ke Layar Utama**.
+
+## Membuka file dengan aplikasi {#open-files}
+
+Setelah dipasang, aplikasi dapat menerima file video, audio, dan subtitle dari luar browser:
+
+- **Android**: bagikan file dari aplikasi lain, seperti pengelola file, lalu pilih asbplayer di lembar berbagi.
+- **Desktop (Chrome dan Edge)**: buka file dengan asbplayer dari menu **Buka dengan** di pengelola file.
+
+File dimuat seperti saat Anda memilihnya di dalam aplikasi. iOS tidak mendukung keduanya, jadi pilih file dari dalam aplikasi.

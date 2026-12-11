@@ -18,6 +18,18 @@ Die Website lässt sich als progressive Web-App für die Offline-Nutzung zum Sta
 Safari unter iOS unterstützt keine dauerhaften Verweise auf lokale Dateien (die File System Access API). **Letzte Sitzung wiederherstellen** kann lokale Videodateien nach dem Schließen der App deshalb nicht automatisch erneut öffnen. Wähle die Videodatei beim Start einer neuen Sitzung in der Dateien-App erneut aus.
 :::
 
+### Mediensteuerung und Wiedergabe im Hintergrund {#media-controls}
+
+Das Video erscheint in der Mediensteuerung deines Geräts, etwa auf dem Sperrbildschirm, im Kontrollzentrum unter iOS oder in der Medienbenachrichtigung unter Android, mit seinem Titel und einem Bild aus dem Video. Von dort kannst du abspielen, pausieren, die Wiedergabeposition frei verschieben und mit dem eingestellten [Suchintervall](../reference/settings.md#seek-interval-seconds) vor- und zurückspulen. Die Wiedergabe läuft weiter, wenn du zu einer anderen App wechselst oder den Bildschirm sperrst.
+
+:::note
+Unter iOS funktioniert die Wiedergabe über die Mediensteuerung im Hintergrund nicht mehr, sobald das Video länger als ein paar Sekunden pausiert war – egal, ob du es in der App oder über die Mediensteuerung pausiert hast. Die Mediensteuerung zeigt die Wiedergabe an, aber es gibt keinen Ton und das Video läuft nicht weiter. Öffne die App, pausiere und starte dann die Wiedergabe erneut, um fortzufahren. Dies ist ein [WebKit-Fehler](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Bild-in-Bild {#picture-in-picture}
+
+Wenn der Browser es unterstützt, zeigen die unteren Steuerelemente eine **PiP**-Schaltfläche, die das Video in ein schwebendes Fenster verschiebt, sodass du weiter zuschauen kannst, während du andere Apps verwendest.
+
 ### Videogesten {#video-gestures}
 
 - **Einmal tippen** auf das Video (oder den Letterbox-Bereich), um die Wiedergabe zu starten oder anzuhalten.

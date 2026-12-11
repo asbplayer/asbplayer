@@ -18,6 +18,18 @@ Il sito web può anche essere installato nella schermata Home come app web progr
 Safari su iOS non supporta i riferimenti persistenti ai file locali (l'API File System Access), quindi **Ripristina ultima sessione** non può riaprire automaticamente i file video locali dopo la chiusura dell'app. Quando inizi una nuova sessione, seleziona di nuovo il file video dall'app File.
 :::
 
+### Controlli multimediali e riproduzione in background {#media-controls}
+
+Il video compare nei controlli multimediali del dispositivo, ad esempio nella schermata di blocco, nel Centro di controllo su iOS o nella notifica multimediale su Android, con il titolo e un fotogramma del video. Da lì puoi riprodurre, mettere in pausa, scorrere e cercare indietro o avanti in base all'[intervallo di ricerca](../reference/settings.md#seek-interval-seconds) configurato. La riproduzione continua quando passi a un'altra app o blocchi lo schermo.
+
+:::note
+Su iOS, la riproduzione dai controlli multimediali con l'app in background smette di funzionare quando il video è in pausa da più di qualche secondo, indipendentemente dal fatto che tu lo abbia messo in pausa nell'app o dai controlli multimediali. I controlli multimediali mostrano la riproduzione in corso, ma non c'è audio e il video non avanza. Apri l'app, poi metti in pausa e riproduci per continuare. Si tratta di un [bug di WebKit](https://bugs.webkit.org/show_bug.cgi?id=243258).
+:::
+
+### Picture-in-picture {#picture-in-picture}
+
+Quando il browser lo supporta, i controlli in basso mostrano un pulsante **PiP** che sposta il video in una finestra flottante, così puoi continuare a guardarlo mentre usi altre app.
+
 ### Gesti video {#video-gestures}
 
 - **Tocca una volta** il video (o l'area delle bande nere) per avviare o mettere in pausa la riproduzione.
