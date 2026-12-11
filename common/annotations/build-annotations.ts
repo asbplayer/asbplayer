@@ -13,7 +13,6 @@ import {
     iterateOverStringInBlocks,
     areTokenizationsEqual,
     normalizeToken,
-    setsEqual,
 } from '@project/common/util';
 import type {
     DictionaryBuildAnkiCacheState,
@@ -472,7 +471,7 @@ export class BuildAnnotations {
         if (this.profile === null) return;
         const profile = this.profile;
         const ts = this.trackStates[track];
-        if (!ts || !dictionaryTrackEnabled(ts.dt) || !ts.yt) return;
+        if (!ts?.dt.dictionaryCollectWords || !ts.yt) return;
         const lemmas = await ts.yt.lemmatize(token);
         if (!lemmas) return;
         await this.options.dictionaryProvider.saveRecordLocalBulk(
@@ -785,6 +784,7 @@ export class BuildAnnotations {
                     tokensRefreshed.add(token);
                     for (const index of this.tokenToIndexesCache.get(token) ?? []) this.refreshCache.add(index);
                 }
+                this.tokensForRefresh.clear(); // Tokens saved during this build are refreshed by the next one
                 for (const index of this.refreshCache) {
                     if (existingIndexes.has(index)) continue;
                     existingIndexes.add(index);
@@ -803,7 +803,7 @@ export class BuildAnnotations {
 
             try {
                 for (const subtitle of subtitlesToBuild) this.annotationsBuildingCurrentIndexes.add(subtitle.index);
-                await this.buildTokenAndLemmaMap(profile, subtitlesToBuild);
+                await this.buildTokenAndLemmaMap(profile, subtitlesToBuild, tokensRefreshed);
             } finally {
                 this.annotationsBuildingCurrentIndexes.clear();
             }
@@ -918,13 +918,11 @@ export class BuildAnnotations {
             if (this.shouldCancelBuild || skipTracks.length) {
                 buildWasCancelled = true;
                 buildOutcome = 'cancelled';
-                tokensRefreshed.clear();
                 updateThresholds = false;
             }
         } finally {
             if (this.tokenRequestFailedForTracks.size) {
                 buildOutcome = 'retry';
-                tokensRefreshed.clear();
                 updateThresholds = false;
                 for (const track of this.tokenRequestFailedForTracks) this.trackStates[track]?.resetYomitan();
                 this.tokenRequestFailedForTracks.clear();
@@ -940,8 +938,9 @@ export class BuildAnnotations {
                 this.buildUpperThreshold = annotationsEndIndex - TOKEN_CACHE_BUILD_AHEAD_THRESHOLD;
                 this.buildLowerThreshold = annotationsStartIndex; // Build whenever the user seeks backwards
             }
-            if (tokensRefreshed.size && setsEqual(tokensRefreshed, this.tokensForRefresh)) {
-                this.tokensForRefresh.clear();
+            if (buildOutcome !== 'completed') {
+                for (const token of tokensRefreshed) this.tokensForRefresh.add(token);
+                tokensRefreshed.clear();
             }
             this.shouldCancelBuild = false;
             this.annotationsBuilding = false;
@@ -996,7 +995,11 @@ export class BuildAnnotations {
         }
     }
 
-    private async buildTokenAndLemmaMap(profile: string | undefined, subtitles: IndexedSubtitleModel[]): Promise<void> {
+    private async buildTokenAndLemmaMap(
+        profile: string | undefined,
+        subtitles: IndexedSubtitleModel[],
+        tokensRefreshed: ReadonlySet<string>
+    ): Promise<void> {
         const eventsPerTrack = new Map<number, string[]>();
         for (const subtitle of subtitles) {
             const eventsForTrack = eventsPerTrack.get(subtitle.track);
@@ -1008,7 +1011,7 @@ export class BuildAnnotations {
             if (!ts) continue;
             try {
                 asbTrace('annotations/token-map', 'Building token and lemma map', {
-                    refreshTokenCount: this.tokensForRefresh.size,
+                    refreshTokenCount: tokensRefreshed.size,
                     subtitleCount: texts.length,
                     track,
                 });
@@ -1057,7 +1060,7 @@ export class BuildAnnotations {
                     continue; // Still want to bulk tokenize if all statuses are enabled but no coloring
                 }
 
-                for (const token of this.tokensForRefresh) {
+                for (const token of tokensRefreshed) {
                     ts.tokenCollectionExact.delete(token);
                     ts.tokenCollectionLemma.delete(token);
                     ts.tokenCollectionAny.delete(token);

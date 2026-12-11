@@ -227,40 +227,51 @@ const makeFetcher = () => ({
 });
 
 describe('SubtitleAnnotations public boundary', () => {
-    it('builds annotations from subtitle input and publishes the observable tokenization', async () => {
-        const fetcher = makeFetcher();
-        const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
-        const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
-            makeSettings(makeDictionaryTracks(track)),
-            fetcher
-        );
+    it.each([
+        { color: true, collect: true, canSave: true },
+        { color: false, collect: true, canSave: true },
+        { color: true, collect: false, canSave: false },
+    ])(
+        'publishes tokenization and gates saves with coloring $color and collection $collect',
+        async ({ color, collect, canSave }) => {
+            const fetcher = makeFetcher();
+            const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: color, dictionaryCollectWords: collect });
+            const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
+                makeSettings(makeDictionaryTracks(track)),
+                fetcher
+            );
 
-        const published = new Promise<void>((resolve) => {
-            subtitleAnnotationsUpdated.mockImplementation(() => resolve());
-        });
-        subtitleAnnotations.setSubtitles([makeSubtitle({ text: 'word' })], []);
-        await published;
+            const published = new Promise<void>((resolve) => {
+                subtitleAnnotationsUpdated.mockImplementation(() => resolve());
+            });
+            subtitleAnnotations.setSubtitles([makeSubtitle({ text: 'word' })], []);
+            await published;
 
-        expect(subtitleAnnotations.subtitles[0].tokenization?.tokens[0]).toEqual(
-            expect.objectContaining({ pos: [0, 4], status: expect.any(Number), frequency: null })
-        );
-        expect(subtitleAnnotationsUpdated).toHaveBeenCalledWith(
-            [expect.objectContaining({ index: 0 })],
-            expect.any(Array)
-        );
-        await subtitleAnnotations.saveTokenLocal(
-            0,
-            'word',
-            TokenStatus.UNKNOWN,
-            [TokenState.IGNORED],
-            ApplyStrategy.ADD
-        );
-        expect(storage.saveRecordLocalBulk).toHaveBeenCalledWith(
-            undefined,
-            [{ token: 'word', status: TokenStatus.UNKNOWN, lemmas: ['word'], states: [TokenState.IGNORED] }],
-            ApplyStrategy.ADD
-        );
-    });
+            expect(subtitleAnnotations.subtitles[0].tokenization?.tokens[0]).toEqual(
+                expect.objectContaining({ pos: [0, 4], status: expect.any(Number), frequency: null })
+            );
+            expect(subtitleAnnotationsUpdated).toHaveBeenCalledWith(
+                [expect.objectContaining({ index: 0 })],
+                expect.any(Array)
+            );
+            await subtitleAnnotations.saveTokenLocal(
+                0,
+                'word',
+                TokenStatus.UNKNOWN,
+                [TokenState.IGNORED],
+                ApplyStrategy.ADD
+            );
+            if (canSave) {
+                expect(storage.saveRecordLocalBulk).toHaveBeenCalledWith(
+                    undefined,
+                    [{ token: 'word', status: TokenStatus.UNKNOWN, lemmas: ['word'], states: [TokenState.IGNORED] }],
+                    ApplyStrategy.ADD
+                );
+            } else {
+                expect(storage.saveRecordLocalBulk).not.toHaveBeenCalled();
+            }
+        }
+    );
 
     it('defaults source text, clones caller data, and preserves generated tokenization on replacement', async () => {
         const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });

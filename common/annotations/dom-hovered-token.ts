@@ -1,23 +1,12 @@
 import { asbTrace } from '@project/common/util/log';
 import {
-    ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS,
-    ASB_SUBTITLE_CONTAINER_TOP_CLASS,
     ASB_TOKEN_CLASS,
-    ASB_TOKEN_CONTAINER_CLASS,
     ASB_TOKEN_SELECTED_CLASS,
     elementForNode,
     hoverWordSelector,
+    tokenSelectionScopeFor,
 } from '@project/common/annotations/dom-annotations';
 import { clearTokenSelectionInRoot } from '@project/common/annotations/dom-token-selection';
-
-const tokenSelectionScopeSelector = [
-    `.${ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS}`,
-    `.${ASB_SUBTITLE_CONTAINER_TOP_CLASS}`,
-    `.${ASB_TOKEN_CONTAINER_CLASS}`,
-].join(', ');
-
-const tokenSelectionScopeFor = (element: Element): Element | Document =>
-    element.closest(tokenSelectionScopeSelector) ?? element.ownerDocument;
 
 const closestCollectableTokenElement = (node: Node | null): HTMLElement | null =>
     elementForNode(node)?.closest<HTMLElement>(`.${ASB_TOKEN_CLASS}`) ?? null;
@@ -40,8 +29,14 @@ const extractTokenFromNode = (node: Node): string => {
     return token;
 };
 
-/** Parses the collectable token text and subtitle track index from a DOM node inside a rendered subtitle cue. */
-export const parseTokenFromElement = (node: Node | null): { token: string; track: number } | null => {
+export interface ParsedToken {
+    readonly token: string;
+    readonly track: number;
+    readonly element: HTMLElement;
+}
+
+/** Parses a collectable token and identifies its occurrence within the subtitle. */
+export const parseTokenFromElement = (node: Node | null): ParsedToken | null => {
     const tokenEl = closestCollectableTokenElement(node);
     if (!tokenEl) return null;
 
@@ -54,7 +49,7 @@ export const parseTokenFromElement = (node: Node | null): { token: string; track
     if (!token) return null;
 
     const track = parseInt(trackStr);
-    return Number.isNaN(track) ? null : { token, track };
+    return Number.isNaN(track) ? null : { token, track, element: tokenEl };
 };
 
 export class HoveredToken {
@@ -62,7 +57,7 @@ export class HoveredToken {
 
     handleMouseOver(mouseEvent: MouseEvent): void {
         if (!(mouseEvent.target instanceof HTMLElement)) return;
-        clearTokenSelectionInRoot(tokenSelectionScopeFor(mouseEvent.target));
+        clearTokenSelectionInRoot(tokenSelectionScopeFor(mouseEvent.target) ?? mouseEvent.target.ownerDocument);
         this._hover = { element: mouseEvent.target, x: mouseEvent.clientX, y: mouseEvent.clientY };
     }
 
@@ -72,14 +67,16 @@ export class HoveredToken {
         }
     }
 
-    parse(): { token: string; track: number } | null {
+    parse(): ParsedToken | null {
         const hoveredElement = this._hover?.element ?? null;
         const document = hoveredElement?.ownerDocument ?? window.document;
         const selection = document.getSelection();
         const selectedTokenCandidate =
             closestCollectableTokenElement(selection?.anchorNode ?? null) ??
             closestCollectableTokenElement(selection?.focusNode ?? null);
-        const hoveredScope = hoveredElement ? tokenSelectionScopeFor(hoveredElement) : undefined;
+        const hoveredScope = hoveredElement
+            ? (tokenSelectionScopeFor(hoveredElement) ?? hoveredElement.ownerDocument)
+            : undefined;
         const selectedTokenEl =
             selectedTokenCandidate && (!hoveredScope || hoveredScope.contains(selectedTokenCandidate))
                 ? selectedTokenCandidate
@@ -102,7 +99,10 @@ export class HoveredToken {
             });
             return null;
         }
-        asbTrace('annotations/parse', 'Parsed token and track from hovered token element', parsed);
+        asbTrace('annotations/parse', 'Parsed token and track from hovered token element', {
+            token: parsed.token,
+            track: parsed.track,
+        });
         return parsed;
     }
 
