@@ -916,11 +916,15 @@ When automatic subtitle loading fails, prompt before trying to load detected sub
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming video > Pages</a> {#pages}
 
-Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified.
+Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters.
 
 ### Target language codes for machine translation (YouTube only) {#youtube-translation-languages}
 
 Specifies which target languages to use for YouTube's machine translation. When languages are specified here, additional tracks for each target language appear in the subtitle track selector.
+
+### All Other Sites {#all-other-sites}
+
+Allows configuring sites that do not have a built-in integration by host (for example, `example.com` or `localhost:8080`). For each host, you can enable generic or aggressive subtitle detection, configure subtitle sync filters (path/hash regexes and auto-loading), and control video detection options such as shadow root search, blank `src` videos, treating `src` changes as a new video, and preferred or ignored video CSS selectors. Sites with a built-in integration always take precedence and are configured in their own entry outside of this section.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Misc</a> {#misc}
 

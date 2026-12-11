@@ -147,6 +147,9 @@
         {
             "key": "twitch",
             "host": "www\\.twitch\\.tv",
+            "pageScript": "twitch-page.js",
+            "subtitleDiscoveryRequestTarget": "video",
+            "refreshSubtitleDataOnPickerOpen": true,
             "allowVideoElementsWithBlankSrc": true
         },
         {
@@ -243,6 +246,9 @@
         {
             "key": "archive",
             "host": "archive\\.org",
+            "pageScript": "archive-page.js",
+            "subtitleDiscoveryRequestTarget": "video",
+            "refreshSubtitleDataOnPickerOpen": true,
             "searchShadowRootsForVideoElements": true
         },
         {

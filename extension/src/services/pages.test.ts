@@ -50,7 +50,7 @@ it('uses an explicit integration instead of the generic fallback', () => {
     const youtube = pagesConfig.pages.find((page) => page.key === 'youtube')!;
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://www.youtube.com/watch?v=video'), {
         tutorial: false,
-        genericSubtitleParser: 'off',
+        genericPage: { parse: 'off' },
     });
 
     expect(page.config).toMatchObject(youtube);
@@ -60,7 +60,7 @@ it('uses an explicit integration instead of the generic fallback', () => {
 it('uses the tutorial integration instead of the generic fallback', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://example.com/tutorial'), {
         tutorial: true,
-        genericSubtitleParser: 'off',
+        genericPage: { parse: 'off' },
     });
 
     expect(page.config.pageScript).toBe('asbplayer-tutorial-page.js');
@@ -70,7 +70,7 @@ it('uses the tutorial integration instead of the generic fallback', () => {
 it('does not use generic subtitle detection by default on an unsupported page', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/video'), {
         tutorial: false,
-        genericSubtitleParser: 'off',
+        genericPage: { parse: 'off' },
     });
     const video = document.createElement('video');
 
@@ -80,34 +80,10 @@ it('does not use generic subtitle detection by default on an unsupported page', 
     expect(page.canAutoSync(video)).toBe(false);
 });
 
-it('does not add generic discovery to configured pages by default', () => {
-    const twitch = pageDelegateForUrl(pagesConfig.pages, new URL('https://www.twitch.tv/example'), {
-        tutorial: false,
-        genericSubtitleParser: 'off',
-    });
-    const archive = pageDelegateForUrl(pagesConfig.pages, new URL('https://archive.org/details/example'), {
-        tutorial: false,
-        genericSubtitleParser: 'off',
-    });
-
-    expect(twitch.config).toMatchObject({
-        key: 'twitch',
-        allowVideoElementsWithBlankSrc: true,
-    });
-    expect(twitch.config.pageScript).toBeUndefined();
-    expect(twitch.config.generic).not.toBe(true);
-    expect(archive.config).toMatchObject({
-        key: 'archive',
-        searchShadowRootsForVideoElements: true,
-    });
-    expect(archive.config.pageScript).toBeUndefined();
-    expect(archive.config.generic).not.toBe(true);
-});
-
 it('uses non-autosyncing generic discovery when enabled for an unsupported site', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/video'), {
         tutorial: false,
-        genericSubtitleParser: 'base',
+        genericPage: { parse: 'base' },
     });
 
     expect(page.config).toMatchObject({
@@ -119,45 +95,26 @@ it('uses non-autosyncing generic discovery when enabled for an unsupported site'
     });
 });
 
-it('prefers a configured page shadow-root option over the generic discovery mode', () => {
-    const archive = pageDelegateForUrl(pagesConfig.pages, new URL('https://archive.org/details/example'), {
-        tutorial: false,
-        genericSubtitleParser: 'base',
-    });
-    const explicitlyDisabled = pageDelegateForUrl(
-        [{ host: 'example\\.com', searchShadowRootsForVideoElements: false }],
-        new URL('https://example.com/video'),
-        {
-            tutorial: false,
-            genericSubtitleParser: 'aggressive',
-        }
-    );
-
-    expect(archive.config).toMatchObject({
-        key: 'archive',
-        pageScript: 'base-generic-page.js',
-        searchShadowRootsForVideoElements: true,
-    });
-    expect(explicitlyDisabled.config).toMatchObject({
-        pageScript: 'aggressive-generic-page.js',
-        searchShadowRootsForVideoElements: false,
-    });
-});
-
 it('uses an explicit integration even when generic discovery is enabled for its host', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://www.youtube.com/watch?v=video'), {
         tutorial: false,
-        genericSubtitleParser: 'base',
+        genericPage: {
+            parse: 'base',
+            searchShadowRootsForVideoElements: true,
+            allowVideoElementsWithBlankSrc: true,
+        },
     });
 
     expect(page.config).toMatchObject(pagesConfig.pages.find((page) => page.key === 'youtube')!);
     expect(page.config.generic).not.toBe(true);
+    expect(page.config.searchShadowRootsForVideoElements).toBeUndefined();
+    expect(page.config.allowVideoElementsWithBlankSrc).toBeUndefined();
 });
 
 it('uses aggressive discovery and searches shadow roots in aggressive mode', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/video'), {
         tutorial: false,
-        genericSubtitleParser: 'aggressive',
+        genericPage: { parse: 'aggressive' },
     });
 
     expect(page.config).toMatchObject({
@@ -172,11 +129,116 @@ it('uses aggressive discovery and searches shadow roots in aggressive mode', () 
 it('does not activate generic discovery when parsing is off', () => {
     const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/video'), {
         tutorial: false,
-        genericSubtitleParser: 'off',
+        genericPage: { parse: 'off' },
     });
 
     expect(page.config.pageScript).toBeUndefined();
     expect(page.config.searchShadowRootsForVideoElements).toBeUndefined();
+});
+
+it('applies non-parser generic page options even when parsing is off', () => {
+    const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/watch/123'), {
+        tutorial: false,
+        genericPage: {
+            parse: 'off',
+            searchShadowRootsForVideoElements: true,
+            allowVideoElementsWithBlankSrc: true,
+            videoSrcChangesIndicateNewVideo: true,
+            preferredVideoElementSelector: '.main video',
+            syncAllowedAtPath: '^/watch/',
+            ignoreVideoElementsSelector: 'video.preview',
+        },
+    });
+
+    expect(page.config.pageScript).toBeUndefined();
+    expect(page.config.generic).toBeUndefined();
+    expect(page.config).toMatchObject({
+        searchShadowRootsForVideoElements: true,
+        allowVideoElementsWithBlankSrc: true,
+        videoSrcChangesIndicateNewVideo: true,
+        preferredVideoElementSelector: '.main video',
+        syncAllowedAtPath: '^/watch/',
+        ignoreVideoElements: { selector: 'video.preview' },
+        autoSync: { enabled: false },
+    });
+    expect(page.isVideoPage()).toBe(true);
+});
+
+it('respects explicit shadow-root disable and autoSync options on a generic page', () => {
+    const page = pageDelegateForUrl(pagesConfig.pages, new URL('https://unsupported.example/watch'), {
+        tutorial: false,
+        genericPage: {
+            parse: 'aggressive',
+            searchShadowRootsForVideoElements: false,
+            autoSyncEnabled: true,
+            autoSyncVideoSrc: '^blob:',
+            autoSyncElementId: 'main-player',
+        },
+    });
+
+    const matchingVideo = document.createElement('video');
+    matchingVideo.id = 'main-player';
+    matchingVideo.src = 'blob:https://unsupported.example/123';
+    const wrongIdVideo = document.createElement('video');
+    wrongIdVideo.id = 'main-player-extra';
+    wrongIdVideo.src = 'blob:https://unsupported.example/123';
+
+    expect(page.config.searchShadowRootsForVideoElements).toBe(false);
+    expect(page.canAutoSync(matchingVideo)).toBe(true);
+    expect(page.canAutoSync(wrongIdVideo)).toBe(false);
+});
+
+it('uses the built-in page scripts for Twitch and Internet Archive regardless of generic page config', () => {
+    for (const [key, url] of [
+        ['twitch', 'https://www.twitch.tv/channel'],
+        ['archive', 'https://archive.org/details/example'],
+    ]) {
+        const page = pageDelegateForUrl(pagesConfig.pages, new URL(url), {
+            tutorial: false,
+            genericPage: { parse: 'aggressive', videoSrcChangesIndicateNewVideo: true },
+        });
+
+        expect(page.config).toMatchObject({
+            key,
+            pageScript: `${key}-page.js`,
+            subtitleDiscoveryRequestTarget: 'video',
+            refreshSubtitleDataOnPickerOpen: true,
+        });
+        expect(page.config.generic).not.toBe(true);
+        expect(page.config.videoSrcChangesIndicateNewVideo).toBeUndefined();
+    }
+});
+
+it('ignores videos matching ignoreVideoElements.selector and handles invalid selectors/regexes safely', () => {
+    const validPage = new PageDelegate(
+        {
+            host: 'example\\.com',
+            ignoreVideoElements: { selector: 'video[data-preview]' },
+        },
+        new URL('https://example.com/watch')
+    );
+    const previewVideo = document.createElement('video');
+    previewVideo.setAttribute('data-preview', 'true');
+    const mainVideo = document.createElement('video');
+
+    expect(validPage.shouldIgnore(previewVideo)).toBe(true);
+    expect(validPage.shouldIgnore(mainVideo)).toBe(false);
+
+    const invalidPage = new PageDelegate(
+        {
+            host: 'example\\.com',
+            syncAllowedAtPath: '[unclosed',
+            preferredVideoElementSelector: 'div..invalid',
+            ignoreVideoElements: { selector: 'video[=invalid]' },
+            autoSync: { enabled: true, videoSrc: '[unclosed' },
+        },
+        new URL('https://example.com/watch')
+    );
+
+    expect(invalidPage.shouldIgnore(mainVideo)).toBe(false);
+    expect(invalidPage.videoElementPreference(mainVideo)).toBe(1);
+    expect(invalidPage.canAutoSync(mainVideo)).toBe(false);
+    expect(invalidPage.isVideoPage()).toBe(false);
 });
 
 it('keeps nonmatching videos bindable but prevents them from auto-syncing', () => {

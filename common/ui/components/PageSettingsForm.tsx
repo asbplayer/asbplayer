@@ -10,12 +10,11 @@ import Button from '@mui/material/Button';
 import CloseIcon from '@mui/icons-material/Close';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
 import Alert from '@mui/material/Alert';
-import LabelWithHoverEffect from '@project/common/ui/components/LabelWithHoverEffect';
 import { pageMetadata } from '@project/common/pages';
 import ListField from '@project/common/ui/components/ListField';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
+import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
 
 const maxAdditionalHostsLength = 50;
 const youtubeTargetLanguageLimit = 3;
@@ -37,6 +36,7 @@ export interface PageSettingsFormProps {
     defaultPageConfig: PageConfig;
     additionalControls?: JSX.Element;
     hasModifications: boolean;
+    extensionSupportsExtendedPageSettings: boolean;
     onClose: () => void;
     onPageChanged: <K extends keyof PageSettings>(key: K, page: PageSettings[K]) => void;
 }
@@ -140,11 +140,11 @@ const DefaultPageSettingsForm = ({
     defaultPageConfig,
     additionalControls,
     hasModifications,
+    extensionSupportsExtendedPageSettings,
     onClose,
     onPageChanged,
 }: PageSettingsFormProps) => {
     const { t } = useTranslation();
-    const overrides = page.overrides;
     const handleOverrideFieldChanged = <K extends keyof MutablePageConfig>(key: K, value: MutablePageConfig[K]) => {
         const newOverrides = { ...page.overrides, [key]: value };
         if (typeof newOverrides[key] === 'string' && newOverrides[key] === (defaultPageConfig[key] ?? '')) {
@@ -226,78 +226,12 @@ const DefaultPageSettingsForm = ({
                                 });
                             }}
                         />
-                        <SettingsTextField
-                            label={t('extension.settings.pages.syncAllowedAtPath')}
-                            value={overrides?.syncAllowedAtPath ?? defaultPageConfig.syncAllowedAtPath ?? ''}
-                            onChange={(e) => handleOverrideFieldChanged('syncAllowedAtPath', e.target.value)}
-                        />
-                        <SettingsTextField
-                            label={t('extension.settings.pages.syncAllowedAtHash')}
-                            value={overrides?.syncAllowedAtHash ?? defaultPageConfig.syncAllowedAtHash ?? ''}
-                            onChange={(e) => handleOverrideFieldChanged('syncAllowedAtHash', e.target.value)}
-                        />
-                        {/* <SettingsTextField
-                            label={t('extension.settings.pages.autoSyncVideoSrc')}
-                            value={overrides?.autoSyncVideoSrc ?? defaultPageConfig.autoSyncVideoSrc ?? ''}
-                            onChange={(e) => handleOverrideFieldChanged('autoSyncVideoSrc', e.target.value)}
-                        />
-                        <SettingsTextField
-                            label={t('extension.settings.pages.autoSyncElementId')}
-                            value={overrides?.autoSyncElementId ?? defaultPageConfig.autoSyncElementId ?? ''}
-                            onChange={(e) => handleOverrideFieldChanged('autoSyncElementId', e.target.value)}
-                        />
-                        <SettingsTextField
-                            label={t('extension.settings.pages.ignoreVideoElementsClass')}
-                            value={
-                                overrides?.ignoreVideoElementsClass ?? defaultPageConfig.ignoreVideoElementsClass ?? ''
-                            }
-                            onChange={(e) => handleOverrideFieldChanged('ignoreVideoElementsClass', e.target.value)}
-                        /> */}
-                        {additionalControls}
-                        <LabelWithHoverEffect
-                            control={
-                                <Switch
-                                    checked={
-                                        overrides?.searchShadowRootsForVideoElements ??
-                                        defaultPageConfig.searchShadowRootsForVideoElements ??
-                                        false
-                                    }
-                                    onChange={(e) =>
-                                        handleOverrideFieldChanged(
-                                            'searchShadowRootsForVideoElements',
-                                            e.target.checked
-                                        )
-                                    }
-                                />
-                            }
-                            label={t('extension.settings.pages.searchShadowRootsForVideoElements')}
-                            labelPlacement="start"
-                        />
-                        <LabelWithHoverEffect
-                            control={
-                                <Switch
-                                    checked={
-                                        overrides?.allowVideoElementsWithBlankSrc ??
-                                        defaultPageConfig.allowVideoElementsWithBlankSrc ??
-                                        false
-                                    }
-                                    onChange={(e) =>
-                                        handleOverrideFieldChanged('allowVideoElementsWithBlankSrc', e.target.checked)
-                                    }
-                                />
-                            }
-                            label={t('extension.settings.pages.allowVideoElementsWithBlankSrc')}
-                            labelPlacement="start"
-                        />
-                        <LabelWithHoverEffect
-                            control={
-                                <Switch
-                                    checked={overrides?.autoSyncEnabled ?? defaultPageConfig.autoSyncEnabled ?? false}
-                                    onChange={(e) => handleOverrideFieldChanged('autoSyncEnabled', e.target.checked)}
-                                />
-                            }
-                            label={t('extension.settings.pages.autoSyncEnabled')}
-                            labelPlacement="start"
+                        <PageIntegrationFields
+                            key={pageKey}
+                            config={{ ...defaultPageConfig, ...page.overrides }}
+                            additionalControls={additionalControls}
+                            showExtendedFields={extensionSupportsExtendedPageSettings}
+                            onChange={handleOverrideFieldChanged}
                         />
                         {/* {!isFirefoxBuild && browser.declarativeNetRequest && (
                             <Tooltip

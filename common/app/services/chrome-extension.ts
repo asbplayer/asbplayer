@@ -208,6 +208,10 @@ export default class ChromeExtension {
         window.addEventListener('message', this.windowEventListener);
     }
 
+    get supportsExtendedPageSettings() {
+        return this.installed && gte(this.version, '1.25.0');
+    }
+
     get supportsBackgroundClipboardWrite() {
         return this.installed && gte(this.version, '1.25.0');
     }

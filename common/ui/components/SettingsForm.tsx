@@ -6,7 +6,8 @@ import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import type { Theme } from '@mui/material/styles';
 import type { CardModel } from '@project/common';
-import type { AsbplayerSettings, PageConfig, PageSettings, Profile } from '@project/common/settings';
+import type { AsbplayerSettings, PageSettings, Profile, SettingsFormPageConfig } from '@project/common/settings';
+import type { GlobalStateProvider } from '@project/common/global-state';
 import { isMobile } from 'react-device-detect';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
@@ -167,10 +168,6 @@ type TabName =
     | 'streaming-video'
     | 'misc-settings';
 
-interface SettingsFormPageConfig extends PageConfig {
-    faviconUrl: string;
-}
-
 export type PageConfigMap = { [K in keyof PageSettings]: SettingsFormPageConfig };
 
 interface Props {
@@ -189,6 +186,7 @@ interface Props {
     extensionSupportsAutoPauseResume: boolean;
     extensionSupportsExportCardBind: boolean;
     extensionSupportsPageSettings: boolean;
+    extensionSupportsExtendedPageSettings: boolean;
     extensionSupportsAnimatedImageCapture?: boolean;
     extensionSupportsDictionary: boolean;
     extensionSupportsDictionaryBrowser: boolean;
@@ -212,6 +210,7 @@ interface Props {
     profiles: Profile[];
     activeProfile?: string;
     pageConfigs?: PageConfigMap;
+    globalStateProvider: GlobalStateProvider;
     scrollToId?: string;
     chromeKeyBinds: { [key: string]: string | undefined };
     localFontsAvailable: boolean;
@@ -238,6 +237,7 @@ export default function SettingsForm({
     profiles,
     activeProfile,
     pageConfigs,
+    globalStateProvider,
     extensionInstalled,
     extensionVersion,
     extensionSupportsAppIntegration,
@@ -254,6 +254,7 @@ export default function SettingsForm({
     extensionSupportsAutoPauseResume,
     extensionSupportsExportCardBind,
     extensionSupportsPageSettings,
+    extensionSupportsExtendedPageSettings,
     extensionSupportsAnimatedImageCapture,
     extensionSupportsDictionary,
     extensionSupportsDictionaryBrowser,
@@ -649,8 +650,10 @@ export default function SettingsForm({
                         insideApp={insideApp}
                         extensionSupportsOverlay={extensionSupportsOverlay}
                         extensionSupportsPageSettings={extensionSupportsPageSettings}
+                        extensionSupportsExtendedPageSettings={extensionSupportsExtendedPageSettings}
                         extensionSupportsAnimatedImageCapture={extensionSupportsAnimatedImageCapture}
                         pageConfigs={pageConfigs}
+                        globalStateProvider={globalStateProvider}
                     />
                 </TabPanel>
                 <TabPanel value={tabIndex} index={tabIndicesById['misc-settings']} tabsOrientation={tabsOrientation}>
