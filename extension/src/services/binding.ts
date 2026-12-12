@@ -151,6 +151,7 @@ import { DefaultPageBindingBehavior } from '@project/extension/src/services/bind
 import type { PageBindingBehavior } from '@project/extension/src/services/binding-behaviors/page-binding-behavior';
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
+import { send, request } from '@project/extension/src/services/messaging';
 
 enum RecordingState {
     requested,
@@ -407,11 +408,9 @@ export default class Binding {
             src: this._registeredVideoSrc,
             message: { command: 'settings-updated' },
         };
-        try {
-            await browser.runtime.sendMessage(command);
-        } finally {
-            await this._refreshSettings();
-        }
+        // Other contexts reload settings when the notification reaches them, while this tab applies the recipe now
+        send(command);
+        await this._refreshSettings();
         asbTrace('playback/recipe', 'Recipe shortcut applied', {
             action,
             previousRecipeId: settings.activeRecipeId,
@@ -562,7 +561,7 @@ export default class Binding {
                             },
                             src: this._registeredVideoSrc,
                         };
-                        void browser.runtime.sendMessage(command);
+                        send(command);
                         this.pausedDueToHover = false;
                     },
                     onPause: () => {
@@ -577,7 +576,7 @@ export default class Binding {
                             },
                             src: this._registeredVideoSrc,
                         };
-                        void browser.runtime.sendMessage(command);
+                        send(command);
                     },
                     onEnded: () => {},
                     onSeeked: () => {
@@ -653,7 +652,7 @@ export default class Binding {
                                 message: { command: 'settings-updated' },
                                 src: this._registeredVideoSrc,
                             };
-                            return browser.runtime.sendMessage(settingsUpdatedCommand);
+                            send(settingsUpdatedCommand);
                         })
                         .catch((error) => asbError('video/binding', error));
                 },
@@ -714,7 +713,7 @@ export default class Binding {
             },
             src: this._registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     private _notifySubtitleOffset(offset: number): void {
@@ -726,7 +725,7 @@ export default class Binding {
             },
             src: this._registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     private _notifyPlaybackRateChanged(playbackRate: number): void {
@@ -739,7 +738,7 @@ export default class Binding {
             },
             src: this._registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     private _notifyPlaybackState(state: PlaybackState): void {
@@ -751,7 +750,7 @@ export default class Binding {
             },
             src: this._registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     bind() {
@@ -781,7 +780,7 @@ export default class Binding {
                     src: this._registeredVideoSrc,
                 };
 
-                void browser.runtime.sendMessage(command);
+                send(command);
             };
             this.video.addEventListener('canplay', this.canPlayListener);
         }
@@ -848,7 +847,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     _subscribe() {
@@ -871,8 +870,8 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
 
-            void browser.runtime.sendMessage(currentTimeCommand);
-            void browser.runtime.sendMessage(readyStateCommand);
+            send(currentTimeCommand);
+            send(readyStateCommand);
         };
 
         this._pageBehavior.bind({
@@ -975,7 +974,7 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
 
-            void browser.runtime.sendMessage(command);
+            send(command);
         }, 1000);
 
         window.addEventListener('beforeunload', () => {
@@ -1016,7 +1015,7 @@ export default class Binding {
                         break;
                     }
                     case 'requestSubtitleSource': {
-                        void browser.runtime.sendMessage({
+                        send({
                             sender: 'asbplayer-video',
                             src: this._registeredVideoSrc,
                             message: {
@@ -1033,7 +1032,7 @@ export default class Binding {
                             (subtitle) => subtitle.tokenization !== undefined
                         );
                         if (annotated.length) {
-                            void browser.runtime.sendMessage({
+                            send({
                                 sender: 'asbplayer-video',
                                 src: this._registeredVideoSrc,
                                 message: {
@@ -1416,7 +1415,7 @@ export default class Binding {
                         },
                         src: this._registeredVideoSrc,
                     };
-                    void browser.runtime.sendMessage(ackCommand);
+                    send(ackCommand);
                 }
             }
         };
@@ -1650,7 +1649,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
         this.ankiUiSavedState = undefined;
     }
 
@@ -1751,7 +1750,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     // Public helper for controllers to reuse copy-subtitle flow (e.g., bulk export)
@@ -1785,7 +1784,7 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
 
-            void browser.runtime.sendMessage(command);
+            send(command);
         } else {
             this.ankiUiSavedState = undefined;
 
@@ -1825,7 +1824,7 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
 
-            void browser.runtime.sendMessage(command);
+            send(command);
         }
     }
 
@@ -1879,7 +1878,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     async seek(timestampMs: number): Promise<void> {
@@ -1985,7 +1984,7 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
             signal?.throwIfAborted();
-            await browser.runtime.sendMessage(syncMessage);
+            await request(syncMessage);
         };
 
         switch (streamingSubtitleListPreference) {
@@ -2056,7 +2055,7 @@ export default class Binding {
             tracks.map(({ fileParts }) => fileParts[0]?.name ?? '')
         );
         for (const track of pending) source.update({ type: 'start', ...track });
-        await browser.runtime.sendMessage({
+        await request({
             sender: 'asbplayer-video',
             src: this._registeredVideoSrc,
             message: {
@@ -2138,7 +2137,7 @@ export default class Binding {
     /** Entry point for progressive producers owned by this video binding. */
     updateSubtitleSource(update: SubtitleSourceUpdate, options?: { isNewSource: boolean }): void {
         if (!this.applySubtitleSource(update, options)) return;
-        void browser.runtime.sendMessage({
+        send({
             sender: 'asbplayer-video',
             src: this._registeredVideoSrc,
             message: {
@@ -2318,7 +2317,7 @@ export default class Binding {
             },
             src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     private _captureStream(): Promise<MediaStream> {
@@ -2416,7 +2415,7 @@ export default class Binding {
                 message: { command: 'prepare-animated-webp-recording', ...this._imageCaptureParams },
                 src: this._registeredVideoSrc,
             };
-            const response: PrepareAnimatedWebpRecordingResponse = await browser.runtime.sendMessage(prepareCommand);
+            const response = await request<PrepareAnimatedWebpRecordingResponse>(prepareCommand);
             return response.armed;
         } catch (e) {
             asbError('recording/prepare-animated-webp', e);
@@ -2435,7 +2434,7 @@ export default class Binding {
                 },
                 src: this._registeredVideoSrc,
             };
-            base64 = await browser.runtime.sendMessage(encodeMp3Command);
+            base64 = await request<string>(encodeMp3Command, { timeoutMs: null }); // Scales with the recording length
         }
 
         const command: VideoToExtensionCommand<AudioBase64Message> = {
@@ -2448,7 +2447,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     private _notifyRequestingActiveTabPermission(requesting: boolean) {
@@ -2461,7 +2460,7 @@ export default class Binding {
             src: this._registeredVideoSrc,
         };
 
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     url(start: number, end?: number) {

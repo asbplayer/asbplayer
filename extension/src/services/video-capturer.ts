@@ -1,4 +1,5 @@
 import type { CaptureArea, ExtensionToVideoCommand, RectModel, ResolveCaptureAreaMessage } from '@project/common';
+import { requestFromTab } from '@project/extension/src/services/messaging';
 
 // Obtains a tabCapture stream id (no picker) for the offscreen document to consume via getUserMedia. Chrome only —
 // Firefox has no tabCapture API.
@@ -19,5 +20,5 @@ export const resolveCaptureArea = (
         message: { command: 'resolve-capture-area', rect, frameId },
         src,
     };
-    return browser.tabs.sendMessage(tabId, command);
+    return requestFromTab<CaptureArea>(tabId, command);
 };

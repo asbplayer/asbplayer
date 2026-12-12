@@ -10,6 +10,7 @@ import type {
 } from '@project/common';
 import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
 import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
+import { request, errorReply } from '@project/extension/src/services/messaging';
 
 export default class EncodeMp3Handler {
     constructor() {}
@@ -26,6 +27,7 @@ export default class EncodeMp3Handler {
         const tabId = sender.tab?.id;
 
         if (tabId === undefined) {
+            sendResponse(errorReply('Cannot encode audio without a tab'));
             return;
         }
 
@@ -37,7 +39,10 @@ export default class EncodeMp3Handler {
             Mp3Encoder.encode(base64ToBlob(base64, `audio/${extension}`), () => new Worker('mp3-encoder-worker.js'))
                 .then((blob) => blob.arrayBuffer())
                 .then((buffer) => sendResponse(bufferToBase64(buffer)))
-                .catch((error) => asbError('recording/encoding', error));
+                .catch((error) => {
+                    asbError('recording/encoding', error);
+                    sendResponse(errorReply(error));
+                });
         } else {
             ensureOffscreenAudioServiceDocument()
                 .then(() => {
@@ -49,10 +54,13 @@ export default class EncodeMp3Handler {
                             extension,
                         },
                     };
-                    return browser.runtime.sendMessage(audioServiceCommand);
+                    return request<string>(audioServiceCommand, { timeoutMs: null }); // Scales with the recording length
                 })
                 .then(sendResponse)
-                .catch((error) => asbError('recording/encoding', error));
+                .catch((error) => {
+                    asbError('recording/encoding', error);
+                    sendResponse(errorReply(error));
+                });
         }
 
         return true;

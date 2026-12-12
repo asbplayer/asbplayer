@@ -17,6 +17,7 @@ import { useEffect, useCallback, useMemo } from 'react';
 import { uiTabRegistry, useLastMediaId, useMediaId } from '@project/extension/src/ui/hooks/use-media-id';
 import type { Command, OpenStatisticsOverlayMessage } from '@project/common';
 import { useCurrentTabId } from '@project/extension/src/ui/hooks/use-current-tab-id';
+import { send } from '@project/extension/src/services/messaging';
 
 const dictionaryProvider = new DictionaryProvider(new ExtensionDictionaryStorage());
 const settingsProvider = new SettingsProvider(new ExtensionSettingsStorage());
@@ -60,7 +61,7 @@ const StatisticsUi = () => {
                 force: true,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const currentTabId = useCurrentTabId();
     const currentMediaIdWithSubtitles = useMediaId({

@@ -18,6 +18,7 @@ import { DrmProtectedStreamError } from '@project/extension/src/services/audio-r
 import type { ImageRecordingRequest } from '@project/extension/src/services/audio-recorder-delegate';
 import { shouldUseAnimatedWebp } from '@project/extension/src/services/animated-webp-media';
 import type { SettingsProvider } from '@project/common/settings';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class StartRecordingMediaHandler {
     private readonly _audioRecorder: AudioRecorderService;
@@ -106,7 +107,7 @@ export default class StartRecordingMediaHandler {
                     src: startRecordingCommand.src,
                 };
 
-                void browser.tabs.sendMessage(tabId, screenshotTakenCommand);
+                sendToTab(tabId, screenshotTakenCommand);
             }
         }
 

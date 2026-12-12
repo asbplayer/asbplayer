@@ -3,6 +3,8 @@ import { asbError, asbWarn } from '@project/common/util/log';
 import { isClipboardText } from '@project/common/util/clipboard';
 import type {
     AddProfileMessage,
+    AsbPlayerCommand,
+    ClipboardWriteBackgroundMessage,
     DictionaryBuildAnkiCacheMessage,
     DictionaryBuildWaniKaniCacheMessage,
     DictionaryGetAllTokensMessage,
@@ -36,6 +38,7 @@ import { ExtensionSettingsStorage } from '@/services/extension-settings-storage'
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 import { isClipboardAppOrigin, isClipboardExtensionOrigin } from '@/services/clipboard';
+import { send, request } from '@project/extension/src/services/messaging';
 
 const matches = [`*://${new URL(project.urls.app).hostname}/*`];
 
@@ -109,7 +112,7 @@ export default defineContentScript({
                             let written = false;
                             try {
                                 written =
-                                    (await browser.runtime.sendMessage({
+                                    (await request<boolean, AsbPlayerCommand<ClipboardWriteBackgroundMessage>>({
                                         sender: 'asbplayerv2',
                                         message: { command: 'clipboard-write-background', data },
                                     })) === true;
@@ -311,18 +314,18 @@ export default defineContentScript({
                         }
                         case 'request-subtitles':
                             sendMessageToPlayer({
-                                response: await browser.runtime.sendMessage(command),
+                                response: await request(command),
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'save-token-local':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({ messageId: command.message.messageId });
                             break;
                         case 'request-copy-history': {
                             const requestCopyHistoryRequest = command.message as RequestCopyHistoryMessage;
                             sendMessageToPlayer({
-                                response: await browser.runtime.sendMessage(command),
+                                response: await request(command),
                                 messageId: requestCopyHistoryRequest.messageId,
                                 count: requestCopyHistoryRequest.count,
                                 cardIds: requestCopyHistoryRequest.cardIds,
@@ -330,19 +333,19 @@ export default defineContentScript({
                             break;
                         }
                         case 'save-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'delete-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'clear-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
@@ -370,7 +373,7 @@ export default defineContentScript({
                         case 'append-logs':
                         case 'get-logs': {
                             try {
-                                const response = await browser.runtime.sendMessage(command);
+                                const response = await request(command);
                                 sendMessageToPlayer({ response, messageId: command.message.messageId });
                             } catch (error) {
                                 sendMessageToPlayer({
@@ -381,7 +384,7 @@ export default defineContentScript({
                             break;
                         }
                         default:
-                            void browser.runtime.sendMessage(command);
+                            send(command);
                             break;
                     }
                 }
@@ -398,21 +401,21 @@ export default defineContentScript({
 
         window.addEventListener('DOMContentLoaded', () => {
             void (async () => {
-                const commandsPromise = browser.runtime.sendMessage({
+                const commandsPromise = request<ExtensionVersionMessage['extensionCommands']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'extension-commands',
                     },
                 });
 
-                const pageConfigPromise = browser.runtime.sendMessage({
+                const pageConfigPromise = request<ExtensionVersionMessage['pageConfig']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'page-config',
                     },
                 });
 
-                const browserFeaturesPromise = browser.runtime.sendMessage({
+                const browserFeaturesPromise = request<ExtensionVersionMessage['browserFeatures']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'browser-features',

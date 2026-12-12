@@ -1,6 +1,7 @@
 import type { Command, Message, RequestCopyHistoryMessage, RequestCopyHistoryResponse } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
+import { errorReply } from '@project/extension/src/services/messaging';
 
 export default class RequestCopyHistoryHandler {
     private readonly _copyHistoryRepository;
@@ -27,7 +28,10 @@ export default class RequestCopyHistoryHandler {
                 };
                 sendResponse(response);
             })
-            .catch((error) => asbError('copy-history', 'Failed to load copy history:', error));
+            .catch((error) => {
+                asbError('copy-history', 'Failed to load copy history:', error);
+                sendResponse(errorReply(error));
+            });
         return true;
     }
 }

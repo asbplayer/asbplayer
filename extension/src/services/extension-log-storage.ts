@@ -1,6 +1,7 @@
 import type { AppendLogsMessage, AsbPlayerCommand, GetLogsMessage, GetLogsResponse } from '@project/common';
 import type { LogLine, LogSnapshot, LogStorage } from '@project/common/util/log-utils';
 import { v4 as uuidv4 } from 'uuid';
+import { request } from '@project/extension/src/services/messaging';
 
 export class ExtensionLogStorage implements LogStorage {
     async append(lines: readonly LogLine[]): Promise<void> {
@@ -12,7 +13,7 @@ export class ExtensionLogStorage implements LogStorage {
                 messageId: uuidv4(),
             },
         };
-        await browser.runtime.sendMessage(message);
+        await request(message);
     }
 
     getLogs(): Promise<LogSnapshot> {
@@ -23,7 +24,7 @@ export class ExtensionLogStorage implements LogStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message).then((response: GetLogsResponse) => {
+        return request<GetLogsResponse>(message).then((response) => {
             if ('error' in response) throw new Error(response.error);
             return response;
         });

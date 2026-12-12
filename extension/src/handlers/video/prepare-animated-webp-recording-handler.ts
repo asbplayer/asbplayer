@@ -12,6 +12,7 @@ import type { SettingsProvider } from '@project/common/settings';
 import { negotiateAnimatedWebp } from '@project/extension/src/services/animated-webp-media';
 import { ensureOffscreenAudioServiceDocument } from '@project/extension/src/services/offscreen-document';
 import { resolveCaptureArea } from '@project/extension/src/services/video-capturer';
+import { request } from '@project/extension/src/services/messaging';
 
 // Opens the tab-capture stream in the offscreen document ahead of the mining seek, so the recording doesn't have to
 // do it afterward - see armAnimatedWebpCapture for why that ordering matters.
@@ -63,6 +64,6 @@ export default class PrepareAnimatedWebpRecordingHandler {
             sender: 'asbplayer-extension-to-offscreen-document',
             message: { command: 'arm-animated-webp-capture', streamId, fps, quality, viewport },
         };
-        return browser.runtime.sendMessage(command);
+        return request<ArmAnimatedWebpCaptureResponse>(command);
     }
 }

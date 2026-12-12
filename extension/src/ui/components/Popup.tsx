@@ -41,6 +41,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { ToggleButtonProps } from '@mui/material/ToggleButton';
 import ExtensionIcon from '@mui/icons-material/Extension';
 import Badge from '@mui/material/Badge';
+import { send, request } from '@project/extension/src/services/messaging';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -74,7 +75,7 @@ class ExtensionFetcher implements Fetcher {
                 messageId: '',
             },
         };
-        return browser.runtime.sendMessage(httpPostCommand);
+        return request(httpPostCommand, { timeoutMs: null }); // AnkiConnect can wait for the user
     }
 }
 
@@ -164,7 +165,7 @@ const Popup = ({
                 force: true,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const settingsRef = useRef<AsbplayerSettings>(settings);
     settingsRef.current = settings;

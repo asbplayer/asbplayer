@@ -20,6 +20,7 @@ import {
     TimedRecordingInProgressError,
     NoRecordingInProgressServiceError,
 } from '@project/extension/src/services/audio-recorder-service';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class StopRecordingMediaHandler {
     private readonly _audioRecorder: AudioRecorderService;
@@ -168,6 +169,6 @@ export default class StopRecordingMediaHandler {
             message: { command: 'screenshot-taken' },
             src,
         };
-        void browser.tabs.sendMessage(tabId, command);
+        sendToTab(tabId, command);
     }
 }

@@ -5,6 +5,7 @@ import type {
     ExtensionToVideoCommand,
     Message,
 } from '@project/common';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class CardExportedDialogHandler {
     get sender() {
@@ -24,7 +25,7 @@ export default class CardExportedDialogHandler {
                 command: 'card-exported-dialog',
             },
         };
-        void browser.tabs.sendMessage(tabId, cardExportedDialogFromTabCommand);
-        return true;
+        sendToTab(tabId, cardExportedDialogFromTabCommand);
+        return false;
     }
 }

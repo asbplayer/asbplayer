@@ -14,8 +14,10 @@ type Route = { handlersByCommand: Map<string, CommandHandler>; fallback?: Comman
  *   sender's promise only once all of them have handled the message, so one unresponsive page would
  *   stall the sender. A handler that replies asynchronously returns `true`. Otherwise the dispatcher
  *   replies with `undefined` as soon as the handler returns.
- * - A handler that returns `true` must call `sendResponse` on every path, including failures. This
- *   cannot be checked here.
+ * - A handler that returns `true` must call `sendResponse` on every path, replying with `errorReply`
+ *   from services/messaging.ts on failure. This cannot be checked here. The one exception is a message
+ *   that another receiver answers itself, such as an extension page hosting its own video: the
+ *   handler returns `true` without replying so that the dispatcher does not answer first.
  */
 export function createCommandDispatcher(handlers: readonly CommandHandler[]) {
     const routesBySender = new Map<string, Route>();

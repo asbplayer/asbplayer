@@ -16,6 +16,7 @@ import type {
     RecordedMedia,
 } from '@project/extension/src/services/audio-recorder-delegate';
 import { v4 as uuidv4 } from 'uuid';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 interface Requester {
     tabId: number;
@@ -139,7 +140,7 @@ export default class AudioRecorderService {
             },
             src,
         };
-        void browser.tabs.sendMessage(tabId, command);
+        sendToTab(tabId, command);
     }
 
     async stop(encodeAsMp3: boolean, requester: Requester): Promise<RecordedMedia> {
@@ -184,7 +185,7 @@ export default class AudioRecorderService {
             },
             src,
         };
-        void browser.tabs.sendMessage(tabId, videoCommand);
+        sendToTab(tabId, videoCommand);
     }
 
     private _notifyRecordingFinished({ tabId, src }: Requester) {
@@ -204,7 +205,7 @@ export default class AudioRecorderService {
             },
             src,
         };
-        void browser.tabs.sendMessage(tabId, videoCommand);
+        sendToTab(tabId, videoCommand);
     }
 
     private _prepareForMediaResponse(requestId: string): Promise<RecordedMedia> {
@@ -230,6 +231,6 @@ export default class AudioRecorderService {
             },
             src,
         };
-        void browser.tabs.sendMessage(tabId, notifyErrorCommand);
+        sendToTab(tabId, notifyErrorCommand);
     }
 }

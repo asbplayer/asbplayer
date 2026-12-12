@@ -1,3 +1,19 @@
+/*
+ * Messaging overview. Read before adding a message or a handler.
+ *
+ * - Every runtime message the background receives goes through createCommandDispatcher
+ *   (handlers/command-dispatcher.ts). It allows one handler per sender and command, and replies for
+ *   handlers that return without replying.
+ * - Every context sends through the helpers in services/messaging.ts, which lint enforces. Its header
+ *   explains how the browser settles a message and when a sender should wait for a reply.
+ *
+ * Nothing enforces these, so keep them when changing a handler or a listener:
+ * - A handler that returns `true` replies on every path and reports failures with `errorReply`.
+ * - A request has exactly one receiver that replies. Listeners in extension pages and content scripts
+ *   return `true` only when they will reply, and ignore messages that are not theirs.
+ * - When an extension page answers a message itself, the background must not answer first: the
+ *   handler returns `true` without replying (see RequestModelHandler).
+ */
 import { asbError, configureLogProvider, LogProvider } from '@project/common/util/log';
 import { SessionLogStorage } from '@/services/session-log-storage';
 import AppendLogsHandler from '@/handlers/asbplayerv2/append-logs-handler';
@@ -92,6 +108,7 @@ import StatisticsOverlayForwarderHandler from '@/handlers/statistics-overlay/sta
 import OpenStatisticsOverlayHandler from '@/handlers/open-statistics-overlay-handler';
 import { ExtensionCopyHistoryRepository } from '@/services/copy-history-repository';
 import { recreateContextMenuItems } from '@/services/context-menus';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default defineBackground(() => {
     const logStore = new SessionLogStorage();
@@ -289,7 +306,7 @@ export default defineBackground(() => {
                 const targetVideoElement =
                     videoElementsInTab.find((v) => !info.srcUrl || info.srcUrl === v.realSrc) ?? videoElementsInTab[0];
 
-                void browser.tabs.sendMessage(targetVideoElement.tab.id, {
+                sendToTab(targetVideoElement.tab.id, {
                     sender: 'asbplayer-extension-to-video',
                     message: {
                         command: 'copy-subtitle',
@@ -368,7 +385,7 @@ export default defineBackground(() => {
                                     command: 'toggle-video-select',
                                 },
                             };
-                            void browser.tabs.sendMessage(tab.id, extensionToVideoCommand);
+                            sendToTab(tab.id, extensionToVideoCommand);
                         }
                     }
                     void tabRegistry.publishCommandToAsbplayers({
@@ -510,7 +527,7 @@ export default defineBackground(() => {
                         command: 'toggle-video-select',
                     },
                 };
-                void browser.tabs.sendMessage(tab.id, extensionToVideoCommand);
+                sendToTab(tab.id, extensionToVideoCommand);
             }
         } else {
             void action.openPopup();

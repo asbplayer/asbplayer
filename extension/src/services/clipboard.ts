@@ -1,6 +1,7 @@
 import project from '@project/common/project';
 import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
 import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
+import { request } from '@project/extension/src/services/messaging';
 
 const appUrl = new URL(project.urls.app);
 const appOrigin = appUrl.origin;
@@ -59,7 +60,7 @@ export const extensionBackgroundClipboardWrite: ClipboardBackgroundWriter = asyn
         sender: 'asbplayer-clipboard-content-script',
         message: { command: 'clipboard-write-background', data },
     };
-    if ((await browser.runtime.sendMessage(command)) !== true) {
+    if ((await request<boolean>(command)) !== true) {
         throw new Error('Extension could not write to the clipboard');
     }
 };

@@ -16,11 +16,12 @@ import IconButton from '@mui/material/IconButton';
 import { Trans } from 'react-i18next';
 import Link from '@mui/material/Link';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import type { AsbPlayerToVideoCommandV2, RequestSubtitlesMessage } from '@project/common';
+import type { AsbPlayerToVideoCommandV2, RequestSubtitlesMessage, RequestSubtitlesResponse } from '@project/common';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import { asbError } from '@project/common/util/log';
 import { isFirefox } from '@project/common/environment';
 import { docsUrl } from '@project/common/util/project';
+import { request } from '@project/extension/src/services/messaging';
 
 const settingsProvider = new SettingsProvider(new ExtensionSettingsStorage());
 const tabRegistry = new TabRegistry(settingsProvider);
@@ -54,7 +55,7 @@ const useExtensionState = () => {
                         tabId: currentElem.id,
                         src: currentElem.src,
                     };
-                    const response = await browser.runtime.sendMessage(message);
+                    const response = await request<RequestSubtitlesResponse | undefined>(message);
 
                     setLoadedSubtitlesCount(response?.subtitles?.length);
                 }

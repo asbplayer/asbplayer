@@ -14,6 +14,7 @@ import type {
 } from '@project/common';
 import type { SettingsProvider } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
+import { send, sendToTab } from '@project/extension/src/services/messaging';
 
 interface SlimTab {
     id: number;
@@ -512,15 +513,13 @@ export default class TabRegistry {
         }
     }
 
-    /** Delivery is never awaited, so a recipient that does not handle the command cannot hold up the
-     * others or the caller. A side panel has no tab, and runtime.sendMessage reaches every extension
-     * page: since nothing replies to these commands, its promise settles only once all of them have
-     * handled the message.
-     */
+    /** A side panel has no tab, so it can only be reached by messaging every extension page */
     private _deliver(tabId: number | undefined, command: Command<Message>) {
-        const delivery =
-            tabId === undefined ? browser.runtime.sendMessage(command) : browser.tabs.sendMessage(tabId, command);
-        void delivery.catch(() => undefined); // Failing to deliver usually only means the tab is not an asbplayer tab
+        if (tabId === undefined) {
+            send(command);
+        } else {
+            sendToTab(tabId, command);
+        }
     }
 
     async publishCommandToVideoElements<T extends Message>(
@@ -536,7 +535,7 @@ export default class TabRegistry {
                 const command = commandFactory(videoElement);
 
                 if (command !== undefined) {
-                    void browser.tabs.sendMessage(tabId, command);
+                    sendToTab(tabId, command);
                 }
             }
         }
@@ -559,7 +558,7 @@ export default class TabRegistry {
                 const command = commandFactory(tab);
 
                 if (command !== undefined) {
-                    void browser.tabs.sendMessage(tab.id, command);
+                    sendToTab(tab.id, command);
                 }
             }
         }

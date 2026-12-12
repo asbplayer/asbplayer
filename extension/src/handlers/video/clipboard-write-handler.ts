@@ -7,6 +7,7 @@ import type {
 import { clipboardWrite, isClipboardPngDataUrl, isClipboardText } from '@project/common/util/clipboard';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 import { isClipboardAppOrigin, isClipboardExtensionOrigin, originOf } from '@/services/clipboard';
+import { sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
 
 export interface ClipboardWriteBackgroundHandlerOptions {
     readonly allowDevOrigin: boolean;
@@ -84,7 +85,7 @@ export class ClipboardWriteBackgroundHandler {
                     sender: 'asbplayer-background-clipboard',
                     message: { command: 'clipboard-write-background', data },
                 };
-                if ((await browser.tabs.sendMessage(tabId, relay, { frameId: 0 })) !== true) {
+                if ((await requestFromTab<boolean>(tabId, relay, { frameId: 0 })) !== true) {
                     throw new Error('Video tab could not write to the clipboard');
                 }
             }
@@ -123,9 +124,7 @@ export class ClipboardWriteForegroundHandler {
             sender: 'asbplayer-background-clipboard',
             message: { command: 'clipboard-write-foreground', data },
         };
-        void browser.tabs
-            .sendMessage(tabId, relay, { frameId: 0 })
-            .catch((error) => asbError('background/clipboard', 'Could not relay clipboard image', error));
+        sendToTab(tabId, relay, { frameId: 0 });
         return false;
     }
 }
