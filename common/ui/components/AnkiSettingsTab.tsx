@@ -31,6 +31,8 @@ import { Direction, TutorialStep } from '@project/common/ui/components/settings-
 import { Anki, exportCard } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
+import type { CustomFieldTemplateDialogProps } from '@project/common/ui/components/CustomFieldTemplateDialog';
+import CustomFieldTemplateDialog from '@project/common/ui/components/CustomFieldTemplateDialog';
 
 const defaultDeckName = 'Sentences';
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
@@ -152,6 +154,8 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [ankiConnectApiKeyRequired, setAnkiConnectApiKeyRequired] = useState<boolean>(false);
     const [showAnkiConnectApiKey, setShowAnkiConnectApiKey] = useState<boolean>(() => !settings.ankiConnectApiKey);
     const [fieldNames, setFieldNames] = useState<string[]>();
+    const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] =
+        useState<CustomFieldTemplateDialogProps>();
 
     const handleAddCustomField = useCallback(
         (customFieldName: string) => {
@@ -172,6 +176,30 @@ const AnkiSettingsTab: React.FC<Props> = ({
             void onSettingChanged('customAnkiFields', newCustomFields);
         },
         [onSettingChanged, settings.customAnkiFields]
+    );
+    const handleCloseCustomFieldTemplate = useCallback(
+        () => setCustomFieldTemplateDialogState((s) => (s === undefined ? undefined : { ...s, open: false })),
+        []
+    );
+    const handleOpenCustomFieldTemplate = useCallback(
+        (model: AnkiFieldUiModel) => {
+            setCustomFieldTemplateDialogState((s) => ({
+                ...(s === undefined ? {} : s),
+                open: true,
+                name: model.key,
+                initialTemplate: settings.customAnkiFieldSettings[model.key]?.template ?? '',
+                onClose: handleCloseCustomFieldTemplate,
+                onSave: (template: string) => {
+                    const newField = { ...model.field, template };
+                    const newCustomAnkiFieldSettings = { ...settings.customAnkiFieldSettings, [model.key]: newField };
+                    onSettingsChanged({
+                        customAnkiFieldSettings: newCustomAnkiFieldSettings,
+                    });
+                    handleCloseCustomFieldTemplate();
+                },
+            }));
+        },
+        [settings.customAnkiFieldSettings, handleCloseCustomFieldTemplate, onSettingsChanged]
     );
 
     const {
@@ -406,298 +434,306 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const ankiConnectApiKeyVisible = showAnkiConnectApiKey || !ankiConnectApiKey;
 
     return (
-        <Stack spacing={1}>
-            <AnkiConnectTutorialBubble
-                show={tutorialStep === TutorialStep.ankiConnect}
-                disabled={!inTutorial}
-                ankiConnectUrlError={Boolean(ankiConnectUrlError)}
-                onConfirm={() => {
-                    onTutorialStepChanged(TutorialStep.deck);
-                }}
-            >
-                <SettingsTextField
-                    label={t('settings.ankiConnectUrl')}
-                    value={ankiConnectUrl}
-                    error={Boolean(ankiConnectUrlError)}
-                    helperText={ankiConnectUrlError}
-                    color="primary"
-                    onChange={(event) => onSettingChanged('ankiConnectUrl', event.target.value)}
-                    slotProps={{
-                        input: {
-                            endAdornment: (
-                                <InputAdornment position="end">
-                                    <IconButton onClick={requestAnkiConnect}>
-                                        <RefreshIcon />
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        },
-                    }}
-                />
-            </AnkiConnectTutorialBubble>
-            {(ankiConnectApiKey || ankiConnectApiKeyRequired) && (
-                <SettingsTextField
-                    label={t('settings.ankiConnectApiKey')}
-                    value={ankiConnectApiKeyVisible ? ankiConnectApiKey : maskApiToken(ankiConnectApiKey)}
-                    type="text"
-                    color="primary"
-                    onChange={(event) => onSettingChanged('ankiConnectApiKey', event.target.value)}
-                    sx={{ '& input': { fontFamily: 'monospace' } }}
-                    slotProps={{
-                        input: {
-                            disabled: !ankiConnectApiKeyVisible,
-                            endAdornment: (
-                                <InputAdornment position="end">
-                                    <Tooltip title="">
-                                        <IconButton
-                                            onClick={() => setShowAnkiConnectApiKey((showKey) => !showKey)}
-                                            onMouseDown={(event) => event.preventDefault()}
-                                        >
-                                            {ankiConnectApiKeyVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                                        </IconButton>
-                                    </Tooltip>
-                                </InputAdornment>
-                            ),
-                        },
-                    }}
-                />
-            )}
-            {insideApp && (
-                <FormHelperText>
-                    <Trans
-                        i18nKey={'settings.corsHelperText'}
-                        values={{ origin }}
-                        components={[
-                            <Link
-                                key={0}
-                                color="primary"
-                                target="_blank"
-                                rel="noreferrer"
-                                href="https://youtu.be/Mv7fEVb6PHo?t=44"
-                            >
-                                video
-                            </Link>,
-                        ]}
-                    />
-                </FormHelperText>
-            )}
-            <SwitchLabelWithHoverEffect
-                control={
-                    <Switch
-                        checked={ankiRefreshBrowserAfterUpdate}
-                        onChange={(event) => onSettingChanged('ankiRefreshBrowserAfterUpdate', event.target.checked)}
-                    />
-                }
-                label={t('settings.ankiRefreshBrowserAfterUpdate')}
-                labelPlacement="start"
-            />
-            <FormHelperText>{t('settings.ankiRefreshBrowserAfterUpdateHelperText')}</FormHelperText>
-            <DeckFieldTutorialBubble
-                show={tutorialStep === TutorialStep.deck && !ankiConnectUrlError && !deck}
-                disabled={!inTutorial}
-                noDecks={deckNames === undefined || deckNames.length === 0}
-                onCreateDefaultDeck={handleCreateDefaultDeck}
-            >
-                <AnkiSelect
-                    label={t('settings.deck')}
-                    value={deck}
-                    selections={deckNames}
-                    onValueChange={(value) => onSettingChanged('deck', value)}
-                    onOpen={() => {
-                        if (tutorialStep === TutorialStep.deck) {
-                            onTutorialStepChanged(TutorialStep.noteType);
-                        }
-                    }}
-                />
-            </DeckFieldTutorialBubble>
-            <NoteTypeTutorialBubble
-                show={tutorialStep === TutorialStep.noteType && Boolean(deck) && !noteType}
-                disabled={!inTutorial}
-                noNoteTypes={modelNames === undefined || modelNames.length === 0}
-                onCreateDefaultNoteType={handleCreateDefaultNoteType}
-            >
-                <AnkiSelect
-                    label={t('settings.noteType')}
-                    value={noteType}
-                    selections={modelNames}
-                    onValueChange={(value) => onSettingChanged('noteType', value)}
-                    onOpen={() => {
-                        if (tutorialStep === TutorialStep.noteType) {
-                            onTutorialStepChanged(TutorialStep.ankiFields);
-                        }
-                    }}
-                />
-            </NoteTypeTutorialBubble>
-            {ankiFieldModels.map((model, index) => {
-                const key = model.custom ? `custom_${model.key}` : `standard_${model.key}`;
-                const handleOrderChange =
-                    !extensionInstalled || extensionSupportsOrderableAnkiFields
-                        ? (d: Direction) => handleAnkiFieldOrderChange(d, ankiFieldModels, index)
-                        : undefined;
-                const handleDisplayChange =
-                    !extensionInstalled || extensionSupportsOrderableAnkiFields
-                        ? (display: boolean) => handleAnkiFieldDisplayChange(model, display)
-                        : undefined;
-
-                let disabledDirection: Direction | undefined = undefined;
-
-                if (index === 0) {
-                    disabledDirection = Direction.up;
-                } else if (index === ankiFieldModels.length - 1) {
-                    disabledDirection = Direction.down;
-                }
-
-                const rest = {
-                    onOrderChange: handleOrderChange,
-                    onDisplayChange: handleDisplayChange,
-                    disabledDirection,
-                    display: model.field.display,
-                };
-
-                return (
-                    <React.Fragment key={key}>
-                        {!model.custom && model.key === 'sentence' && (
-                            <TutorialBubble
-                                placement="bottom"
-                                disabled={!inTutorial}
-                                show={tutorialStep === TutorialStep.ankiFields && Boolean(deck) && Boolean(noteType)}
-                                disableArrow
-                                text={t('ftue.ankiFields')}
-                                onConfirm={() => onTutorialStepChanged(TutorialStep.testCard)}
-                            >
-                                <AnkiSelect
-                                    label={t('settings.sentenceField')}
-                                    value={sentenceField}
-                                    selections={fieldNames}
-                                    onValueChange={(value) => onSettingChanged('sentenceField', value)}
-                                    {...rest}
-                                />
-                            </TutorialBubble>
-                        )}
-                        {!model.custom && model.key === 'definition' && (
-                            <AnkiSelect
-                                label={t('settings.definitionField')}
-                                value={definitionField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('definitionField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom && model.key === 'word' && (
-                            <AnkiSelect
-                                label={t('settings.wordField')}
-                                value={wordField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('wordField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom && model.key === 'audio' && (
-                            <AnkiSelect
-                                label={t('settings.audioField')}
-                                value={audioField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('audioField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom && model.key === 'image' && (
-                            <AnkiSelect
-                                label={t('settings.imageField')}
-                                value={imageField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('imageField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom && model.key === 'source' && (
-                            <AnkiSelect
-                                label={t('settings.sourceField')}
-                                value={sourceField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('sourceField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom && model.key === 'url' && (
-                            <AnkiSelect
-                                label={t('settings.urlField')}
-                                value={urlField}
-                                selections={fieldNames}
-                                onValueChange={(value) => onSettingChanged('urlField', value)}
-                                {...rest}
-                            />
-                        )}
-                        {!model.custom &&
-                            model.key === 'track1' &&
-                            (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
-                                <AnkiSelect
-                                    label={t('settings.track1Field')}
-                                    value={track1Field}
-                                    selections={fieldNames}
-                                    onValueChange={(value) => onSettingChanged('track1Field', value)}
-                                    {...rest}
-                                />
-                            )}
-                        {!model.custom &&
-                            model.key === 'track2' &&
-                            (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
-                                <AnkiSelect
-                                    label={t('settings.track2Field')}
-                                    value={track2Field}
-                                    selections={fieldNames}
-                                    onValueChange={(value) => onSettingChanged('track2Field', value)}
-                                    {...rest}
-                                />
-                            )}
-                        {!model.custom &&
-                            model.key === 'track3' &&
-                            (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
-                                <AnkiSelect
-                                    label={t('settings.track3Field')}
-                                    value={track3Field}
-                                    selections={fieldNames}
-                                    onValueChange={(value) => onSettingChanged('track3Field', value)}
-                                    {...rest}
-                                />
-                            )}
-                        {model.custom && (
-                            <AnkiSelect
-                                label={`${model.key}`}
-                                value={customAnkiFields[model.key]}
-                                selections={fieldNames}
-                                onValueChange={(value) => handleCustomFieldChange(model.key, value)}
-                                onRemoval={() => handleCustomFieldRemoval(model.key)}
-                                removable={true}
-                                {...rest}
-                            />
-                        )}
-                    </React.Fragment>
-                );
-            })}
-            <AddCustomField onAddCustomField={handleAddCustomField} />
-            <ListField
-                textFieldComponent={SettingsTextField}
-                label={t('settings.tags')}
-                fullWidth
-                color="primary"
-                items={tags}
-                onItemsChange={(tags) => onSettingChanged('tags', tags)}
-            />
-            {testCard && (
-                <TutorialBubble
-                    placement="top"
+        <>
+            {customFieldTemplateDialogState && <CustomFieldTemplateDialog {...customFieldTemplateDialogState} />}
+            <Stack spacing={1}>
+                <AnkiConnectTutorialBubble
+                    show={tutorialStep === TutorialStep.ankiConnect}
                     disabled={!inTutorial}
-                    show={tutorialStep === TutorialStep.testCard}
-                    text={t('ftue.testCard')}
-                    onConfirm={() => onTutorialStepChanged(TutorialStep.done)}
+                    ankiConnectUrlError={Boolean(ankiConnectUrlError)}
+                    onConfirm={() => {
+                        onTutorialStepChanged(TutorialStep.deck);
+                    }}
                 >
-                    <Button variant="contained" onClick={handleCreateTestCard}>
-                        {t('settings.createTestCard')}
-                    </Button>
-                </TutorialBubble>
-            )}
-        </Stack>
+                    <SettingsTextField
+                        label={t('settings.ankiConnectUrl')}
+                        value={ankiConnectUrl}
+                        error={Boolean(ankiConnectUrlError)}
+                        helperText={ankiConnectUrlError}
+                        color="primary"
+                        onChange={(event) => onSettingChanged('ankiConnectUrl', event.target.value)}
+                        slotProps={{
+                            input: {
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <IconButton onClick={requestAnkiConnect}>
+                                            <RefreshIcon />
+                                        </IconButton>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                    />
+                </AnkiConnectTutorialBubble>
+                {(ankiConnectApiKey || ankiConnectApiKeyRequired) && (
+                    <SettingsTextField
+                        label={t('settings.ankiConnectApiKey')}
+                        value={ankiConnectApiKeyVisible ? ankiConnectApiKey : maskApiToken(ankiConnectApiKey)}
+                        type="text"
+                        color="primary"
+                        onChange={(event) => onSettingChanged('ankiConnectApiKey', event.target.value)}
+                        sx={{ '& input': { fontFamily: 'monospace' } }}
+                        slotProps={{
+                            input: {
+                                disabled: !ankiConnectApiKeyVisible,
+                                endAdornment: (
+                                    <InputAdornment position="end">
+                                        <Tooltip title="">
+                                            <IconButton
+                                                onClick={() => setShowAnkiConnectApiKey((showKey) => !showKey)}
+                                                onMouseDown={(event) => event.preventDefault()}
+                                            >
+                                                {ankiConnectApiKeyVisible ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                                            </IconButton>
+                                        </Tooltip>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                    />
+                )}
+                {insideApp && (
+                    <FormHelperText>
+                        <Trans
+                            i18nKey={'settings.corsHelperText'}
+                            values={{ origin }}
+                            components={[
+                                <Link
+                                    key={0}
+                                    color="primary"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    href="https://youtu.be/Mv7fEVb6PHo?t=44"
+                                >
+                                    video
+                                </Link>,
+                            ]}
+                        />
+                    </FormHelperText>
+                )}
+                <SwitchLabelWithHoverEffect
+                    control={
+                        <Switch
+                            checked={ankiRefreshBrowserAfterUpdate}
+                            onChange={(event) =>
+                                onSettingChanged('ankiRefreshBrowserAfterUpdate', event.target.checked)
+                            }
+                        />
+                    }
+                    label={t('settings.ankiRefreshBrowserAfterUpdate')}
+                    labelPlacement="start"
+                />
+                <FormHelperText>{t('settings.ankiRefreshBrowserAfterUpdateHelperText')}</FormHelperText>
+                <DeckFieldTutorialBubble
+                    show={tutorialStep === TutorialStep.deck && !ankiConnectUrlError && !deck}
+                    disabled={!inTutorial}
+                    noDecks={deckNames === undefined || deckNames.length === 0}
+                    onCreateDefaultDeck={handleCreateDefaultDeck}
+                >
+                    <AnkiSelect
+                        label={t('settings.deck')}
+                        value={deck}
+                        selections={deckNames}
+                        onValueChange={(value) => onSettingChanged('deck', value)}
+                        onOpen={() => {
+                            if (tutorialStep === TutorialStep.deck) {
+                                onTutorialStepChanged(TutorialStep.noteType);
+                            }
+                        }}
+                    />
+                </DeckFieldTutorialBubble>
+                <NoteTypeTutorialBubble
+                    show={tutorialStep === TutorialStep.noteType && Boolean(deck) && !noteType}
+                    disabled={!inTutorial}
+                    noNoteTypes={modelNames === undefined || modelNames.length === 0}
+                    onCreateDefaultNoteType={handleCreateDefaultNoteType}
+                >
+                    <AnkiSelect
+                        label={t('settings.noteType')}
+                        value={noteType}
+                        selections={modelNames}
+                        onValueChange={(value) => onSettingChanged('noteType', value)}
+                        onOpen={() => {
+                            if (tutorialStep === TutorialStep.noteType) {
+                                onTutorialStepChanged(TutorialStep.ankiFields);
+                            }
+                        }}
+                    />
+                </NoteTypeTutorialBubble>
+                {ankiFieldModels.map((model, index) => {
+                    const key = model.custom ? `custom_${model.key}` : `standard_${model.key}`;
+                    const handleOrderChange =
+                        !extensionInstalled || extensionSupportsOrderableAnkiFields
+                            ? (d: Direction) => handleAnkiFieldOrderChange(d, ankiFieldModels, index)
+                            : undefined;
+                    const handleDisplayChange =
+                        !extensionInstalled || extensionSupportsOrderableAnkiFields
+                            ? (display: boolean) => handleAnkiFieldDisplayChange(model, display)
+                            : undefined;
+
+                    let disabledDirection: Direction | undefined = undefined;
+
+                    if (index === 0) {
+                        disabledDirection = Direction.up;
+                    } else if (index === ankiFieldModels.length - 1) {
+                        disabledDirection = Direction.down;
+                    }
+
+                    const rest = {
+                        onOrderChange: handleOrderChange,
+                        onDisplayChange: handleDisplayChange,
+                        disabledDirection,
+                        display: model.field.display,
+                    };
+
+                    return (
+                        <React.Fragment key={key}>
+                            {!model.custom && model.key === 'sentence' && (
+                                <TutorialBubble
+                                    placement="bottom"
+                                    disabled={!inTutorial}
+                                    show={
+                                        tutorialStep === TutorialStep.ankiFields && Boolean(deck) && Boolean(noteType)
+                                    }
+                                    disableArrow
+                                    text={t('ftue.ankiFields')}
+                                    onConfirm={() => onTutorialStepChanged(TutorialStep.testCard)}
+                                >
+                                    <AnkiSelect
+                                        label={t('settings.sentenceField')}
+                                        value={sentenceField}
+                                        selections={fieldNames}
+                                        onValueChange={(value) => onSettingChanged('sentenceField', value)}
+                                        {...rest}
+                                    />
+                                </TutorialBubble>
+                            )}
+                            {!model.custom && model.key === 'definition' && (
+                                <AnkiSelect
+                                    label={t('settings.definitionField')}
+                                    value={definitionField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('definitionField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom && model.key === 'word' && (
+                                <AnkiSelect
+                                    label={t('settings.wordField')}
+                                    value={wordField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('wordField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom && model.key === 'audio' && (
+                                <AnkiSelect
+                                    label={t('settings.audioField')}
+                                    value={audioField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('audioField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom && model.key === 'image' && (
+                                <AnkiSelect
+                                    label={t('settings.imageField')}
+                                    value={imageField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('imageField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom && model.key === 'source' && (
+                                <AnkiSelect
+                                    label={t('settings.sourceField')}
+                                    value={sourceField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('sourceField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom && model.key === 'url' && (
+                                <AnkiSelect
+                                    label={t('settings.urlField')}
+                                    value={urlField}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => onSettingChanged('urlField', value)}
+                                    {...rest}
+                                />
+                            )}
+                            {!model.custom &&
+                                model.key === 'track1' &&
+                                (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
+                                    <AnkiSelect
+                                        label={t('settings.track1Field')}
+                                        value={track1Field}
+                                        selections={fieldNames}
+                                        onValueChange={(value) => onSettingChanged('track1Field', value)}
+                                        {...rest}
+                                    />
+                                )}
+                            {!model.custom &&
+                                model.key === 'track2' &&
+                                (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
+                                    <AnkiSelect
+                                        label={t('settings.track2Field')}
+                                        value={track2Field}
+                                        selections={fieldNames}
+                                        onValueChange={(value) => onSettingChanged('track2Field', value)}
+                                        {...rest}
+                                    />
+                                )}
+                            {!model.custom &&
+                                model.key === 'track3' &&
+                                (!extensionInstalled || extensionSupportsOrderableAnkiFields) && (
+                                    <AnkiSelect
+                                        label={t('settings.track3Field')}
+                                        value={track3Field}
+                                        selections={fieldNames}
+                                        onValueChange={(value) => onSettingChanged('track3Field', value)}
+                                        {...rest}
+                                    />
+                                )}
+                            {model.custom && (
+                                <AnkiSelect
+                                    label={`${model.key}`}
+                                    value={customAnkiFields[model.key]}
+                                    selections={fieldNames}
+                                    onValueChange={(value) => handleCustomFieldChange(model.key, value)}
+                                    onRemoval={() => handleCustomFieldRemoval(model.key)}
+                                    onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model)}
+                                    customField
+                                    {...rest}
+                                />
+                            )}
+                        </React.Fragment>
+                    );
+                })}
+                <AddCustomField onAddCustomField={handleAddCustomField} />
+                <ListField
+                    textFieldComponent={SettingsTextField}
+                    label={t('settings.tags')}
+                    fullWidth
+                    color="primary"
+                    items={tags}
+                    onItemsChange={(tags) => onSettingChanged('tags', tags)}
+                />
+                {testCard && (
+                    <TutorialBubble
+                        placement="top"
+                        disabled={!inTutorial}
+                        show={tutorialStep === TutorialStep.testCard}
+                        text={t('ftue.testCard')}
+                        onConfirm={() => onTutorialStepChanged(TutorialStep.done)}
+                    >
+                        <Button variant="contained" onClick={handleCreateTestCard}>
+                            {t('settings.createTestCard')}
+                        </Button>
+                    </TutorialBubble>
+                )}
+            </Stack>
+        </>
     );
 };
 

@@ -5,7 +5,7 @@ import MovieOutlinedIcon from '@mui/icons-material/MovieOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import CloudOutlinedIcon from '@mui/icons-material/CloudOutlined';
 import SubtitlesOutlinedIcon from '@mui/icons-material/SubtitlesOutlined';
-import Dialog from '@mui/material/Dialog';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import Divider from '@mui/material/Divider';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -25,7 +25,6 @@ import { VideoDataUiOpenReason } from '@project/common/model';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isMobile } from 'react-device-detect';
-import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
 import MiniProfileSelector from '@project/common/ui/components/MiniProfileSelector';
 import type { Profile } from '@project/common/settings';
 import Alert from '@mui/material/Alert';
@@ -570,13 +569,12 @@ export default function VideoDataSyncDialog({
 
     return (
         <>
-            <Dialog
+            <MobileFullScreenDialog
                 disableRestoreFocus
                 disableEnforceFocus
                 fullWidth
                 maxWidth="sm"
                 fullScreen={isMobile}
-                slotProps={fullScreenDialogSlotProps(isMobile)}
                 open={open}
                 onClose={onCancel}
             >
@@ -808,7 +806,7 @@ export default function VideoDataSyncDialog({
                         {t('action.ok')}
                     </Button>
                 </DialogActions>
-            </Dialog>
+            </MobileFullScreenDialog>
             <OnlineSubtitleSourceDialog
                 open={onlineDialogOpen}
                 onClose={handleOnlineDialogClose}

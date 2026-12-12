@@ -19,7 +19,6 @@ import { AudioClip } from '@project/common/audio-clip';
 import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import Grid from '@mui/material/Grid';
@@ -48,12 +47,13 @@ import ImageDialog from '@project/common/ui/components/ImageDialog';
 import MiniProfileSelector from '@project/common/ui/components/MiniProfileSelector';
 import Alert from '@mui/material/Alert';
 import { isMobile } from 'react-device-detect';
-import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
 import AnkiDialogButton from '@project/common/ui/components/AnkiDialogButton';
 import type { Theme } from '@mui/material/styles';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import AnkiDialogTutorialBubble from '@project/common/ui/components/AnkiDialogTutorialBubble';
 import CardSelectView from '@project/common/ui/components/CardSelectView';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
+import { ExprContext } from '@project/common/custom-field-template';
 
 const quickSelectShortcut = isMacOs ? '⌘+⇧+Enter' : 'Alt+Shift+Enter';
 
@@ -478,15 +478,14 @@ const AnkiDialog = ({
         [audioClip]
     );
 
-    const handleCustomFieldChange = useCallback(
-        (customFieldName: string, value: string) => {
+    const handleCustomFieldChange = useCallback((customFieldName: string, value: string) => {
+        setCustomFieldValues((customFieldValues) => {
             const newCustomFieldValues: { [fieldName: string]: string } = {};
             Object.assign(newCustomFieldValues, customFieldValues);
             newCustomFieldValues[customFieldName] = value;
-            setCustomFieldValues(newCustomFieldValues);
-        },
-        [customFieldValues]
-    );
+            return newCustomFieldValues;
+        });
+    }, []);
 
     useEffect(() => {
         if (!open) {
@@ -836,16 +835,18 @@ const AnkiDialog = ({
     const [tutorialStep, setTutorialStep] = useState<TutorialStep>(TutorialStep.dialog);
     const effectiveInTutorial = inTutorial && !cardSelectDialogOpen && !imageDialogOpen;
 
+    // TODO supply real context based on current card values
+    const customFieldTemplateExprContext = useMemo(() => new ExprContext(), []);
+
     return (
         <>
-            <Dialog
+            <MobileFullScreenDialog
                 open={open}
                 disableRestoreFocus
                 disableEnforceFocus
                 fullWidth
                 maxWidth="sm"
                 fullScreen={isMobile}
-                slotProps={fullScreenDialogSlotProps(isMobile)}
                 onClose={onCancel}
             >
                 <Toolbar>
@@ -996,6 +997,8 @@ const AnkiDialog = ({
                                         <CustomField
                                             name={model.key}
                                             text={customFieldValues[model.key] || ''}
+                                            template={settings.customAnkiFieldSettings[model.key]?.template}
+                                            templateExprContext={customFieldTemplateExprContext}
                                             onTextChange={handleCustomFieldChange}
                                         />
                                     )}
@@ -1152,7 +1155,7 @@ const AnkiDialog = ({
                         {t('ankiDialog.export')}
                     </AnkiDialogButton>
                 </DialogActions>
-            </Dialog>
+            </MobileFullScreenDialog>
             <ImageDialog
                 open={open && imageDialogOpen}
                 image={image}
