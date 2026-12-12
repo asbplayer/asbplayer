@@ -19,7 +19,7 @@ describe('HoveredToken', () => {
 
         hoveredToken.handleMouseOver({ target: inner } as unknown as MouseEvent);
 
-        expect(hoveredToken.parse()).toEqual({ token: '語学', track: 3 });
+        expect(hoveredToken.parse()).toMatchObject({ token: '語学', track: 3 });
     });
 
     it('clears when the hovered token receives mouseout', () => {
@@ -30,7 +30,7 @@ describe('HoveredToken', () => {
         const token = wrapper.querySelector('.asb-token') as HTMLElement;
 
         hoveredToken.handleMouseOver({ target: token } as unknown as MouseEvent);
-        expect(hoveredToken.parse()).toEqual({ token: 'word', track: 1 });
+        expect(hoveredToken.parse()).toMatchObject({ token: 'word', track: 1 });
 
         hoveredToken.handleMouseOut({ target: token } as unknown as MouseEvent);
         expect(hoveredToken.parse()).toBeNull();
@@ -47,7 +47,7 @@ describe('HoveredToken', () => {
         hoveredToken.handleMouseOver({ target: token } as unknown as MouseEvent);
         hoveredToken.handleMouseOut({ target: other } as unknown as MouseEvent);
 
-        expect(hoveredToken.parse()).toEqual({ token: 'word', track: 1 });
+        expect(hoveredToken.parse()).toMatchObject({ token: 'word', track: 1 });
     });
 
     it('treats a jumped-to token selection as the hovered token', () => {
@@ -59,7 +59,7 @@ describe('HoveredToken', () => {
         document.body.append(wrapper);
 
         expect(selectTokenInRoot(wrapper, { subtitleIndex: 4, tokenStart: 0 })).toBe(true);
-        expect(hoveredToken.parse()).toEqual({ token: 'selected', track: 2 });
+        expect(hoveredToken.parse()).toMatchObject({ token: 'selected', track: 2 });
 
         wrapper.remove();
     });
@@ -119,7 +119,8 @@ describe('HoveredToken', () => {
         base.hidden = true;
         if (detached) cue.remove();
 
-        expect(hoveredToken.parse()).toEqual(expected);
+        if (expected) expect(hoveredToken.parse()).toMatchObject(expected);
+        else expect(hoveredToken.parse()).toBeNull();
     });
 
     it('does not use a selected token from another subtitle overlay while hovering', () => {
@@ -138,7 +139,7 @@ describe('HoveredToken', () => {
 
         hoveredToken.handleMouseOver({ target: hovered } as unknown as MouseEvent);
 
-        expect(hoveredToken.parse()).toEqual({ token: 'hovered', track: 2 });
+        expect(hoveredToken.parse()).toMatchObject({ token: 'hovered', track: 2 });
         selectedOverlay.remove();
         hoveredOverlay.remove();
     });

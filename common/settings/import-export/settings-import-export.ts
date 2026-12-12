@@ -122,6 +122,7 @@ const tokenAnnotationStatusSchema = z.strictObject({
 });
 
 const dictionaryTrackSchema = z.strictObject({
+    dictionaryCollectWords: z.boolean(),
     dictionaryColorizeSubtitles: z.boolean(),
     dictionaryAutoGenerateStatistics: z.boolean(),
     dictionaryColorizeOnHoverOnly: z.boolean(),

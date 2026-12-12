@@ -62,6 +62,7 @@ describe('useTouchSelectedToken', () => {
                                 食べる<rt>たべる</rt>
                             </ruby>
                         </span>
+                        <span className={ASB_TOKEN_CLASS}>食べる</span>
                     </span>
                     <div {...{ [ASB_TOKEN_ACTION_ATTRIBUTE]: '' }}>
                         <button type="button" onClick={onActionClick}>
@@ -74,7 +75,7 @@ describe('useTouchSelectedToken', () => {
         };
 
         await act(async () => root.render(<Harness />));
-        const tokenEl = container.querySelector<HTMLElement>(`.${ASB_TOKEN_CLASS}`)!;
+        const [tokenEl, repeatedTokenEl] = container.querySelectorAll<HTMLElement>(`.${ASB_TOKEN_CLASS}`);
         const actionButton = container.querySelector<HTMLButtonElement>('button')!;
         const outsideEl = container.querySelector<HTMLElement>('.outside')!;
 
@@ -83,15 +84,19 @@ describe('useTouchSelectedToken', () => {
             touchTap(tokenEl);
             tokenEl.click();
         });
-        expect(selected).toEqual({ token: '食べる', track: 0 });
+        expect(selected).toEqual({ token: '食べる', track: 0, element: tokenEl });
         expect(onRowClick).not.toHaveBeenCalled();
+
+        await act(async () => touchTap(repeatedTokenEl));
+        expect(selected).toEqual({ token: '食べる', track: 0, element: repeatedTokenEl });
+        await act(async () => touchTap(tokenEl));
 
         // Tapping an action control inside [data-asb-token-action] does not clear selection or block its click.
         await act(async () => {
             touchTap(actionButton);
             actionButton.click();
         });
-        expect(selected).toEqual({ token: '食べる', track: 0 });
+        expect(selected).toEqual({ token: '食べる', track: 0, element: tokenEl });
         expect(onActionClick).toHaveBeenCalledTimes(1);
 
         // Tapping outside dismisses selection and allows the click to reach the row handler.
@@ -104,7 +109,7 @@ describe('useTouchSelectedToken', () => {
 
         // Starting a native text selection clears touch selection.
         await act(async () => touchTap(tokenEl));
-        expect(selected).toEqual({ token: '食べる', track: 0 });
+        expect(selected).toEqual({ token: '食べる', track: 0, element: tokenEl });
         const range = document.createRange();
         range.selectNodeContents(outsideEl);
         const selection = document.getSelection()!;

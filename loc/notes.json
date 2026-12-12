@@ -593,6 +593,7 @@
         "settings.dictionaryAnkiWordDatabase": "Subsection heading under 'My word database' for words collected from Anki cards.",
         "settings.dictionaryWaniKaniWordDatabase": "Subsection heading under 'My word database' for words collected from WaniKani.",
         "settings.dictionaryEnableAnnotations": "Status text shown in the annotation settings when annotations are enabled for the selected subtitle track.",
+        "settings.dictionaryCollectWords": "Switch for marking word statuses and toggling Ignored directly in subtitles on the selected track.",
         "settings.dictionaryAutoGenerateStatistics": "Annotation setting that generates statistics for loaded subtitles automatically instead of manually.",
         "settings.dictionaryMatchAcrossScripts": "Annotation setting that matches words written in different language scripts, for example matching a kanji word with its kana spelling.",
         "settings.dictionaryYomitanSection": "Section heading for Yomitan integration settings. Yomitan is a dictionary browser extension and its name should not be translated.",

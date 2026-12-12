@@ -57,13 +57,13 @@ The mobile overlay pill appears at the top of the video whenever playback is pau
     - **Mine / Record**: Tap to mine the current subtitle (or start/stop manual recording when no subtitles are loaded or while recording). **Press and hold** to open the capture menu (**Start Recording** even when subtitles are loaded, **Copy** the current subtitle, and **Screenshot** to override the last mined card's screenshot with the current frame).
     - **Subtitles**: Tap to toggle all subtitles on or off. When multiple subtitle tracks are loaded, **press and hold** to toggle individual video subtitle tracks.
     - **Playback modes & recipes**: Tap to switch playback modes and recipes.
-    - **Word status** (appears after tapping an annotated word): Tap the tag icon to mark the word's status or toggle **Ignored**.
+    - **Word status** (appears after tapping a word on a track with [**Collect words from subtitles**](../reference/settings.md#collect-words-from-subtitles) enabled): Tap the tag icon to mark the word's status or toggle **Ignored**.
 
 ### Subtitle list {#subtitle-list}
 
 In portrait, the subtitle list stacks below the video; in landscape, it appears beside the video. In either orientation it can be toggled from the video controls.
 
-- **Tap a subtitle** to seek to it. Tapping an annotated word reveals its hover annotations and shows a tag button in the corner to mark its status or toggle **Ignored**. A single-finger long-press still uses native text selection (for Copy or Look Up).
+- **Tap a subtitle** to seek to it. Tapping a word reveals its hover annotations. With [**Collect words from subtitles**](../reference/settings.md#collect-words-from-subtitles) enabled, it also shows a tag button in the corner to mark its status or toggle **Ignored**. A single-finger long-press still uses native text selection (for Copy or Look Up).
 - **Hold two fingers** on a subtitle row to enter multi-select mode, then **tap additional rows** to select or deselect them while scrolling normally with one finger. Tap **Mine** in the top bar to mine the selected range together, or **Cancel** (or unselect the last row) to exit.
 - **Drag with three fingers** anywhere on the subtitle list (or drag its edge) to resize it (up or down in portrait, left or right in landscape). In portrait, dragging snaps to the flush aspect-ratio height while still allowing you to adjust past in either direction; in landscape, shrinking stops once the video is flush with the display.
 - **Hold three fingers** on the subtitle list to open the **Find** search bar (the touch equivalent of `Ctrl+F` / `Cmd+F`).

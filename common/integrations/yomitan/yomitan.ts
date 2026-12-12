@@ -519,6 +519,11 @@ export class Yomitan {
         return tokens;
     }
 
+    /** Whether tokenizing this text needs no more Yomitan requests. */
+    hasTokenization(text: string): boolean {
+        return this.tokenizeCache.has(text);
+    }
+
     async tokenizeBulk(
         allTexts: string[],
         statusUpdates?: (progress: Progress) => Promise<void>,
@@ -577,11 +582,18 @@ export class Yomitan {
                         throw new Error(`Unexpected Yomitan tokenize response: ${JSON.stringify(res)}`);
                     }
                     const tokenizeResults = filterYomitanDictionaries(res, this.dt.dictionaryYomitanParser);
+                    // Yomitan answers every text by index, unless parsing failed, such as when MeCab is unavailable.
+                    const answeredIndexes = new Set(tokenizeResults.map((tokenizeResult) => tokenizeResult.index));
+                    const missingTextCount = textsToFetch.filter((_, index) => !answeredIndexes.has(index)).length;
+                    if (missingTextCount) {
+                        throw new Error(
+                            `Yomitan returned no tokenization for ${missingTextCount} of ${textsToFetch.length} texts`
+                        );
+                    }
 
                     for (const tokenizeResult of tokenizeResults) {
                         const tokensForText: TokenPart[][] = [];
                         this.cacheFromTokenize(tokenizeResult, tokensForText, newlinesByText[tokenizeResult.index]);
-                        this.tokenizeCache.set(textsToFetch[tokenizeResult.index], tokensForText);
                         tokensByText[fetchedTextIndices[tokenizeResult.index]] = tokensForText;
                     }
 
@@ -603,6 +615,10 @@ export class Yomitan {
                             { triggerTokensWereModified: false },
                             yomitanUrl
                         );
+                    }
+                    // Cache only complete results, so a cached text never needs single term lookups.
+                    for (const [index, text] of textsToFetch.entries()) {
+                        this.tokenizeCache.set(text, tokensByText[fetchedTextIndices[index]]);
                     }
 
                     return tokensByText.flat();

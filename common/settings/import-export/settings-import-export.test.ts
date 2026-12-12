@@ -24,6 +24,29 @@ it('validates the default settings', () => {
     validateSettings(defaultSettings);
 });
 
+it('initializes collection from legacy coloring and round-trips independent collection settings', () => {
+    const [first, second, third] = defaultSettings.dictionaryTracks;
+    const saved = {
+        ...defaultSettings,
+        dictionaryTracks: [
+            { ...first, dictionaryColorizeSubtitles: true, dictionaryCollectWords: undefined },
+            { ...second, dictionaryColorizeSubtitles: true, dictionaryCollectWords: false },
+            { ...third, dictionaryCollectWords: undefined },
+        ],
+    };
+    const imported = validateSettings(JSON.parse(JSON.stringify(saved)), {
+        ...defaultSettings,
+        dictionaryTracks: [first, second, { ...third, dictionaryCollectWords: true }],
+    });
+    expect(imported.dictionaryTracks?.map((track) => track.dictionaryCollectWords)).toEqual([true, false, false]);
+    const exported = settingsForExport({ ...defaultSettings, ...imported });
+    expect(validateSettings(exported).dictionaryTracks?.map((track) => track.dictionaryCollectWords)).toEqual([
+        true,
+        false,
+        false,
+    ]);
+});
+
 it('imports a file old enough to exercise the consistency migration paths', () => {
     // Hand-built export from before annotation configs, playback settings,
     // recipes, and newer key binds.

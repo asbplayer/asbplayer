@@ -4,6 +4,7 @@ import type { DictionaryTrack, EnabledAnnotations, TokenAnnotationConfigTarget }
 import {
     areDictionaryTracksEqual,
     dictionaryTrackEnabled,
+    TokenState,
     TokenStyling,
     getEnabledAnnotations,
     getEnabledAnnotationsForHover,
@@ -39,6 +40,7 @@ import {
     ASB_TOKEN_CLASS,
     ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS,
     ASB_TOKEN_BASE_CLASS,
+    ASB_TOKEN_FEEDBACK_ATTRIBUTE,
     ASB_TOKEN_HIGHLIGHT_CLASS,
     ASB_TOKEN_HOVER_CLASS,
     ASB_TOKEN_HOVER_CUE_CLASS,
@@ -309,21 +311,21 @@ const LOGIC_ERROR_STYLE = `style="text-decoration: line-through red 3px double;"
 interface TokenWrapperOptions {
     readonly style?: string;
     readonly hidden: boolean;
+    readonly collectible?: boolean;
+    readonly highlight?: boolean;
+    readonly feedback?: string;
 }
 
 const addressableTokenWrapper = (tokenText: string, token: Token, options: TokenWrapperOptions) => {
-    return `<span ${options.hidden ? `class="${ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS}" ` : ''}${ASB_TOKEN_START_ATTRIBUTE}="${token.pos[0]}"${options.style ? ` ${options.style}` : ''}>${tokenText}</span>`;
-};
-
-const collectibleTokenWrapper = (
-    tokenText: string,
-    token: Token,
-    ss: TokenStyleState,
-    options: TokenWrapperOptions
-) => {
-    const highlightClass =
-        ss.enabledAnnotations.color && ss.dt.dictionaryHighlightOnHover ? ` ${ASB_TOKEN_HIGHLIGHT_CLASS}` : '';
-    return `<span class="${ASB_TOKEN_CLASS}${highlightClass}${options.hidden ? ` ${ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS}` : ''}" ${ASB_TOKEN_START_ATTRIBUTE}="${token.pos[0]}"${
+    const classes = [
+        options.collectible && ASB_TOKEN_CLASS,
+        options.highlight && ASB_TOKEN_HIGHLIGHT_CLASS,
+        options.hidden && ASB_TOKEN_ADAPTIVE_HIDDEN_CLASS,
+    ]
+        .filter(Boolean)
+        .join(' ');
+    const feedback = options.feedback === undefined ? '' : ` ${ASB_TOKEN_FEEDBACK_ATTRIBUTE}="${options.feedback}"`;
+    return `<span ${classes ? `class="${classes}" ` : ''}${ASB_TOKEN_START_ATTRIBUTE}="${token.pos[0]}"${feedback}${
         options.style ? ` ${options.style}` : ''
     }>${tokenText}</span>`;
 };
@@ -347,44 +349,55 @@ const applyTokenStyle = (fullText: string, token: Token, prevPitch: PitchAccentC
         rawTokenText
     );
     if (token.status === null) return addressableTokenWrapper(tokenText, token, { style: ERROR_STYLE, hidden });
-    if (token.status === undefined && dictionaryTrackEnabled(ss.dt)) {
-        return addressableTokenWrapper(tokenText, token, { style: LOGIC_ERROR_STYLE, hidden }); // External tokens may flash this on initial load
+    if (token.status === undefined) {
+        const style = dictionaryTrackEnabled(ss.dt) ? LOGIC_ERROR_STYLE : undefined; // Status is required if the track is enabled
+        return addressableTokenWrapper(tokenText, token, { style, hidden }); // External tokens may flash this on initial load
     }
-    if (!ss.enabledAnnotations.color) return addressableTokenWrapper(tokenText, token, { hidden });
 
-    const config = ss.dt.dictionaryTokenStatusConfig[token.status!];
-    if (!config.display) return collectibleTokenWrapper(tokenText, token, ss, { hidden });
+    const config = ss.dt.dictionaryTokenStatusConfig[token.status];
+    const { dictionaryCollectWords: collectible, dictionaryHighlightOnHover: highlight } = ss.dt;
+    const options = { hidden, collectible, highlight };
+    if (!ss.enabledAnnotations.color) {
+        // colorizeEnabled tells us whether this plain variant belongs to a track with hover-only coloring.
+        if (!collectible || ss.dt.dictionaryTokenAnnotationConfig.colorizeEnabled) {
+            return addressableTokenWrapper(tokenText, token, options);
+        }
+        // Collectible words with coloring off carry the status for the feedback marker.
+        const feedback = token.states.includes(TokenState.IGNORED) ? 'ignored' : `${token.status}:${config.color}`;
+        return addressableTokenWrapper(tokenText, token, { ...options, feedback });
+    }
+    if (!config.display) return addressableTokenWrapper(tokenText, token, options);
     if (
         token.pitchAccent != null &&
         ss.enabledAnnotations.pitchAccent &&
         tokenText.includes(`class="${ASB_PITCH_ACCENT_CLASS}"`)
     ) {
-        return collectibleTokenWrapper(tokenText, token, ss, { hidden }); // Only colorize the pitch accent when pitch accent is being shown
+        return addressableTokenWrapper(tokenText, token, options); // A rendered pitch accent already uses the status color
     }
 
     const c = `${config.color}${config.alpha}`;
     const t = ss.dt.dictionaryTokenStylingThickness;
     switch (ss.dt.dictionaryTokenStyling) {
         case TokenStyling.TEXT:
-            return collectibleTokenWrapper(tokenText, token, ss, {
+            return addressableTokenWrapper(tokenText, token, {
+                ...options,
                 style: `style="-webkit-text-fill-color: ${c};"`,
-                hidden,
             });
         case TokenStyling.BACKGROUND:
-            return collectibleTokenWrapper(tokenText, token, ss, { style: `style="background-color: ${c};"`, hidden });
+            return addressableTokenWrapper(tokenText, token, { ...options, style: `style="background-color: ${c};"` });
         case TokenStyling.UNDERLINE:
         case TokenStyling.OVERLINE:
-            return collectibleTokenWrapper(tokenText, token, ss, {
+            return addressableTokenWrapper(tokenText, token, {
+                ...options,
                 style: `style="text-decoration: ${ss.dt.dictionaryTokenStyling} ${c} ${t}px;"`,
-                hidden,
             });
         case TokenStyling.OUTLINE:
-            return collectibleTokenWrapper(tokenText, token, ss, {
+            return addressableTokenWrapper(tokenText, token, {
+                ...options,
                 style: `style="-webkit-text-stroke: ${t}px ${c};"`,
-                hidden,
             });
         default:
-            return collectibleTokenWrapper(tokenText, token, ss, { style: LOGIC_ERROR_STYLE, hidden });
+            return addressableTokenWrapper(tokenText, token, { ...options, style: LOGIC_ERROR_STYLE });
     }
 };
 

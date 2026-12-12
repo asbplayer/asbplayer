@@ -8,6 +8,7 @@ import {
     makeSubtitle,
     makeSubtitleAnnotations,
     makeToken,
+    mockTokenizeBulk,
 } from '@project/common/annotations/annotations-test-utils';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
@@ -257,9 +258,7 @@ describe('SubtitleController appearance rendering', () => {
     it('keeps statistics loading when an offset changes during progressive loading', async () => {
         vi.useFakeTimers();
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map((text) => [{ text, reading: '' }])
-        );
+        mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
         vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
         vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);

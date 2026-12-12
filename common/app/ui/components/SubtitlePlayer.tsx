@@ -52,8 +52,11 @@ import {
     renderRichTextForSubtitle,
     ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
+    ASB_SUBTITLE_KEY_ATTRIBUTE,
     ASB_TOKEN_CONTAINER_CLASS,
+    subtitleDomKey,
 } from '@project/common/annotations';
+import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import type { KeyBinder } from '@project/common/key-binder';
 import { useRecipeKeyBindings } from '@project/common/ui/hooks/use-recipe-key-bindings';
 import SubtitleTextImage from '@project/common/ui/components/SubtitleTextImage';
@@ -425,6 +428,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
             data-track={subtitle.track}
             {...{
                 [ASB_SUBTITLE_INDEX_ATTRIBUTE]: subtitle.index,
+                [ASB_SUBTITLE_KEY_ATTRIBUTE]: subtitleDomKey(subtitle),
                 [ASB_SUBTITLE_COPY_CUE_ATTRIBUTE]: '',
             }}
             style={tokenAnnotationStyleValues(tokenAnnotationConfig)}
@@ -1741,8 +1745,14 @@ export default function SubtitlePlayer({
                         anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
                         transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                         onClose={() => setTokenMenuAnchorEl(null)}
-                        onMarkStatus={onMarkTokenStatus}
-                        onToggleIgnored={onToggleTokenIgnored}
+                        onMarkStatus={(token, track, status) => {
+                            showTokenCollectionFeedback(touchSelectedToken, status);
+                            onMarkTokenStatus(token, track, status);
+                        }}
+                        onToggleIgnored={(token, track) => {
+                            showTokenCollectionFeedback(touchSelectedToken, null);
+                            onToggleTokenIgnored(token, track);
+                        }}
                         onActionComplete={clearTouchSelectedToken}
                     />
                 </>

@@ -23,6 +23,7 @@ import {
     makeStorage,
     makeSubtitle,
     makeToken,
+    mockTokenizeBulk,
 } from '@project/common/annotations/annotations-test-utils';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
 import { Yomitan } from '@project/common/integrations/yomitan';
@@ -48,18 +49,17 @@ afterEach(() => {
 });
 
 const makeFetcher = (): Fetcher => ({
-    fetch: vi.fn(async (url: string) => {
+    fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
         if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
         if (url.endsWith('/tokenize')) {
-            return [
-                {
-                    id: 'id',
-                    source: 'source',
-                    dictionary: 'dictionary',
-                    index: 0,
-                    content: [[{ text: 'word', reading: '', frequency: 7 }]],
-                },
-            ];
+            const texts = Array.isArray(request.text) ? request.text : [request.text];
+            return texts.map((_, index) => ({
+                id: 'id',
+                source: 'source',
+                dictionary: 'dictionary',
+                index,
+                content: [[{ text: 'word', reading: '', frequency: 7 }]],
+            }));
         }
         if (url.endsWith('/termEntries')) return { dictionaryEntries: [] };
         throw new Error(`unexpected request: ${url}`);
@@ -79,6 +79,14 @@ const settleBuild = async <T>(promise: Promise<T>): Promise<T> => {
     });
     while (!settled) await vi.advanceTimersByTimeAsync(10);
     return tracked;
+};
+
+// Builds skip lines without Yomitan data and prefetch them, so a later refresh builds them.
+const refreshTicks = async (build: BuildAnnotations, count: number) => {
+    for (let tick = 0; tick < count; tick++) {
+        await build.refresh();
+        await vi.advanceTimersByTimeAsync(0);
+    }
 };
 
 const deferred = <T>() => {
@@ -133,9 +141,7 @@ describe('BuildAnnotations public boundary', () => {
         beforeEach(() => {
             vi.useFakeTimers();
             vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-            vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-                texts.map((text) => [{ text, reading: '' }])
-            );
+            mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
             vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
             vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
             vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
@@ -255,8 +261,7 @@ describe('BuildAnnotations public boundary', () => {
             current = [{ ...current[0] }, ...Array.from({ length: 98 }, (_, index) => cue(index + 1))];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
             currentIndex = 90;
-            await build.refresh();
-            await vi.advanceTimersByTimeAsync(0);
+            await refreshTicks(build, 2); // Prefetch the window, then build it
             expect(current.slice(90).every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(current[1].tokenization).toBeUndefined();
             build.setSubtitles([], { shouldReset: true, sources: [] });
@@ -288,14 +293,12 @@ describe('BuildAnnotations public boundary', () => {
             expect(current.filter((subtitle) => subtitle.__tokenized)).toHaveLength(1);
 
             await vi.advanceTimersByTimeAsync(1);
-            await build.refresh();
-            await vi.advanceTimersByTimeAsync(0);
+            await refreshTicks(build, 2);
             expect(current.filter((subtitle) => subtitle.__tokenized)).toHaveLength(101);
             expect(current[101].tokenization).toBeUndefined();
 
             currentIndex = 200;
-            await build.refresh();
-            await vi.advanceTimersByTimeAsync(0);
+            await refreshTicks(build, 2);
             expect(current.slice(200).every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(current[199].tokenization).toBeUndefined();
             build.setSubtitles([], { shouldReset: true, sources: [] });
@@ -314,7 +317,7 @@ describe('BuildAnnotations public boundary', () => {
 
             current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => cue(index + 1))];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
-            await build.refresh();
+            await refreshTicks(build, 1); // Every cue shares a text Yomitan already tokenized
             await vi.advanceTimersByTimeAsync(1000);
             const snapshot = () =>
                 storage.publishStatisticsSnapshot.mock.calls.findLast((call) => call[1] !== undefined)?.[1] as {
@@ -333,6 +336,86 @@ describe('BuildAnnotations public boundary', () => {
             await build.refresh();
             await vi.advanceTimersByTimeAsync(1000);
             expect(snapshot().snapshots[0].progress).toMatchObject({ current: 200, total: 302 });
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+        });
+
+        // At media time 0, the annotation window ends at line 100 and the second statistics batch holds line 150.
+        it.each([
+            ['the annotation window', 'line 100'],
+            ['the next statistics batch', 'line 150'],
+        ])('refreshes a saved word while Yomitan is still answering for %s', async (_, pendingText) => {
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryAutoGenerateStatistics: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                    })
+                ),
+                undefined,
+                {
+                    getMediaTimeMs: () => 0,
+                    subtitlesAt: () => ({ showing: [current[0]] }),
+                }
+            );
+            const record = (status: TokenStatus) => ({
+                word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+            });
+            storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+            const pendingTokenization = deferred<void>();
+            mockTokenizeBulk(async (texts) => {
+                if (texts.includes(pendingText)) await pendingTokenization.promise;
+                return texts.map((text) => [{ text, reading: '' }]);
+            });
+            const line = (index: number) => ({ ...cue(index), text: `line ${index}`, originalText: `line ${index}` });
+            let current = [cue(0)];
+            build.setSubtitles(current, { shouldReset: true, sources: [source] });
+            await build.buildInitial();
+            await vi.advanceTimersByTimeAsync(1);
+            current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => line(index + 1))];
+            build.setSubtitles(current, { shouldReset: false, sources: [source] });
+            await refreshTicks(build, 5);
+            expect(Yomitan.prototype.tokenizeBulk).toHaveBeenCalledWith(expect.arrayContaining([pendingText]));
+            expect(current[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+            storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+            build.tokensWereModified(['word']);
+            await refreshTicks(build, 1);
+            expect(current[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+
+            pendingTokenization.resolve();
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+        });
+
+        it('fetches the next statistics batch from Yomitan while the current batch is built', async () => {
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryAutoGenerateStatistics: true,
+                    })
+                ),
+                undefined,
+                {
+                    getMediaTimeMs: () => 0,
+                    subtitlesAt: () => ({ showing: [current[0]] }),
+                }
+            );
+            const tokenizedTexts = mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
+            const line = (index: number) => ({ ...cue(index), text: `line ${index}`, originalText: `line ${index}` });
+            let current = [cue(0)];
+            build.setSubtitles(current, { shouldReset: true, sources: [source] });
+            await build.buildInitial();
+            await vi.advanceTimersByTimeAsync(1);
+            const firstBatchStatuses = deferred<Record<string, never>>();
+            storage.getBulk.mockReturnValue(firstBatchStatuses.promise);
+            current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => line(index + 1))];
+            build.setSubtitles(current, { shouldReset: false, sources: [source] });
+            await refreshTicks(build, 10);
+            expect(storage.getBulk).toHaveBeenCalled(); // The first batch is waiting on its statuses
+            expect(tokenizedTexts).toContain('line 150');
+
+            firstBatchStatuses.resolve({});
             build.setSubtitles([], { shouldReset: true, sources: [] });
         });
     });
@@ -920,7 +1003,7 @@ describe('BuildAnnotations public boundary', () => {
                 makeSettings(
                     makeDictionaryTracks(
                         makeDictionaryTrack({
-                            dictionaryColorizeSubtitles: true,
+                            dictionaryCollectWords: true,
                             dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
                             dictionaryAnkiSentenceTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
                         })
@@ -1235,6 +1318,102 @@ describe('BuildAnnotations public boundary', () => {
         await waitForAsyncBuild();
 
         expect(updated).toHaveBeenCalledWith([expect.objectContaining({ index: 0 })], expect.any(Array));
+    });
+
+    it('refreshes a token again when it is modified while its refresh is querying the dictionary', async () => {
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        const staleQuery = deferred<ReturnType<typeof record>>();
+        storage.getBulk.mockReturnValueOnce(staleQuery.promise);
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        build.tokensWereModified(['word']);
+        const refreshing = build.buildInitial();
+        await vi.waitFor(() => expect(storage.getBulk).toHaveBeenCalledTimes(2));
+        build.tokensWereModified(['word']); // Saved again after the refresh read the dictionary
+        staleQuery.resolve(record(TokenStatus.LEARNING));
+        await expect(refreshing).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.LEARNING);
+
+        await expect(build.buildInitial()).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+    });
+
+    it('refreshes a modified token after its refresh build fails and is retried', async () => {
+        let now = 100_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        const tokenizeBulk = vi
+            .spyOn(Yomitan.prototype, 'tokenizeBulk')
+            .mockRejectedValueOnce(new Error('tokenize failed'));
+        try {
+            build.tokensWereModified(['word']);
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+            now += 10_001;
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+        } finally {
+            tokenizeBulk.mockRestore();
+        }
+    });
+
+    it('retries a failed dictionary status lookup without waiting to reconnect to Yomitan', async () => {
+        vi.spyOn(Date, 'now').mockReturnValue(100_000); // Yomitan's reconnect delay never passes
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        storage.getBulk.mockRejectedValueOnce(new Error('Request timed out'));
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        build.tokensWereModified(['word']);
+        await build.buildInitial();
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+        await expect(build.buildInitial()).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
     });
 
     it('only builds enabled dictionary tracks', async () => {
