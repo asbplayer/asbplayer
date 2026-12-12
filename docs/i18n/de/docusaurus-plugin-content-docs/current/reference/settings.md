@@ -911,11 +911,15 @@ Wenn das automatische Laden von Untertiteln fehlschlägt, wird vor dem Versuch, 
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming-Video > Seiten</a> {#pages}
 
-Einstellungen für seitenspezifische Integrationen wie YouTube, Netflix usw. asbplayer enthält vorkonfigurierte Standardeinstellungen für jede Seite. Im Abschnitt „Seiten“ können Sie diese ändern.
+Einstellungen für seitenspezifische Integrationen wie YouTube, Netflix usw. asbplayer enthält vorkonfigurierte Standardeinstellungen für jede Seite. Im Abschnitt „Seiten“ können Sie diese ändern, einschließlich zusätzlicher Hosts, Pfad-/Hash-Regex, bevorzugter oder ignorierter CSS-Selektoren für Videos, Suche nach Videos in Shadow Roots, Bindung von leerem `src`, Behandlung von `src`-Änderungen als neues Video und Auto-Sync-Filter.
 
 ### Zielsprachcodes für maschinelle Übersetzung (nur YouTube) {#youtube-translation-languages}
 
 Legt die Zielsprachen für die maschinelle Übersetzung von YouTube fest. Wenn Sie hier Sprachen angeben, erscheinen zusätzliche Spuren für jede Zielsprache in der Auswahl der Untertitelspuren.
+
+### Alle anderen Websites {#all-other-sites}
+
+Ermöglicht die Konfiguration von Websites ohne eingebaute Integration nach Host (zum Beispiel `example.com` oder `localhost:8080`). Für jeden Host können Sie die allgemeine oder aggressive Untertitelerkennung aktivieren, Untertitelsynchronisierungsfilter konfigurieren (Pfad-/Hash-Regex und automatisches Laden) und Optionen für die Videoerkennung steuern, etwa die Suche in Shadow Roots, Videos mit leerem `src`, die Behandlung von `src`-Änderungen als neues Video sowie bevorzugte oder ignorierte CSS-Selektoren für Videos. Websites mit einer eingebauten Integration haben stets Vorrang und werden in ihrem eigenen Eintrag außerhalb dieses Abschnitts konfiguriert.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Sonstiges</a> {#misc}
 

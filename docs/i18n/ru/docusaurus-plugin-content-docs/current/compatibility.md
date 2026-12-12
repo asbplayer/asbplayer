@@ -50,6 +50,7 @@ import project from '@site/src/project';
 | HBO Max | ✓ | |
 | Hulu | ✓ | |
 | Hulu JP | ✓ | |
+| Internet Archive   | ✓ | |
 | iWantTFC | ✓ | |
 | Natural Japanese | ✓ | |
 | Netflix | ✓ | |
@@ -67,7 +68,7 @@ import project from '@site/src/project';
 | VK Video | ✓ | |
 | Yle Areena | ✓ | |
 | YouTube | ✓ | |
-| Все остальные сайты | Универсальное обнаружение субтитров работает примерно в 85% случаев. | |
+| Все остальные сайты | Универсальное обнаружение субтитров работает примерно в 85% случаев. | Настройте универсальное обнаружение субтитров, а также параметры видео и автосинхронизации для каждого сайта в разделе [Потоковое видео > Страницы > Все остальные сайты](./reference/settings.md#all-other-sites). |
 
 ### Внешние расширения {#external-extensions}
 

@@ -313,7 +313,7 @@ asbplayer는 여러 자막 트랙을 동시에 불러올 수 있습니다. 이 �
 브라우저 확장 프로그램이 설치되어 있으면 일부 마이닝 단축키(예: 현재 자막 마이닝, 현재 자막을 마이닝하고 Anki 대화상자 열기)는 일반 키 이벤트 리스너가 아니라 브라우저 명령으로 구현됩니다. 이 단축키는 브라우저의 확장 프로그램 단축키 편집기에서만 수정할 수 있습니다.
 
 - Chrome: `chrome://extensions/shortcuts`
-- Firefox: `about:addons` → `Manage Extension Shortcuts`
+- Firefox: `about:addons` → `확장 기능 단축키 관리`
 
 ## <a href={new URL('?view=settings#annotation', project.urls.app).href}>주석</a> {#annotation}
 
@@ -911,11 +911,15 @@ WaniKani 상태 판정 방법은 [**WaniKani API 토큰**](#wanikani-api-token)�
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>스트리밍 동영상 > 페이지</a> {#pages}
 
-YouTube, Netflix 등 페이지별 연동을 설정합니다. asbplayer에는 각 페이지의 기본 설정이 미리 구성되어 있으며 페이지 섹션에서 기본값을 변경할 수 있습니다.
+YouTube, Netflix 등 페이지별 연동을 설정합니다. asbplayer에는 각 페이지의 기본 설정이 미리 구성되어 있으며 페이지 섹션에서 추가 호스트, 경로/해시 정규식, 우선 또는 무시할 동영상 CSS 선택자, 섀도우 루트에서 동영상 검색, 빈 `src` 바인딩, 동영상 `src` 변경을 새 동영상으로 처리, 자동 동기화 필터 등 기본값을 변경할 수 있습니다.
 
 ### 기계 번역 대상 언어 코드(YouTube 전용) {#youtube-translation-languages}
 
 YouTube 기계 번역에 사용할 대상 언어를 지정합니다. 언어를 지정하면 자막 트랙 선택기에 대상 언어별 트랙이 추가로 표시됩니다.
+
+### 그 밖의 모든 사이트 {#all-other-sites}
+
+내장 통합이 없는 사이트를 호스트별로 구성할 수 있습니다(예: `example.com`, `localhost:8080`). 각 호스트에서 일반 또는 적극적인 자막 감지를 활성화하고, 자막 동기화 필터(경로/해시 정규식 및 자동 불러오기)를 구성하며, 섀도우 루트 검색, `src`가 빈 동영상, `src` 변경을 새 동영상으로 처리, 우선 또는 무시할 동영상 CSS 선택자 같은 동영상 감지 옵션을 제어할 수 있습니다. 내장 통합이 있는 사이트는 항상 우선하며 이 섹션 밖의 전용 항목에서 구성합니다.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>기타</a> {#misc}
 

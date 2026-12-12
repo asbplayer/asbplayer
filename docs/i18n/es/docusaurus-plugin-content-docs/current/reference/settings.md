@@ -911,11 +911,15 @@ Si falla la carga automática, pregunta antes de intentar cargar los subtítulos
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vídeo en streaming > Páginas</a> {#pages}
 
-Ajustes para integraciones específicas de páginas como YouTube, Netflix, etc. asbplayer incluye ajustes predeterminados para cada página. En la sección Páginas puedes modificarlos.
+Ajustes para integraciones específicas de páginas como YouTube, Netflix, etc. asbplayer incluye ajustes predeterminados para cada página. En la sección Páginas puedes modificarlos, incluidos hosts adicionales, regex de ruta y hash, selectores CSS de vídeo preferidos o ignorados, búsqueda de vídeo en shadow roots, vinculación de `src` en blanco, tratar los cambios de `src` del vídeo como un vídeo nuevo y filtros de sincronización automática.
 
 ### Códigos de idioma de destino para la traducción automática (solo YouTube) {#youtube-translation-languages}
 
 Especifica los idiomas de destino que se usarán para la traducción automática de YouTube. Si indicas idiomas aquí, aparecerán pistas adicionales para cada uno en el selector de pistas de subtítulos.
+
+### Todos los demás sitios {#all-other-sites}
+
+Permite configurar por host los sitios que no tienen una integración incorporada (por ejemplo, `example.com` o `localhost:8080`). Para cada host, puedes activar la detección genérica o agresiva de subtítulos, configurar filtros de sincronización de subtítulos (regex de ruta y hash, y carga automática) y controlar opciones de detección de vídeo como la búsqueda en shadow roots, los vídeos con `src` en blanco, tratar los cambios de `src` como un vídeo nuevo y los selectores CSS de vídeo preferidos o ignorados. Los sitios con una integración incorporada siempre tienen prioridad y se configuran en su propia entrada fuera de esta sección.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Varios</a> {#misc}
 

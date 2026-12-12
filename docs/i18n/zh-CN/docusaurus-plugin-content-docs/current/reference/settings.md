@@ -313,7 +313,7 @@ asbplayer 可以同时加载多个字幕轨道。此下拉菜单用于选择以�
 安装浏览器扩展后，部分挖掘快捷键（例如挖掘当前字幕、挖掘当前字幕并打开 Anki 对话框）会作为浏览器命令实现，而不是普通的按键事件监听器，因此只能在浏览器的扩展快捷键编辑器中修改。
 
 - Chrome: `chrome://extensions/shortcuts`
-- Firefox: `about:addons` → `Manage Extension Shortcuts`
+- Firefox: `about:addons` → `管理扩展快捷键`
 
 ## <a href={new URL('?view=settings#annotation', project.urls.app).href}>字幕词汇标注</a> {#annotation}
 
@@ -911,11 +911,15 @@ WaniKani 状态的判定方法请参阅 [**WaniKani API 令牌**](#wanikani-api-
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>流媒体视频 > 页面</a> {#pages}
 
-YouTube、Netflix 等网站集成的设置。asbplayer 已为每个网站预先配置默认设置，可以在“页面”部分修改这些默认值。
+YouTube、Netflix 等网站集成的设置。asbplayer 已为每个网站预先配置默认设置，可以在“页面”部分修改这些默认值，包括附加域名、路径/哈希正则表达式、首选或忽略的视频 CSS 选择器、在影子根中搜索视频、绑定空的 `src`、将视频 `src` 变更视为新视频，以及自动同步筛选器。
 
 ### 机器翻译的目标语言代码（仅限 YouTube）{#youtube-translation-languages}
 
 指定 YouTube 机器翻译要使用的目标语言。指定语言后，字幕轨道选择器中会出现每个目标语言对应的额外轨道。
+
+### 其他所有网站 {#all-other-sites}
+
+可按域名配置没有内置集成的网站（例如 `example.com` 或 `localhost:8080`）。对于每个域名，你可以启用通用或激进的字幕检测，配置字幕同步筛选器（路径/哈希正则表达式和自动加载），并控制视频检测选项，例如在影子根中搜索、`src` 为空的视频、将 `src` 变更视为新视频，以及首选或忽略的视频 CSS 选择器。具有内置集成的网站始终优先，并在本节之外的专用条目中配置。
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>杂项</a> {#misc}
 

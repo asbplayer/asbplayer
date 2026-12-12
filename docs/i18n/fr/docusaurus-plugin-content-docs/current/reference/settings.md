@@ -911,11 +911,15 @@ Lorsque le chargement automatique des sous-titres échoue, demande confirmation 
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vidéo en streaming > Pages</a> {#pages}
 
-Paramètres des intégrations propres à certaines pages, comme YouTube ou Netflix. asbplayer utilise des paramètres par défaut préconfigurés pour chaque page ; la section Pages permet de les modifier.
+Paramètres des intégrations propres à certaines pages, comme YouTube ou Netflix. asbplayer utilise des paramètres par défaut préconfigurés pour chaque page ; la section Pages permet de les modifier, notamment les hôtes supplémentaires, les regex de chemin et de hash, les sélecteurs CSS de vidéo préférés ou ignorés, la recherche de vidéos dans les shadow roots, la liaison d’un `src` vide, le traitement des changements de `src` comme une nouvelle vidéo et les filtres de synchronisation automatique.
 
 ### Codes des langues cibles pour la traduction automatique (YouTube uniquement) {#youtube-translation-languages}
 
 Définit les langues cibles utilisées pour la traduction automatique de YouTube. Les langues indiquées ici apparaissent sous forme de pistes supplémentaires dans le sélecteur de pistes de sous-titres.
+
+### Tous les autres sites {#all-other-sites}
+
+Permet de configurer par hôte les sites qui ne disposent pas d’une intégration native (par exemple `example.com` ou `localhost:8080`). Pour chaque hôte, vous pouvez activer la détection générique ou agressive des sous-titres, configurer les filtres de synchronisation des sous-titres (regex de chemin et de hash, chargement automatique) et contrôler les options de détection vidéo telles que la recherche dans les shadow roots, les vidéos dont le `src` est vide, le traitement des changements de `src` comme une nouvelle vidéo, ainsi que les sélecteurs CSS de vidéo préférés ou ignorés. Les sites disposant d’une intégration native ont toujours la priorité et se configurent dans leur propre entrée, en dehors de cette section.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Divers</a> {#misc}
 

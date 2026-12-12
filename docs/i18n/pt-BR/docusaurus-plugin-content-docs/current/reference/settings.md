@@ -313,7 +313,7 @@ Incremento usado pelos [atalhos de teclado](#playback-rate-keyboard-shortcuts) p
 Quando a extensão para navegador está instalada, alguns atalhos de mineração (por exemplo, minerar a legenda atual ou minerar a legenda atual e abrir a caixa de diálogo do Anki) são implementados como comandos do navegador, em vez de ouvintes comuns de eventos de teclado, e só podem ser editados no editor de atalhos de extensão do navegador.
 
 - Chrome: `chrome://extensions/shortcuts`
-- Firefox: `about:addons` → `Manage Extension Shortcuts`
+- Firefox: `about:addons` → `Gerenciar atalhos de extensões`
 
 ## <a href={new URL('?view=settings#annotation', project.urls.app).href}>Anotação</a> {#annotation}
 
@@ -471,7 +471,7 @@ if false:
 URL do endpoint da API do Yomitan. Se o URL estiver inacessível ou for inválido, o asbplayer exibirá um erro.
 
 :::tip
-You will need a configured [Yomitan](https://yomitan.wiki/) instance and the [yomitan-api](https://github.com/yomidevs/yomitan-api).
+Você precisará de uma instância do [Yomitan](https://yomitan.wiki/) configurada e da [yomitan-api](https://github.com/yomidevs/yomitan-api).
 :::
 
 ### Analisador do Yomitan {#yomitan-parser}
@@ -911,11 +911,15 @@ Quando o carregamento automático de legendas falha, pergunta antes de tentar ca
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vídeo em streaming > Páginas</a> {#pages}
 
-Configurações para integrações específicas de páginas, como YouTube e Netflix. O asbplayer tem configurações padrão predefinidas para cada página; nesta seção, você pode alterá-las.
+Configurações para integrações específicas de páginas, como YouTube e Netflix. O asbplayer tem configurações padrão predefinidas para cada página; nesta seção, você pode alterá-las, incluindo hosts adicionais, expressões regulares de caminho e hash, seletores CSS de vídeo preferidos ou ignorados, busca de vídeo em shadow roots, vinculação de `src` em branco, tratamento de alterações no `src` do vídeo como um novo vídeo e filtros de sincronização automática.
 
 ### Códigos dos idiomas de destino para tradução automática (somente YouTube) {#youtube-translation-languages}
 
 Especifica quais idiomas de destino usar na tradução automática do YouTube. Quando há idiomas especificados, faixas adicionais para cada idioma de destino aparecem no seletor de faixas de legenda.
+
+### Todos os outros sites {#all-other-sites}
+
+Permite configurar, por host, sites que não têm uma integração incorporada (por exemplo, `example.com` ou `localhost:8080`). Para cada host, você pode ativar a detecção genérica ou agressiva de legendas, configurar filtros de sincronização de legendas (expressões regulares de caminho e hash e carregamento automático) e controlar opções de detecção de vídeo, como busca em shadow roots, vídeos com `src` em branco, tratamento de alterações no `src` como um novo vídeo e seletores CSS de vídeo preferidos ou ignorados. Sites com uma integração incorporada sempre têm prioridade e são configurados em sua própria entrada fora desta seção.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Diversas</a> {#misc}
 

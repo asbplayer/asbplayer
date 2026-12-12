@@ -911,11 +911,15 @@ Jeśli automatyczne wczytanie napisów się nie powiedzie, przed próbą wczytan
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Wideo strumieniowe > Strony</a> {#pages}
 
-Ustawienia integracji z konkretnymi stronami, takimi jak YouTube czy Netflix. asbplayer ma wstępnie skonfigurowane ustawienia domyślne dla każdej strony. W sekcji Strony można je zmienić.
+Ustawienia integracji z konkretnymi stronami, takimi jak YouTube czy Netflix. asbplayer ma wstępnie skonfigurowane ustawienia domyślne dla każdej strony. W sekcji Strony można je zmienić, w tym dodatkowe hosty, wyrażenia regularne ścieżki i hasha, preferowane lub ignorowane selektory CSS wideo, wyszukiwanie wideo w shadow rootach, powiązanie z pustym `src`, traktowanie zmian `src` wideo jako nowego wideo oraz filtry automatycznej synchronizacji.
 
 ### Kody języków docelowych tłumaczenia maszynowego (tylko YouTube) {#youtube-translation-languages}
 
 Określa języki docelowe tłumaczenia maszynowego YouTube. Po wskazaniu języków w selektorze ścieżek napisów pojawią się dodatkowe ścieżki dla każdego z nich.
+
+### Wszystkie inne strony {#all-other-sites}
+
+Pozwala skonfigurować strony bez wbudowanej integracji według hosta (na przykład `example.com` lub `localhost:8080`). Dla każdego hosta można włączyć ogólne lub agresywne wykrywanie napisów, skonfigurować filtry synchronizacji napisów (wyrażenia regularne ścieżki i hasha oraz automatyczne wczytywanie) i kontrolować opcje wykrywania wideo, takie jak wyszukiwanie w shadow rootach, wideo z pustym `src`, traktowanie zmian `src` jako nowego wideo oraz preferowane lub ignorowane selektory CSS wideo. Strony z wbudowaną integracją zawsze mają pierwszeństwo i są konfigurowane we własnym wpisie poza tą sekcją.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Różne</a> {#misc}
 

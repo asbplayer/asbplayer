@@ -911,11 +911,15 @@ Jos tekstitysten automaattinen lataus epäonnistuu, pyydä vahvistus ennen tunni
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Suoratoistovideo > Sivut</a> {#pages}
 
-Sivukohtaisten integraatioiden asetukset esimerkiksi YouTubea ja Netflixiä varten. asbplayerissa on kullekin sivulle valmiit oletusasetukset, joita voi muokata Sivut-osiossa.
+Sivukohtaisten integraatioiden asetukset esimerkiksi YouTubea ja Netflixiä varten. asbplayerissa on kullekin sivulle valmiit oletusasetukset, joita voi muokata Sivut-osiossa. Muokattaviin asetuksiin kuuluvat muun muassa lisähostit, polun ja hajautteen regex-lausekkeet, ensisijaiset tai ohitettavat videoiden CSS-valitsimet, videoiden haku shadow root -rakenteista, tyhjän `src`:n sitominen, videon `src`-muutosten käsitteleminen uutena videona sekä automaattisen synkronoinnin suodattimet.
 
 ### Konekäännöksen kohdekielten koodit (vain YouTube) {#youtube-translation-languages}
 
 Määrittää YouTuben konekäännöksessä käytettävät kohdekielet. Kun kielet määritetään tässä, kukin niistä näkyy lisäraitana tekstitysraitojen valitsimessa.
+
+### Kaikki muut sivustot {#all-other-sites}
+
+Voit määrittää isäntäkohtaisesti sivustot, joilla ei ole sisäänrakennettua integraatiota (esimerkiksi `example.com` tai `localhost:8080`). Kullekin isännälle voit ottaa käyttöön yleisen tai aggressiivisen tekstitystunnistuksen, määrittää tekstityksen synkronointisuodattimet (polun ja hajautteen regex-lausekkeet sekä automaattisen latauksen) ja hallita videon tunnistusasetuksia, kuten haku shadow root -rakenteista, videot, joiden `src` on tyhjä, `src`-muutosten käsitteleminen uutena videona sekä ensisijaiset tai ohitettavat videoiden CSS-valitsimet. Sivustot, joilla on sisäänrakennettu integraatio, ovat aina ensisijaisia, ja ne määritetään omassa merkinnässään tämän osion ulkopuolella.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Muut</a> {#misc}
 
