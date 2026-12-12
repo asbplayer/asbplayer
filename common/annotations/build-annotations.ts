@@ -58,6 +58,7 @@ const TOKEN_CACHE_BATCH_SIZE = 1; // Processing more than 1 at a time is slower
 const TOKEN_CACHE_DEFAULT_REFRESH_INTERVAL = 10000;
 const TOKEN_CACHE_STATISTICS_REFRESH_INTERVAL = 1000;
 const YOMITAN_RETRY_DELAY = 10000;
+const PREFETCH_BATCH_SIZE = 10; // Bounds how long a newly needed line waits behind a running prefetch (10 was measured to be optimal)
 const ANNOTATIONS_UPDATE_BATCH_SIZE = 100;
 const ANNOTATIONS_UPDATE_BATCH_DELAY = 1000;
 
@@ -120,6 +121,9 @@ export class BuildAnnotations {
     private pendingPublicationIndexes = new Set<number>();
     private publicationTimeout?: ReturnType<typeof setTimeout>;
     private tokenRequestFailedForTracks = new Set<number>();
+    private prefetchRequest: readonly IndexedSubtitleModel[] = []; // Latest lines builds need Yomitan data for
+    private prefetching = false;
+    private prefetchedSinceBuild = false;
     private buildLowerThreshold = 0;
     private buildUpperThreshold = 0;
     private initialized = false; // The first build after startup/reset has been completed
@@ -511,11 +515,14 @@ export class BuildAnnotations {
             await this.build(annotationsStartIndex, annotationsEndIndex, init);
             return;
         }
+        // While a prefetch runs, another build only helps once it delivers data or saved words need a refresh.
+        const buildCanProgress = !this.prefetching || this.prefetchedSinceBuild || this.tokensForRefresh.size > 0;
         if (this.generateStatistics === true && this.initialized && this.statisticsBatch().length) {
-            if (this.annotationsBuilding && !this.statisticsBatchRequested) this.shouldCancelBuild = true;
             this.statisticsBatchRequested = true;
-            const { annotationsStartIndex, annotationsEndIndex } = this.getAnnotationsIndexes();
-            void this.build(annotationsStartIndex, annotationsEndIndex);
+            if (buildCanProgress) {
+                const { annotationsStartIndex, annotationsEndIndex } = this.getAnnotationsIndexes();
+                void this.build(annotationsStartIndex, annotationsEndIndex);
+            }
             this.annotationsLastRefresh = Date.now();
         }
         if (this.options.getMediaTimeMs) {
@@ -539,7 +546,7 @@ export class BuildAnnotations {
                     this.shouldCancelBuild = true;
                 }
             }
-            if (this.showingNeedsRefreshCount) {
+            if (this.showingNeedsRefreshCount && (buildCanProgress || subtitlesAreNew)) {
                 const { annotationsStartIndex, annotationsEndIndex } = this.getAnnotationsIndexes(false, slice.showing);
                 void this.build(annotationsStartIndex, annotationsEndIndex).then((res) => {
                     if (res) this.showingNeedsRefreshCount = Math.max(0, this.showingNeedsRefreshCount - 1);
@@ -549,6 +556,7 @@ export class BuildAnnotations {
         }
         if (
             (this.tokensForRefresh.size || // Don't force a build for this.refreshCache.size as it may update too frequently for token.frequency
+                this.prefetchedSinceBuild ||
                 (this.deferredRefreshCache.size &&
                     this.initialized &&
                     !(this.generateStatistics && this.statisticsBatch().length)) ||
@@ -578,14 +586,10 @@ export class BuildAnnotations {
      * Background statistics wait for full batches while loading to avoid repeated small dictionary requests.
      * Terminal sources flush the remainder; foreground annotations do not wait for this threshold.
      */
-    private statisticsBatch(): InternalSubtitleModel[] {
+    private statisticsBatch(startIndex = this.statisticsBatchProcessedIndex): InternalSubtitleModel[] {
         const batch: InternalSubtitleModel[] = [];
         let sourceFinished = false;
-        for (
-            let index = this.statisticsBatchProcessedIndex;
-            index < this.subtitles.length && batch.length < TOKEN_CACHE_BUILD_AHEAD;
-            index++
-        ) {
+        for (let index = startIndex; index < this.subtitles.length && batch.length < TOKEN_CACHE_BUILD_AHEAD; index++) {
             const subtitle = this.subtitles[index];
             const state = this.trackStates[subtitle.track];
             if (
@@ -644,10 +648,14 @@ export class BuildAnnotations {
         let tokenizationAttemptCount = 0;
         let tokenizationUpdateCount = 0;
         let tokenizationErrorCount = 0;
+        let skippedUnfetchedSubtitles = false;
+        const prefetchWindowSubtitles: InternalSubtitleModel[] = [];
+        const prefetchStatisticsSubtitles: InternalSubtitleModel[] = [];
         this.glossUpdateCounts = { resolved: 0, missing: 0, pending: 0, deferred: 0 };
 
         try {
             this.annotationsBuilding = true; // Important to keep the above code non-async from the start of this function to here
+            this.prefetchedSinceBuild = false;
             asbTrace('annotations/build', 'Starting annotation build', {
                 annotationsEndIndex,
                 annotationsStartIndex,
@@ -727,7 +735,21 @@ export class BuildAnnotations {
                 this.initialized &&
                 (statisticsSubtitles.length > 0 || this.sources.every((source) => source.status !== 'loading'));
             if (generatingStatistics) {
-                statisticsBatching = statisticsSubtitles.length > 0;
+                // Yomitan data for a batch is fetched outside the build, so building it stays short.
+                // Saved words are refreshed before the next batch, and the batch after it is fetched meanwhile
+                // so Yomitan stays busy.
+                const unfetchedStatisticsSubtitles = statisticsSubtitles.filter((s) => !this.isFetched(s));
+                const followingStatisticsSubtitles = statisticsSubtitles.length
+                    ? this.statisticsBatch(statisticsSubtitles[statisticsSubtitles.length - 1].index + 1)
+                    : [];
+                prefetchStatisticsSubtitles.push(
+                    ...unfetchedStatisticsSubtitles,
+                    ...followingStatisticsSubtitles.filter((s) => !this.isFetched(s))
+                );
+                statisticsBatching =
+                    statisticsSubtitles.length > 0 &&
+                    !unfetchedStatisticsSubtitles.length &&
+                    !this.tokensForRefresh.size;
                 if (statisticsBatching) {
                     annotationsStartIndex = statisticsSubtitles[0].index;
                     annotationsEndIndex = statisticsSubtitles[statisticsSubtitles.length - 1].index + 1;
@@ -783,6 +805,7 @@ export class BuildAnnotations {
                 for (const token of this.tokensForRefresh) {
                     tokensRefreshed.add(token);
                     for (const index of this.tokenToIndexesCache.get(token) ?? []) this.refreshCache.add(index);
+                    for (const ts of this.trackStates) ts.deleteToken(token);
                 }
                 this.tokensForRefresh.clear(); // Tokens saved during this build are refreshed by the next one
                 for (const index of this.refreshCache) {
@@ -801,9 +824,26 @@ export class BuildAnnotations {
                 updateThresholds = true;
             }
 
+            let subtitlesToProcess = subtitlesToBuild.filter(
+                (s) => !s.__tokenized || this.refreshCache.has(s.index) || this.erroredCache.has(s.index)
+            );
+            if (this.initialized && !init) {
+                // Lines without Yomitan data wait for the prefetch instead of holding up saved word refreshes.
+                prefetchWindowSubtitles.push(...subtitlesToProcess.filter((s) => !this.isFetched(s)));
+                if (prefetchWindowSubtitles.length) {
+                    skippedUnfetchedSubtitles = true;
+                    updateThresholds = false;
+                    subtitlesToProcess = subtitlesToProcess.filter((s) => this.isFetched(s));
+                }
+            }
+            if (!subtitlesToProcess.length) {
+                buildOutcome = 'skipped';
+                return !skippedUnfetchedSubtitles;
+            }
+
             try {
-                for (const subtitle of subtitlesToBuild) this.annotationsBuildingCurrentIndexes.add(subtitle.index);
-                await this.buildTokenAndLemmaMap(profile, subtitlesToBuild, tokensRefreshed);
+                for (const subtitle of subtitlesToProcess) this.annotationsBuildingCurrentIndexes.add(subtitle.index);
+                await this.buildTokenAndLemmaMap(profile, subtitlesToProcess);
             } finally {
                 this.annotationsBuildingCurrentIndexes.clear();
             }
@@ -812,14 +852,11 @@ export class BuildAnnotations {
             const updatedSubtitles: IndexedSubtitleModel[] = [];
             const statisticsTracksToUpdate = new Set<number>();
             await inBatches(
-                subtitlesToBuild,
+                subtitlesToProcess,
                 async (batch) => {
                     await Promise.all(
-                        batch.map(async ({ index, text, track, __tokenized: alreadyTokenized }) => {
+                        batch.map(async ({ index, text, track }) => {
                             if (this.shouldCancelBuild) return;
-                            if (alreadyTokenized && !this.refreshCache.has(index) && !this.erroredCache.has(index)) {
-                                return;
-                            }
                             tokenizationAttemptCount++;
                             const ts = this.trackStates[track];
                             if (!dictionaryTrackEnabled(ts.dt)) return;
@@ -938,10 +975,11 @@ export class BuildAnnotations {
                 this.buildUpperThreshold = annotationsEndIndex - TOKEN_CACHE_BUILD_AHEAD_THRESHOLD;
                 this.buildLowerThreshold = annotationsStartIndex; // Build whenever the user seeks backwards
             }
-            if (buildOutcome !== 'completed') {
+            if (buildOutcome === 'cancelled' || buildOutcome === 'retry') {
                 for (const token of tokensRefreshed) this.tokensForRefresh.add(token);
                 tokensRefreshed.clear();
             }
+            if (this.initialized) this.prefetch([...prefetchWindowSubtitles, ...prefetchStatisticsSubtitles]);
             this.shouldCancelBuild = false;
             this.annotationsBuilding = false;
             if (this.pendingSubtitles) {
@@ -966,11 +1004,65 @@ export class BuildAnnotations {
                 tokenizationErrorCount,
                 tokenizationUpdateCount,
                 tokensRefreshedCount: tokensRefreshed.size,
+                skippedUnfetchedSubtitles,
                 glossUpdateCounts: this.glossUpdateCounts,
                 deferredRefreshCacheSize: this.deferredRefreshCache.size,
             });
         }
-        return !buildWasCancelled;
+        return !buildWasCancelled && !skippedUnfetchedSubtitles;
+    }
+
+    private isFetched(subtitle: IndexedSubtitleModel): boolean {
+        return this.trackStates[subtitle.track]?.yt?.hasTokenization(subtitle.text) ?? false;
+    }
+
+    /**
+     * Fetches Yomitan data outside the build lock, so builds never wait on Yomitan requests. One prefetch
+     * runs at a time, in small batches taken from the latest request, so lines a build needs next wait at
+     * most one batch.
+     */
+    private prefetch(subtitles: readonly IndexedSubtitleModel[]): void {
+        this.prefetchRequest = subtitles;
+        if (this.prefetching || !subtitles.length) return;
+        this.prefetching = true;
+        void this.runPrefetch().finally(() => {
+            this.prefetching = false;
+        });
+    }
+
+    private async runPrefetch(): Promise<void> {
+        while (true) {
+            const fetchesByTrack = new Map<TrackState, { yt: Yomitan; texts: Set<string> }>();
+            let textCount = 0;
+            for (const subtitle of this.prefetchRequest) {
+                if (textCount === PREFETCH_BATCH_SIZE) break;
+                const ts = this.trackStates[subtitle.track];
+                if (!ts?.yt || this.isFetched(subtitle)) continue;
+                const trackFetch = fetchesByTrack.get(ts) ?? { yt: ts.yt, texts: new Set<string>() };
+                if (trackFetch.texts.has(subtitle.text)) continue;
+                fetchesByTrack.set(ts, trackFetch);
+                trackFetch.texts.add(subtitle.text);
+                textCount++;
+            }
+            if (!textCount) return;
+
+            const startedAt = Date.now();
+            await Promise.all(
+                Array.from(fetchesByTrack, async ([ts, { yt, texts }]) => {
+                    try {
+                        await yt.tokenizeBulk(Array.from(texts));
+                    } catch (e) {
+                        asbError('annotations/yomitan', `YomitanTrack${ts.track + 1} prefetch failed:`, e);
+                        if (ts.yt === yt) ts.resetYomitan(); // Retried after YOMITAN_RETRY_DELAY like a failed build
+                    }
+                })
+            );
+            this.prefetchedSinceBuild = true;
+            asbTrace('annotations/prefetch', 'Prefetched subtitle tokenizations', {
+                durationMs: Date.now() - startedAt,
+                textCount,
+            });
+        }
     }
 
     private recordTokenOccurrences(
@@ -995,11 +1087,7 @@ export class BuildAnnotations {
         }
     }
 
-    private async buildTokenAndLemmaMap(
-        profile: string | undefined,
-        subtitles: IndexedSubtitleModel[],
-        tokensRefreshed: ReadonlySet<string>
-    ): Promise<void> {
+    private async buildTokenAndLemmaMap(profile: string | undefined, subtitles: IndexedSubtitleModel[]): Promise<void> {
         const eventsPerTrack = new Map<number, string[]>();
         for (const subtitle of subtitles) {
             const eventsForTrack = eventsPerTrack.get(subtitle.track);
@@ -1011,7 +1099,6 @@ export class BuildAnnotations {
             if (!ts) continue;
             try {
                 asbTrace('annotations/token-map', 'Building token and lemma map', {
-                    refreshTokenCount: tokensRefreshed.size,
                     subtitleCount: texts.length,
                     track,
                 });
@@ -1060,12 +1147,6 @@ export class BuildAnnotations {
                     continue; // Still want to bulk tokenize if all statuses are enabled but no coloring
                 }
 
-                for (const token of tokensRefreshed) {
-                    ts.tokenCollectionExact.delete(token);
-                    ts.tokenCollectionLemma.delete(token);
-                    ts.tokenCollectionAny.delete(token);
-                    ts.tokenStates.delete(token);
-                }
                 const forExactFormQuery = new Map<string, string[]>();
                 const forLemmaFormQuery = new Map<string, string[]>();
                 const forAnyFormQuery = new Map<string, string[]>();
@@ -1093,7 +1174,7 @@ export class BuildAnnotations {
                     track,
                 });
                 const emptyTokenResults: TokenResults = {};
-                const [exactFormResultMap, lemmaFormResultMap, anyFormResultsMap] = await Promise.all([
+                const resultMaps = await Promise.all([
                     forExactFormQuery.size
                         ? this.options.dictionaryProvider.getBulk(
                               profile,
@@ -1115,7 +1196,14 @@ export class BuildAnnotations {
                               ts.tokenCollectionAny.getAllQueries(forAnyFormQuery)
                           )
                         : emptyTokenResults,
-                ]);
+                ]).catch((e) => {
+                    // The dictionary can be briefly unavailable, such as while the extension rebuilds its Anki
+                    // cache. Yomitan's data is still valid, so cancel this build and let the next one retry.
+                    asbError('annotations/dictionary', `Dictionary status lookup failed for track ${track}:`, e);
+                    this.shouldCancelBuild = true;
+                });
+                if (!resultMaps) return;
+                const [exactFormResultMap, lemmaFormResultMap, anyFormResultsMap] = resultMaps;
                 if (this.shouldCancelBuild) return;
                 asbTrace('annotations/token-map', 'Loaded dictionary token statuses', {
                     anyFormResultCount: Object.keys(anyFormResultsMap).length,

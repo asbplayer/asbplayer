@@ -20,6 +20,7 @@ import {
     makeSubtitle,
     makeSubtitleAnnotations,
     makeToken,
+    mockTokenizeBulk,
 } from '@project/common/annotations/annotations-test-utils';
 
 afterEach(() => {
@@ -320,9 +321,7 @@ describe('SubtitleAnnotations public boundary', () => {
         });
         // Hold the external service response while the caller changes subtitle timing.
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map(() => [{ text: 'word', reading: '' }])
-        );
+        mockTokenizeBulk(async (texts) => texts.map(() => [{ text: 'word', reading: '' }]));
         vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async () => {
             started();
             await tokenizationGate;
@@ -348,9 +347,7 @@ describe('SubtitleAnnotations public boundary', () => {
 
     it('preserves all annotations when the player sends subtitle state back after each update', async () => {
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map(() => [{ text: 'word', reading: '' }])
-        );
+        mockTokenizeBulk(async (texts) => texts.map(() => [{ text: 'word', reading: '' }]));
         vi.spyOn(Yomitan.prototype, 'tokenize').mockResolvedValue([[{ text: 'word', reading: '' }]]);
         vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         const { subtitleAnnotations, subtitleAnnotationsUpdated } = makeSubtitleAnnotations(
@@ -382,9 +379,7 @@ describe('SubtitleAnnotations public boundary', () => {
         vi.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
         vi.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map((text) => [{ text, reading: '' }])
-        );
+        mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
         const tokenize = vi
             .spyOn(Yomitan.prototype, 'tokenize')
             .mockImplementation(async (text) => [[{ text, reading: '' }]]);
@@ -411,7 +406,7 @@ describe('SubtitleAnnotations public boundary', () => {
                 source: { loadId: 'stream', cueId: 1 },
             });
             subtitleAnnotations.setSubtitles([earlier, { ...first, index: 1 }], sources);
-            await vi.advanceTimersByTimeAsync(10000);
+            await vi.advanceTimersByTimeAsync(10100); // The refresh cadence, then a tick to build the prefetched cue
             expect(subtitleAnnotations.subtitles[1].tokenization).toBe(originalTokens);
             expect(tokenize.mock.calls.filter(([text]) => text === 'first')).toHaveLength(1);
             expect(tokenize.mock.calls.some(([text]) => text === 'earlier')).toBe(true);
@@ -422,7 +417,7 @@ describe('SubtitleAnnotations public boundary', () => {
                 ],
                 sources
             );
-            await vi.advanceTimersByTimeAsync(10000);
+            await vi.advanceTimersByTimeAsync(10100);
             expect(tokenize.mock.calls.some(([text]) => text === 'corrected')).toBe(true);
             expect(subtitleAnnotations.subtitles[1].tokenization).toBe(originalTokens);
         } finally {
@@ -447,9 +442,7 @@ describe('SubtitleAnnotations public boundary', () => {
                 release = resolve;
             });
             vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-            vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-                texts.map((text) => [{ text, reading: '' }])
-            );
+            mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
             const tokenize = vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => {
                 if (text === 'first') {
                     started();
@@ -605,7 +598,7 @@ describe('SubtitleAnnotations public boundary', () => {
     it('keeps imported ASCII and numeric readings visible when reused on a later subtitle', async () => {
         // Yomitan is an external service; keep annotation building and rendering real.
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
+        mockTokenizeBulk(async (texts) =>
             texts.map(() => [
                 { text: 'MIU', reading: '' },
                 { text: '007', reading: '' },

@@ -61,6 +61,14 @@ export class TrackState {
         (this.yt as any) = yt;
     }
 
+    /** Forgets everything looked up for a token, so the next build queries it again. */
+    deleteToken(token: string) {
+        this.tokenCollectionExact.delete(token);
+        this.tokenCollectionLemma.delete(token);
+        this.tokenCollectionAny.delete(token);
+        this.tokenStates.delete(token);
+    }
+
     resetYomitan() {
         (this.ytLastResetAt as any) = Date.now();
         if (!this.yt) return;
