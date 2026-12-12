@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import makeStyles from '@mui/styles/makeStyles';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
-import MobileFullScreenDialog from '@project/common/ui/components/MobileFullscreenDialog';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import DialogContent from '@mui/material/DialogContent';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import SettingsForm from '@project/common/ui/components/SettingsForm';

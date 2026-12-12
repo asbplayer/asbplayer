@@ -53,7 +53,8 @@ import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import AnkiDialogTutorialBubble from '@project/common/ui/components/AnkiDialogTutorialBubble';
 import CardSelectView from '@project/common/ui/components/CardSelectView';
 import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
-import { ExprContext } from '@project/common/custom-field-template';
+import { contextValuesFor, templatedCustomFieldSources } from '@project/common/custom-field-template';
+import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
 
 const quickSelectShortcut = isMacOs ? '⌘+⇧+Enter' : 'Alt+Shift+Enter';
 
@@ -264,6 +265,7 @@ const AnkiDialog = ({
     const [track2, setTrack2] = useState<string>('');
     const [track3, setTrack3] = useState<string>('');
     const [customFieldValues, setCustomFieldValues] = useState<{ [key: string]: string }>({});
+    const [customFieldOverrides, setCustomFieldOverrides] = useState<{ [key: string]: string }>({});
     const [timestampInterval, setTimestampInterval] = useState<number[]>();
     const [selectedSubtitles, setSelectedSubtitles] = useState<SubtitleModel[]>([]);
     const [initialTimestampInterval, setInitialTimestampInterval] = useState<number[]>();
@@ -287,6 +289,56 @@ const AnkiDialog = ({
     }, []);
     const { t } = useTranslation();
 
+    // An empty or whitespace-only template means the field is manual; settings
+    // written by an older build or an import can contain one.
+    const templatedCustomFields = useMemo(
+        () => templatedCustomFieldSources(settings),
+        [settings.customAnkiFieldSettings]
+    );
+    const cardKey = useMemo(
+        () =>
+            JSON.stringify([
+                card.id ?? '',
+                card.subtitleFileName,
+                card.subtitle.start,
+                card.subtitle.end,
+                card.subtitle.track,
+            ]),
+        [card.id, card.subtitleFileName, card.subtitle.start, card.subtitle.end, card.subtitle.track]
+    );
+    const fieldTemplateValues = useMemo(
+        () =>
+            contextValuesFor({
+                card,
+                text,
+                word,
+                definition,
+                source,
+                url,
+                track1,
+                track2,
+                track3,
+                tags,
+                deck: settings.deck,
+                noteType: settings.noteType,
+            }),
+        [card, text, word, definition, source, url, track1, track2, track3, tags, settings.deck, settings.noteType]
+    );
+    const renderedCustomFields = useRenderedCustomFields({
+        templates: templatedCustomFields,
+        values: fieldTemplateValues,
+        cardKey,
+    });
+    const resolvedCustomFieldValues = useMemo(() => {
+        const resolved: { [key: string]: string } = { ...customFieldValues };
+
+        for (const name of Object.keys(templatedCustomFields)) {
+            resolved[name] = customFieldOverrides[name] ?? renderedCustomFields.values[name] ?? '';
+        }
+
+        return resolved;
+    }, [customFieldValues, customFieldOverrides, templatedCustomFields, renderedCustomFields.values]);
+
     const buildExportParams = useCallback(
         (mode: AnkiExportMode, noteId?: number): ExportParams => ({
             text,
@@ -299,12 +351,12 @@ const AnkiDialog = ({
             word,
             source,
             url,
-            customFieldValues,
+            customFieldValues: resolvedCustomFieldValues,
             tags,
             mode,
             noteId,
         }),
-        [text, track1, track2, track3, definition, audioClip, image, word, source, url, customFieldValues, tags]
+        [text, track1, track2, track3, definition, audioClip, image, word, source, url, resolvedCustomFieldValues, tags]
     );
 
     if (stateRef) {
@@ -319,7 +371,7 @@ const AnkiDialog = ({
             track1,
             track2,
             track3,
-            customFieldValues,
+            customFieldValues: resolvedCustomFieldValues,
             initialTimestampInterval,
             timestampBoundaryInterval,
             lastAppliedTimestampIntervalToText,
@@ -346,6 +398,12 @@ const AnkiDialog = ({
         customFieldValues: initialCustomFieldValues,
     } = card;
 
+    const customAnkiFieldSettingsRef = useRef(settings.customAnkiFieldSettings);
+
+    useEffect(() => {
+        customAnkiFieldSettingsRef.current = settings.customAnkiFieldSettings;
+    }, [settings.customAnkiFieldSettings]);
+
     useEffect(() => {
         setText(initialText ?? extractText(card.subtitle, card.surroundingSubtitles) ?? '');
         setDefinition(initialDefinition ?? '');
@@ -355,7 +413,15 @@ const AnkiDialog = ({
         setTrack1(extractText(card.subtitle, card.surroundingSubtitles, 0));
         setTrack2(extractText(card.subtitle, card.surroundingSubtitles, 1));
         setTrack3(extractText(card.subtitle, card.surroundingSubtitles, 2));
-        setCustomFieldValues(initialCustomFieldValues ?? {});
+        // Values restored from copy history belong to manual fields; a templated field computes its own.
+        setCustomFieldValues(
+            Object.fromEntries(
+                Object.entries(initialCustomFieldValues ?? {}).filter(
+                    ([name]) => (customAnkiFieldSettingsRef.current[name]?.template ?? '').trim() === ''
+                )
+            )
+        );
+        setCustomFieldOverrides({});
     }, [
         card.subtitle,
         card.surroundingSubtitles,
@@ -484,6 +550,25 @@ const AnkiDialog = ({
             Object.assign(newCustomFieldValues, customFieldValues);
             newCustomFieldValues[customFieldName] = value;
             return newCustomFieldValues;
+        });
+    }, []);
+
+    const handleCustomFieldOverrideChange = useCallback((customFieldName: string, value: string) => {
+        setCustomFieldOverrides((customFieldOverrides) => ({
+            ...customFieldOverrides,
+            [customFieldName]: value,
+        }));
+    }, []);
+
+    const handleCustomFieldOverrideClear = useCallback((customFieldName: string) => {
+        setCustomFieldOverrides((customFieldOverrides) => {
+            if (!(customFieldName in customFieldOverrides)) {
+                return customFieldOverrides;
+            }
+
+            const newCustomFieldOverrides = { ...customFieldOverrides };
+            delete newCustomFieldOverrides[customFieldName];
+            return newCustomFieldOverrides;
         });
     }, []);
 
@@ -835,9 +920,6 @@ const AnkiDialog = ({
     const [tutorialStep, setTutorialStep] = useState<TutorialStep>(TutorialStep.dialog);
     const effectiveInTutorial = inTutorial && !cardSelectDialogOpen && !imageDialogOpen;
 
-    // TODO supply real context based on current card values
-    const customFieldTemplateExprContext = useMemo(() => new ExprContext(), []);
-
     return (
         <>
             <MobileFullScreenDialog
@@ -996,9 +1078,20 @@ const AnkiDialog = ({
                                     {model.custom && model.field.display && (
                                         <CustomField
                                             name={model.key}
-                                            text={customFieldValues[model.key] || ''}
-                                            template={settings.customAnkiFieldSettings[model.key]?.template}
-                                            templateExprContext={customFieldTemplateExprContext}
+                                            text={resolvedCustomFieldValues[model.key] ?? ''}
+                                            pending={renderedCustomFields.pending[model.key] === true}
+                                            diagnostics={renderedCustomFields.diagnostics[model.key]}
+                                            overrideValue={customFieldOverrides[model.key]}
+                                            onOverrideChange={
+                                                templatedCustomFields[model.key] === undefined
+                                                    ? undefined
+                                                    : (value) => handleCustomFieldOverrideChange(model.key, value)
+                                            }
+                                            onOverrideClear={
+                                                templatedCustomFields[model.key] === undefined
+                                                    ? undefined
+                                                    : () => handleCustomFieldOverrideClear(model.key)
+                                            }
                                             onTextChange={handleCustomFieldChange}
                                         />
                                     )}

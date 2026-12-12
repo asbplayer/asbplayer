@@ -44,7 +44,7 @@ interface SelectableSettingProps extends React.DetailedHTMLProps<React.HTMLAttri
     label: string;
     value: string;
     selections?: string[];
-    customField?: boolean;
+    removable?: boolean;
     display?: boolean;
     templatizable?: boolean;
     onDisplayChange?: (displaying: boolean) => void;
@@ -61,7 +61,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
         label,
         value,
         selections,
-        customField,
+        removable,
         display,
         onDisplayChange,
         disabledDirection,
@@ -112,7 +112,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                     input: {
                         endAdornment: (
                             <InputAdornment style={{ marginRight: -12 }} position="end">
-                                {customField && onOpenCustomFieldTemplate && (
+                                {onOpenCustomFieldTemplate && (
                                     <IconButton
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -122,7 +122,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                                         <CodeIcon fontSize="small" />
                                     </IconButton>
                                 )}
-                                {(customField || onOrderChange) && (
+                                {(removable || onOrderChange) && (
                                     <IconButton
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -231,7 +231,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                                 </ListItemButton>
                             </ListItem>
                         )}
-                        {customField && (
+                        {removable && (
                             <ListItem disablePadding onClick={() => onRemoval?.()}>
                                 <ListItemButton>
                                     <ListItemIcon>

@@ -42,6 +42,7 @@ import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
 import type { ExportParams } from '@project/common/integrations/anki';
+import { renderCustomFieldTemplates, templatedCustomFieldSources } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
 import Alert from '@project/common/app/ui/components/Alert';
@@ -672,11 +673,34 @@ function App({
                     }
 
                     setExportingCards((cards) => [...cards, newCard]);
+                    const text = extractText(card.subtitle, card.surroundingSubtitles);
+                    const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
+                    const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
+                    const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
+                    const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
+                    const templatedCustomFieldValues = await renderCustomFieldTemplates(
+                        templatedCustomFieldSources(settingsRef.current),
+                        {
+                            card: newCard,
+                            text,
+                            track1,
+                            track2,
+                            track3,
+                            word: newCard.word ?? '',
+                            definition: newCard.definition ?? '',
+                            source,
+                            url: '',
+                            tags: settingsRef.current.tags,
+                            deck: settingsRef.current.deck,
+                            noteType: settingsRef.current.noteType,
+                        }
+                    );
+
                     void handleAnkiDialogProceed({
-                        text: extractText(card.subtitle, card.surroundingSubtitles),
-                        track1: extractText(card.subtitle, card.surroundingSubtitles, 0),
-                        track2: extractText(card.subtitle, card.surroundingSubtitles, 1),
-                        track3: extractText(card.subtitle, card.surroundingSubtitles, 2),
+                        text,
+                        track1,
+                        track2,
+                        track3,
                         definition: newCard.definition ?? '',
                         audioClip: audioClip,
                         image: MediaFragment.fromCard(
@@ -690,9 +714,9 @@ function App({
                             settingsRef.current.trimBlackBars
                         ),
                         word: newCard.word ?? '',
-                        source: `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`,
+                        source,
                         url: '',
-                        customFieldValues: newCard.customFieldValues ?? {},
+                        customFieldValues: { ...newCard.customFieldValues, ...templatedCustomFieldValues },
                         tags: settingsRef.current.tags,
                         mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
                     }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));

@@ -5,6 +5,7 @@ import type {
     AnkiFieldSettings,
     AnkiSettings,
     AsbplayerSettings,
+    CustomAnkiField,
     KeyBindName,
     PageSettings,
     SubtitleSettings,
@@ -294,7 +295,7 @@ export const mobileSubtitleSettings = {
 
 export interface AnkiFieldUiModel {
     key: string;
-    field: AnkiField;
+    field: CustomAnkiField;
     custom: boolean;
 }
 
@@ -304,7 +305,7 @@ const ankiFieldEntries = (
 ): AnkiFieldUiModel[] => {
     return Object.entries(fieldsMap).map(([key, value]) => ({
         key,
-        field: value as AnkiField,
+        field: value as CustomAnkiField,
         custom,
     }));
 };

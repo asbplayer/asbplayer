@@ -258,10 +258,13 @@ it('rejects null values where an object is expected instead of repairing them', 
 it('validates custom Anki field settings', () => {
     const settings = {
         ...defaultSettings,
-        customAnkiFieldSettings: { myCustomField: { order: 99, display: false } },
+        customAnkiFieldSettings: {
+            myCustomField: { order: 99, display: false },
+            templatedField: { order: 100, display: true, template: '{{ trim(word) }}' },
+        },
     };
-    const imported = validateSettings(settings);
-    expect(imported.customAnkiFieldSettings).toEqual({ myCustomField: { order: 99, display: false } });
+    const imported = validateSettings(settingsForExport(settings));
+    expect(imported.customAnkiFieldSettings).toEqual(settings.customAnkiFieldSettings);
 });
 
 it('fails validation when a custom Anki field setting is malformed', () => {

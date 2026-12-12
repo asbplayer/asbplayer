@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { compileTemplate } from '@project/common/custom-field-template';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
+
+const values = new Map<string, string>([
+    ['word', '猫'],
+    ['definition', 'cat'],
+    ['sentence', '猫が好き'],
+    ['deck', 'Japanese'],
+]);
+
+const render = async (source: string) => {
+    const compiled = compileTemplate(source);
+
+    if (!compiled.ok) throw new Error(`Expected ${source} to compile: ${compiled.errors.join('; ')}`);
+
+    return compiled.template.render(values);
+};
+
+const renderValue = async (source: string) => (await render(source)).value;
+
+const invalidSources: readonly (readonly [string, RegExp])[] = [
+    ['{{ unknown }}', /Unknown identifier "unknown"/],
+    ['{{ missing_function(word) }}', /Unknown function "missing_function"/],
+    ['{{ trim() }}', /Function "trim" expects 1 arguments, got 0/],
+    ['{{ trim(word, word) }}', /Function "trim" expects 1 arguments, got 2/],
+    ['{{ replace(word, "a") }}', /Function "replace" expects 3 arguments, got 2/],
+    ['{{ lower(1, 2, 3) }}', /Function "lower" expects 1 arguments, got 3/],
+    ['{{ if(word) }}', /Function "if" expects 2 to 3 arguments, got 1/],
+    ['{{ default(word) }}', /Function "default" expects 2 arguments, got 1/],
+    ['{{ }}', /Expected an expression/],
+    ['{{ word', /Unterminated "\{\{"/],
+    ['{{ word + 1 }}', /Unexpected character "\+"/],
+    ['{{ Word }}', /Unexpected character "W"/],
+];
+
+describe('expression parsing and rendering', () => {
+    it.each([
+        ['plain text', 'plain text'],
+        ['reference', '{{ word }}', '猫'],
+        ['adjacent references', '{{ word }}{{ definition }}', '猫cat'],
+        ['parenthesized expression', '{{ (word) }}', '猫'],
+        ['string literal', '{{ "hello" }}', 'hello'],
+        ['empty string literal', '{{ "" }}', ''],
+        ['number literal', '{{ 42 }}', '42'],
+        ['negative number literal', '{{ -42 }}', '-42'],
+        ['boolean literals', '{{ true }}{{ false }}', 'truefalse'],
+        ['trim', '{{ trim("  spaced  ") }}', 'spaced'],
+        ['strip_html', '{{ strip_html("<b>bold</b> text") }}', 'bold text'],
+        ['lower', '{{ lower("ABC猫") }}', 'abc猫'],
+        ['replace', '{{ replace(word, "猫", "犬") }}', '犬'],
+        ['replace with empty needle leaves the value alone', '{{ replace(word, "", "犬") }}', '猫'],
+        ['empty on empty string', '{{ empty("") }}', 'true'],
+        ['empty on zero', '{{ empty("0") }}', 'true'],
+        ['empty on false', '{{ empty("false") }}', 'true'],
+        ['empty on text', '{{ empty(word) }}', 'false'],
+        ['if taken branch', '{{ if(empty(definition), "none", definition) }}', 'cat'],
+        ['if untaken branch', '{{ if(definition, word, "none") }}', '猫'],
+        ['if without else', '{{ if(empty(word), "none") }}', ''],
+        ['default uses value', '{{ default(definition, "fallback") }}', 'cat'],
+        ['default uses fallback', '{{ default("", definition) }}', 'cat'],
+        ['interpolation inside a string', '{{ "with {{word}}." }}', 'with 猫.'],
+        ['interpolation inside a function argument', '{{ lower("{{definition}}!") }}', 'cat!'],
+    ])('%s', async (_name: string, source: string, expected?: string) => {
+        expect(await renderValue(source)).toBe(expected ?? source);
+    });
+
+    it('keeps substituted values untrimmed', async () => {
+        expect(await renderValue('[{{ "  x  " }}]')).toBe('[  x  ]');
+    });
+
+    it('does not evaluate the untaken default fallback', async () => {
+        const spy = vi.spyOn(expressionFunctions.replace, 'call');
+
+        try {
+            expect(await renderValue('{{ default(word, replace("a", "a", "b")) }}')).toBe('猫');
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('does not evaluate the untaken if branch', async () => {
+        const spy = vi.spyOn(expressionFunctions.replace, 'call');
+
+        try {
+            expect(await renderValue('{{ if(definition, word, replace("a", "a", "b")) }}')).toBe('猫');
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('evaluates the taken if branch', async () => {
+        const spy = vi.spyOn(expressionFunctions.replace, 'call');
+
+        try {
+            expect(await renderValue('{{ if(empty(word), word, replace("a", "a", "b")) }}')).toBe('b');
+            expect(spy).toHaveBeenCalledTimes(1);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it('renders three levels of interpolation', async () => {
+        expect(await renderValue(nestedInterpolation(3))).toBe('leaf');
+    });
+
+    it('rejects four levels of interpolation with the depth in the message', async () => {
+        const compiled = compileTemplate(nestedInterpolation(4));
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/3/);
+    });
+});
+
+describe('invalid expressions', () => {
+    it.each(invalidSources)('%s', (source: string, message: RegExp) => {
+        const compiled = compileTemplate(source);
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(message);
+    });
+});
+
+function nestedInterpolation(times: number): string {
+    let source = 'leaf';
+
+    for (let i = 0; i < times; ++i) {
+        source = `{{ "${source.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}" }}`;
+    }
+
+    return source;
+}

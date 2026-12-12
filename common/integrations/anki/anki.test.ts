@@ -944,6 +944,29 @@ describe('Anki', () => {
         });
     });
 
+    it('renders templated custom fields when exporting a card directly', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+        const settings = {
+            ...testAnkiSettings,
+            customAnkiFields: { Hint: 'Hint' },
+            customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word }} / {{ definition }}' } },
+        };
+
+        await exportCard(makeCardModel(), settings, 'default', fetcher);
+
+        expect(fetcher.fetch).toHaveBeenCalledWith(
+            testAnkiSettings.ankiConnectUrl,
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    note: expect.objectContaining({
+                        fields: expect.objectContaining({ Hint: 'term / definition' }),
+                    }),
+                }),
+            })
+        );
+    });
+
     it('skips errored media and media that encodes to an empty payload', async () => {
         const fetcher = new MockFetcher();
         fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));

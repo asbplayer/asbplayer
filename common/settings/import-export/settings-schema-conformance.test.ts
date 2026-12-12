@@ -118,7 +118,11 @@ const assertKeysConform = (
         }
         for (const [key, childSchema] of Object.entries(schema.shape)) {
             if (!(key in settingsObject)) {
-                failures.push(`${describePath(path)}: schema key "${key}" is missing from the settings`);
+                // Optional keys such as `AnkiField.template` are legitimately
+                // absent; only required schema keys must be present.
+                if (!(childSchema instanceof z.ZodOptional)) {
+                    failures.push(`${describePath(path)}: schema key "${key}" is missing from the settings`);
+                }
             } else {
                 assertKeysConform(childSchema, settingsObject[key], path ? `${path}.${key}` : key, failures);
             }

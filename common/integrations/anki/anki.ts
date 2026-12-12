@@ -6,6 +6,7 @@ import { MediaFragment } from '@project/common/media-fragment';
 import { HttpFetcher } from '@project/common/fetcher';
 import { ankiSettingsFieldKeys, ankiSubtitleFieldKeys } from '@project/common/settings';
 import type { AnkiSettings, AnkiSettingsFieldKey } from '@project/common/settings';
+import { renderCustomFieldTemplates, templatedCustomFieldSources } from '@project/common/custom-field-template';
 import sanitize from 'sanitize-filename';
 
 const ANKI_CARDS_INFO_BATCH_SIZE = 10;
@@ -198,6 +199,10 @@ export async function exportCard(
 ): Promise<string> {
     const anki = new Anki(ankiSettings, fetcher);
     const source = sourceString(card.subtitleFileName, card.mediaTimestamp);
+    const text = card.text ?? extractText(card.subtitle, card.surroundingSubtitles);
+    const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
+    const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
+    const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
     const audioClip =
         card.audio === undefined
             ? undefined
@@ -210,12 +215,26 @@ export async function exportCard(
                   card.audio.extension,
                   card.audio.error
               );
+    const templatedCustomFieldValues = await renderCustomFieldTemplates(templatedCustomFieldSources(ankiSettings), {
+        card,
+        text,
+        track1,
+        track2,
+        track3,
+        word: card.word ?? '',
+        definition: card.definition ?? '',
+        source,
+        url: card.url ?? '',
+        tags: ankiSettings.tags,
+        deck: ankiSettings.deck,
+        noteType: ankiSettings.noteType,
+    });
 
     return anki.export({
-        text: card.text ?? extractText(card.subtitle, card.surroundingSubtitles),
-        track1: extractText(card.subtitle, card.surroundingSubtitles, 0),
-        track2: extractText(card.subtitle, card.surroundingSubtitles, 1),
-        track3: extractText(card.subtitle, card.surroundingSubtitles, 2),
+        text,
+        track1,
+        track2,
+        track3,
         definition: card.definition,
         audioClip,
         image:
@@ -232,7 +251,7 @@ export async function exportCard(
         word: card.word,
         source: source,
         url: card.url,
-        customFieldValues: card.customFieldValues ?? {},
+        customFieldValues: { ...card.customFieldValues, ...templatedCustomFieldValues },
         tags: ankiSettings.tags,
         mode: exportMode,
         noteId,
