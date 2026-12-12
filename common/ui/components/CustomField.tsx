@@ -1,82 +1,71 @@
-import { useEffect, useMemo, useState } from 'react';
 import TextField from '@mui/material/TextField';
-import type { ExprContext } from '@project/common/custom-field-template';
-import { CustomFieldTemplate } from '@project/common/custom-field-template';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
+import CircularProgress from '@mui/material/CircularProgress';
 import ClearIcon from '@mui/icons-material/Clear';
 import EditIcon from '@mui/icons-material/Edit';
+import type { Diagnostic } from '@project/common/custom-field-template';
 
 interface Props {
     name: string;
     text: string;
-    template?: string;
-    templateExprContext: ExprContext;
+    pending?: boolean;
+    diagnostics?: readonly Diagnostic[];
+    overrideValue?: string;
+    onOverrideChange?: (value: string) => void;
+    onOverrideClear?: () => void;
     onTextChange: (name: string, text: string) => void;
 }
 
-export default function CustomField({ name, text, template, templateExprContext, onTextChange }: Props) {
-    const customFieldTemplate = useMemo(
-        () => (template !== undefined && template ? new CustomFieldTemplate(template, templateExprContext) : undefined),
-        [template, templateExprContext]
-    );
-    const [isUserEditing, setIsUserEditing] = useState<boolean>(false);
-    const [error, setError] = useState<string>();
-    const [isRendering, setIsRendering] = useState<boolean>(false);
-    useEffect(() => {
-        if (isUserEditing || !customFieldTemplate) {
-            return undefined;
-        }
-        let cancelled = false;
-        setIsRendering(true);
-        customFieldTemplate
-            .render()
-            .then((value: string) => {
-                if (cancelled) {
-                    return;
-                }
-                setError(undefined);
-                onTextChange(name, value);
-            })
-            .catch((e) => setError(e instanceof Error ? e.message : String(e)))
-            .finally(() => setIsRendering(false));
-        return () => {
-            cancelled = true;
-        };
-    }, [name, customFieldTemplate, isUserEditing, onTextChange]);
-    const fieldDisabled = (customFieldTemplate !== undefined && !isUserEditing) || isRendering;
+export default function CustomField({
+    name,
+    text,
+    pending,
+    overrideValue,
+    onOverrideChange,
+    onOverrideClear,
+    onTextChange,
+}: Props) {
+    const templated = onOverrideChange !== undefined;
+    const overridden = overrideValue !== undefined;
+    const value = overridden ? overrideValue : text;
 
     return (
-        // TODO render loading indicator when isRendering is true
         <TextField
             key={name}
-            disabled={fieldDisabled}
             variant="filled"
             color="primary"
             fullWidth
             multiline
             maxRows={8}
             label={name}
-            value={text}
-            error={Boolean(error)}
-            helperText={error}
-            onChange={(e) => onTextChange(name, e.target.value)}
+            value={value}
+            onChange={(e) => {
+                if (overridden) {
+                    onOverrideChange?.(e.target.value);
+                    return;
+                }
+
+                onTextChange(name, e.target.value);
+            }}
             slotProps={{
+                htmlInput: { readOnly: templated && !overridden },
                 input: {
-                    endAdornment: customFieldTemplate && (
+                    endAdornment: templated ? (
                         <InputAdornment position="end">
-                            {!isUserEditing && (
-                                <IconButton onClick={() => setIsUserEditing(true)}>
+                            {pending ? (
+                                <CircularProgress size={16} color="inherit" />
+                            ) : overridden ? (
+                                <IconButton onClick={() => onOverrideClear?.()}>
+                                    <ClearIcon fontSize="small" />
+                                </IconButton>
+                            ) : (
+                                <IconButton onClick={() => onOverrideChange?.(text)}>
                                     <EditIcon fontSize="small" />
                                 </IconButton>
                             )}
-                            {isUserEditing && (
-                                <IconButton onClick={() => setIsUserEditing(false)}>
-                                    <ClearIcon fontSize="small" />
-                                </IconButton>
-                            )}
                         </InputAdornment>
-                    ),
+                    ) : undefined,
                 },
             }}
         />

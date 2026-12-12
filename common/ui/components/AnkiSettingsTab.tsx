@@ -23,6 +23,7 @@ import type {
     AnkiFieldSettings,
     AnkiFieldUiModel,
     AsbplayerSettings,
+    CustomAnkiField,
     CustomAnkiFieldSettings,
 } from '@project/common/settings';
 import { sortedAnkiFieldModels } from '@project/common/settings';
@@ -31,7 +32,6 @@ import { Direction, TutorialStep } from '@project/common/ui/components/settings-
 import { Anki, exportCard } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
-import type { CustomFieldTemplateDialogProps } from '@project/common/ui/components/CustomFieldTemplateDialog';
 import CustomFieldTemplateDialog from '@project/common/ui/components/CustomFieldTemplateDialog';
 
 const defaultDeckName = 'Sentences';
@@ -154,8 +154,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [ankiConnectApiKeyRequired, setAnkiConnectApiKeyRequired] = useState<boolean>(false);
     const [showAnkiConnectApiKey, setShowAnkiConnectApiKey] = useState<boolean>(() => !settings.ankiConnectApiKey);
     const [fieldNames, setFieldNames] = useState<string[]>();
-    const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] =
-        useState<CustomFieldTemplateDialogProps>();
+    const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] = useState<{ name: string }>();
 
     const handleAddCustomField = useCallback(
         (customFieldName: string) => {
@@ -177,29 +176,36 @@ const AnkiSettingsTab: React.FC<Props> = ({
         },
         [onSettingChanged, settings.customAnkiFields]
     );
-    const handleCloseCustomFieldTemplate = useCallback(
-        () => setCustomFieldTemplateDialogState((s) => (s === undefined ? undefined : { ...s, open: false })),
-        []
-    );
-    const handleOpenCustomFieldTemplate = useCallback(
-        (model: AnkiFieldUiModel) => {
-            setCustomFieldTemplateDialogState((s) => ({
-                ...(s === undefined ? {} : s),
-                open: true,
-                name: model.key,
-                initialTemplate: settings.customAnkiFieldSettings[model.key]?.template ?? '',
-                onClose: handleCloseCustomFieldTemplate,
-                onSave: (template: string) => {
-                    const newField = { ...model.field, template };
-                    const newCustomAnkiFieldSettings = { ...settings.customAnkiFieldSettings, [model.key]: newField };
-                    onSettingsChanged({
-                        customAnkiFieldSettings: newCustomAnkiFieldSettings,
-                    });
-                    handleCloseCustomFieldTemplate();
-                },
-            }));
+    const handleCloseCustomFieldTemplate = useCallback(() => setCustomFieldTemplateDialogState(undefined), []);
+    const handleOpenCustomFieldTemplate = useCallback((model: AnkiFieldUiModel) => {
+        setCustomFieldTemplateDialogState({ name: model.key });
+    }, []);
+    const handleSaveCustomFieldTemplate = useCallback(
+        (name: string, template: string | undefined) => {
+            setCustomFieldTemplateDialogState(undefined);
+
+            if (!(name in settings.customAnkiFields)) {
+                return;
+            }
+
+            const existing = settings.customAnkiFieldSettings[name];
+            const model = sortedAnkiFieldModels(settings).find(
+                (candidate) => candidate.custom && candidate.key === name
+            );
+
+            if (model === undefined) {
+                return;
+            }
+
+            const order = existing?.order ?? model.field.order;
+            const display = existing?.display ?? model.field.display;
+            const field: CustomAnkiField = template === undefined ? { order, display } : { order, display, template };
+
+            onSettingsChanged({
+                customAnkiFieldSettings: { ...settings.customAnkiFieldSettings, [name]: field },
+            });
         },
-        [settings.customAnkiFieldSettings, handleCloseCustomFieldTemplate, onSettingsChanged]
+        [settings, onSettingsChanged]
     );
 
     const {
@@ -435,7 +441,15 @@ const AnkiSettingsTab: React.FC<Props> = ({
 
     return (
         <>
-            {customFieldTemplateDialogState && <CustomFieldTemplateDialog {...customFieldTemplateDialogState} />}
+            {customFieldTemplateDialogState && (
+                <CustomFieldTemplateDialog
+                    open
+                    name={customFieldTemplateDialogState.name}
+                    initialTemplate={customAnkiFieldSettings[customFieldTemplateDialogState.name]?.template ?? ''}
+                    onSave={(template) => handleSaveCustomFieldTemplate(customFieldTemplateDialogState.name, template)}
+                    onClose={handleCloseCustomFieldTemplate}
+                />
+            )}
             <Stack spacing={1}>
                 <AnkiConnectTutorialBubble
                     show={tutorialStep === TutorialStep.ankiConnect}
@@ -703,7 +717,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     onValueChange={(value) => handleCustomFieldChange(model.key, value)}
                                     onRemoval={() => handleCustomFieldRemoval(model.key)}
                                     onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model)}
-                                    customField
+                                    removable
                                     {...rest}
                                 />
                             )}

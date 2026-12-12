@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import type { RenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
+import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
+
+interface Outcome {
+    value: string;
+    diagnostics: { message: string }[];
+}
+
+interface Behavior {
+    dependencies: readonly string[];
+    debounceMs: number;
+    render: (values: ReadonlyMap<string, string>) => Promise<Outcome>;
+}
+
+const fake = vi.hoisted(() => {
+    type Outcome = { value: string; diagnostics: { message: string }[] };
+    type Values = ReadonlyMap<string, string>;
+    interface Behavior {
+        dependencies: readonly string[];
+        debounceMs: number;
+        render: (values: Values) => Promise<Outcome>;
+    }
+
+    const behaviors = new Map<string, Behavior>();
+    const cacheKey = (source: string, values: Values, dependencies: readonly string[]) =>
+        JSON.stringify([source, dependencies.map((dependency) => values.get(dependency) ?? '')]);
+
+    return {
+        behaviors,
+        compile(source: string) {
+            const behavior = behaviors.get(source);
+
+            if (behavior === undefined) throw new Error(`No behavior for ${source}`);
+
+            return { ok: true, template: { source, ...behavior } };
+        },
+        cacheKey,
+    };
+});
+
+vi.mock('@project/common/custom-field-template', () => {
+    class TemplateRenderCache {
+        private readonly entries = new Map<string, Outcome>();
+
+        get(source: string, values: ReadonlyMap<string, string>, dependencies: readonly string[]) {
+            return this.entries.get(fake.cacheKey(source, values, dependencies));
+        }
+
+        set(source: string, values: ReadonlyMap<string, string>, dependencies: readonly string[], result: Outcome) {
+            this.entries.set(fake.cacheKey(source, values, dependencies), result);
+        }
+
+        evict(source: string) {
+            for (const key of this.entries.keys()) {
+                if (JSON.parse(key)[0] === source) this.entries.delete(key);
+            }
+        }
+
+        clear() {
+            this.entries.clear();
+        }
+    }
+
+    return { compileTemplate: (source: string) => fake.compile(source), TemplateRenderCache };
+});
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let container: HTMLDivElement;
+let latest: RenderedCustomFields | undefined;
+
+interface HarnessProps {
+    templates: Record<string, string | undefined>;
+    values: ReadonlyMap<string, string>;
+    cardKey: string;
+}
+
+const Harness = (props: HarnessProps) => {
+    latest = useRenderedCustomFields(props);
+
+    return (
+        <output>
+            {JSON.stringify({
+                values: latest.values,
+                diagnostics: latest.diagnostics,
+                pending: latest.pending,
+            })}
+        </output>
+    );
+};
+
+const displayed = () => JSON.parse(container.textContent!);
+
+const show = async (
+    templates: Record<string, string | undefined>,
+    values: Record<string, string>,
+    cardKey = 'card-1'
+) => {
+    await act(async () =>
+        root.render(<Harness templates={templates} values={new Map(Object.entries(values))} cardKey={cardKey} />)
+    );
+};
+
+const deferred = () => {
+    let resolve!: (outcome: Outcome) => void;
+    const promise = new Promise<Outcome>((resolvePromise) => {
+        resolve = resolvePromise;
+    });
+
+    return { promise, resolve };
+};
+
+const recordingBehavior = (
+    calls: string[],
+    dependencies: readonly string[],
+    value = (word: string) => `value:${word}`
+): Behavior => ({
+    dependencies,
+    debounceMs: 0,
+    render: async (values) => {
+        const word = values.get('word') ?? '';
+        calls.push(word);
+        return { value: value(word), diagnostics: [] };
+    },
+});
+
+beforeEach(() => {
+    fake.behaviors.clear();
+    container = document.createElement('div');
+    root = createRoot(container);
+});
+
+afterEach(async () => {
+    await act(async () => root.unmount());
+    vi.useRealTimers();
+});
+
+it('renders templated fields and ignores manual fields', async () => {
+    fake.behaviors.set('{{ word }}', recordingBehavior([], ['word']));
+    await show({ templated: '{{ word }}', manual: undefined }, { word: 'cat' });
+
+    expect(displayed()).toEqual({
+        values: { templated: 'value:cat' },
+        diagnostics: { templated: [] },
+        pending: {},
+    });
+});
+
+it('re-renders only when a declared dependency changes', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    await show({ templated: '{{ word }}' }, { word: 'cat', unrelated: 'one' });
+    await show({ templated: '{{ word }}' }, { word: 'cat', unrelated: 'two' });
+
+    expect(calls).toEqual(['cat']);
+
+    await show({ templated: '{{ word }}' }, { word: 'dog', unrelated: 'two' });
+
+    expect(calls).toEqual(['cat', 'dog']);
+    expect(displayed().values).toEqual({ templated: 'value:dog' });
+});
+
+it('waits for the template debounce, restarting it on each change', async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    fake.behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+    await show({ templated: '{{ prompt(word) }}' }, { word: 'a' });
+
+    expect(calls).toEqual([]);
+
+    await act(async () => vi.advanceTimersByTime(900));
+
+    expect(calls).toEqual([]);
+
+    await show({ templated: '{{ prompt(word) }}' }, { word: 'b' });
+    await act(async () => vi.advanceTimersByTime(900));
+
+    expect(calls).toEqual([]);
+
+    await act(async () => vi.advanceTimersByTime(100));
+
+    expect(calls).toEqual(['b']);
+});
+
+it('retains the previous value while a render is in flight and discards superseded results', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    fake.behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [] }));
+
+    expect(displayed().values).toEqual({ templated: 'a' });
+
+    await show({ templated: '{{ word }}' }, { word: 'b' });
+    expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+
+    await show({ templated: '{{ word }}' }, { word: 'c' });
+    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [] }));
+
+    expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+
+    await act(async () => requests[2].resolve({ value: 'c', diagnostics: [] }));
+
+    expect(displayed()).toMatchObject({ values: { templated: 'c' }, pending: {} });
+});
+
+it('does not commit a render after the values return to the value already shown', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    fake.behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [] }));
+    await show({ templated: '{{ word }}' }, { word: 'b' });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+
+    expect(requests).toHaveLength(2);
+
+    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [] }));
+
+    expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: {} });
+});
+
+it('clears retained values when the card changes', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    fake.behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+    await act(async () => requests[0].resolve({ value: 'card a', diagnostics: [] }));
+    await show({ templated: '{{ word }}' }, { word: 'a' }, 'card-2');
+
+    expect(displayed().values).toEqual({});
+
+    await act(async () => requests[1].resolve({ value: 'card b', diagnostics: [] }));
+
+    expect(displayed().values).toEqual({ templated: 'card b' });
+});
+
+it('reuses a cached result, including a diagnostic-only one, instead of rendering again', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: async (values) => {
+            calls.push(values.get('word') ?? '');
+            return { value: '', diagnostics: [{ message: 'failed' }] };
+        },
+    });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+    await show({ templated: '{{ word }}' }, { word: 'b' });
+    await show({ templated: '{{ word }}' }, { word: 'a' });
+
+    expect(calls).toEqual(['a', 'b']);
+    expect(displayed()).toMatchObject({
+        values: { templated: '' },
+        diagnostics: { templated: [{ message: 'failed' }] },
+    });
+});
+
+it('renders again on regenerate even when nothing changed', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    await show({ templated: '{{ word }}' }, { word: 'cat' });
+    await act(async () => latest!.regenerate('templated'));
+
+    expect(calls).toEqual(['cat', 'cat']);
+});
