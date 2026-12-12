@@ -1,4 +1,5 @@
 import type { VideoDataSubtitleTrackDef } from '@project/common';
+import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 
 // DRTV's player asks DR's API for the streams of the programme it plays, by the programme's item id:
 // https://api.drtv-platform.dr.dk/api/account/items/<item id>/videos?delivery=stream&...
@@ -13,13 +14,17 @@ const watchPathPattern = /^(?:\/drtv)?\/se\/(?:[^/]*_)?(\d+)\/?$/;
 const videosPathPattern = /^\/api\/account\/items\/([^/]+)\/videos\/?$/;
 const titleSuffixPattern = /\s+\|\s+DRTV\s*$/;
 
-// DR's names for its subtitle kinds, as its player shows them. The player never offers Danish and combined
-// subtitles together: a programme has either the one or the other, beside foreign-language subtitles.
-const subtitleLabels: { [kind: string]: string } = {
-    DanishLanguageSubtitles: 'Dansk',
-    CombinedLanguageSubtitles: 'Dansk',
-    ForeignLanguageSubtitles: 'Fremmedsprogstekster',
-};
+const subtitleLanguage = 'da'; // Every kind of DR subtitle is Danish text.
+
+// DR's subtitle kinds. The player never offers Danish and combined subtitles together: a programme has either the
+// one or the other, beside foreign-language subtitles, which only translate the lines spoken in another language.
+// asbplayer auto-selects the first track of a language, so the complete tracks come before the
+// foreign-language-only one, which DR lists first. That one is told apart by the name DR's player gives it.
+const subtitleKinds: { kind: string; detail?: string }[] = [
+    { kind: 'DanishLanguageSubtitles' },
+    { kind: 'CombinedLanguageSubtitles' },
+    { kind: 'ForeignLanguageSubtitles', detail: 'Fremmedsprogstekster' },
+];
 
 export interface DrtvWatchItem {
     // The number at the end of the watch path.
@@ -99,7 +104,7 @@ export const drtvSubtitleTracks = (streams: unknown): VideoDataSubtitleTrackDef[
         return [];
     }
 
-    const tracks: VideoDataSubtitleTrackDef[] = [];
+    const rankedTracks: { rank: number; track: VideoDataSubtitleTrackDef }[] = [];
     const seen = new Set<string>();
 
     for (const stream of streams) {
@@ -124,9 +129,21 @@ export const drtvSubtitleTracks = (streams: unknown): VideoDataSubtitleTrackDef[
             }
 
             seen.add(url);
-            tracks.push({ label: subtitleLabels[kind] ?? kind, language: 'da', url, extension: 'vtt' });
+            // An unknown kind is told apart by DR's name for it, and goes last.
+            const index = subtitleKinds.findIndex((known) => known.kind === kind);
+            const detail = index === -1 ? kind : subtitleKinds[index].detail;
+            rankedTracks.push({
+                rank: index === -1 ? subtitleKinds.length : index,
+                track: {
+                    label: genericSubtitleDisplayLabel(detail, subtitleLanguage, kind),
+                    language: subtitleLanguage,
+                    url,
+                    extension: 'vtt',
+                },
+            });
         }
     }
 
-    return tracks;
+    // The sort is stable, so tracks of the same kind keep DR's order.
+    return rankedTracks.sort((a, b) => a.rank - b.rank).map(({ track }) => track);
 };
