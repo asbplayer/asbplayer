@@ -140,7 +140,7 @@ Di bagian bawah **Dialog Ekspor Anki** terdapat penggeser untuk menyesuaikan ren
 
 ### Rentang waktu takarir sekitar {#surrounding-subtitles-time-radius}
 
-At the bottom of **Anki Export Dialog** there's a slider which can be used to adjust the selected time interval. Penggeser menyertakan takarir sekitar sebagai konteks tambahan. Pengaturan ini menentukan rentang waktu yang diizinkan untuk takarir sekitar sasaran.
+Di bagian bawah **Dialog Ekspor Anki** terdapat penggeser untuk menyesuaikan rentang waktu yang dipilih. Penggeser menyertakan takarir sekitar sebagai konteks tambahan. Pengaturan ini menentukan rentang waktu yang diizinkan untuk takarir sekitar sasaran.
 
 ## <a href={new URL('?view=settings#subtitle-appearance', project.urls.app).href}>Tampilan takarir</a> {#subtitle-appearance}
 
@@ -323,7 +323,7 @@ Jika ekstensi peramban terpasang, beberapa pintasan penambangan (misalnya tamban
 Hanya kata lokal yang dapat diedit atau dihapus; sumber eksternal hanya dapat dibaca dan diperbarui melalui [sinkronisasi](#re-build-anki-word-database).
 :::
 
-Opens the Penjelajah kata, where you can view and manage all words in your local word database and Anki-synced word database.
+Membuka Penjelajah kata, tempat Anda dapat melihat dan mengelola semua kata di basis data kata lokal dan basis data kata yang disinkronkan dengan Anki.
 
 :::tip
 Anda dapat mencari kata dalam aksara bahasa apa pun (misalnya romaji/hiragana/katakana/kanji untuk bahasa Jepang).
@@ -340,7 +340,7 @@ Kata yang diimpor dianggap lokal dan lebih diutamakan daripada sumber eksternal 
 Dialog impor mendukung penempelan teks apa pun (asbplayer akan memecahnya menjadi token) dan mengimpor berkas yang sebelumnya diekspor.
 
 :::tip
-You can hover over words and use the [Anotasi keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
+Anda dapat mengarahkan kursor ke kata dan menggunakan [pintasan keyboard Anotasi](#annotation-keyboard-shortcuts) untuk mengubah statusnya secara lokal.
 :::
 
 ### Ekspor kata {#export-words}
@@ -377,11 +377,11 @@ Memilih trek takarir yang dikenai pengaturan anotasi ini.
 
 ### Warnai takarir berdasarkan kata yang diketahui {#colorize-subtitles-based-on-known-words}
 
-Enables word-status styling (uncollected/unknown/learning/etc.). Gaya uses the configured [**Gaya warna kata**](#word-color-style) and [**Warna status kata**](#word-status-colors).
+Mengaktifkan gaya status kata (belum dikumpulkan/tidak diketahui/sedang dipelajari/dll.). Gaya menggunakan [**Gaya warna kata**](#word-color-style) dan [**Warna status kata**](#word-status-colors) yang dikonfigurasi.
 
 ### Buat statistik secara otomatis {#generate-statistics-automatically}
 
-Automatically generate statistics for the current media upon load. This will also enable the statistics overlay. The [Buka statistik keyboard shortcut](#annotation-keyboard-shortcuts) is in the Anotasi group.
+Membuat statistik secara otomatis untuk media saat ini ketika dimuat. Ini juga akan mengaktifkan overlay statistik. [Pintasan keyboard Buka statistik](#annotation-keyboard-shortcuts) ada di grup Anotasi.
 
 ### Tampilkan bacaan kata {#display-word-readings}
 
@@ -404,7 +404,7 @@ Jika tersedia beberapa angka frekuensi untuk sebuah kata, angka terkecil (paling
 ### Tampilkan aksen nada (bahasa Jepang) {#display-pitch-accent-japanese}
 
 :::note
-Too see the pitch accent on furigana, it must be enabled via [**Tampilkan bacaan kata**](#display-word-readings).
+Untuk melihat aksen nada pada furigana, fitur ini harus diaktifkan melalui [**Tampilkan bacaan kata**](#display-word-readings).
 :::
 
 Menampilkan aksen nada pada furigana atau kana itu sendiri berdasarkan status dan keadaannya.
@@ -427,27 +427,27 @@ Mengatur apakah definisi atau penjelasan singkat ditampilkan untuk setiap kata b
 
 Mengatur cara asbplayer mencocokkan kata pada takarir dengan kata yang Anda ketahui.
 
-- **Bentuk tepat dikumpulkan**: the field must contain the exact surface form from the subtitle (running -> running).
-- **Bentuk lema dikumpulkan**: you must have the lemma/base form collected (running -> run).
-- **Bentuk lema atau tepat dikumpulkan**: treat the word as collected if either lemma or exact form matches (any of the above).
-- **Bentuk apa pun dikumpulkan**: treat the word as collected if any related form matches (running -> run, ran, runs, etc.).
+- **Bentuk tepat dikumpulkan**: kolom harus berisi bentuk permukaan yang persis dari takarir (running -> running).
+- **Bentuk lema dikumpulkan**: Anda harus telah mengumpulkan bentuk lema/dasar (running -> run).
+- **Bentuk lema atau tepat dikumpulkan**: anggap kata telah dikumpulkan jika bentuk lema atau bentuk tepatnya cocok (salah satu di atas).
+- **Bentuk apa pun dikumpulkan**: anggap kata telah dikumpulkan jika bentuk terkait apa pun cocok (running -> run, ran, runs, dll.).
 
-When **Bentuk lema dikumpulkan**, **Bentuk lema atau tepat dikumpulkan**, or **Bentuk apa pun dikumpulkan** is selected, [**Cocokkan lintas aksara bahasa**](#match-across-language-scripts) controls whether lemma-based matching may cross between different scripts for a language (e.g Kanji, Hiragana, Katakana).
+Saat **Bentuk lema dikumpulkan**, **Bentuk lema atau tepat dikumpulkan**, atau **Bentuk apa pun dikumpulkan** dipilih, [**Cocokkan lintas aksara bahasa**](#match-across-language-scripts) mengatur apakah pencocokan berbasis lema boleh melintasi aksara yang berbeda untuk suatu bahasa (misalnya Kanji, Hiragana, Katakana).
 
 ### Prioritas pemilihan kartu {#card-choice-priority}
 
 Jika beberapa kartu Anki cocok dengan kata, opsi ini menentukan kartu yang digunakan untuk menetapkan status kata:
 
-- **Kolom berisi bentuk tepat** (fallback to best known card if multiple)
-- **Kolom berisi lema** (fallback to best known card if multiple)
+- **Kolom berisi bentuk tepat** (gunakan kartu yang paling dikenal sebagai cadangan jika ada beberapa)
+- **Kolom berisi lema** (gunakan kartu yang paling dikenal sebagai cadangan jika ada beberapa)
 - **Kartu paling dikenal**
 - **Kartu paling tidak dikenal**
 
 ### Strategi pencarian kolom kalimat {#sentence-field-search-strategy}
 
-Controls how asbplayer searches your configured [**Kolom kalimat Anki**](#anki-sentence-fields), it has the same options as [**Strategi pencarian kolom kata**](#word-field-search-strategy).
+Mengatur cara asbplayer mencari di [**Kolom kalimat Anki**](#anki-sentence-fields) yang dikonfigurasi; opsinya sama dengan [**Strategi pencarian kolom kata**](#word-field-search-strategy).
 
-When **Bentuk lema dikumpulkan**, **Bentuk lema atau tepat dikumpulkan**, or **Bentuk apa pun dikumpulkan** is selected, [**Cocokkan lintas aksara bahasa**](#match-across-language-scripts) controls whether lemma-based matching may cross between different scripts for a language (e.g Kanji, Hiragana, Katakana).
+Saat **Bentuk lema dikumpulkan**, **Bentuk lema atau tepat dikumpulkan**, atau **Bentuk apa pun dikumpulkan** dipilih, [**Cocokkan lintas aksara bahasa**](#match-across-language-scripts) mengatur apakah pencocokan berbasis lema boleh melintasi aksara yang berbeda untuk suatu bahasa (misalnya Kanji, Hiragana, Katakana).
 
 :::tip
 Karena kalimat berisi banyak kata sehingga status kartu kurang relevan untuk setiap kata, sebaiknya gunakan **Bentuk tepat dikumpulkan** kecuali Anda hanya memiliki kartu kalimat.
@@ -476,10 +476,10 @@ Anda memerlukan [Yomitan](https://yomitan.wiki/) yang telah dikonfigurasikan dan
 
 ### Parser Yomitan {#yomitan-parser}
 
-Selects which Parser Yomitan to use for tokenizing subtitle text:
+Memilih Parser Yomitan yang digunakan untuk memecah teks takarir menjadi token:
 
-- **Scanning Parser (All languages)**: Yomitan's internal parser that matches the longest words from your dictionaries.
-- **MeCab (Japanese)**: Uses MeCab to parse Japanese text. Requires Yomitan to be configured with MeCab support, preferably with at least one UniDic dictionary.
+- **Scanning Parser (Semua bahasa)**: parser internal Yomitan yang mencocokkan kata terpanjang dari kamus Anda.
+- **MeCab (Jepang)**: menggunakan MeCab untuk mengurai teks Jepang. Yomitan harus dikonfigurasi dengan dukungan MeCab, sebaiknya dengan setidaknya satu kamus UniDic.
 
 ### Panjang kata maksimum {#max-word-length}
 
@@ -503,64 +503,64 @@ Kolom catatan Anki yang hanya berisi kata sasaran. Ini cara yang disarankan untu
 
 ### Kolom kalimat Anki {#anki-sentence-fields}
 
-Anki note fields that contain a sentence (commonly used for sentence decks). This will be used as a fallback if there are no cards with the target word in [**Kolom kata Anki**](#anki-word-fields).
+Kolom catatan Anki yang berisi kalimat (umumnya digunakan untuk dek kalimat). Ini akan digunakan sebagai cadangan jika tidak ada kartu dengan kata sasaran di [**Kolom kata Anki**](#anki-word-fields).
 
 ### Stabilitas/interval Anki untuk status Matang (hari) {#mature-anki-stability-interval}
 
 Menentukan batas (dalam hari) untuk menganggap kartu Anki berstatus **Matang** atau berstatus kematangan yang lebih rendah.
 
-- **Uncollected**: not found in Anki.
-- **Unknown**: found in Anki with `is:new`.
-- **Learning**: found in Anki with `is:learn`.
-- **Graduated**: found in Anki with `-is:new -is:learn prop:s<{ceil(cutoff / 2)}`.
-- **Young**: found in Anki with `-is:new -is:learn prop:s>=${ceil(cutoff / 2)} prop:s<${cutoff}`.
-- **Mature**: found in Anki with `-is:new -is:learn prop:s>=${cutoff}`.
+- **Belum dikumpulkan**: tidak ditemukan di Anki.
+- **Tidak diketahui**: ditemukan di Anki dengan `is:new`.
+- **Sedang dipelajari**: ditemukan di Anki dengan `is:learn`.
+- **Lulus**: ditemukan di Anki dengan `-is:new -is:learn prop:s<{ceil(cutoff / 2)}`.
+- **Muda**: ditemukan di Anki dengan `-is:new -is:learn prop:s>=${ceil(cutoff / 2)} prop:s<${cutoff}`.
+- **Matang**: ditemukan di Anki dengan `-is:new -is:learn prop:s>=${cutoff}`.
 
 :::tip
 Jika stabilitas FSRS kartu tersedia (kartu terakhir ditinjau saat FSRS aktif), nilai itu akan digunakan sebagai pengganti interval.
 
-For more information on word statuses, see [**Warna status kata**](#word-status-colors).
+Untuk informasi selengkapnya tentang status kata, lihat [**Warna status kata**](#word-status-colors).
 :::
 
 ### Perlakukan kartu Anki yang ditangguhkan sebagai {#treat-suspended-anki-cards-as}
 
 Mengatur cara kartu yang **ditangguhkan** diperlakukan saat membangun status kata dari Anki:
 
-- **Normal**: use Anki status as-is.
-- Or choose a specific word status (e.g. **Mature**, **Unknown**, etc.) to force suspended cards to be treated as that status.
+- **Normal**: gunakan status Anki apa adanya.
+- Atau pilih status kata tertentu (misalnya **Matang**, **Tidak diketahui**, dll.) untuk memaksa kartu yang ditangguhkan diperlakukan sebagai status tersebut.
 
 :::tip
 Jika hanya sebagian kartu untuk suatu kata yang ditangguhkan, kartu tersebut akan disaring dan status kata ditentukan berdasarkan kartu yang tidak ditangguhkan.
 
-For more information on word statuses, see [**Warna status kata**](#word-status-colors).
+Untuk informasi selengkapnya tentang status kata, lihat [**Warna status kata**](#word-status-colors).
 :::
 
 ### Token API WaniKani {#wanikani-api-token}
 
-Use the Token API WaniKani to sync your known words from WaniKani. For setup, follow the instructions in the [annotations guide](../guides/annotation.md#setup).
+Gunakan Token API WaniKani untuk menyinkronkan kata yang Anda ketahui dari WaniKani. Untuk penyiapan, ikuti petunjuk di [panduan anotasi](../guides/annotation.md#setup).
 
 asbplayer hanya menggunakan jenis subjek `vocabulary` dan `kana_vocabulary` untuk menentukan kata yang diketahui. Status ditentukan berdasarkan tahap SRS dan [sistem pengulangan berjeda](https://docs.api.wanikani.com/20170710/#spaced-repetition-system) yang dikonfigurasikan untuk subjek tersebut. Status WaniKani ditentukan sebagai berikut:
 
-- **Uncollected**: not found in WaniKani.
-- **Unknown**: found in WaniKani with an SRS stage below `Starting stage`.
-- **Learning**: found in WaniKani with an SRS stage at or above `Starting stage` and below `Passing stage`.
-- **Graduated**: found in WaniKani with an SRS stage in the lower half of the stages between `Passing stage` and `Burning stage`.
-- **Young**: found in WaniKani with an SRS stage in the upper half of the stages between `Passing stage` and `Burning stage`.
-- **Mature**: found in WaniKani with an SRS stage at or above `Burning stage`.
+- **Belum dikumpulkan**: tidak ditemukan di WaniKani.
+- **Tidak diketahui**: ditemukan di WaniKani dengan tahap SRS di bawah `Starting stage`.
+- **Sedang dipelajari**: ditemukan di WaniKani dengan tahap SRS pada atau di atas `Starting stage` dan di bawah `Passing stage`.
+- **Lulus**: ditemukan di WaniKani dengan tahap SRS di paruh bawah tahapan antara `Passing stage` dan `Burning stage`.
+- **Muda**: ditemukan di WaniKani dengan tahap SRS di paruh atas tahapan antara `Passing stage` dan `Burning stage`.
+- **Matang**: ditemukan di WaniKani dengan tahap SRS pada atau di atas `Burning stage`.
 
 :::tip
-For more information on word statuses, see [**Warna status kata**](#word-status-colors).
+Untuk informasi selengkapnya tentang status kata, lihat [**Warna status kata**](#word-status-colors).
 :::
 
 ### Gaya warna kata {#word-color-style}
 
-Controls how status colors are applied to words for [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words):
+Mengatur cara warna status diterapkan pada kata untuk [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words):
 
-- **Text**: color of the word is changed.
-- **Background**: color behind the word is changed.
-- **Underline**: underline the word with the status color.
-- **Overline**: overline the word with the status color.
-- **Outline**: outline the word with the status color.
+- **Teks**: warna kata diubah.
+- **Latar belakang**: warna di belakang kata diubah.
+- **Garis bawah**: beri garis bawah pada kata dengan warna status.
+- **Garis atas**: beri garis atas pada kata dengan warna status.
+- **Kerangka**: beri kerangka pada kata dengan warna status.
 
 :::tip
 Saat menggunakan **Kerangka**, Anda mungkin perlu mengatur [**Ketebalan kerangka takarir**](#subtitle-appearance-track) ke `0` agar hasilnya optimal.
@@ -573,7 +573,7 @@ Mengatur ketebalan (dalam piksel) gaya **Garis bawah**, **Garis atas**, dan **Ke
 ### Sorot kata saat kursor diarahkan {#highlight-words-on-hover}
 
 :::info
-This highlight reflects the focus asbplayer has to register keyboard shortcuts. If the highlight does not appear, you may need to click on the player to focus it. Pintasan keyboard only work for either the video or the subtitle list (but not both at the same time) depending on where the focus is.
+Sorotan ini menunjukkan fokus yang dimiliki asbplayer untuk mendaftarkan pintasan keyboard. Jika sorotan tidak muncul, Anda mungkin perlu mengklik pemutar untuk memfokuskannya. Pintasan keyboard hanya berfungsi untuk video atau daftar takarir (tetapi tidak keduanya sekaligus), bergantung pada lokasi fokus.
 
 Sorotan ini terutama membantu Anda mengetahui kata mana yang sedang diarahkan kursor untuk dikumpulkan. Karena itu, sasaran kursor harus berupa kata dan pewarnaan harus diaktifkan.
 :::
@@ -583,7 +583,7 @@ Jika diaktifkan, mengarahkan kursor ke kata akan menyorotnya sehingga Anda dapat
 ### Tampilkan warna kata hanya saat diarahkan {#only-display-word-color-on-hover}
 
 :::note
-This setting only applies if [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words) is enabled.
+Pengaturan ini hanya berlaku jika [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words) diaktifkan.
 :::
 
 Pilih pengaturan secara terpisah untuk video dan daftar takarir:
@@ -596,7 +596,7 @@ Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan bacaan kata hanya saat diarahkan {#only-display-word-reading-on-hover}
 
 :::note
-This setting only applies if [**Tampilkan bacaan kata**](#display-word-readings) is enabled.
+Pengaturan ini hanya berlaku jika [**Tampilkan bacaan kata**](#display-word-readings) diaktifkan.
 :::
 
 Pilih pengaturan secara terpisah untuk video dan daftar takarir:
@@ -609,7 +609,7 @@ Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan frekuensi kata hanya saat diarahkan {#only-display-word-frequency-on-hover}
 
 :::note
-This setting only applies if [**Tampilkan frekuensi kata**](#display-word-frequency) is enabled.
+Pengaturan ini hanya berlaku jika [**Tampilkan frekuensi kata**](#display-word-frequency) diaktifkan.
 :::
 
 Pilih pengaturan secara terpisah untuk video dan daftar takarir:
@@ -622,7 +622,7 @@ Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan definisi kata hanya saat diarahkan {#only-display-word-definitions-on-hover}
 
 :::note
-This setting only applies if [**Tampilkan definisi kata**](#display-word-definitions) is enabled.
+Pengaturan ini hanya berlaku jika [**Tampilkan definisi kata**](#display-word-definitions) diaktifkan.
 :::
 
 Pilih pengaturan secara terpisah untuk video dan daftar takarir:
@@ -635,7 +635,7 @@ Aturan kelayakan anotasi yang ada tetap berlaku.
 ### Tampilkan aksen nada hanya saat diarahkan {#only-display-pitch-accent-on-hover}
 
 :::note
-This setting only applies if [**Tampilkan aksen nada (bahasa Jepang)**](#display-pitch-accent-japanese) is enabled.
+Pengaturan ini hanya berlaku jika [**Tampilkan aksen nada (bahasa Jepang)**](#display-pitch-accent-japanese) diaktifkan.
 :::
 
 Pilih pengaturan secara terpisah untuk video dan daftar takarir:
@@ -663,22 +663,22 @@ Mengatur ukuran aksen nada dalam satuan em (% dari ukuran fon takarir).
 
 ### Warna status kata {#word-status-colors}
 
-Each status has a configurable color and transparency used by [**Gaya warna kata**](#word-color-style) which can be individually enabled or disabled.
+Setiap status memiliki warna dan transparansi yang dapat dikonfigurasi, yang digunakan oleh [**Gaya warna kata**](#word-color-style) dan dapat diaktifkan atau dinonaktifkan satu per satu.
 
-- **Uncollected**: Word is not present in your asbplayer database.
-- **Unknown**: Word is present but considered unknown.
-- **Learning**: Word is currently learning.
-- **Graduated**: Word has graduated from learning.
-- **Young**: Word is known, but not yet mature.
-- **Mature**: Word is fully known (mature).
+- **Belum dikumpulkan**: kata tidak ada di basis data asbplayer Anda.
+- **Tidak diketahui**: kata ada tetapi dianggap tidak diketahui.
+- **Sedang dipelajari**: kata sedang dipelajari.
+- **Lulus**: kata telah lulus dari tahap pembelajaran.
+- **Muda**: kata sudah diketahui, tetapi belum matang.
+- **Matang**: kata sepenuhnya diketahui (matang).
 
 :::tip
 Anda dapat menonaktifkan gaya status sesuai keinginan, misalnya menonaktifkan **Matang** agar tampilan lebih rapi.
 
 Anda dapat menggunakan warna yang sama (misalnya untuk **Lulus** dan **Muda**) jika tidak ingin membedakan status tertentu.
 
-For how Anki Card statuses are determined, see [**Stabilitas/interval Anki untuk status Matang (hari)**](#mature-anki-stability-interval).
-For how WaniKani statuses are determined, see [**Token API WaniKani**](#wanikani-api-token).
+Untuk mengetahui cara status kartu Anki ditentukan, lihat [**Stabilitas/interval Anki untuk status Matang (hari)**](#mature-anki-stability-interval).
+Untuk mengetahui cara status WaniKani ditentukan, lihat [**Token API WaniKani**](#wanikani-api-token).
 :::
 
 ## <a href={new URL('?view=settings#playback', project.urls.app).href}>Pemutaran</a> {#playback}
@@ -691,11 +691,11 @@ Menentukan trek yang dipertimbangkan saat menggunakan pintasan keyboard [Takarir
 
 Perilaku jeda otomatis saat kursor diarahkan ke takarir. "Aktif dengan lanjut otomatis" berarti pemutaran akan dilanjutkan otomatis saat kursor menjauh dari takarir.
 
-### Pemutaran modes {#playback-modes}
+### Mode pemutaran {#playback-modes}
 
-Pemutaran modes can be toggled with the [Pemutaran keyboard shortcuts](#playback-keyboard-shortcuts).
+Mode pemutaran dapat dialihkan dengan [pintasan keyboard Pemutaran](#playback-keyboard-shortcuts).
 
-### Pemutaran rate {#playback-rate}
+### Kecepatan pemutaran {#playback-rate}
 
 Mengatur kecepatan pemutaran media normal, termasuk kecepatan di dalam takarir saat mode maju cepat aktif. Pemutaran baru selalu dimulai dengan kecepatan ini. Gunakan [pintasan keyboard kecepatan pemutaran](#playback-rate-keyboard-shortcuts) untuk menyesuaikannya saat menonton.
 
@@ -739,13 +739,13 @@ Menggeser pemicu jeda takarir yang digunakan oleh mode maju cepat dan ringkas. O
 
 Mengatur cara jeda otomatis berakhir.
 
-- **Manual**: Pemutaran stays paused until you resume it.
+- **Manual**: pemutaran tetap dijeda sampai Anda melanjutkannya.
 
-- **Fixed**: Every automatic pause lasts for the same configured time.
-  - Controls [Durasi jeda tetap](#fixed-pause-duration) and [Jeda sebelum melanjutkan setelah jeda otomatis](#resume-delay-after-auto-pause).
+- **Tetap**: setiap jeda otomatis berlangsung selama waktu yang dikonfigurasi dan sama.
+  - Mengatur [Durasi jeda tetap](#fixed-pause-duration) dan [Jeda sebelum melanjutkan setelah jeda otomatis](#resume-delay-after-auto-pause).
 
-- **Subtitle length**: The pause duration is calculated from the subtitle's character count. Only subtitles on seekable tracks are counted, so a translation track loaded alongside the target language does not inflate the pause.
-  - Controls [Durasi jeda minimum](#minimum-pause-duration), [Durasi jeda maksimum](#maximum-pause-duration), [Waktu jeda per karakter](#pause-time-per-character), and [Jeda sebelum melanjutkan setelah jeda otomatis](#resume-delay-after-auto-pause).
+- **Panjang takarir**: durasi jeda dihitung dari jumlah karakter takarir. Hanya takarir pada trek yang dapat digeser yang dihitung, sehingga trek terjemahan yang dimuat bersama bahasa sasaran tidak memperpanjang jeda.
+  - Mengatur [Durasi jeda minimum](#minimum-pause-duration), [Durasi jeda maksimum](#maximum-pause-duration), [Waktu jeda per karakter](#pause-time-per-character), dan [Jeda sebelum melanjutkan setelah jeda otomatis](#resume-delay-after-auto-pause).
 
 ### Durasi jeda tetap {#fixed-pause-duration}
 
@@ -777,11 +777,11 @@ Dalam mode **Tetap** dan **Panjang takarir**, jeda otomatis berlangsung dalam du
 
 ## <a href={new URL('?view=settings#playback', project.urls.app).href}>Pemutaran > Anotasi</a> {#playback-annotation}
 
-These settings use the word statuses, states, and frequencies from [Anotasi](#annotation) for the selected subtitle track. The auto-pause, condensed, fast-forward, and repeat rules take effect while their playback modes are on. **No word filter** means no statuses or states are selected for that track. Rules apply per track: a seekable track without statuses or states selected for one of those modes keeps that mode's usual behavior, even when it plays alongside a track that has rules.
+Pengaturan ini menggunakan status kata, keadaan, dan frekuensi dari [Anotasi](#annotation) untuk trek takarir yang dipilih. Aturan jeda otomatis, ringkas, maju cepat, dan pengulangan berlaku saat mode pemutarannya aktif. **Tanpa filter kata** berarti tidak ada status atau keadaan yang dipilih untuk trek tersebut. Aturan berlaku per trek: trek yang dapat digeser tanpa status atau keadaan yang dipilih untuk salah satu mode tetap menjalankan perilaku biasa mode tersebut, bahkan saat diputar bersama trek yang memiliki aturan.
 
 ### Trek takarir {#playback-annotation-track}
 
-Selects the subtitle track whose annotation playback settings you are editing. The selected track is shared with the Anotasi tab.
+Memilih trek takarir yang pengaturan pemutaran anotasinya sedang Anda edit. Trek yang dipilih sama dengan yang digunakan di tab Anotasi.
 
 ### Pilih kata cocok pertama saat dijeda {#select-first-matching-word-on-pause}
 
@@ -793,7 +793,7 @@ Setiap aturan kata di bawah ini memiliki pilihan status dan keadaan, batas jumla
 
 ### Jeda otomatis pada takarir yang berisi kata-kata ini {#auto-pause-subtitles-containing-these-words}
 
-When auto-pause mode is on, pause only on subtitles containing a matching word and select the first matching word. This takes precedence over [**Pilih kata cocok pertama saat dijeda**](#select-first-matching-word-on-pause) for automatic pauses; that dropdown still applies on manual pauses.
+Saat mode jeda otomatis aktif, jeda hanya pada takarir yang berisi kata cocok dan pilih kata cocok pertama. Ini lebih diutamakan daripada [**Pilih kata cocok pertama saat dijeda**](#select-first-matching-word-on-pause) untuk jeda otomatis; menu tarik-turun tersebut tetap berlaku pada jeda manual.
 
 ### Ulangi takarir yang berisi kata-kata ini {#repeat-subtitles-containing-these-words}
 
@@ -811,9 +811,9 @@ Saat mode maju cepat aktif, putar takarir yang berisi kata cocok pada kecepatan 
 
 Saat mode maju cepat aktif, gunakan nilai pemahaman kalimat untuk menentukan kecepatan pemutaran di dalam takarir.
 
-At or below [**Pemahaman minimum**](#minimum-comprehension), use the normal playback rate; at 100%, use the configured fast-forward rate. Rates between those points are interpolated.
+Pada atau di bawah [**Pemahaman minimum**](#minimum-comprehension), gunakan kecepatan pemutaran normal; pada 100%, gunakan kecepatan maju cepat yang dikonfigurasi. Kecepatan di antara titik-titik tersebut diinterpolasi.
 
-Changing the speed in a comprehension-controlled subtitle changes the configured fast-forward rate, then recalculates the applied rate from comprehension. This also applies when comprehension keeps the subtitle at normal speed. Pintasan keyboard and player speed controls use the same behavior; the normal rate is unchanged.
+Mengubah kecepatan pada takarir yang dikendalikan pemahaman akan mengubah kecepatan maju cepat yang dikonfigurasi, lalu menghitung ulang kecepatan yang diterapkan berdasarkan pemahaman. Ini juga berlaku saat pemahaman mempertahankan takarir pada kecepatan normal. Pintasan keyboard dan kontrol kecepatan pemutar menggunakan perilaku yang sama; kecepatan normal tidak berubah.
 
 ### Pemahaman minimum {#minimum-comprehension}
 
@@ -847,9 +847,9 @@ Frekuensi kata yang cocok harus sama dengan atau lebih tinggi dari nilai ini. Fr
 
 Frekuensi kata yang cocok harus sama dengan atau lebih rendah dari nilai ini. Frekuensi yang tidak tersedia dihitung sebagai `1`. `0` menonaktifkan batas.
 
-## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Video streaming</a> (extension only) {#streaming-video}
+## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Video streaming</a> (khusus ekstensi) {#streaming-video}
 
-Video streaming settings are available only when the browser extension is installed.
+Pengaturan video streaming hanya tersedia saat ekstensi peramban terpasang.
 
 ### Saat memuat takarir, buka juga daftar takarir di aplikasi pada tab terpisah {#open-subtitle-list-in-tab}
 
@@ -909,13 +909,17 @@ Jika deteksi takarir otomatis didukung di situs web saat ini, muat takarir secar
 
 Jika pemuatan takarir otomatis gagal, tampilkan konfirmasi sebelum mencoba memuat takarir yang terdeteksi.
 
-## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Video streaming > Pages</a> {#pages}
+## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Video streaming > Halaman</a> {#pages}
 
-Pengaturan untuk integrasi khusus halaman seperti YouTube, Netflix, dan lainnya. asbplayer memiliki pengaturan bawaan untuk setiap halaman; bagian halaman memungkinkan Anda mengubah nilai bawaan tersebut.
+Pengaturan untuk integrasi khusus halaman seperti YouTube, Netflix, dan lainnya. asbplayer memiliki pengaturan bawaan untuk setiap halaman; bagian halaman memungkinkan Anda mengubah nilai bawaan tersebut, termasuk host tambahan, regex path dan hash, selektor CSS video yang diutamakan atau diabaikan, pencarian video di shadow root, pengikatan `src` kosong, perlakuan perubahan `src` video sebagai video baru, dan filter sinkronisasi otomatis.
 
 ### Kode bahasa sasaran untuk terjemahan mesin (khusus YouTube) {#youtube-translation-languages}
 
 Menentukan bahasa sasaran untuk terjemahan mesin YouTube. Jika bahasa ditentukan di sini, trek tambahan untuk setiap bahasa sasaran akan muncul di pemilih trek takarir.
+
+### Semua situs lainnya {#all-other-sites}
+
+Memungkinkan konfigurasi situs yang tidak memiliki integrasi bawaan berdasarkan host (misalnya, `example.com` atau `localhost:8080`). Untuk setiap host, Anda dapat mengaktifkan deteksi takarir umum atau agresif, mengonfigurasi filter sinkronisasi takarir (regex path dan hash serta pemuatan otomatis), dan mengontrol opsi deteksi video seperti pencarian di shadow root, video dengan `src` kosong, perlakuan perubahan `src` sebagai video baru, serta selektor CSS video yang diutamakan atau diabaikan. Situs dengan integrasi bawaan selalu diutamakan dan dikonfigurasi di entrinya sendiri di luar bagian ini.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Lain-lain</a> {#misc}
 
@@ -929,7 +933,7 @@ Menampilkan seluruh asbplayer dengan tema terang atau gelap.
 
 ### Bahasa {#language}
 
-Bahasa to display UI in.
+Bahasa untuk menampilkan antarmuka.
 
 Catatan: belum semua string diterjemahkan ke setiap bahasa yang didukung asbplayer. String yang belum diterjemahkan akan ditampilkan dalam bahasa Inggris. Silakan bantu menerjemahkannya di [proyek Crowdin](https://crowdin.com/project/asbplayer).
 
@@ -965,9 +969,9 @@ Memulihkan mode pemutaran yang terakhir diaktifkan saat pemutaran dimuat kembali
 
 Menyalin takarir ke papan klip secara otomatis saat muncul di layar. Berguna untuk mengirim takarir ke aplikasi yang dapat memantau papan klip.
 
-### Trek takarirs eligible for auto-copy {#subtitle-tracks-eligible-for-auto-copy}
+### Trek takarir yang memenuhi syarat untuk salin otomatis {#subtitle-tracks-eligible-for-auto-copy}
 
-Specifies which tracks will be auto-copied when the [Salin takarir saat ini ke papan klip secara otomatis](#auto-copy-current-subtitle-to-clipboard) setting is enabled.
+Menentukan trek mana yang akan disalin otomatis saat pengaturan [Salin takarir saat ini ke papan klip secara otomatis](#auto-copy-current-subtitle-to-clipboard) diaktifkan.
 
 ### Tampilkan gambar mini pratinjau {#show-preview-thumbnails}
 
@@ -979,9 +983,9 @@ Menampilkan takarir di atas gambar mini pratinjau dalam daftar takarir.
 
 ### Filter regex takarir {#subtitle-regex-filter}
 
-Substrings matched by this regex will be replaced by the value of [Filter regex takarir text replacement](#subtitle-regex-filter-text-replacement)
+Subteks yang cocok dengan regex ini akan diganti dengan nilai [Penggantian teks filter regex takarir](#subtitle-regex-filter-text-replacement).
 
-### Filter regex takarir text replacement {#subtitle-regex-filter-text-replacement}
+### Penggantian teks filter regex takarir {#subtitle-regex-filter-text-replacement}
 
 Subteks yang cocok dengan regex di atas akan diganti dengan nilai pengaturan ini. Jika dikosongkan, subteks yang cocok akan dihapus.
 

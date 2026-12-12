@@ -50,6 +50,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | HBO Max            | ✓ | |
 | Hulu               | ✓ | |
 | Hulu JP            | ✓ | |
+| Internet Archive   | ✓ | |
 | iWantTFC           | ✓ | |
 | Natural Japanese   | ✓ | |
 | Netflix            | ✓ | |
@@ -67,7 +68,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | VK Video           | ✓ | |
 | Yle Areena         | ✓ | |
 | YouTube            | ✓ | |
-| Alle anderen Websites | Allgemeine Untertitelerkennung mit bestmöglichem Ergebnis und einer Erfolgsquote von etwa 85 %. | |
+| Alle anderen Websites | Allgemeine Untertitelerkennung mit bestmöglichem Ergebnis und einer Erfolgsquote von etwa 85 %. | Konfigurieren Sie die allgemeine Untertitelerkennung und die Video-/Auto-Sync-Optionen pro Website unter [Streaming-Video > Seiten > Alle anderen Websites](./reference/settings.md#all-other-sites). |
 
 ### Externe Erweiterungen {#external-extensions}
 
