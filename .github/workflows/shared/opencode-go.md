@@ -1,4 +1,6 @@
 ---
+# Not measurable when using this custom engine
+max-daily-ai-credits: -1
 engine:
   id: opencode-go
   display-name: OpenCode Go
@@ -168,3 +170,9 @@ endpoint; `opencode.ai` is the only host the agent needs.
 
 The engine calls OpenCode Go directly, outside AWF's inference proxy, so
 `max-ai-credits` is not a per-run token cap here; the OpenCode Go plan quota is.
+
+For the same reason the imported `max-daily-ai-credits: -1` disables the daily
+guardrail: with no proxied accounting, gh-aw can only substitute the full
+per-run maximum as an estimate, which trips the guardrail regardless of actual
+usage. A workflow that can report usage through AWF can re-enable it by setting
+its own `max-daily-ai-credits`.
