@@ -212,7 +212,11 @@ export const postMineActionSchema = z
     );
 
 export const mineSubtitleParamsSchema = z.object({
-    fields: z.record(z.string(), z.string()).describe('Key-value pairs corresponding to an Anki note type.'),
+    fields: z
+        .record(z.string(), z.string())
+        .describe(
+            'Key-value pairs corresponding to an Anki note type. Values for custom fields with a template override the rendered template.'
+        ),
     postMineAction: postMineActionSchema,
     mediaId: z.string().optional().describe('Optional media id from `get-bound-media`. Defaults to the active tab.'),
     noteId: z.number().optional().describe('Optional Anki note id to update when `postMineAction` is 2'),

@@ -148,6 +148,7 @@ const SettingsPage = ({
                         extensionSupportsSubtitleListCustomization
                         extensionSupportsUpdateLastWithSameSubtitleText
                         extensionSupportsUpdateLastSentenceWithSameSubtitleText
+                        extensionSupportsCustomFieldTemplates
                         chromeKeyBinds={commands}
                         onOpenChromeExtensionShortcuts={openExtensionShortcuts}
                         onSettingsChanged={onSettingsChanged}
@@ -168,6 +169,7 @@ const SettingsPage = ({
                         onAnnotationTutorialSeen={onAnnotationTutorialSeen}
                         testCard={extensionTestCard}
                         scrollToId={scrollToId}
+                        settingsHref={browser.runtime.getURL('/options.html')}
                     />
                 </DialogContent>
                 <Box style={{ marginBottom: theme.spacing(2) }} className={classes.profilesContainer}>

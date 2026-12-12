@@ -31,7 +31,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import useConfirmation from '@project/common/ui/hooks/use-confirmation';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 
 interface BarProps {
     drawerWidth: number;

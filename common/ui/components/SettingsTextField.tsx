@@ -7,7 +7,7 @@ import type { TextFieldProps } from '@mui/material/TextField';
 const SettingsTextField: React.FC<TextFieldProps> = ({ label, ...rest }) => {
     return (
         <FormControl fullWidth>
-            <FormLabel>{label}</FormLabel>
+            <FormLabel sx={{ userSelect: 'none' }}>{label}</FormLabel>
             <MuiTextField {...rest} />
         </FormControl>
     );

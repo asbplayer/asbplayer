@@ -132,7 +132,7 @@ import { isVideoInPictureInPicture, usePictureInPicture } from '@project/common/
 import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
 import { useTouchSelectedToken } from '@project/common/app/ui/hooks/use-touch-selected-token';
 import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
 import useLastScrollableControlType from '@project/common/ui/hooks/use-last-scrollable-control-type';
 import type { Theme } from '@mui/material/styles';

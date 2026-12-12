@@ -6,9 +6,11 @@ import {
     escapeAnkiQuery,
     exportCard,
     inheritHtmlMarkup,
+    prepareCardExportFields,
 } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import { extractText, sourceString } from '@project/common/util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,6 +112,9 @@ type ExportArguments = Parameters<Anki['export']>[0];
 class MockFetcher implements Fetcher {
     readonly fetch = vi.fn<Fetcher['fetch']>();
 }
+
+const findNotesCalls = (fetcher: MockFetcher) =>
+    fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'findNotes');
 
 const makeSubtitle = (text: string, track = 0) => ({
     text,
@@ -244,6 +249,151 @@ it('preserves target markup instead of replacing it with shallower source markup
     ).toEqual('a <d><b><c class="term">foo</c></b></d> <b>bar</b>');
 });
 
+it('snapshots getter-backed settings when export starts', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const first = {
+        ...testAnkiSettings,
+        ankiConnectUrl: 'http://profile-a.example.com:1234',
+        ankiConnectApiKey: 'key-a',
+        deck: 'Deck A',
+        noteType: 'Note A',
+        customAnkiFields: { Extra: 'Hint' },
+    };
+    const current = first;
+    const accessor = new Proxy({} as AnkiSettings, {
+        get: (_target, property: keyof AnkiSettings) => current[property],
+    });
+    const anki = new Anki(accessor, fetcher);
+    let resolveField!: (value: string) => void;
+    const resolvedField = new Promise<string>((resolve) => {
+        resolveField = resolve;
+    });
+
+    const exporting = anki.export(
+        makeExportArguments({ customFieldValues: { Extra: { resolve: () => resolvedField } } })
+    );
+    current.ankiConnectUrl = 'http://profile-b.example.com:1234';
+    current.ankiConnectApiKey = 'key-b';
+    current.deck = 'Deck B';
+    current.noteType = 'Note B';
+    current.customAnkiFields.Extra = 'OtherHint';
+    resolveField('value');
+
+    await expect(exporting).resolves.toBe(321);
+    expect(fetcher.fetch).toHaveBeenCalledTimes(1);
+    const [url, body] = fetcher.fetch.mock.calls[0];
+    expect(url).toBe('http://profile-a.example.com:1234');
+    expect(body).toMatchObject({
+        action: 'addNote',
+        key: 'key-a',
+        params: {
+            note: {
+                deckName: 'Deck A',
+                modelName: 'Note A',
+                fields: expect.objectContaining({ Hint: 'value' }),
+            },
+        },
+    });
+    expect(body.params.note.fields).not.toHaveProperty('OtherHint');
+});
+
+it('snapshots getter-backed settings when exportCard starts', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));
+    const current = {
+        ...testAnkiSettings,
+        tags: ['tag-a'],
+    };
+    const accessor = new Proxy({} as AnkiSettings, {
+        get: (_target, property: keyof AnkiSettings) => current[property],
+    });
+
+    const exporting = exportCard(makeCardModel({ audio: undefined, image: undefined }), accessor, 'default', fetcher);
+    current.tags.push('tag-b');
+
+    await expect(exporting).resolves.toBe('stored-word');
+    const [, body] = fetcher.fetch.mock.calls[0];
+    expect(body).toMatchObject({
+        action: 'addNote',
+        params: { note: { tags: ['tag-a'] } },
+    });
+});
+
+it('resolves lazy custom field values during export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
+    const anki = new Anki(settings, fetcher);
+    const resolve = vi.fn(async () => 'resolved note');
+
+    await anki.export(makeExportArguments({ customFieldValues: { Extra: { resolve } } }));
+
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+        testAnkiSettings.ankiConnectUrl,
+        expect.objectContaining({
+            params: expect.objectContaining({
+                note: expect.objectContaining({
+                    fields: expect.objectContaining({ Hint: 'resolved note' }),
+                }),
+            }),
+        })
+    );
+});
+
+it('prepares shared export fields with the canonical source string', async () => {
+    const anki = new Anki(testAnkiSettings, new MockFetcher());
+
+    const atZero = await prepareCardExportFields(
+        makeCardModel({ mediaTimestamp: 0, audio: undefined, image: undefined }),
+        testAnkiSettings,
+        anki,
+        'default'
+    );
+    const timed = await prepareCardExportFields(
+        makeCardModel({ mediaTimestamp: 8250, audio: undefined, image: undefined }),
+        testAnkiSettings,
+        anki,
+        'default'
+    );
+
+    expect(atZero.source).toBe('episode.ass');
+    expect(timed.source).toBe(sourceString('episode.ass', 8250));
+});
+
+it('skips overridden templates when preparing direct export fields', async () => {
+    const fetcher = new MockFetcher();
+    const anki = new Anki(testAnkiSettings, fetcher);
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ replace card_word "a" "b" }}' },
+        },
+    };
+    const replaceSpy = vi.spyOn(expressionFunctions.replace, 'call');
+
+    try {
+        const prepared = await prepareCardExportFields(
+            makeCardModel({
+                word: undefined,
+                definition: undefined,
+                customFieldOverrides: { Hint: 'override' },
+            }),
+            settings,
+            anki,
+            'updateLast'
+        );
+
+        expect(prepared.customFieldValues).toEqual({ Hint: 'override' });
+        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(fetcher.fetch).not.toHaveBeenCalled();
+    } finally {
+        replaceSpy.mockRestore();
+    }
+});
+
 it('maps CardModel data into export params in exportCard', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));
@@ -290,6 +440,273 @@ it('maps CardModel data into export params in exportCard', async () => {
             },
         },
     });
+});
+
+it('renders templated custom fields against the note being updated in exportCard', async () => {
+    const fetcher = new MockFetcher();
+    const noteInfo = makeNoteInfo({
+        noteId: 11,
+        fields: {
+            Sentence: { value: 'sentence', order: 0 },
+            Definition: { value: 'existing definition', order: 1 },
+            Word: { value: 'existing word', order: 2 },
+        },
+    });
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'findNotes':
+                return ankiConnectResponse([11]);
+            case 'notesInfo':
+                return ankiConnectResponse([noteInfo]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+        },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, settings, 'updateLast', fetcher);
+
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+        testAnkiSettings.ankiConnectUrl,
+        expect.objectContaining({
+            action: 'updateNoteFields',
+            params: expect.objectContaining({
+                note: expect.objectContaining({
+                    fields: expect.objectContaining({ Hint: 'existing word / existing definition' }),
+                }),
+            }),
+        })
+    );
+
+    const notesInfoCalls = fetcher.fetch.mock.calls.filter(
+        ([, body]) => (body as { action?: string }).action === 'notesInfo'
+    );
+    expect(notesInfoCalls).toHaveLength(1);
+});
+
+it('renders templated custom fields against the specific note being updated in exportCard', async () => {
+    const fetcher = new MockFetcher();
+    const noteInfo = makeNoteInfo({
+        noteId: 42,
+        fields: {
+            Sentence: { value: 'sentence', order: 0 },
+            Definition: { value: 'stored definition', order: 1 },
+            Word: { value: 'stored word', order: 2 },
+        },
+    });
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'notesInfo':
+                return ankiConnectResponse([noteInfo]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+        },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, settings, 'updateSpecific', fetcher, 42);
+
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+        testAnkiSettings.ankiConnectUrl,
+        expect.objectContaining({
+            action: 'updateNoteFields',
+            params: expect.objectContaining({
+                note: expect.objectContaining({
+                    id: 42,
+                    fields: expect.objectContaining({ Hint: 'stored word / stored definition' }),
+                }),
+            }),
+        })
+    );
+
+    const notesInfoCalls = fetcher.fetch.mock.calls.filter(
+        ([, body]) => (body as { action?: string }).action === 'notesInfo'
+    );
+    expect(notesInfoCalls).toHaveLength(1);
+});
+
+it('updates a specific note with no template without prefetching note info', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'notesInfo':
+                return ankiConnectResponse([makeNoteInfo({ noteId: 42 })]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, testAnkiSettings, 'updateSpecific', fetcher, 42);
+
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+        testAnkiSettings.ankiConnectUrl,
+        expect.objectContaining({
+            action: 'updateNoteFields',
+            params: expect.objectContaining({
+                note: expect.objectContaining({ id: 42 }),
+            }),
+        })
+    );
+    expect(
+        fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'notesInfo')
+    ).toHaveLength(1);
+});
+
+it('does not look up the update target when no field has a template', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'findNotes':
+                return ankiConnectResponse([11]);
+            case 'notesInfo':
+                return ankiConnectResponse([makeNoteInfo()]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, testAnkiSettings, 'updateLast', fetcher);
+
+    expect(findNotesCalls(fetcher)).toHaveLength(1);
+});
+
+it('does not look up the update target when no template reads word or definition', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'findNotes':
+                return ankiConnectResponse([11]);
+            case 'notesInfo':
+                return ankiConnectResponse([makeNoteInfo()]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_sentence }}' } },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, settings, 'updateLast', fetcher);
+
+    expect(findNotesCalls(fetcher)).toHaveLength(1);
+});
+
+it('looks up the update target for a template that reads a word annotation', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        switch (action) {
+            case 'findNotes':
+                return ankiConnectResponse([11]);
+            case 'notesInfo':
+                return ankiConnectResponse([makeNoteInfo()]);
+            case 'updateNoteFields':
+                return ankiConnectResponse(null);
+            default:
+                throw new Error(`Unexpected action ${action}`);
+        }
+    });
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word_gloss }}' } },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await exportCard(card, settings, 'updateLast', fetcher);
+
+    expect(findNotesCalls(fetcher)).toHaveLength(1);
+});
+
+it('throws when an update-last export has no note to update', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        if (action === 'findNotes') return ankiConnectResponse([]);
+
+        throw new Error(`Unexpected action ${action}`);
+    });
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_word }}' } },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await expect(exportCard(card, settings, 'updateLast', fetcher)).rejects.toThrow('Could not find note to update');
+});
+
+it('terminates when a required update-last lookup finds no note', async () => {
+    const fetcher = new MockFetcher();
+    let findCalls = 0;
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        if (action === 'findNotes') {
+            ++findCalls;
+            return ankiConnectResponse(findCalls === 1 ? [] : [11]);
+        }
+        if (action === 'notesInfo') return ankiConnectResponse([makeNoteInfo({ noteId: 11 })]);
+        if (action === 'updateNoteFields') return ankiConnectResponse(null);
+
+        throw new Error(`Unexpected action ${action}`);
+    });
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_word }}' } },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await expect(exportCard(card, settings, 'updateLast', fetcher)).rejects.toThrow('Could not find note to update');
+
+    expect(findNotesCalls(fetcher)).toHaveLength(1);
+    expect(
+        fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'updateNoteFields')
+    ).toHaveLength(0);
 });
 
 it('forwards GUI export mode in exportCard', async () => {
@@ -942,6 +1359,55 @@ describe('Anki', () => {
                 },
             },
         });
+    });
+
+    it('renders templated custom fields when exporting a card directly', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+        const settings = {
+            ...testAnkiSettings,
+            customAnkiFields: { Hint: 'Hint' },
+            customAnkiFieldSettings: {
+                Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+            },
+        };
+
+        await exportCard(makeCardModel(), settings, 'default', fetcher);
+
+        expect(fetcher.fetch).toHaveBeenCalledWith(
+            testAnkiSettings.ankiConnectUrl,
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    note: expect.objectContaining({
+                        fields: expect.objectContaining({ Hint: 'term / definition' }),
+                    }),
+                }),
+            })
+        );
+    });
+
+    it('applies explicit custom field overrides over templates when exporting directly', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+        const settings = {
+            ...testAnkiSettings,
+            customAnkiFields: { Hint: 'Hint', Extra: 'Extra' },
+            customAnkiFieldSettings: {
+                Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+            },
+        };
+
+        await exportCard(
+            makeCardModel({ customFieldOverrides: { Hint: 'override', Extra: 'stale override' } }),
+            settings,
+            'default',
+            fetcher
+        );
+
+        const body = fetcher.fetch.mock.calls[0][1] as { params: { note: { fields: Record<string, string> } } };
+
+        expect(body.params.note.fields.Hint).toBe('override');
+        expect(body.params.note.fields.Extra).toBeUndefined();
     });
 
     it('skips errored media and media that encodes to an empty payload', async () => {
@@ -2030,6 +2496,129 @@ describe('Anki', () => {
         const anki = new Anki(testAnkiSettings, fetcher);
 
         await expect(anki.version()).rejects.toThrow('boom');
+    });
+});
+
+describe('reusing pre-fetched target note info', () => {
+    it('does not fetch notesInfo again for updateLast when the prefetched note matches', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockImplementation(async (_url, body) => {
+            const action = (body as { action?: string }).action;
+
+            switch (action) {
+                case 'findNotes':
+                    return ankiConnectResponse([11]);
+                case 'notesInfo':
+                    throw new Error('notesInfo should not be called');
+                case 'updateNoteFields':
+                case 'addTags':
+                    return ankiConnectResponse(null);
+                default:
+                    throw new Error(`Unexpected action ${action}`);
+            }
+        });
+        const anki = new Anki(testAnkiSettings, fetcher);
+        const note = makeNoteInfo({ noteId: 11 });
+
+        await anki.export(makeExportArguments({ mode: 'updateLast', note, word: 'new word' }));
+
+        expect(
+            fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'notesInfo')
+        ).toHaveLength(0);
+    });
+
+    it('keeps the prefetched updateLast target even when another note appears later', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockImplementation(async (_url, body) => {
+            const action = (body as { action?: string }).action;
+
+            switch (action) {
+                case 'findNotes':
+                    return ankiConnectResponse([11, 12]);
+                case 'notesInfo':
+                    throw new Error('notesInfo should not be called');
+                case 'updateNoteFields':
+                case 'addTags':
+                    return ankiConnectResponse(null);
+                default:
+                    throw new Error(`Unexpected action ${action}`);
+            }
+        });
+        const anki = new Anki(testAnkiSettings, fetcher);
+        const prefetchedNote = makeNoteInfo({ noteId: 11 });
+
+        await anki.export(makeExportArguments({ mode: 'updateLast', note: prefetchedNote }));
+
+        expect(
+            fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'findNotes')
+        ).toHaveLength(0);
+        expect(fetcher.fetch).toHaveBeenCalledWith(
+            testAnkiSettings.ankiConnectUrl,
+            expect.objectContaining({
+                action: 'updateNoteFields',
+                params: expect.objectContaining({
+                    note: expect.objectContaining({ id: 11 }),
+                }),
+            })
+        );
+    });
+
+    it('fixed target remains the update target when matching-subtitle window is fetched later', async () => {
+        const fetcher = new MockFetcher();
+        const updatedNoteIds: number[] = [];
+        fetcher.fetch.mockImplementation(async (_url, body) => {
+            const action = (body as { action?: string }).action;
+
+            switch (action) {
+                case 'findNotes':
+                    return ankiConnectResponse([10, 11, 12]);
+                case 'notesInfo':
+                    return ankiConnectResponse([
+                        makeNoteInfo({ noteId: 10, fields: { Sentence: { value: 'other', order: 0 } } }),
+                    ]);
+                case 'updateNoteFields':
+                    updatedNoteIds.push((body as { params: { note: { id: number } } }).params.note.id);
+                    return ankiConnectResponse(null);
+                case 'addTags':
+                    return ankiConnectResponse(null);
+                default:
+                    throw new Error(`Unexpected action ${action}`);
+            }
+        });
+        const anki = new Anki({ ...testAnkiSettings, updateLastCardForSameSubtitle: true }, fetcher);
+        const prefetchedNote = makeNoteInfo({ noteId: 11 });
+
+        await anki.export(makeExportArguments({ mode: 'updateLast', note: prefetchedNote, text: 'sentence' }));
+
+        expect(updatedNoteIds[0]).toBe(11);
+        expect(
+            fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'findNotes')
+        ).toHaveLength(1);
+    });
+
+    it('does not fetch notesInfo again for updateSpecific when the prefetched note matches', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch.mockImplementation(async (_url, body) => {
+            const action = (body as { action?: string }).action;
+
+            switch (action) {
+                case 'notesInfo':
+                    throw new Error('notesInfo should not be called');
+                case 'updateNoteFields':
+                case 'addTags':
+                    return ankiConnectResponse(null);
+                default:
+                    throw new Error(`Unexpected action ${action}`);
+            }
+        });
+        const anki = new Anki(testAnkiSettings, fetcher);
+        const note = makeNoteInfo({ noteId: 42 });
+
+        await anki.export(makeExportArguments({ mode: 'updateSpecific', noteId: 42, note }));
+
+        expect(
+            fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'notesInfo')
+        ).toHaveLength(0);
     });
 });
 

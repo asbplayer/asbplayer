@@ -178,6 +178,7 @@ interface Props {
     extensionSupportsOverlay: boolean;
     extensionSupportsSidePanel: boolean;
     extensionSupportsOrderableAnkiFields: boolean;
+    extensionSupportsCustomFieldTemplates: boolean;
     extensionSupportsTrackSpecificSettings: boolean;
     extensionSupportsSubtitlesWidthSetting: boolean;
     extensionSupportsSubtitlesWidthInPixels: boolean;
@@ -212,6 +213,7 @@ interface Props {
     pageConfigs?: PageConfigMap;
     globalStateProvider: GlobalStateProvider;
     scrollToId?: string;
+    settingsHref: string;
     chromeKeyBinds: { [key: string]: string | undefined };
     localFontsAvailable: boolean;
     localFontsPermission?: PermissionState;
@@ -246,6 +248,7 @@ export default function SettingsForm({
     extensionSupportsSubtitleTrackSelectorInWebApp,
     extensionSupportsSubtitleListCustomization,
     extensionSupportsOrderableAnkiFields,
+    extensionSupportsCustomFieldTemplates,
     extensionSupportsTrackSpecificSettings,
     extensionSupportsSubtitlesWidthSetting,
     extensionSupportsSubtitlesWidthInPixels,
@@ -271,6 +274,7 @@ export default function SettingsForm({
     insideApp,
     appVersionRepoPath,
     scrollToId,
+    settingsHref,
     chromeKeyBinds,
     localFontsAvailable,
     localFontsPermission,
@@ -531,6 +535,7 @@ export default function SettingsForm({
                         settings={settings}
                         extensionInstalled={extensionInstalled}
                         extensionSupportsOrderableAnkiFields={extensionSupportsOrderableAnkiFields}
+                        extensionSupportsCustomFieldTemplates={extensionSupportsCustomFieldTemplates}
                         isMobile={isMobile}
                         insideApp={insideApp}
                         inTutorial={inTutorial}
@@ -540,6 +545,7 @@ export default function SettingsForm({
                         onTutorialStepChanged={setTutorialStep}
                         anki={anki}
                         testCard={testCard}
+                        settingsHref={settingsHref}
                     />
                 </TabPanel>
                 <TabPanel value={tabIndex} index={tabIndicesById['mining-settings']} tabsOrientation={tabsOrientation}>
