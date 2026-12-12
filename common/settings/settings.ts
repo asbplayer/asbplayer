@@ -252,6 +252,10 @@ export interface AnkiField {
     readonly display: boolean;
 }
 
+export interface CustomAnkiField extends AnkiField {
+    readonly template?: string;
+}
+
 export interface AnkiFieldSettings {
     readonly sentence: AnkiField;
     readonly definition: AnkiField;
@@ -265,7 +269,7 @@ export interface AnkiFieldSettings {
     readonly track3: AnkiField;
 }
 
-export type CustomAnkiFieldSettings = { [key: string]: AnkiField };
+export type CustomAnkiFieldSettings = { [key: string]: CustomAnkiField };
 
 const ankiSettingsKeysObject: { [key in keyof AnkiSettings]: boolean } = {
     ankiConnectUrl: true,

@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import MenuItem from '@mui/material/MenuItem';
+import CodeIcon from '@mui/icons-material/Code';
 import DeleteIcon from '@mui/icons-material/Delete';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -43,14 +44,16 @@ interface SelectableSettingProps extends React.DetailedHTMLProps<React.HTMLAttri
     label: string;
     value: string;
     selections?: string[];
-    removable?: boolean;
+    customField?: boolean;
     display?: boolean;
+    templatizable?: boolean;
     onDisplayChange?: (displaying: boolean) => void;
     onValueChange: (value: string) => void;
     disabledDirection?: Direction;
     onOrderChange?: (direction: Direction) => void;
     onRemoval?: () => void;
     onOpen?: () => void;
+    onOpenCustomFieldTemplate?: () => void;
 }
 
 const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(function SelectableSetting(
@@ -58,7 +61,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
         label,
         value,
         selections,
-        removable,
+        customField,
         display,
         onDisplayChange,
         disabledDirection,
@@ -66,6 +69,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
         onOrderChange,
         onRemoval,
         onOpen,
+        onOpenCustomFieldTemplate,
         ...props
     },
     ref
@@ -108,7 +112,17 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                     input: {
                         endAdornment: (
                             <InputAdornment style={{ marginRight: -12 }} position="end">
-                                {(removable || onOrderChange) && (
+                                {customField && onOpenCustomFieldTemplate && (
+                                    <IconButton
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onOpenCustomFieldTemplate?.();
+                                        }}
+                                    >
+                                        <CodeIcon fontSize="small" />
+                                    </IconButton>
+                                )}
+                                {(customField || onOrderChange) && (
                                     <IconButton
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -217,7 +231,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                                 </ListItemButton>
                             </ListItem>
                         )}
-                        {removable && (
+                        {customField && (
                             <ListItem disablePadding onClick={() => onRemoval?.()}>
                                 <ListItemButton>
                                     <ListItemIcon>

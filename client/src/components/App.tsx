@@ -52,7 +52,7 @@ import Bar from '@project/common/app/ui/components/Bar';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import CopyHistory from '@project/common/app/ui/components/CopyHistory';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
 import LandingPage from '@project/common/app/ui/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/ui/components/Player';
