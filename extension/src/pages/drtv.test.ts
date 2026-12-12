@@ -119,21 +119,36 @@ describe('drtv', () => {
         expect(drtvBasename('Matador')).toBe('Matador');
     });
 
-    it('lists the subtitle files of the streams', () => {
+    it('lists the subtitle files of the streams, the complete Danish track first', () => {
         expect(drtvSubtitleTracks(streams)).toEqual([
-            {
-                label: 'Fremmedsprogstekster',
-                language: 'da',
-                url: `${cdn}/Foreign-Andre-folks-pen_DRTV-20240300_FullHD_16x9_VideoMain.vtt`,
-                extension: 'vtt',
-            },
             {
                 label: 'Dansk',
                 language: 'da',
                 url: `${cdn}/Foreign_HardOfHearing-Andre-folks-pen_DRTV-20240300_FullHD_16x9_VideoMain.vtt`,
                 extension: 'vtt',
             },
+            {
+                label: 'Dansk · Fremmedsprogstekster',
+                language: 'da',
+                url: `${cdn}/Foreign-Andre-folks-pen_DRTV-20240300_FullHD_16x9_VideoMain.vtt`,
+                extension: 'vtt',
+            },
         ]);
+    });
+
+    it("puts subtitles of an unknown kind last, labelled with DR's name for the kind", () => {
+        const subtitle = { format: 'text/vtt', language: 'SignLanguageSubtitles', link: `${cdn}/Sign.vtt` };
+        expect(
+            drtvSubtitleTracks([
+                {
+                    subtitles: [
+                        subtitle,
+                        { ...subtitle, language: 'ForeignLanguageSubtitles', link: `${cdn}/Foreign.vtt` },
+                        { ...subtitle, language: 'DanishLanguageSubtitles', link: `${cdn}/HardOfHearing.vtt` },
+                    ],
+                },
+            ]).map((track) => track.label)
+        ).toEqual(['Dansk', 'Dansk · Fremmedsprogstekster', 'Dansk · SignLanguageSubtitles']);
     });
 
     it('skips burnt-in, non-VTT and repeated subtitles', () => {
