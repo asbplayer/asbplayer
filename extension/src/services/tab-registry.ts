@@ -234,11 +234,7 @@ export default class TabRegistry {
                 },
             };
 
-            if (tab?.id) {
-                await browser.tabs.sendMessage(tab.id, command);
-            } else {
-                await browser.runtime.sendMessage(command);
-            }
+            this._deliver(tab?.id, command);
         } catch {
             // Swallow
         }
@@ -451,7 +447,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    await this._sendCommand(asbplayers[asbplayerId], command);
+                    this._sendCommand(asbplayers[asbplayerId], command);
                 }
             }
         } else {
@@ -460,7 +456,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    await this._sendCommand(asbplayer, command);
+                    this._sendCommand(asbplayer, command);
                 }
             }
         }
@@ -508,16 +504,23 @@ export default class TabRegistry {
         });
     }
 
-    private async _sendCommand<T extends Message>(asbplayer: Asbplayer, command: Command<T>) {
-        try {
-            if (asbplayer.tab?.id !== undefined) {
-                await browser.tabs.sendMessage(asbplayer.tab.id, command);
-            } else if (asbplayer.sidePanel) {
-                await browser.runtime.sendMessage(command);
-            }
-        } catch {
-            // Swallow as this usually only indicates that the tab is not an asbplayer tab
+    private _sendCommand<T extends Message>(asbplayer: Asbplayer, command: Command<T>) {
+        if (asbplayer.tab?.id !== undefined) {
+            this._deliver(asbplayer.tab.id, command);
+        } else if (asbplayer.sidePanel) {
+            this._deliver(undefined, command);
         }
+    }
+
+    /** Delivery is never awaited, so a recipient that does not handle the command cannot hold up the
+     * others or the caller. A side panel has no tab, and runtime.sendMessage reaches every extension
+     * page: since nothing replies to these commands, its promise settles only once all of them have
+     * handled the message.
+     */
+    private _deliver(tabId: number | undefined, command: Command<Message>) {
+        const delivery =
+            tabId === undefined ? browser.runtime.sendMessage(command) : browser.tabs.sendMessage(tabId, command);
+        void delivery.catch(() => undefined); // Failing to deliver usually only means the tab is not an asbplayer tab
     }
 
     async publishCommandToVideoElements<T extends Message>(
