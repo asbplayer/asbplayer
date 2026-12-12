@@ -6,7 +6,7 @@ import { DictionaryBuildAnkiCacheStateType, DictionaryBuildWaniKaniCacheStateTyp
 import type { Fetcher } from '@project/common';
 import type { SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import { DictionaryProvider } from '@project/common/dictionary-db';
-import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
+import { DictionaryDB, LOCAL_TOKEN_TRACK } from '@project/common/dictionary-db/dictionary-db';
 import type { DictionaryCachePipelines } from '@project/common/dictionary-db/dictionary-db';
 
 const unusedCachePipelines: DictionaryCachePipelines = {
@@ -1131,6 +1131,162 @@ describe('BuildAnnotations public boundary', () => {
                     ).toBe(false);
                 } finally {
                     build.setSubtitles([], { shouldReset: true, sources: [] });
+                }
+            }
+        );
+    });
+
+    describe('tokens whose MeCab lemmas are all in another script', () => {
+        // UniDic lemmatizes 由 to only katakana and hiragana, which never match a kanji token. 湯 shares the reading.
+        const word = '由';
+        const homophone = '湯';
+        const mecabLemmas: Record<string, { lemma: string; lemmaReading: string }> = {
+            [word]: { lemma: 'ユ', lemmaReading: 'ゆ' },
+            [homophone]: { lemma: homophone, lemmaReading: 'ゆ' },
+        };
+        const mecabFetcher: Fetcher = {
+            fetch: vi.fn(async (url: string, request: { text?: string | string[]; term?: string | string[] }) => {
+                if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
+                if (url.endsWith('/tokenize')) {
+                    const result = (index: number, content: object[][]) => ({
+                        id: 'id',
+                        source: 'mecab',
+                        dictionary: 'UniDic 202402',
+                        index,
+                        content,
+                    });
+                    if (request.text === '思い出せなくなった') {
+                        return [
+                            result(0, [
+                                [
+                                    { text: '思い', reading: 'おもい', lemma: '思い出す', lemmaReading: 'おもいだす' },
+                                    { text: '出せ', reading: 'だせ' },
+                                    { text: 'なく', reading: 'なく' },
+                                ],
+                                [{ text: 'なった', reading: 'なった' }],
+                            ]),
+                        ];
+                    }
+                    const texts = Array.isArray(request.text) ? request.text : [request.text!];
+                    return texts.map((text, index) => result(index, [[{ text, reading: '', ...mecabLemmas[text] }]]));
+                }
+                if (url.endsWith('/termEntries')) {
+                    const terms = Array.isArray(request.term) ? request.term : [request.term];
+                    const results = terms.map((_, index) => ({ index, dictionaryEntries: [] }));
+                    return Array.isArray(request.term) ? results : results[0];
+                }
+                throw new Error(`unexpected request: ${url}`);
+            }),
+        };
+        let dictionaryDB: DictionaryDB | undefined;
+
+        beforeEach(async () => {
+            vi.useRealTimers();
+            await Dexie.delete('DictionaryDatabase');
+        });
+
+        afterEach(async () => {
+            if (dictionaryDB) privateDb(dictionaryDB).close();
+            dictionaryDB = undefined;
+            await Dexie.delete('DictionaryDatabase');
+        });
+
+        /** Every build of a test shares one database, like sessions of the same profile. */
+        const makeMecabBuild = (dictionaryTokenMatchStrategy: TokenMatchStrategy) => {
+            const settingsStorage = new MockSettingsStorage();
+            settingsStorage.setData(
+                makeSettings(
+                    makeDictionaryTracks(
+                        makeDictionaryTrack({
+                            dictionaryCollectWords: true,
+                            dictionaryYomitanParser: 'mecab',
+                            dictionaryTokenMatchStrategy,
+                        })
+                    )
+                )
+            );
+            const settingsProvider = new SettingsProvider(settingsStorage);
+            const db = (dictionaryDB ??= new DictionaryDB(settingsProvider, unusedCachePipelines));
+            const provider = new DictionaryProvider({
+                ...makeStorage(),
+                getBulk: db.getBulk.bind(db),
+                getByLemmaBulk: db.getByLemmaBulk.bind(db),
+                getAllTokens: db.getAllTokens.bind(db),
+                saveRecordLocalBulk: db.saveRecordLocalBulk.bind(db),
+            } as any);
+            const build = new BuildAnnotations({
+                dictionaryProvider: provider,
+                settingsProvider,
+                mediaId: 'media-id',
+                subtitlesAt: () => ({ showing: [] }),
+                subtitleAnnotationsUpdated: vi.fn(),
+                fetcher: mecabFetcher,
+            });
+            const subtitles = [
+                makeSubtitle({ text: word, originalText: word }),
+                makeSubtitle({ index: 1, text: homophone, originalText: homophone }),
+            ];
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+            const statuses = async () => {
+                await build.buildInitial();
+                return subtitles.map((s) => s.tokenization?.tokens[0]?.status);
+            };
+            return { build, db, statuses };
+        };
+
+        it.each(
+            Object.values(TokenMatchStrategy).flatMap((strategy) =>
+                (['local', 'Anki'] as const).map((origin) => [strategy, origin] as const)
+            )
+        )('matches a saved record of the word itself with %s from %s', async (strategy, origin) => {
+            const { build, db, statuses } = makeMecabBuild(strategy);
+            const isLocal = origin === 'local';
+            const source = isLocal ? DictionaryTokenSource.LOCAL : DictionaryTokenSource.ANKI_WORD;
+            await privateDb(db).tokens.put(
+                makeTokenRecord({
+                    profile: 'Default',
+                    track: isLocal ? LOCAL_TOKEN_TRACK : 0,
+                    token: word,
+                    lemmas: ['ユ', 'ゆ'],
+                    source,
+                    status: isLocal ? TokenStatus.LEARNING : null,
+                    cardIds: isLocal ? [] : [1],
+                })
+            );
+            if (!isLocal) {
+                await privateDb(db).ankiCards.put(
+                    makeAnkiCardRecord({ profile: 'Default', status: TokenStatus.MATURE })
+                );
+            }
+            try {
+                // The homophone stays uncollected: kanji never match through a shared kana reading.
+                await expect(statuses()).resolves.toEqual([
+                    isLocal ? TokenStatus.LEARNING : TokenStatus.MATURE,
+                    TokenStatus.UNCOLLECTED,
+                ]);
+            } finally {
+                build.setSubtitles([], { shouldReset: true, sources: [] });
+            }
+        });
+
+        it.each([TokenMatchStrategy.LEMMA_FORM_COLLECTED, TokenMatchStrategy.ANY_FORM_COLLECTED])(
+            'keeps a mark saved from the subtitle in the same and a later session with %s',
+            async (strategy) => {
+                const first = makeMecabBuild(strategy);
+                const second = makeMecabBuild(strategy);
+                try {
+                    await expect(first.statuses()).resolves.toEqual([TokenStatus.UNCOLLECTED, TokenStatus.UNCOLLECTED]);
+
+                    await first.build.saveTokenLocal(0, word, TokenStatus.UNKNOWN, [], ApplyStrategy.ADD);
+                    await expect(first.statuses()).resolves.toEqual([TokenStatus.UNKNOWN, TokenStatus.UNCOLLECTED]);
+                    expect((await first.db.getRecords(undefined, undefined)).tokenRecords).toContainEqual(
+                        expect.objectContaining({ token: word, lemmas: ['ユ', 'ゆ'], status: TokenStatus.UNKNOWN })
+                    );
+
+                    await expect(second.statuses()).resolves.toEqual([TokenStatus.UNKNOWN, TokenStatus.UNCOLLECTED]);
+                } finally {
+                    first.build.setSubtitles([], { shouldReset: true, sources: [] });
+                    second.build.setSubtitles([], { shouldReset: true, sources: [] });
                 }
             }
         );
