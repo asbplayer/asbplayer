@@ -45,6 +45,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | BiliBili           | ✓ | Untertitel aus Festlandchina erfordern möglicherweise eine Anmeldung. Warten Sie, bis die Untertitel im Player angezeigt werden, bevor Sie den Untertitelauswahldialog von asbplayer öffnen. Ein VPN kann das Laden verzögern; wird der Dialog zu früh geöffnet, werden möglicherweise keine Spuren angezeigt. |
 | Crunchyroll        | ✓ | |
 | Disney Plus        | ✓ | |
+| DRTVStart          | ✓ | |
 | Dreaming           | ✓ | |
 | Emby/Jellyfin      | ✓ | Konfigurieren Sie benutzerdefinierte Domains in den seitenspezifischen Einstellungen. |
 | HBO Max            | ✓ | |
