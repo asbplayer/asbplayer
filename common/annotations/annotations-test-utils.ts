@@ -12,6 +12,8 @@ import {
 import type { AsbplayerSettings, DictionaryTrack } from '@project/common/settings';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
 import { SubtitleAnnotations } from '@project/common/annotations/subtitle-annotations';
+import { Yomitan } from '@project/common/integrations/yomitan';
+import type { TokenizedText } from '@project/common/integrations/yomitan';
 
 export const cloneAnnotationConfig = (track: DictionaryTrack) => ({
     ...track.dictionaryTokenAnnotationConfig,
@@ -172,4 +174,19 @@ export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fet
     );
 
     return { subtitleAnnotations, storage, settingsProvider, subtitleAnnotationsUpdated };
+};
+
+/**
+ * Stubs Yomitan's bulk tokenization and keeps hasTokenization in step with it, like Yomitan's own cache: a text
+ * counts as tokenized once a call including it resolves. Returns the tokenized texts.
+ */
+export const mockTokenizeBulk = (tokenize: (texts: string[]) => Promise<TokenizedText>) => {
+    const tokenizedTexts = new Set<string>();
+    vi.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) => {
+        const tokens = await tokenize(texts);
+        for (const text of texts) tokenizedTexts.add(text);
+        return tokens;
+    });
+    vi.spyOn(Yomitan.prototype, 'hasTokenization').mockImplementation((text) => tokenizedTexts.has(text));
+    return tokenizedTexts;
 };
