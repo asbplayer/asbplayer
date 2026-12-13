@@ -120,7 +120,7 @@ describe('viaplay', () => {
         expect(viaplayBasename({})).toBe('');
     });
 
-    it('lists the subtitle files, marking SDH tracks', () => {
+    it('lists the subtitle files, marking SDH tracks and putting them last', () => {
         expect(viaplaySubtitleTracks(episode)).toEqual([
             {
                 label: 'Svenska',
@@ -129,18 +129,34 @@ describe('viaplay', () => {
                 extension: 'vtt',
             },
             {
-                label: 'Dansk (SDH)',
-                language: 'da',
-                url: `${subtitleCdn}/01138bf/20771997_da_sdh-1794483301285.vtt`,
-                extension: 'vtt',
-            },
-            {
                 label: 'Norsk',
                 language: 'no',
                 url: `${subtitleCdn}/4c1be6c/20771997_no-1794483301285.vtt`,
                 extension: 'vtt',
             },
+            {
+                label: 'Dansk · SDH',
+                language: 'da',
+                url: `${subtitleCdn}/01138bf/20771997_da_sdh-1794483301285.vtt`,
+                extension: 'vtt',
+            },
         ]);
+        expect(
+            viaplaySubtitleTracks({
+                _embedded: {
+                    'viaplay:product': {
+                        content: {
+                            language: {
+                                subtitles: [
+                                    { languageCode: 'da', href: `${subtitleCdn}/a/1_da_sdh-1.vtt` },
+                                    { languageCode: 'da', href: `${subtitleCdn}/b/1_da-1.vtt` },
+                                ],
+                            },
+                        },
+                    },
+                },
+            }).map((track) => track.label)
+        ).toEqual(['Dansk', 'Dansk · SDH']);
         expect(viaplaySubtitleTracks(film).map((track) => track.label)).toEqual(['Dansk']);
         expect(viaplaySubtitleTracks({ _embedded: { 'viaplay:product': { content: {} } } })).toEqual([]);
         expect(

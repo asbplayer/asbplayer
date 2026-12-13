@@ -1,4 +1,4 @@
-import { languageDisplayName } from '@project/common/util/subtitle-language';
+import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 import type { VideoDataSubtitleTrackDef } from '@project/common';
 
 // Viaplay's player loads the programme it plays from Viaplay's public content API, where the product lists its
@@ -57,7 +57,7 @@ export const viaplaySubtitleTracks = (response: any): VideoDataSubtitleTrackDef[
         return [];
     }
 
-    const tracks: VideoDataSubtitleTrackDef[] = [];
+    const rankedTracks: { sdh: boolean; track: VideoDataSubtitleTrackDef }[] = [];
 
     for (const subtitle of subtitles) {
         const language = nonEmpty(subtitle?.languageCode);
@@ -67,11 +67,21 @@ export const viaplaySubtitleTracks = (response: any): VideoDataSubtitleTrackDef[
             continue;
         }
 
-        const name = languageDisplayName(language);
-        tracks.push({ label: sdhPattern.test(url) ? `${name} (SDH)` : name, language, url, extension: 'vtt' });
+        const sdh = sdhPattern.test(url);
+        rankedTracks.push({
+            sdh,
+            track: {
+                label: genericSubtitleDisplayLabel(sdh ? 'SDH' : undefined, language, ''),
+                language,
+                url,
+                extension: 'vtt',
+            },
+        });
     }
 
-    return tracks;
+    // asbplayer auto-selects the first track of a language, so plain subtitles come before SDH ones.
+    // The sort is stable, so tracks of the same kind keep Viaplay's order.
+    return rankedTracks.sort((a, b) => Number(a.sdh) - Number(b.sdh)).map(({ track }) => track);
 };
 
 /** The product guid of a content API response, which the stream API answers with too. */
