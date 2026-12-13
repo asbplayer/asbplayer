@@ -1,5 +1,5 @@
 import type { FunctionSignature } from '@project/common/custom-field-template/functions';
-import { functionSignatures, specialForms } from '@project/common/custom-field-template/functions';
+import { functionSignatures } from '@project/common/custom-field-template/functions';
 import { contextValueNames } from '@project/common/custom-field-template/context';
 import { scanTemplateSource, tokenizeExpression } from '@project/common/custom-field-template/lexer';
 import type { ExpressionToken } from '@project/common/custom-field-template/lexer';
@@ -14,7 +14,14 @@ export interface ExpressionPart {
     readonly expr: Expr;
 }
 
-export type TemplatePart = TextPart | ExpressionPart;
+export interface ConditionalPart {
+    readonly kind: 'conditional';
+    readonly condition: Expr;
+    readonly thenParts: readonly TemplatePart[];
+    readonly elseParts: readonly TemplatePart[];
+}
+
+export type TemplatePart = TextPart | ExpressionPart | ConditionalPart;
 
 export type Expr =
     | { readonly kind: 'literal'; readonly value: string }
@@ -31,6 +38,7 @@ type ParseExpressionResult =
     | { readonly ok: false; readonly errors: readonly string[] };
 
 export const MAX_INTERPOLATION_DEPTH = 3;
+export const MAX_BLOCK_DEPTH = 32;
 
 interface ParserState {
     readonly tokens: readonly ExpressionToken[];
@@ -38,12 +46,19 @@ interface ParserState {
     readonly errors: string[];
 }
 
+interface BlockFrame {
+    readonly condition: Expr;
+    readonly thenParts: TemplatePart[];
+    readonly elseParts: TemplatePart[];
+    elseMode: boolean;
+}
+
 const describeToken = (token: ExpressionToken): string => `"${token.value}"`;
 
 const describeArity = (signature: FunctionSignature): string =>
     signature.minArgs === signature.maxArgs ? `${signature.minArgs}` : `${signature.minArgs} to ${signature.maxArgs}`;
 
-const signatureFor = (name: string): FunctionSignature | undefined => specialForms[name] ?? functionSignatures[name];
+const signatureFor = (name: string): FunctionSignature | undefined => functionSignatures[name];
 
 const parseString = (content: string, depth: number, state: ParserState): Expr | undefined => {
     if (!content.includes('{{')) return { kind: 'literal', value: content };
@@ -201,24 +216,88 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
 
     if (!scanned.ok) return { ok: false, errors: [scanned.error] };
 
-    const parts: TemplatePart[] = [];
+    const root: TemplatePart[] = [];
+    const stack: BlockFrame[] = [];
     const errors: string[] = [];
+
+    const currentParts = (): TemplatePart[] => {
+        if (stack.length === 0) return root;
+
+        const frame = stack[stack.length - 1];
+
+        return frame.elseMode ? frame.elseParts : frame.thenParts;
+    };
 
     for (const part of scanned.parts) {
         if (part.kind === 'text') {
-            parts.push(part);
+            currentParts().push(part);
             continue;
         }
 
-        const parsed = parseExpressionSource(part.source, depth);
+        if (part.kind === 'expression') {
+            const parsed = parseExpressionSource(part.source, depth);
 
-        if (!parsed.ok) {
-            errors.push(...parsed.errors);
+            if (!parsed.ok) {
+                errors.push(...parsed.errors);
+                continue;
+            }
+
+            currentParts().push({ kind: 'expression', expr: parsed.expr });
             continue;
         }
 
-        parts.push({ kind: 'expression', expr: parsed.expr });
+        if (part.kind === 'open-if') {
+            if (stack.length >= MAX_BLOCK_DEPTH) {
+                return {
+                    ok: false,
+                    errors: [...errors, `Blocks cannot be nested deeper than ${MAX_BLOCK_DEPTH} levels`],
+                };
+            }
+
+            const condition = parseExpressionSource(part.source, depth);
+
+            if (!condition.ok) errors.push(...condition.errors);
+
+            stack.push({
+                // A failed condition still opens a frame so the matching {{/if}} pairs.
+                condition: condition.ok ? condition.expr : { kind: 'literal', value: '' },
+                thenParts: [],
+                elseParts: [],
+                elseMode: false,
+            });
+            continue;
+        }
+
+        if (part.kind === 'else') {
+            const frame = stack[stack.length - 1];
+
+            if (frame === undefined) {
+                errors.push('{{else}} without a matching {{#if}}');
+            } else if (frame.elseMode) {
+                errors.push('Duplicate {{else}} in {{#if}}');
+            } else {
+                frame.elseMode = true;
+            }
+
+            continue;
+        }
+
+        const frame = stack.pop();
+
+        if (frame === undefined) {
+            errors.push('{{/if}} without a matching {{#if}}');
+            continue;
+        }
+
+        currentParts().push({
+            kind: 'conditional',
+            condition: frame.condition,
+            thenParts: frame.thenParts,
+            elseParts: frame.elseParts,
+        });
     }
 
-    return errors.length > 0 ? { ok: false, errors } : { ok: true, parts };
+    if (stack.length > 0) errors.push('Unclosed {{#if}}');
+
+    return errors.length > 0 ? { ok: false, errors } : { ok: true, parts: root };
 }

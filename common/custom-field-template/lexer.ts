@@ -99,7 +99,44 @@ export function tokenizeExpression(source: string): TokenizeResult {
 
 export type TemplatePartSource =
     | { readonly kind: 'text'; readonly value: string }
-    | { readonly kind: 'expression'; readonly source: string };
+    | { readonly kind: 'expression'; readonly source: string }
+    | { readonly kind: 'open-if'; readonly source: string }
+    | { readonly kind: 'else' }
+    | { readonly kind: 'close-if' };
+
+type ControlTag =
+    | { readonly kind: 'open-if'; readonly source: string }
+    | { readonly kind: 'else' }
+    | { readonly kind: 'close-if' }
+    | { readonly kind: 'error'; readonly error: string };
+
+const parseControlTag = (body: string): ControlTag | undefined => {
+    const trimmed = body.trim();
+
+    if (trimmed === 'else') return { kind: 'else' };
+
+    if (trimmed.startsWith('else ') || trimmed.startsWith('else(')) {
+        return { kind: 'error', error: 'Only a bare {{else}} is supported; nest a {{#if}} instead' };
+    }
+
+    if (trimmed.startsWith('/')) {
+        return trimmed === '/if'
+            ? { kind: 'close-if' }
+            : { kind: 'error', error: `Unknown block closer "{{${trimmed}}}"` };
+    }
+
+    if (trimmed.startsWith('#')) {
+        if (trimmed === '#if' || /^#if[\s(]/.test(trimmed)) {
+            return { kind: 'open-if', source: trimmed.slice('#if'.length) };
+        }
+
+        return { kind: 'error', error: `Unknown block "{{${trimmed}}}"` };
+    }
+
+    return undefined;
+};
+
+const isHorizontalWhitespace = (c: string) => c === ' ' || c === '\t' || c === '\r';
 
 export type ScanResult =
     | { readonly ok: true; readonly parts: readonly TemplatePartSource[] }
@@ -142,6 +179,11 @@ const findExpressionEnd = (source: string, start: number): number | undefined =>
     return undefined;
 };
 
+/**
+ * Splits a template into text, expressions and control tags. A control tag that
+ * is alone on its line contributes no text of its own: its indentation and its
+ * trailing line ending are dropped. Expression tags never do this.
+ */
 export function scanTemplateSource(source: string): ScanResult {
     const parts: TemplatePartSource[] = [];
     let i = 0;
@@ -149,14 +191,53 @@ export function scanTemplateSource(source: string): ScanResult {
 
     while (i < source.length) {
         if (source.startsWith('{{', i)) {
-            if (i > textStart) parts.push({ kind: 'text', value: source.slice(textStart, i) });
-
             const end = findExpressionEnd(source, i + 2);
 
             if (end === undefined) return { ok: false, error: 'Unterminated "{{"' };
 
-            parts.push({ kind: 'expression', source: source.slice(i + 2, end) });
-            i = end + 2;
+            const body = source.slice(i + 2, end);
+            const control = parseControlTag(body);
+
+            if (control === undefined) {
+                if (i > textStart) parts.push({ kind: 'text', value: source.slice(textStart, i) });
+                parts.push({ kind: 'expression', source: body });
+                i = end + 2;
+                textStart = i;
+                continue;
+            }
+
+            if (control.kind === 'error') return { ok: false, error: control.error };
+
+            let textEnd = i;
+            const lineStart = source.lastIndexOf('\n', i - 1) + 1;
+
+            if (lineStart >= textStart) {
+                let onlyWhitespace = true;
+
+                for (let j = lineStart; j < i; ++j) {
+                    if (!isHorizontalWhitespace(source[j])) {
+                        onlyWhitespace = false;
+                        break;
+                    }
+                }
+
+                if (onlyWhitespace) textEnd = lineStart;
+            }
+
+            if (textEnd > textStart) parts.push({ kind: 'text', value: source.slice(textStart, textEnd) });
+
+            if (control.kind === 'else') parts.push({ kind: 'else' });
+            else if (control.kind === 'close-if') parts.push({ kind: 'close-if' });
+            else parts.push({ kind: 'open-if', source: control.source });
+
+            let next = end + 2;
+            let probe = next;
+
+            while (probe < source.length && isHorizontalWhitespace(source[probe])) ++probe;
+
+            if (source[probe] === '\n') next = probe + 1;
+
+            i = next;
             textStart = i;
             continue;
         }

@@ -1,4 +1,4 @@
-import type { Expr, TemplatePart } from '@project/common/custom-field-template/parser';
+import type { ConditionalPart, Expr, TemplatePart } from '@project/common/custom-field-template/parser';
 import type { ExprContextValues } from '@project/common/custom-field-template/context';
 import { expressionFunctions, isTruthy } from '@project/common/custom-field-template/functions';
 
@@ -23,10 +23,18 @@ class Evaluator {
         let value = '';
 
         for (const part of parts) {
-            value += part.kind === 'text' ? part.value : await this.renderExpression(part.expr);
+            if (part.kind === 'text') value += part.value;
+            else if (part.kind === 'conditional') value += await this.renderConditional(part);
+            else value += await this.renderExpression(part.expr);
         }
 
         return value;
+    }
+
+    private async renderConditional(part: ConditionalPart): Promise<string> {
+        const condition = await this.renderExpression(part.condition);
+
+        return this.renderParts(isTruthy(condition) ? part.thenParts : part.elseParts);
     }
 
     private async renderExpression(expr: Expr): Promise<string> {
@@ -54,20 +62,6 @@ class Evaluator {
     }
 
     private async renderCall(name: string, args: readonly Expr[]): Promise<string> {
-        if (name === 'if') {
-            const condition = await this.renderExpression(args[0]);
-
-            if (isTruthy(condition)) return this.renderExpression(args[1]);
-
-            return args[2] === undefined ? '' : this.renderExpression(args[2]);
-        }
-
-        if (name === 'default') {
-            const value = await this.renderExpression(args[0]);
-
-            return isTruthy(value) ? value : this.renderExpression(args[1]);
-        }
-
         const fn = expressionFunctions[name];
 
         if (fn === undefined) {
