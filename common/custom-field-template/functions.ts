@@ -1,5 +1,3 @@
-import { promptText } from '@project/common/custom-field-template/prompt';
-
 export interface ExprFunction {
     readonly call: (args: string[]) => string | Promise<string>;
     readonly debounceMs?: number;
@@ -23,9 +21,9 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
-    // Debounced so that typing in the dialog does not start a model call per keystroke.
-    // Skipped when a value it interpolates is empty: there is nothing to ask about.
-    prompt: { call: ([text]) => promptText(text), debounceMs: 600, requiresResolvedArguments: true },
+    // `prompt` is intentionally absent while the built-in Prompt API integration
+    // is paused. Restoring the entry here and in `functionSignatures` is all the
+    // language needs; `prompt.ts` and its tests are unchanged.
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
@@ -34,7 +32,6 @@ export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
     replace: { minArgs: 3, maxArgs: 3 },
     lower: exactlyOne,
     empty: exactlyOne,
-    prompt: exactlyOne,
 };
 
 export function isTruthy(value: string): boolean {

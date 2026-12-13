@@ -94,7 +94,9 @@ describe('promptText', () => {
     });
 });
 
-describe('prompt in templates', () => {
+// Skipped while the built-in Prompt API integration is paused. Remove the
+// `.skip`s here and below together with the registration test at the end.
+describe.skip('prompt in templates', () => {
     it('interpolates the prompt text and renders the result', async () => {
         installLanguageModel({ prompt: async (input) => `answer: ${input}` });
         const compiled = compileTemplate('{{ prompt("define {{word}}") }}');
@@ -132,7 +134,7 @@ describe('prompt in templates', () => {
     });
 });
 
-describe('prompt dependencies', () => {
+describe.skip('prompt dependencies', () => {
     const compiledPrompt = (source: string) => {
         const compiled = compileTemplate(source);
 
@@ -193,4 +195,12 @@ describe('prompt dependencies', () => {
 
         expect(result.value).toBe('answer: hi');
     });
+});
+
+it('is not exposed to templates while the Prompt API integration is paused', () => {
+    const compiled = compileTemplate('{{ prompt("hi") }}');
+
+    expect(compiled.ok).toBe(false);
+
+    if (!compiled.ok) expect(compiled.errors.join(' ')).toContain('Unknown function "prompt"');
 });
