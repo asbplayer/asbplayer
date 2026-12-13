@@ -211,6 +211,25 @@ describe('resolveTokenStatus', () => {
         });
     });
 
+    it('ignores capitalization of the stored lemmas of any-form matches', async () => {
+        const trackState = makeTrackState({ dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED }, [
+            'Run',
+        ]);
+        trackState.tokenCollectionAny.add(
+            [cardStatus(TokenStatus.MATURE)],
+            DictionaryTokenSource.ANKI_WORD,
+            undefined,
+            'Run',
+            [],
+            'Ran'
+        );
+
+        await expect(resolveTokenStatus('running', 'running', trackState)).resolves.toMatchObject({
+            status: TokenStatus.MATURE,
+            source: DictionaryTokenSource.ANKI_WORD,
+        });
+    });
+
     it('matches kana subtitle tokens against collected kanji forms only when cross-script matching is enabled', async () => {
         const status = {
             cardId: 1,
@@ -428,6 +447,33 @@ describe('resolveTokenStatus', () => {
             source: DictionaryTokenSource.ANKI_WORD,
         });
     });
+
+    it.each(['token', 'lemma'] as const)(
+        'lets a local status found by its %s override an external one for a token that is its own lemma',
+        async (localFoundBy) => {
+            // MeCab lemmatizes 由 to only ユ and ゆ, so 由 is its own lemma and its record is also found by its token.
+            const trackState = makeTrackState(
+                {
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
+                    dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
+                },
+                ['ユ', 'ゆ']
+            );
+            const local = {
+                statuses: [{ status: TokenStatus.UNKNOWN, suspended: false }],
+                source: DictionaryTokenSource.LOCAL,
+            };
+            const anki = { statuses: [cardStatus(TokenStatus.MATURE)], source: DictionaryTokenSource.ANKI_WORD };
+            const [foundByToken, foundByLemma] = localFoundBy === 'token' ? [local, anki] : [anki, local];
+            trackState.tokenCollectionAny.addToken(foundByToken.statuses, foundByToken.source, undefined, '由', []);
+            trackState.tokenCollectionAny.add(foundByLemma.statuses, foundByLemma.source, undefined, '由', [], '由る');
+
+            await expect(resolveTokenStatus('由', '由', trackState)).resolves.toMatchObject({
+                status: TokenStatus.UNKNOWN,
+                source: DictionaryTokenSource.LOCAL,
+            });
+        }
+    );
 
     it('can choose the best known word status across exact, lemma, and any-form matches', async () => {
         const trackState = new TrackState(

@@ -92,16 +92,30 @@ export class TokenCollectionBase<T = TokenStatusResult | TokenStatusResult[]> {
         return this.collection.delete(normalizedKey);
     }
 
+    /**
+     * Adds a token or lemma to look up in this collection's next query, unless its results are already loaded.
+     * `queryMap` groups the spellings to send by their normalized form.
+     */
     addQuery(queryMap: Map<string, string[]>, key: string): void {
+        TokenCollectionBase.addQueryUnlessLoaded(queryMap, key, this.collection);
+    }
+
+    /** A key counts as loaded once a result is stored under it, so keys without records are queried again. */
+    protected static addQueryUnlessLoaded(
+        queryMap: Map<string, string[]>,
+        key: string,
+        loaded: ReadonlyMap<string, unknown>
+    ): void {
         const normalizedKey = normalizeToken(key);
         const queries = queryMap.get(normalizedKey);
         if (queries) {
             if (!queries.includes(key)) queries.push(key); // Send all original forms for backwards compatibility with older extension db lookups
             return;
         }
-        if (!this.collection.has(normalizedKey)) queryMap.set(normalizedKey, [key]);
+        if (!loaded.has(normalizedKey)) queryMap.set(normalizedKey, [key]);
     }
 
+    /** The spellings to send to the dictionary for the queries in `queryMap`. */
     getAllQueries(queryMap: Map<string, string[]>): string[] {
         return Array.from(queryMap.values()).flat();
     }
@@ -163,6 +177,11 @@ export class TokenCollectionBase<T = TokenStatusResult | TokenStatusResult[]> {
 }
 
 export class TokenCollection extends TokenCollectionBase<TokenStatusResult> {
+    /**
+     * Stores the status of the records found for `key`, the token or lemma that was looked up. Results for the same
+     * key merge, keeping the higher priority source. A local record whose status is Uncollected only contributes its
+     * states, so it doesn't count as collected.
+     */
     add(
         statuses: TokenStatusInfo[],
         source: DictionaryTokenSource,
@@ -207,14 +226,65 @@ export class TokenCollection extends TokenCollectionBase<TokenStatusResult> {
 }
 
 export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[]> {
+    /**
+     * Records of tokens that are their own lemma because their lemmas were all filtered out (see
+     * TrackState.lemmasForScript), found by their token since the lemmas they were stored with can't match.
+     * e.g. 由 is stored with ユ and ゆ.
+     */
+    private readonly statusResultByToken = new Map<string, TokenStatusResult>();
+
+    override delete(normalizedKey: string): boolean {
+        const deletedToken = this.statusResultByToken.delete(normalizedKey);
+        return super.delete(normalizedKey) || deletedToken;
+    }
+
+    /**
+     * Adds a token that is its own lemma to look up by its token in the next query, unless its results are already
+     * loaded. See addQuery for `queryMap`.
+     */
+    addTokenQuery(queryMap: Map<string, string[]>, token: string): void {
+        TokenCollectionBase.addQueryUnlessLoaded(queryMap, token, this.statusResultByToken);
+    }
+
+    /**
+     * Stores the status of the records whose token is `token`, found by addTokenQuery. They are resolved only for a
+     * subtitle token with the same text, alongside the results of its lemma. Like TokenCollection.add, results merge
+     * and an Uncollected local record only contributes its states.
+     */
+    addToken(
+        statuses: TokenStatusInfo[],
+        source: DictionaryTokenSource,
+        externalCandidateStatuses: TokenStatusInfo[] | undefined,
+        token: string,
+        states: TokenState[]
+    ): void {
+        const normalizedToken = normalizeToken(token);
+        this.updateTokenStates(normalizedToken, states);
+        if (source === DictionaryTokenSource.LOCAL && statuses.every((s) => s.status === TokenStatus.UNCOLLECTED)) {
+            return;
+        }
+        const statusResult = this.tokenStatusResult(statuses, source, externalCandidateStatuses, normalizedToken);
+        const existing = this.statusResultByToken.get(normalizedToken);
+        this.statusResultByToken.set(
+            normalizedToken,
+            existing ? super.mergeTokenStatusResults(existing, statusResult) : statusResult
+        );
+    }
+
+    /**
+     * Stores the status of a record with `token` that was found through one of its stored lemmas, `lemma`. A lemma
+     * keeps a result per record token, so different forms of a word stay separate candidates and results for the same
+     * token merge. Like TokenCollection.add, an Uncollected local record only contributes its states.
+     */
     add(
         statuses: TokenStatusInfo[],
         source: DictionaryTokenSource,
         externalCandidateStatuses: TokenStatusInfo[] | undefined,
-        normalizedKey: string,
+        lemma: string,
         states: TokenState[],
         token: string
     ): void {
+        const normalizedKey = normalizeToken(lemma); // The dictionary returns lemmas as the records store them
         const normalizedToken = normalizeToken(token);
         this.updateTokenStates(normalizedToken, states);
         if (source === DictionaryTokenSource.LOCAL && statuses.every((s) => s.status === TokenStatus.UNCOLLECTED)) {
@@ -237,7 +307,7 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
     /**
      * Need to check ANY_FORM_COLLECTED results against dictionaryMatchAcrossScripts explicitly since we never checked
      * the token, only the lemmas. EXACT_FORM_COLLECTED and LEMMA_FORM_COLLECTED looks for an exact match with either the
-     * surface form or lemma form so they don't need this extra filtering.
+     * surface form or lemma form so they don't need this extra filtering, and neither does the record found by token.
      */
     private getStatusResults(
         normalizedToken: string,
@@ -259,7 +329,14 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
                 }
             }
         }
-        return anyFormStatusResults;
+
+        const tokenStatusResult = this.statusResultByToken.get(normalizedToken);
+        if (!tokenStatusResult || !sourceMatches(tokenStatusResult.source)) return anyFormStatusResults;
+
+        // The token's record joins the results of its lemma, where a local status overrides external ones like in DictionaryDB.getByLemmaBulk.
+        anyFormStatusResults.push(tokenStatusResult);
+        const isLocal = (r: TokenStatusResult) => r.source === DictionaryTokenSource.LOCAL;
+        return anyFormStatusResults.some(isLocal) ? anyFormStatusResults.filter(isLocal) : anyFormStatusResults;
     }
 
     private tokenMatchesKey(normalizedToken: string, normalizedKey: string): boolean {
@@ -317,7 +394,7 @@ export async function resolveTokenStatus(
     ts: TrackState
 ): Promise<ResolvedTokenStatusResult | null> {
     if (!ts.yt) throw new Error('Yomitan uninitialized - cannot calculate token status');
-    const lemmas = await ts.lemmatizeForScript(trimmedToken);
+    const lemmas = (await ts.lemmatizeForScript(trimmedToken))?.lemmas;
     if (!lemmas) {
         asbTrace('annotations/status', 'Unable to resolve token status because lemma resolution was unavailable', {
             token: trimmedToken,
