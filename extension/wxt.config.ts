@@ -162,6 +162,7 @@ export default defineConfig({
                         'archive-page.js',
                         'drtv-page.js',
                         'tv2-play-page.js',
+                        'viaplay-page.js',
                         'anki-ui.js',
                         'mp3-encoder-worker.js',
                         'pgs-parser-worker.js',

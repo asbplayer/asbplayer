@@ -40,6 +40,7 @@ export const pageMetadata: { [K in keyof PageSettings]: PageMetadata } = {
     npoStart: { title: 'NPO Start', disableCspRuleId: 31 },
     drtv: { title: 'DRTV', disableCspRuleId: 32 },
     tv2Play: { title: 'TV 2 Play', disableCspRuleId: 33 },
+    viaplay: { title: 'Viaplay', disableCspRuleId: 34 },
 };
 
 /** Returns the built-in page whose host regex or additional hosts match the given literal host. */
