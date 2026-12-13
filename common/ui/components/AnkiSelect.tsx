@@ -54,6 +54,7 @@ interface SelectableSettingProps extends React.DetailedHTMLProps<React.HTMLAttri
     onRemoval?: () => void;
     onOpen?: () => void;
     onOpenCustomFieldTemplate?: () => void;
+    extensionSupportsCustomFieldTemplates?: boolean;
 }
 
 const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(function SelectableSetting(
@@ -70,6 +71,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
         onRemoval,
         onOpen,
         onOpenCustomFieldTemplate,
+        extensionSupportsCustomFieldTemplates,
         ...props
     },
     ref
@@ -112,7 +114,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                     input: {
                         endAdornment: (
                             <InputAdornment style={{ marginRight: -12 }} position="end">
-                                {onOpenCustomFieldTemplate && (
+                                {onOpenCustomFieldTemplate && extensionSupportsCustomFieldTemplates && (
                                     <IconButton
                                         onClick={(e) => {
                                             e.stopPropagation();

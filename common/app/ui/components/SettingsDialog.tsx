@@ -153,6 +153,7 @@ export default function SettingsDialog({
                         extension.supportsUpdateLastSentenceWithSameSubtitleText
                     }
                     extensionSupportsAnimatedImageCapture={extension.supportsAnimatedImageCapture}
+                    extensionSupportsCustomFieldTemplates={extension.supportsCustomFieldTemplates}
                     pageConfigs={extension.pageConfig}
                     globalStateProvider={globalStateProvider}
                     insideApp

@@ -148,6 +148,7 @@ const SettingsPage = ({
                         extensionSupportsSubtitleListCustomization
                         extensionSupportsUpdateLastWithSameSubtitleText
                         extensionSupportsUpdateLastSentenceWithSameSubtitleText
+                        extensionSupportsCustomFieldTemplates
                         chromeKeyBinds={commands}
                         onOpenChromeExtensionShortcuts={openExtensionShortcuts}
                         onSettingsChanged={onSettingsChanged}

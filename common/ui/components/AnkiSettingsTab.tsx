@@ -122,6 +122,7 @@ interface Props {
     settings: AsbplayerSettings;
     extensionInstalled?: boolean;
     extensionSupportsOrderableAnkiFields?: boolean;
+    extensionSupportsCustomFieldTemplates?: boolean;
     isMobile?: boolean;
     insideApp?: boolean;
     inTutorial?: boolean;
@@ -137,6 +138,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     settings,
     extensionInstalled,
     extensionSupportsOrderableAnkiFields,
+    extensionSupportsCustomFieldTemplates,
     isMobile,
     insideApp,
     inTutorial,
@@ -722,6 +724,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     onRemoval={() => handleCustomFieldRemoval(model.key)}
                                     onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model.key)}
                                     removable
+                                    extensionSupportsCustomFieldTemplates={extensionSupportsCustomFieldTemplates}
                                     {...rest}
                                 />
                             )}
