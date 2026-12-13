@@ -17,12 +17,10 @@ const compiledTemplates = new Map<string, CompileResult>();
  * Non-empty template sources by custom field name. A field with no template, or
  * with a whitespace-only one, is manual.
  */
-export function templatedCustomFieldSources(settings: {
-    readonly customAnkiFieldSettings: CustomAnkiFieldSettings;
-}): Record<string, string> {
+export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): Record<string, string> {
     const templated: Record<string, string> = {};
 
-    for (const [name, field] of Object.entries(settings.customAnkiFieldSettings)) {
+    for (const [name, field] of Object.entries(settings)) {
         if (field.template !== undefined && field.template.trim() !== '') templated[name] = field.template;
     }
 

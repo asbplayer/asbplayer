@@ -215,20 +215,23 @@ export async function exportCard(
                   card.audio.extension,
                   card.audio.error
               );
-    const templatedCustomFieldValues = await renderCustomFieldTemplates(templatedCustomFieldSources(ankiSettings), {
-        card,
-        text,
-        track1,
-        track2,
-        track3,
-        word: card.word ?? '',
-        definition: card.definition ?? '',
-        source,
-        url: card.url ?? '',
-        tags: ankiSettings.tags,
-        deck: ankiSettings.deck,
-        noteType: ankiSettings.noteType,
-    });
+    const templatedCustomFieldValues = await renderCustomFieldTemplates(
+        templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings),
+        {
+            card,
+            text,
+            track1,
+            track2,
+            track3,
+            word: card.word ?? '',
+            definition: card.definition ?? '',
+            source,
+            url: card.url ?? '',
+            tags: ankiSettings.tags,
+            deck: ankiSettings.deck,
+            noteType: ankiSettings.noteType,
+        }
+    );
 
     return anki.export({
         text,
