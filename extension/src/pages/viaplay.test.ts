@@ -10,7 +10,6 @@ import {
     viaplayStream,
     viaplayStreamVtt,
     viaplaySubtitleTracks,
-    vttDataUrl,
 } from '@/pages/viaplay';
 
 const subtitleCdn = 'https://vod1-subs-cdn1-vp-cdn-viaplay-tv.akamaized.net';
@@ -272,12 +271,6 @@ describe('viaplay', () => {
         );
         expect(viaplayStreamVtt('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHej', [])).toBe(
             'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHej'
-        );
-    });
-
-    it('wraps a WebVTT file in a data URL', () => {
-        expect(vttDataUrl('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHej & farvel')).toBe(
-            'data:text/vtt;charset=utf-8,WEBVTT%0A%0A00%3A00%3A01.000%20--%3E%2000%3A00%3A02.000%0AHej%20%26%20farvel'
         );
     });
 });

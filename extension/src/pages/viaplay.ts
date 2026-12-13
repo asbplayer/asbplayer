@@ -234,5 +234,3 @@ export const viaplayStreamVtt = (vtt: string, parts: ProgrammePart[]): string =>
             return `${vttTimestamp(start + offset)} --> ${vttTimestamp(end + offset)}${match[3]}`;
         })
         .join('\n');
-
-export const vttDataUrl = (vtt: string) => `data:text/vtt;charset=utf-8,${encodeURIComponent(vtt)}`;

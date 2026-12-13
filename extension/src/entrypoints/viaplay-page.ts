@@ -1,6 +1,12 @@
-import { asbError } from '@project/common/util/log';
 import type { VideoDataSubtitleTrack, VideoDataSubtitleTrackDef } from '@project/common';
-import { trackFromDef } from '@/pages/util';
+import {
+    answerSyncedDataRequests,
+    BoundedMap,
+    observeJsonResponses,
+    poll,
+    trackFromDef,
+    vttDataUrl,
+} from '@/pages/util';
 import {
     isViaplayStreamRequest,
     viaplayBasename,
@@ -11,12 +17,12 @@ import {
     viaplayStream,
     viaplayStreamVtt,
     viaplaySubtitleTracks,
-    vttDataUrl,
 } from '@/pages/viaplay';
 import type { ProgrammePart, ViaplayStream } from '@/pages/viaplay';
 
 const maxCacheEntries = 20;
 const streamWaitMs = 5000;
+const streamPollIntervalMs = 100;
 
 interface Programme {
     guid: string | undefined;
@@ -41,15 +47,6 @@ interface LoadedManifest {
     sequence: number;
 }
 
-const remember = <T>(map: Map<string, T>, key: string, value: T) => {
-    map.delete(key);
-    map.set(key, value);
-
-    while (map.size > maxCacheEntries) {
-        map.delete(map.keys().next().value as string);
-    }
-};
-
 /** The promise cached under key, or a new one from load. A promise that fails is forgotten. */
 const cached = <T>(map: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> => {
     const hit = map.get(key);
@@ -59,7 +56,7 @@ const cached = <T>(map: Map<string, Promise<T>>, key: string, load: () => Promis
     }
 
     const promise = load();
-    remember(map, key, promise);
+    map.set(key, promise);
     promise.catch(() => map.delete(key));
     return promise;
 };
@@ -77,38 +74,26 @@ const fetchOk = async (url: string, what: string) => {
 export default defineUnlistedScript(() => {
     let sequence = 0;
     // The player's latest stream of each product, by guid.
-    const streams = new Map<string, SeenStream>();
+    const streams = new BoundedMap<string, SeenStream>(maxCacheEntries);
     // The parts of the programme in the latest manifest the player loaded from each address, by manifest key.
-    const manifests = new Map<string, LoadedManifest>();
+    const manifests = new BoundedMap<string, LoadedManifest>(maxCacheEntries);
     // Content API results, by address.
-    const programmes = new Map<string, Promise<Programme>>();
+    const programmes = new BoundedMap<string, Promise<Programme>>(maxCacheEntries);
     // Subtitle files moved onto the time of a stream, by subtitle address and manifest load.
-    const streamVtts = new Map<string, Promise<string>>();
+    const streamVtts = new BoundedMap<string, Promise<string>>(maxCacheEntries);
 
-    // The player reads the stream API's answer with Response.json(). Observe that call for the stream API only, and
-    // hand the page back its own promise untouched.
-    const originalResponseJson = Response.prototype.json;
-    Response.prototype.json = function (this: Response) {
-        const value = originalResponseJson.call(this);
+    // The player reads the stream API's answer with Response.json(). Observe the stream API only.
+    observeJsonResponses((url) => {
+        if (!isViaplayStreamRequest(url)) return;
 
-        try {
-            if (isViaplayStreamRequest(this.url)) {
-                value
-                    .then((json: unknown) => {
-                        const stream = viaplayStream(json);
+        return (json) => {
+            const stream = viaplayStream(json);
 
-                        if (stream !== undefined) {
-                            remember(streams, stream.guid, { stream, sequence: ++sequence });
-                        }
-                    })
-                    .catch(() => {});
+            if (stream !== undefined) {
+                streams.set(stream.guid, { stream, sequence: ++sequence });
             }
-        } catch {
-            // Never interfere with the page's own request.
-        }
-
-        return value;
-    };
+        };
+    });
 
     // The player loads its manifest with XMLHttpRequest. Read the manifest once the page's own request has loaded.
     const originalXhrOpen = XMLHttpRequest.prototype.open;
@@ -132,7 +117,7 @@ export default defineUnlistedScript(() => {
                         const parts = manifest === undefined ? undefined : viaplayProgrammeParts(manifest);
 
                         if (parts !== undefined) {
-                            remember(manifests, key, { parts, sequence: ++sequence });
+                            manifests.set(key, { parts, sequence: ++sequence });
                         }
                     } catch {
                         // Never interfere with the page's own request.
@@ -168,31 +153,31 @@ export default defineUnlistedScript(() => {
     // The manifest the player loaded for its stream of the product, or undefined for a stream without ads. The player
     // asks for the stream as it opens the programme, so wait a little for it if it has not yet.
     const manifestOfStream = async (guid: string): Promise<LoadedManifest | undefined> => {
-        const t0 = Date.now();
+        await poll(
+            () => {
+                const seen = streams.get(guid);
+                return seen !== undefined && (!seen.stream.ssai || manifestLoadedFor(seen) !== undefined);
+            },
+            streamWaitMs,
+            streamPollIntervalMs
+        );
+        const seen = streams.get(guid);
 
-        while (true) {
-            const seen = streams.get(guid);
-
-            if (seen !== undefined && !seen.stream.ssai) {
-                return undefined;
-            }
-
-            const manifest = seen === undefined ? undefined : manifestLoadedFor(seen);
-
-            if (manifest !== undefined) {
-                return manifest;
-            }
-
-            if (Date.now() - t0 >= streamWaitMs) {
-                throw new Error(
-                    seen === undefined
-                        ? 'Viaplay has not started the stream yet'
-                        : 'Could not find the ad breaks in the Viaplay stream'
-                );
-            }
-
-            await new Promise((resolve) => setTimeout(resolve, 100));
+        if (seen === undefined) {
+            throw new Error('Viaplay has not started the stream yet');
         }
+
+        if (!seen.stream.ssai) {
+            return undefined;
+        }
+
+        const manifest = manifestLoadedFor(seen);
+
+        if (manifest === undefined) {
+            throw new Error('Could not find the ad breaks in the Viaplay stream');
+        }
+
+        return manifest;
     };
 
     const streamTrack = async (track: VideoDataSubtitleTrackDef, manifest: LoadedManifest) => {
@@ -224,29 +209,5 @@ export default defineUnlistedScript(() => {
         return { basename: programme.basename, subtitles: tracks.map(trackFromDef) };
     };
 
-    const dispatch = (detail: { error: string; basename?: string; subtitles?: VideoDataSubtitleTrack[] }) =>
-        document.dispatchEvent(new CustomEvent('asbplayer-synced-data', { detail }));
-
-    document.addEventListener(
-        'asbplayer-get-synced-data',
-        () => {
-            void (async () => {
-                // Answer with one complete track list. If the player moved on to another episode while resolving,
-                // resolve again for the episode now showing.
-                let pathname = window.location.pathname;
-                let result = await resolve(pathname);
-
-                for (let attempt = 0; attempt < 2 && pathname !== window.location.pathname; ++attempt) {
-                    pathname = window.location.pathname;
-                    result = await resolve(pathname);
-                }
-
-                dispatch({ error: '', ...result });
-            })().catch((error) => {
-                asbError('viaplay', 'Failed to resolve subtitles', error);
-                dispatch({ error: error instanceof Error ? error.message : String(error) });
-            });
-        },
-        false
-    );
+    answerSyncedDataRequests('viaplay', resolve);
 });
