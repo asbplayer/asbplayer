@@ -126,6 +126,7 @@
         "copyHistory.downloadMinedSubsAsSrt": "Button to download the subtitles in a particular section of the mining history as an SRT file. ",
         "copyHistory.exportToAnki": "Button that opens asbplayer's card creator with a mined subtitle.",
         "copyHistory.miningHistoryEmpty": "Placeholder text that is shown in the mining history when mining history is empty.",
+        "customFieldtemplate.requires": "Helper text under a custom field when a prompt could not run because the listed values are empty. {{values}} is a comma-separated list of field names.",
         "customFieldtemplate.template": "Label for the text input where the user writes the template for a custom Anki field.",
         "customFieldtemplate.title": "Title of the dialog for editing a custom Anki field template. {{name}} is the name of the field being edited.",
         "error.bothAudioAndVideNotAllowed": "Error displayed when user tries to open both an audio and video file at the same time.",

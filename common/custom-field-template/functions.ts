@@ -3,6 +3,8 @@ import { promptText } from '@project/common/custom-field-template/prompt';
 export interface ExprFunction {
     readonly call: (args: string[]) => string | Promise<string>;
     readonly debounceMs?: number;
+    /** Skip the call when any value its arguments reference is empty. */
+    readonly requiresResolvedArguments?: boolean;
 }
 
 export interface FunctionSignature {
@@ -22,7 +24,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
     // Debounced so that typing in the dialog does not start a model call per keystroke.
-    prompt: { call: ([text]) => promptText(text), debounceMs: 600 },
+    // Skipped when a value it interpolates is empty: there is nothing to ask about.
+    prompt: { call: ([text]) => promptText(text), debounceMs: 600, requiresResolvedArguments: true },
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {

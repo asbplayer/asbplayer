@@ -1081,6 +1081,7 @@ const AnkiDialog = ({
                                             text={resolvedCustomFieldValues[model.key] ?? ''}
                                             pending={renderedCustomFields.pending[model.key] === true}
                                             diagnostics={renderedCustomFields.diagnostics[model.key]}
+                                            unresolved={renderedCustomFields.unresolved[model.key]}
                                             overrideValue={customFieldOverrides[model.key]}
                                             onOverrideChange={
                                                 templatedCustomFields[model.key] === undefined

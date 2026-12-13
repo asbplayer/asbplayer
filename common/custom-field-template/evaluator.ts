@@ -9,14 +9,54 @@ export interface Diagnostic {
 export interface RenderResult {
     readonly value: string;
     readonly diagnostics: readonly Diagnostic[];
+    /** Context values that were empty, so an effectful call was skipped. Sorted. */
+    readonly unresolved: readonly string[];
 }
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+/** Context values referenced anywhere inside the given expressions, including in nested templates. */
+const referencedNames = (exprs: readonly Expr[]): ReadonlySet<string> => {
+    const names = new Set<string>();
+
+    function visitParts(parts: readonly TemplatePart[]): void {
+        for (const part of parts) {
+            if (part.kind === 'expression') {
+                visitExpr(part.expr);
+            } else if (part.kind === 'conditional') {
+                visitExpr(part.condition);
+                visitParts(part.thenParts);
+                visitParts(part.elseParts);
+            }
+        }
+    }
+
+    function visitExpr(expr: Expr): void {
+        switch (expr.kind) {
+            case 'reference':
+                names.add(expr.name);
+                return;
+            case 'string':
+                visitParts(expr.parts);
+                return;
+            case 'call':
+                for (const arg of expr.args) visitExpr(arg);
+                return;
+            case 'literal':
+                return;
+        }
+    }
+
+    for (const expr of exprs) visitExpr(expr);
+
+    return names;
+};
+
 class Evaluator {
     constructor(
         private readonly values: ExprContextValues,
-        private readonly diagnostics: Diagnostic[]
+        private readonly diagnostics: Diagnostic[],
+        private readonly unresolved: Set<string>
     ) {}
 
     async renderParts(parts: readonly TemplatePart[]): Promise<string> {
@@ -69,6 +109,15 @@ class Evaluator {
             return '';
         }
 
+        if (fn.requiresResolvedArguments) {
+            for (const dependency of referencedNames(args)) {
+                if ((this.values.get(dependency) ?? '') === '') {
+                    this.unresolved.add(dependency);
+                    return '';
+                }
+            }
+        }
+
         const argValues: string[] = [];
 
         for (const arg of args) argValues.push(await this.renderExpression(arg));
@@ -87,13 +136,14 @@ export async function renderTemplateParts(
     values: ExprContextValues
 ): Promise<RenderResult> {
     const diagnostics: Diagnostic[] = [];
+    const unresolved = new Set<string>();
 
     try {
-        const evaluator = new Evaluator(values, diagnostics);
+        const evaluator = new Evaluator(values, diagnostics, unresolved);
         const value = (await evaluator.renderParts(parts)).trim();
-        return { value, diagnostics };
+        return { value, diagnostics, unresolved: [...unresolved].sort() };
     } catch (e) {
         diagnostics.push({ message: `Render failed: ${errorMessage(e)}` });
-        return { value: '', diagnostics };
+        return { value: '', diagnostics, unresolved: [...unresolved].sort() };
     }
 }

@@ -131,3 +131,66 @@ describe('prompt in templates', () => {
         expect(compileTemplate('{{ prompt("a", "b") }}').ok).toBe(false);
     });
 });
+
+describe('prompt dependencies', () => {
+    const compiledPrompt = (source: string) => {
+        const compiled = compileTemplate(source);
+
+        if (!compiled.ok) throw new Error(compiled.errors.join(', '));
+
+        return compiled.template;
+    };
+
+    it('does not run when an interpolated value is empty', async () => {
+        const fake = installLanguageModel({});
+        const template = compiledPrompt('{{ prompt("define {{word}}") }}');
+
+        const result = await template.render(new Map([['word', '']]));
+
+        expect(result.value).toBe('');
+        expect(result.unresolved).toEqual(['word']);
+        expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('does not run when a referenced value is missing', async () => {
+        const fake = installLanguageModel({});
+        const template = compiledPrompt('{{ prompt("define {{word}} in {{sentence}}") }}');
+
+        const result = await template.render(new Map([['word', '猫']]));
+
+        expect(result.value).toBe('');
+        expect(result.unresolved).toEqual(['sentence']);
+        expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('does not run when the empty value is referenced inside a block', async () => {
+        const fake = installLanguageModel({});
+        const template = compiledPrompt('{{ prompt("{{#if word}}about {{ word }}{{/if}}") }}');
+
+        const result = await template.render(new Map([['word', '']]));
+
+        expect(result.value).toBe('');
+        expect(result.unresolved).toEqual(['word']);
+        expect(fake.create).not.toHaveBeenCalled();
+    });
+
+    it('runs when the prompt references no values', async () => {
+        const fake = installLanguageModel({ prompt: async (input) => input });
+        const template = compiledPrompt('{{ prompt("hello") }}');
+
+        const result = await template.render(new Map([['definition', '']]));
+
+        expect(result.value).toBe('hello');
+        expect(result.unresolved).toEqual([]);
+        expect(fake.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores empty values outside the prompt', async () => {
+        installLanguageModel({ prompt: async (input) => `answer: ${input}` });
+        const template = compiledPrompt('{{ prompt("hi") }}{{ definition }}');
+
+        const result = await template.render(new Map([['definition', '']]));
+
+        expect(result.value).toBe('answer: hi');
+    });
+});

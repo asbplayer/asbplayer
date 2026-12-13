@@ -1,0 +1,112 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CustomField from '@project/common/ui/components/CustomField';
+
+vi.mock('react-i18next', () => ({
+    useTranslation: () => ({
+        t: (key: string, options?: { values?: string }) =>
+            options?.values === undefined ? key : `${key}:${options.values}`,
+    }),
+}));
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('CustomField', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const renderField = (props: {
+        text: string;
+        pending?: boolean;
+        overrideValue?: string;
+        templated?: boolean;
+        unresolved?: readonly string[];
+    }) => {
+        const onOverrideChange = props.templated === false ? undefined : vi.fn();
+
+        act(() => {
+            root.render(
+                <CustomField
+                    name="Hint"
+                    text={props.text}
+                    pending={props.pending}
+                    overrideValue={props.overrideValue}
+                    onOverrideChange={onOverrideChange}
+                    onOverrideClear={onOverrideChange === undefined ? undefined : vi.fn()}
+                    unresolved={props.unresolved}
+                    onTextChange={vi.fn()}
+                />
+            );
+        });
+
+        return {
+            textarea: container.querySelector('textarea') as HTMLTextAreaElement,
+            buttons: container.querySelectorAll('button'),
+            progress: container.querySelector('[role="progressbar"]'),
+            helperText: container.querySelector('.MuiFormHelperText-root'),
+        };
+    };
+
+    it('keeps the field editable and free of adornments for a manual field', () => {
+        const { textarea, buttons, progress } = renderField({ text: 'typed', templated: false });
+
+        expect(textarea.readOnly).toBe(false);
+        expect(buttons).toHaveLength(0);
+        expect(progress).toBeNull();
+    });
+
+    it('renders a computed value read-only with an edit affordance', () => {
+        const { textarea, buttons, progress } = renderField({ text: 'computed' });
+
+        expect(textarea.readOnly).toBe(true);
+        expect(textarea.value).toBe('computed');
+        expect(buttons).toHaveLength(1);
+        expect(progress).toBeNull();
+    });
+
+    it('keeps the edit affordance reachable while the field is rendering', () => {
+        const { textarea, buttons, progress } = renderField({ text: 'previous', pending: true });
+
+        expect(progress).not.toBeNull();
+        expect(buttons).toHaveLength(1);
+        expect(textarea.readOnly).toBe(true);
+    });
+
+    it('shows which values a skipped prompt requires', () => {
+        const { helperText } = renderField({ text: '', unresolved: ['sentence', 'word'] });
+
+        expect(helperText?.textContent).toBe('customFieldtemplate.requires:sentence, word');
+    });
+
+    it('shows no helper text without unresolved values', () => {
+        const { helperText } = renderField({ text: 'computed', unresolved: [] });
+
+        expect(helperText).toBeNull();
+    });
+
+    it('keeps the clear affordance reachable while an override is rendering', () => {
+        const { textarea, buttons, progress } = renderField({
+            text: 'computed',
+            overrideValue: 'edited',
+            pending: true,
+        });
+
+        expect(progress).not.toBeNull();
+        expect(buttons).toHaveLength(1);
+        expect(textarea.readOnly).toBe(false);
+        expect(textarea.value).toBe('edited');
+    });
+});
