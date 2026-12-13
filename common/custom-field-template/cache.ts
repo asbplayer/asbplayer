@@ -1,19 +1,19 @@
-import type { ExprContextValues } from '@project/common/custom-field-template/context';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
 import type { RenderResult } from '@project/common/custom-field-template/evaluator';
 
 const maxEntriesPerSource = 4;
 
-const cacheKey = (source: string, values: ExprContextValues, dependencies: readonly string[]): string =>
-    JSON.stringify([source, [...dependencies].sort().map((dependency) => [dependency, values.get(dependency) ?? ''])]);
+const cacheKey = (source: string, context: ExprContext, dependencies: readonly ContextValueName[]): string =>
+    JSON.stringify([source, [...dependencies].sort().map((dependency) => [dependency, context[dependency]])]);
 
 export class TemplateRenderCache {
     private readonly entries = new Map<string, Map<string, RenderResult>>();
 
-    get(source: string, values: ExprContextValues, dependencies: readonly string[]): RenderResult | undefined {
-        return this.entries.get(source)?.get(cacheKey(source, values, dependencies));
+    get(source: string, context: ExprContext, dependencies: readonly ContextValueName[]): RenderResult | undefined {
+        return this.entries.get(source)?.get(cacheKey(source, context, dependencies));
     }
 
-    set(source: string, values: ExprContextValues, dependencies: readonly string[], result: RenderResult): void {
+    set(source: string, context: ExprContext, dependencies: readonly ContextValueName[], result: RenderResult): void {
         let entriesForSource = this.entries.get(source);
 
         if (entriesForSource === undefined) {
@@ -21,7 +21,7 @@ export class TemplateRenderCache {
             this.entries.set(source, entriesForSource);
         }
 
-        entriesForSource.set(cacheKey(source, values, dependencies), result);
+        entriesForSource.set(cacheKey(source, context, dependencies), result);
 
         while (entriesForSource.size > maxEntriesPerSource) {
             const oldestKey = entriesForSource.keys().next().value;

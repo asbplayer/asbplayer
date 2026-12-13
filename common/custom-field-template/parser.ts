@@ -1,6 +1,7 @@
 import type { FunctionSignature } from '@project/common/custom-field-template/functions';
 import { functionSignatures } from '@project/common/custom-field-template/functions';
-import { contextValueNames } from '@project/common/custom-field-template/context';
+import { isContextValueName } from '@project/common/custom-field-template/context';
+import type { ContextValueName } from '@project/common/custom-field-template/context';
 import { scanTemplateSource, tokenizeExpression } from '@project/common/custom-field-template/lexer';
 import type { ExpressionToken } from '@project/common/custom-field-template/lexer';
 
@@ -25,7 +26,7 @@ export type TemplatePart = TextPart | ExpressionPart | ConditionalPart;
 
 export type Expr =
     | { readonly kind: 'literal'; readonly value: string }
-    | { readonly kind: 'reference'; readonly name: string }
+    | { readonly kind: 'reference'; readonly name: ContextValueName }
     | { readonly kind: 'call'; readonly name: string; readonly args: readonly Expr[] }
     | { readonly kind: 'string'; readonly parts: readonly TemplatePart[] };
 
@@ -177,7 +178,7 @@ const parseExpression = (state: ParserState, depth: number): Expr | undefined =>
 
     if (token.value === 'true' || token.value === 'false') return { kind: 'literal', value: token.value };
 
-    if (!contextValueNames.has(token.value)) {
+    if (!isContextValueName(token.value)) {
         state.errors.push(`Unknown identifier "${token.value}"`);
         return undefined;
     }

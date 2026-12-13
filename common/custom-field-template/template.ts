@@ -1,4 +1,4 @@
-import type { ExprContextValues } from '@project/common/custom-field-template/context';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
 import type { RenderResult } from '@project/common/custom-field-template/evaluator';
 import { renderTemplateParts } from '@project/common/custom-field-template/evaluator';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
@@ -8,10 +8,10 @@ import { parseTemplate } from '@project/common/custom-field-template/parser';
 export interface CompiledTemplate {
     readonly source: string;
     /** Sorted; every identifier anywhere in the AST, including inside string literals. */
-    readonly dependencies: readonly string[];
+    readonly dependencies: readonly ContextValueName[];
     /** Max debounceMs over every table function named anywhere in the AST. 0 when none. */
     readonly debounceMs: number;
-    render(values: ExprContextValues): Promise<RenderResult>;
+    render(context: ExprContext): Promise<RenderResult>;
 }
 
 export type CompileResult =
@@ -19,12 +19,12 @@ export type CompileResult =
     | { readonly ok: false; readonly errors: readonly string[] };
 
 interface Analysis {
-    readonly dependencies: readonly string[];
+    readonly dependencies: readonly ContextValueName[];
     readonly debounceMs: number;
 }
 
 const analyze = (parts: readonly TemplatePart[]): Analysis => {
-    const dependencies = new Set<string>();
+    const dependencies = new Set<ContextValueName>();
     let debounceMs = 0;
 
     function visitParts(list: readonly TemplatePart[]): void {
@@ -81,7 +81,7 @@ export function compileTemplateUncached(source: string): CompileResult {
             source,
             dependencies,
             debounceMs,
-            render: (values) => renderTemplateParts(parsed.parts, values),
+            render: (context) => renderTemplateParts(parsed.parts, context),
         },
     };
 }

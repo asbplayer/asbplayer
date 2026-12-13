@@ -1,5 +1,5 @@
 import type { ConditionalPart, Expr, TemplatePart } from '@project/common/custom-field-template/parser';
-import type { ExprContextValues } from '@project/common/custom-field-template/context';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
 import { expressionFunctions, isTruthy } from '@project/common/custom-field-template/functions';
 
 export interface Diagnostic {
@@ -16,8 +16,8 @@ export interface RenderResult {
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Context values referenced anywhere inside the given expressions, including in nested templates. */
-const referencedNames = (exprs: readonly Expr[]): ReadonlySet<string> => {
-    const names = new Set<string>();
+const referencedNames = (exprs: readonly Expr[]): ReadonlySet<ContextValueName> => {
+    const names = new Set<ContextValueName>();
 
     function visitParts(parts: readonly TemplatePart[]): void {
         for (const part of parts) {
@@ -54,7 +54,7 @@ const referencedNames = (exprs: readonly Expr[]): ReadonlySet<string> => {
 
 class Evaluator {
     constructor(
-        private readonly values: ExprContextValues,
+        private readonly context: ExprContext,
         private readonly diagnostics: Diagnostic[],
         private readonly unresolved: Set<string>
     ) {}
@@ -82,16 +82,8 @@ class Evaluator {
             case 'literal':
                 return expr.value;
 
-            case 'reference': {
-                const value = this.values.get(expr.name);
-
-                if (value === undefined) {
-                    this.diagnostics.push({ message: `No value for "${expr.name}"` });
-                    return '';
-                }
-
-                return value;
-            }
+            case 'reference':
+                return this.context[expr.name];
 
             case 'string':
                 return this.renderParts(expr.parts);
@@ -111,7 +103,7 @@ class Evaluator {
 
         if (fn.requiresResolvedArguments) {
             for (const dependency of referencedNames(args)) {
-                if ((this.values.get(dependency) ?? '') === '') {
+                if (this.context[dependency] === '') {
                     this.unresolved.add(dependency);
                     return '';
                 }
@@ -123,7 +115,7 @@ class Evaluator {
         for (const arg of args) argValues.push(await this.renderExpression(arg));
 
         try {
-            return await fn.call(argValues);
+            return await fn.call(argValues, this.context);
         } catch (e) {
             this.diagnostics.push({ message: `Function "${name}" failed: ${errorMessage(e)}` });
             return '';
@@ -131,15 +123,12 @@ class Evaluator {
     }
 }
 
-export async function renderTemplateParts(
-    parts: readonly TemplatePart[],
-    values: ExprContextValues
-): Promise<RenderResult> {
+export async function renderTemplateParts(parts: readonly TemplatePart[], context: ExprContext): Promise<RenderResult> {
     const diagnostics: Diagnostic[] = [];
     const unresolved = new Set<string>();
 
     try {
-        const evaluator = new Evaluator(values, diagnostics, unresolved);
+        const evaluator = new Evaluator(context, diagnostics, unresolved);
         const value = (await evaluator.renderParts(parts)).trim();
         return { value, diagnostics, unresolved: [...unresolved].sort() };
     } catch (e) {

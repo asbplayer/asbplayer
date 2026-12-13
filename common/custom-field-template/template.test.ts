@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { TemplateRenderCache, compileTemplate } from '@project/common/custom-field-template';
-import type { RenderResult } from '@project/common/custom-field-template';
+import type { ContextValueName, ExprContext, RenderResult } from '@project/common/custom-field-template';
+import { exprContext } from '@project/common/custom-field-template/test-context';
 
-const render = async (source: string, values: ReadonlyMap<string, string>): Promise<RenderResult> => {
+const render = async (source: string, context: ExprContext): Promise<RenderResult> => {
     const compiled = compileTemplate(source);
 
     if (!compiled.ok) throw new Error(`Expected ${source} to compile: ${compiled.errors.join('; ')}`);
 
-    return compiled.template.render(values);
+    return compiled.template.render(context);
 };
 
 const compileErrors = (source: string): readonly string[] => {
@@ -20,33 +21,27 @@ const compileErrors = (source: string): readonly string[] => {
 
 describe('template scanning', () => {
     it('renders adjacent expressions', async () => {
-        const result = await render(
-            '{{ word }}{{ sentence }}',
-            new Map([
-                ['word', '猫'],
-                ['sentence', 'が好き'],
-            ])
-        );
+        const result = await render('{{ word }}{{ subtitle }}', exprContext({ word: '猫', subtitle: 'が好き' }));
         expect(result.value).toBe('猫が好き');
     });
 
     it('leaves single braces alone', async () => {
-        const result = await render('a { b } c', new Map());
+        const result = await render('a { b } c', exprContext());
         expect(result.value).toBe('a { b } c');
     });
 
     it('treats braces inside a string literal as text', async () => {
-        const result = await render('{{ replace("a}}b", "}}", "!") }}', new Map());
+        const result = await render('{{ replace("a}}b", "}}", "!") }}', exprContext());
         expect(result.value).toBe('a!b');
     });
 
     it('ignores a closing delimiter inside a string literal', async () => {
-        const result = await render('{{ replace("a}b", "}", "") }}', new Map());
+        const result = await render('{{ replace("a}b", "}", "") }}', exprContext());
         expect(result.value).toBe('ab');
     });
 
     it('preserves newlines', async () => {
-        const result = await render('line 1\n{{ word }}\nline 2', new Map([['word', '猫']]));
+        const result = await render('line 1\n{{ word }}\nline 2', exprContext({ word: '猫' }));
         expect(result.value).toBe('line 1\n猫\nline 2');
     });
 
@@ -58,7 +53,7 @@ describe('template scanning', () => {
         if (compiled.ok) {
             expect(compiled.template.dependencies).toEqual([]);
             expect(compiled.template.debounceMs).toBe(0);
-            expect((await compiled.template.render(new Map())).value).toBe('');
+            expect((await compiled.template.render(exprContext())).value).toBe('');
         }
     });
 
@@ -77,28 +72,27 @@ describe('template scanning', () => {
 
 describe('rendering', () => {
     it('trims only the final rendered string', async () => {
-        const result = await render('  {{ word }}  ', new Map([['word', ' cat ']]));
+        const result = await render('  {{ word }}  ', exprContext({ word: ' cat ' }));
         expect(result.value).toBe('cat');
     });
 
     it('keeps whitespace inside substituted values that is not at the boundary', async () => {
-        const result = await render('[{{ word }}]', new Map([['word', ' cat ']]));
+        const result = await render('[{{ word }}]', exprContext({ word: ' cat ' }));
         expect(result.value).toBe('[ cat ]');
     });
 
-    it('substitutes an empty string and reports a diagnostic for a missing value', async () => {
-        const result = await render('a{{ definition }}b', new Map());
+    it('substitutes an empty string for an empty value', async () => {
+        const result = await render('a{{ definition }}b', exprContext());
 
         expect(result.value).toBe('ab');
-        expect(result.diagnostics).toHaveLength(1);
-        expect(result.diagnostics[0].message).toContain('definition');
+        expect(result.diagnostics).toEqual([]);
     });
 
-    it('keeps rendering the rest of the template after a partial substitution', async () => {
-        const result = await render('{{ definition }} {{ word }}', new Map([['word', 'cat']]));
+    it('renders the rest of the template when one value is empty', async () => {
+        const result = await render('{{ definition }} {{ word }}', exprContext({ word: 'cat' }));
 
         expect(result.value).toBe('cat');
-        expect(result.diagnostics).toHaveLength(1);
+        expect(result.diagnostics).toEqual([]);
     });
 });
 
@@ -136,45 +130,45 @@ describe('compilation', () => {
 
 describe('blocks', () => {
     it('renders the matching branch inline', async () => {
-        const result = await render('{{#if word}}A{{else}}B{{/if}}', new Map([['word', 'cat']]));
+        const result = await render('{{#if word}}A{{else}}B{{/if}}', exprContext({ word: 'cat' }));
         expect(result.value).toBe('A');
     });
 
     it('renders the else branch when the condition is falsey', async () => {
-        const result = await render('{{#if word}}A{{else}}B{{/if}}', new Map());
+        const result = await render('{{#if word}}A{{else}}B{{/if}}', exprContext());
         expect(result.value).toBe('B');
     });
 
     it('drops a block tag that is alone on its line, including its indentation', async () => {
-        const result = await render('x\n  {{#if word}}\n  A\n  {{/if}}\ny', new Map([['word', 'cat']]));
+        const result = await render('x\n  {{#if word}}\n  A\n  {{/if}}\ny', exprContext({ word: 'cat' }));
 
         expect(result.value).toBe('x\n  A\ny');
     });
 
     it('keeps the line ending of an expression tag', async () => {
-        const result = await render('{{ word }}\na', new Map([['word', '猫']]));
+        const result = await render('{{ word }}\na', exprContext({ word: '猫' }));
 
         expect(result.value).toBe('猫\na');
     });
 
     it('keeps surrounding text on a line with inline block tags', async () => {
-        const result = await render('a {{#if word}}b{{/if}} c', new Map([['word', 'cat']]));
+        const result = await render('a {{#if word}}b{{/if}} c', exprContext({ word: 'cat' }));
 
         expect(result.value).toBe('a b c');
     });
 
     it('handles CRLF line endings around block tags', async () => {
-        const result = await render('{{#if word}}\r\nA\r\n{{/if}}', new Map([['word', 'cat']]));
+        const result = await render('{{#if word}}\r\nA\r\n{{/if}}', exprContext({ word: 'cat' }));
 
         expect(result.value).toBe('A');
     });
 
     it('collects dependencies from the condition and both branches', () => {
-        const compiled = compileTemplate('{{#if word}}{{ definition }}{{else}}{{ sentence }}{{/if}}');
+        const compiled = compileTemplate('{{#if word}}{{ definition }}{{else}}{{ subtitle }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
 
-        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'sentence', 'word']);
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'subtitle', 'word']);
     });
 
     // `prompt` is the only function that carries a debounce, and it is currently
@@ -193,7 +187,7 @@ describe('TemplateRenderCache', () => {
 
     it('returns undefined for a miss and the stored result for a hit', () => {
         const cache = new TemplateRenderCache();
-        const values = new Map([['word', 'cat']]);
+        const values = exprContext({ word: 'cat' });
 
         expect(cache.get('{{ word }}', values, ['word'])).toBeUndefined();
 
@@ -204,27 +198,21 @@ describe('TemplateRenderCache', () => {
 
     it('keys on the dependency values only', () => {
         const cache = new TemplateRenderCache();
-        const dependencies = ['word'];
-        const values = new Map([
-            ['word', 'cat'],
-            ['unrelated', 'one'],
-        ]);
+        const dependencies: ContextValueName[] = ['word'];
+        const values = exprContext({ word: 'cat', definition: 'one' });
 
         cache.set('{{ word }}', values, dependencies, result('cat'));
 
-        const changedUnrelated = new Map([
-            ['word', 'cat'],
-            ['unrelated', 'two'],
-        ]);
-        expect(cache.get('{{ word }}', changedUnrelated, dependencies)).toEqual(result('cat'));
+        const changedNonDependency = exprContext({ word: 'cat', definition: 'two' });
+        expect(cache.get('{{ word }}', changedNonDependency, dependencies)).toEqual(result('cat'));
 
-        const changedDependency = new Map([['word', 'dog']]);
+        const changedDependency = exprContext({ word: 'dog', definition: 'one' });
         expect(cache.get('{{ word }}', changedDependency, dependencies)).toBeUndefined();
     });
 
     it('keys on the source', () => {
         const cache = new TemplateRenderCache();
-        const values = new Map([['word', 'cat']]);
+        const values = exprContext({ word: 'cat' });
 
         cache.set('{{ word }}', values, ['word'], result('cat'));
 
@@ -233,20 +221,20 @@ describe('TemplateRenderCache', () => {
 
     it('evicts the oldest entry when a source exceeds four entries', () => {
         const cache = new TemplateRenderCache();
-        const dependencies = ['word'];
+        const dependencies: ContextValueName[] = ['word'];
         const words = ['a', 'b', 'c', 'd', 'e'];
 
         for (const word of words) {
-            cache.set('{{ word }}', new Map([['word', word]]), dependencies, result(word));
+            cache.set('{{ word }}', exprContext({ word }), dependencies, result(word));
         }
 
-        expect(cache.get('{{ word }}', new Map([['word', 'a']]), dependencies)).toBeUndefined();
-        expect(cache.get('{{ word }}', new Map([['word', 'e']]), dependencies)).toEqual(result('e'));
+        expect(cache.get('{{ word }}', exprContext({ word: 'a' }), dependencies)).toBeUndefined();
+        expect(cache.get('{{ word }}', exprContext({ word: 'e' }), dependencies)).toEqual(result('e'));
     });
 
     it('evicts and clears entries', () => {
         const cache = new TemplateRenderCache();
-        const values = new Map([['word', 'cat']]);
+        const values = exprContext({ word: 'cat' });
 
         cache.set('one', values, ['word'], result('one'));
         cache.set('two', values, ['word'], result('two'));

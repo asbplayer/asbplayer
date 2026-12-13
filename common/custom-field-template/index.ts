@@ -1,12 +1,16 @@
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CompileResult } from '@project/common/custom-field-template/template';
-import { contextValuesFor } from '@project/common/custom-field-template/context';
+import { buildExprContext } from '@project/common/custom-field-template/context';
 import type { FieldTemplateContext } from '@project/common/custom-field-template/context';
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
 
-export type { ExprContextValues } from '@project/common/custom-field-template/context';
-export type { FieldTemplateContext } from '@project/common/custom-field-template/context';
-export { contextValuesFor } from '@project/common/custom-field-template/context';
+export type {
+    ContextValueName,
+    ExprContext,
+    FieldTemplateContext,
+    SurroundingSubtitles,
+} from '@project/common/custom-field-template/context';
+export { buildExprContext, contextValueNames } from '@project/common/custom-field-template/context';
 export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
 export type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
@@ -38,15 +42,15 @@ export function compileTemplate(source: string): CompileResult {
 }
 
 /**
- * Renders every non-empty template in `templates` against `context`. Used where
+ * Renders every non-empty template in `templates` against `field`. Used where
  * no dialog is involved, e.g. mining straight to Anki. Fields without a template
  * are omitted so the caller's manual values survive.
  */
 export async function renderCustomFieldTemplates(
     templates: Readonly<Record<string, string | undefined>>,
-    context: FieldTemplateContext
+    field: FieldTemplateContext
 ): Promise<Record<string, string>> {
-    const values = contextValuesFor(context);
+    const context = buildExprContext(field);
     const rendered: Record<string, string> = {};
 
     await Promise.all(
@@ -54,7 +58,7 @@ export async function renderCustomFieldTemplates(
             if (source === undefined || source.trim() === '') return;
 
             const compiled = compileTemplate(source);
-            rendered[name] = compiled.ok ? (await compiled.template.render(values)).value : '';
+            rendered[name] = compiled.ok ? (await compiled.template.render(context)).value : '';
         })
     );
 
