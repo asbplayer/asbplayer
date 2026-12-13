@@ -51,11 +51,11 @@ import project from '@site/src/project';
 | HBO Max | ✓ | |
 | Hulu | ✓ | |
 | Hulu JP | ✓ | |
-| Internet Archive   | ✓ | |
+| Internet Archive | ✓ | |
 | iWantTFC | ✓ | |
 | Natural Japanese | ✓ | |
 | Netflix | ✓ | |
-| NPO Start          |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
+| NPO Start | ✓ | |
 | NRK TV | ✓ | |
 | OK Ru | ✓ | |
 | osnplus | Совместимость с osnplus пока неизвестна. Если у вас есть сведения, сообщите нам. | |
@@ -67,6 +67,7 @@ import project from '@site/src/project';
 | TV 2 Play | ✓ | |
 | TVer | ✓ | |
 | UR Play | ✓ | |
+| Viaplay | ✓ | |
 | VK Video | ✓ | |
 | Yle Areena | ✓ | |
 | YouTube | ✓ | |

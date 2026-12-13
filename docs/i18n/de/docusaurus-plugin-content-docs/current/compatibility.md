@@ -67,6 +67,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | TV 2 Play          | ✓ | |
 | TVer               | ✓ | |
 | UR Play            | ✓ | |
+| Viaplay            | ✓ | |
 | VK Video           | ✓ | |
 | Yle Areena         | ✓ | |
 | YouTube            | ✓ | |
