@@ -289,8 +289,8 @@ const AnkiDialog = ({
     }, []);
     const { t } = useTranslation();
 
-    // An empty or whitespace-only template means the field is manual; settings
-    // written by an older build or an import can contain one.
+    // An empty template means the field is manual. Older settings and imports can
+    // contain one.
     const templatedCustomFields = useMemo(
         () => templatedCustomFieldSources(settings.customAnkiFieldSettings),
         [settings.customAnkiFieldSettings]
@@ -413,7 +413,7 @@ const AnkiDialog = ({
         setTrack1(extractText(card.subtitle, card.surroundingSubtitles, 0));
         setTrack2(extractText(card.subtitle, card.surroundingSubtitles, 1));
         setTrack3(extractText(card.subtitle, card.surroundingSubtitles, 2));
-        // Values restored from copy history belong to manual fields; a templated field computes its own.
+        // Values restored from copy history belong to manual fields. A templated field computes its own.
         setCustomFieldValues(
             Object.fromEntries(
                 Object.entries(initialCustomFieldValues ?? {}).filter(

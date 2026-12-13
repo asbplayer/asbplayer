@@ -245,7 +245,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
             const { template } = compiled;
             const signature = signatureFor(source, context, template.dependencies);
 
-            // Returning to the value already shown must not be overwritten by a render that is still in flight.
+            // An in-flight render must not overwrite the value we returned to.
             if (field.renderedSignature === signature) {
                 if (field.activeSignature !== undefined) cancel(name, field);
                 continue;

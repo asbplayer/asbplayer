@@ -142,10 +142,7 @@ export type ScanResult =
     | { readonly ok: true; readonly parts: readonly TemplatePartSource[] }
     | { readonly ok: false; readonly error: string };
 
-/**
- * Finds the `}}` that closes an expression, skipping over string literals so
- * that expressions like `replace(x, "}", "")` stay intact.
- */
+/** Finds the `}}` that closes an expression. String literals are skipped so `replace(x, "}", "")` works. */
 const findExpressionEnd = (source: string, start: number): number | undefined => {
     let inString = false;
     let i = start;
@@ -180,9 +177,9 @@ const findExpressionEnd = (source: string, start: number): number | undefined =>
 };
 
 /**
- * Splits a template into text, expressions and control tags. A control tag that
- * is alone on its line contributes no text of its own: its indentation and its
- * trailing line ending are dropped. Expression tags never do this.
+ * Splits a template into text, expressions and control tags. A control tag alone
+ * on its line drops its indentation and trailing line ending. Expression tags
+ * never do.
  */
 export function scanTemplateSource(source: string): ScanResult {
     const parts: TemplatePartSource[] = [];

@@ -52,15 +52,14 @@ export const isContextValueName = (name: string): name is ContextValueName => co
 export interface SurroundingSubtitles {
     /** Same track as the card's subtitle, in time order. */
     readonly subtitles: readonly SubtitleModel[];
-    /** Position of the mined cue in `subtitles`; -1 when it is not present. */
+    /** Position of the mined cue in `subtitles`. -1 when absent. */
     readonly cueIndex: number;
 }
 
 /**
- * Values available to a template, resolved lazily: each field is a getter, so
- * token matching and furigana are only computed when a template references
- * them. The mapped type is derived from `contextValueNames`, so the name set
- * and the fields cannot drift.
+ * Values available to a template, resolved lazily. Each field is a memoised
+ * getter, so token matching and furigana run only when referenced. The mapped
+ * type is derived from `contextValueNames`, so names and fields cannot drift.
  */
 export type ExprContext = { readonly [Name in ContextValueName]: string } & {
     readonly surrounding: SurroundingSubtitles;
@@ -68,7 +67,7 @@ export type ExprContext = { readonly [Name in ContextValueName]: string } & {
 
 /**
  * Subtitles from the same track as the card's own subtitle. A single-track
- * array is trusted as-is; only mixed arrays need filtering.
+ * array is trusted. Only mixed arrays are filtered.
  */
 const surroundingSubtitlesForTrack = (card: CardModel): readonly SubtitleModel[] => {
     const surrounding = card.surroundingSubtitles;
@@ -130,8 +129,7 @@ export function furiganaHtml(text: string, tokenization: Tokenization | undefine
     let html = '';
     let cursor = 0;
 
-    // Token positions are assumed ordered everywhere else in the app; sorting
-    // keeps the cursor from moving backwards if a tokenizer ever emits them out of order.
+    // Guard against unordered tokens, which would move the cursor backwards.
     const tokens = [...tokenization.tokens].sort((left, right) => left.pos[0] - right.pos[0]);
 
     for (const token of tokens) {
@@ -193,7 +191,7 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
         cueIndex: cueIndexIn(surroundingSubtitles, subtitle),
     };
     const memo = new Map<ContextValueName, string>();
-    // `null` means "not yet resolved"; a missing token is `undefined`.
+    // null means not resolved yet. A missing token stays undefined.
     let wordToken: Token | undefined | null = null;
 
     const token = (): Token | undefined => {
@@ -250,7 +248,7 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
                 return wordPitchAccent(token());
             case 'subtitle_furigana':
                 // Token positions refer to the cue's own text, which can differ from
-                // the dialog's `text` when surrounding subtitles are included or it was edited.
+                // the dialog's edited value.
                 return furiganaHtml(subtitle.text, subtitle.tokenization);
         }
     };
