@@ -177,7 +177,9 @@ describe('blocks', () => {
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'sentence', 'word']);
     });
 
-    it('debounces when an untaken branch prompts', () => {
+    // `prompt` is the only function that carries a debounce, and it is currently
+    // disabled. Restore this test when the integration resumes.
+    it.skip('debounces when an untaken branch prompts', () => {
         const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
