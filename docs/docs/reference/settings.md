@@ -50,6 +50,10 @@ Fields will appear in the **Anki Export Dialog** in the order that they appear i
 | Subtitle Track 3      | Subtitles from track 3 at the mined timestamp      |
 | Custom Fields         | User-provided values                               |
 
+### Custom card fields {#custom-card-fields}
+
+Custom fields allow the user to specify card information not covered by the default, built-in ones. Custom fields can specify a template that is automatically rendered on each card. See the template reference [here](./custom-card-field-templates.md). If a template is not specified, the field is filled in manually by the user.
+
 ### Tags {#tags}
 
 Default tags to supply with each card.

@@ -886,9 +886,9 @@
         "template": "Template (optional)",
         "requires": "Requires: {{values}}",
         "rerender": "Re-render custom field template. May have side effects, such as LLM inference.",
-        "noMatches": "No matches",
         "override": "Manually override rendered template",
-        "requiresAnnotations": "Requires annotations",
-        "templateHelper": "The field will be automatically rendered using the specified template. Leave blank if you want to manually populate the field instead."
+        "noMatches": "No matches",
+        "templateHelper": "The field will be automatically rendered using the specified template. Leave blank if you want to manually fill in the field instead.",
+        "requiresAnnotations": "Requires annotations"
     }
 }
