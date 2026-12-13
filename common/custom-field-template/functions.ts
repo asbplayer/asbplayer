@@ -48,7 +48,7 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     // `prompt` is intentionally absent while the built-in Prompt API integration
     // is paused. Restoring the entry here and in `functionSignatures` is all the
-    // language needs; `prompt.ts` and its tests are unchanged.
+    // language needs. `prompt.ts` and its tests are unchanged.
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {

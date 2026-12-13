@@ -7,9 +7,9 @@ import { parseTemplate } from '@project/common/custom-field-template/parser';
 
 export interface CompiledTemplate {
     readonly source: string;
-    /** Sorted; every identifier anywhere in the AST, including inside string literals. */
+    /** Sorted. Every identifier in the AST, including inside string literals. */
     readonly dependencies: readonly ContextValueName[];
-    /** Max debounceMs over every table function named anywhere in the AST. 0 when none. */
+    /** Max debounceMs over every table function in the AST. 0 when none. */
     readonly debounceMs: number;
     render(context: ExprContext): Promise<RenderResult>;
 }
