@@ -64,6 +64,7 @@ import project from '@site/src/project';
 | Rutube | ✓ | |
 | Stremio | ✓ | |
 | SVT Play | ✓ | |
+| TV 2 Play | ✓ | |
 | TVer | ✓ | |
 | UR Play | ✓ | |
 | VK Video | ✓ | |

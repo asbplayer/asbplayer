@@ -64,6 +64,7 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | Rutube             | ✓ | |
 | Stremio            | ✓ | |
 | SVT Play           | ✓ | |
+| TV 2 Play          | ✓ | |
 | TVer               | ✓ | |
 | UR Play            | ✓ | |
 | VK Video           | ✓ | |
