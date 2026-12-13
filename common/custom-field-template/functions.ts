@@ -13,9 +13,11 @@ export interface ExprFunction {
 export interface FunctionSignature {
     readonly minArgs: number;
     readonly maxArgs: number;
+    /** Parameter names for completion display. */
+    readonly params?: readonly string[];
 }
 
-const exactlyOne: FunctionSignature = { minArgs: 1, maxArgs: 1 };
+const exactlyOne = (parameter: string): FunctionSignature => ({ minArgs: 1, maxArgs: 1, params: [parameter] });
 
 /**
  * Resolves a relative subtitle offset: 0 is the mined cue, -1 the previous
@@ -55,13 +57,13 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
-    trim: exactlyOne,
-    strip_html: exactlyOne,
-    replace: { minArgs: 3, maxArgs: 3 },
-    lower: exactlyOne,
-    empty: exactlyOne,
-    surrounding_subtitle: exactlyOne,
-    surrounding_subtitle_furigana: exactlyOne,
+    trim: exactlyOne('value'),
+    strip_html: exactlyOne('value'),
+    replace: { minArgs: 3, maxArgs: 3, params: ['value', 'from', 'to'] },
+    lower: exactlyOne('value'),
+    empty: exactlyOne('value'),
+    surrounding_subtitle: exactlyOne('offset'),
+    surrounding_subtitle_furigana: exactlyOne('offset'),
 };
 
 export function isTruthy(value: string): boolean {

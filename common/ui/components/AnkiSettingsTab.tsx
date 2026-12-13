@@ -449,6 +449,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                     open
                     name={customFieldTemplateDialogState.name}
                     initialTemplate={customAnkiFieldSettings[customFieldTemplateDialogState.name]?.template ?? ''}
+                    language={settings.language}
                     onSave={(template) => handleSaveCustomFieldTemplate(customFieldTemplateDialogState.name, template)}
                     onClose={handleCloseCustomFieldTemplate}
                 />

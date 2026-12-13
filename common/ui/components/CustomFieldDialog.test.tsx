@@ -1,0 +1,156 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CustomFieldDialog from '@project/common/ui/components/CustomFieldDialog';
+
+vi.mock('react-i18next', () => ({
+    useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('CustomFieldDialog suggestions', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        window.matchMedia = vi.fn().mockReturnValue({
+            matches: false,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        });
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const renderDialog = (initialTemplate: string) => {
+        act(() =>
+            root.render(
+                <CustomFieldDialog
+                    open
+                    name="Hint"
+                    initialTemplate={initialTemplate}
+                    language="en"
+                    onSave={vi.fn()}
+                    onClose={vi.fn()}
+                />
+            )
+        );
+
+        return {
+            textarea: document.body.querySelector<HTMLTextAreaElement>('textarea')!,
+            suggestions: () => Array.from(document.body.querySelectorAll<HTMLElement>('.MuiListItemButton-root')),
+        };
+    };
+
+    it('inserts a suggestion at the caret', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+        const word = suggestions().find((item) => item.textContent === 'word');
+
+        expect(word).toBeDefined();
+
+        act(() => word!.click());
+
+        expect(textarea.value).toBe('S: {{ word }}');
+    });
+
+    it('focuses the list with tab and inserts with enter', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        const first = suggestions()[0];
+        expect(document.activeElement).toBe(first);
+
+        act(() => {
+            first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        });
+
+        expect(textarea.value).toBe('S: {{ word }}');
+    });
+
+    it('returns to the editor for editing keys', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        const first = suggestions()[0];
+
+        act(() => {
+            first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+        });
+
+        expect(textarea.value).toBe('S:');
+    });
+
+    it('inserts printable characters into the editor', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        const first = suggestions()[0];
+
+        act(() => {
+            first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        });
+
+        expect(textarea.value).toBe('S: a');
+    });
+
+    it('moves the editor caret for arrow keys', async () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        const first = suggestions()[0];
+
+        await act(async () => {
+            first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+        });
+
+        expect(textarea.value).toBe('S: ');
+        expect(textarea.selectionStart).toBe(2);
+    });
+
+    it('marks annotation-backed suggestions', () => {
+        const { suggestions } = renderDialog('');
+
+        const reading = suggestions().find((item) => item.textContent?.startsWith('word_reading'));
+        const word = suggestions().find((item) => item.textContent === 'word');
+
+        expect(reading?.textContent).toContain('customField.requiresAnnotations');
+        expect(word?.textContent).not.toContain('customField.requiresAnnotations');
+    });
+
+    it('filters by the in-progress word inside an expression', () => {
+        const { textarea, suggestions } = renderDialog('');
+
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+            setter?.call(textarea, '{{ de');
+            textarea.setSelectionRange(5, 5);
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        const labels = suggestions().map((item) => item.textContent);
+
+        expect(labels).toContain('definition');
+        expect(labels).not.toContain('word');
+    });
+});

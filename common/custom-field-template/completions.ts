@@ -1,0 +1,136 @@
+import { annotationValueNames, contextValueNames } from '@project/common/custom-field-template/context';
+import { functionSignatures } from '@project/common/custom-field-template/functions';
+
+export type CompletionKind = 'value' | 'function';
+
+export interface TemplateCompletion {
+    /** Identifier inserted into the template. */
+    readonly name: string;
+    /** Displayed in the suggestions list. Functions include their parameters. */
+    readonly label: string;
+    readonly kind: CompletionKind;
+    /** Needs subtitle token annotations, so it is empty without dictionary tracks. */
+    readonly requiresAnnotations: boolean;
+}
+
+export const templateCompletions: readonly TemplateCompletion[] = [
+    ...contextValueNames.map(
+        (name): TemplateCompletion => ({
+            name,
+            label: name,
+            kind: 'value',
+            requiresAnnotations: annotationValueNames.has(name),
+        })
+    ),
+    ...Object.entries(functionSignatures).map(
+        ([name, signature]): TemplateCompletion => ({
+            name,
+            label: signature.params === undefined ? name : `${name}(${signature.params.join(', ')})`,
+            kind: 'function',
+            requiresAnnotations: name === 'surrounding_subtitle_furigana',
+        })
+    ),
+];
+
+export interface CaretContext {
+    /** True when the caret sits between an opening `{{` and its closing `}}`. */
+    readonly inExpression: boolean;
+    /** Identifier characters immediately before the caret, when they form one. */
+    readonly prefix: string;
+    /** Index where `prefix` starts. */
+    readonly prefixStart: number;
+}
+
+const identifierPart = (character: string): boolean => /[a-z0-9_]/.test(character);
+
+export function caretContext(text: string, caret: number): CaretContext {
+    let inExpression = false;
+    let inString = false;
+    let index = 0;
+
+    while (index < caret) {
+        const character = text[index];
+
+        if (!inExpression) {
+            if (character === '{' && text[index + 1] === '{') {
+                inExpression = true;
+                index += 2;
+                continue;
+            }
+
+            index += 1;
+            continue;
+        }
+
+        if (inString) {
+            if (character === '\\') {
+                index += 2;
+                continue;
+            }
+
+            if (character === '"') inString = false;
+
+            index += 1;
+            continue;
+        }
+
+        if (character === '"') {
+            inString = true;
+            index += 1;
+            continue;
+        }
+
+        if (character === '}' && text[index + 1] === '}') {
+            inExpression = false;
+            index += 2;
+            continue;
+        }
+
+        index += 1;
+    }
+
+    let prefixStart = caret;
+
+    while (prefixStart > 0 && identifierPart(text[prefixStart - 1])) prefixStart -= 1;
+
+    const candidate = text.slice(prefixStart, caret);
+    const prefix = /^[a-z]/.test(candidate) ? candidate : '';
+
+    return { inExpression, prefix, prefixStart: prefix === '' ? caret : prefixStart };
+}
+
+export function filterCompletions(
+    completions: readonly TemplateCompletion[],
+    prefix: string
+): readonly TemplateCompletion[] {
+    const normalized = prefix.trim().toLowerCase();
+
+    return normalized === '' ? completions : completions.filter((completion) => completion.name.startsWith(normalized));
+}
+
+export interface Insertion {
+    readonly text: string;
+    readonly caret: number;
+}
+
+export function insertCompletion(
+    text: string,
+    start: number,
+    end: number,
+    completion: TemplateCompletion,
+    inExpression: boolean
+): Insertion {
+    const inserted = completion.kind === 'function' ? `${completion.name}()` : completion.name;
+    const insideCaret = completion.kind === 'function' ? completion.name.length + 1 : inserted.length;
+    const result = inExpression
+        ? { text: inserted, caret: insideCaret }
+        : {
+              text: `{{ ${inserted} }}`,
+              caret: completion.kind === 'function' ? insideCaret + 3 : inserted.length + 6,
+          };
+
+    return {
+        text: text.slice(0, start) + result.text + text.slice(end),
+        caret: start + result.caret,
+    };
+}
