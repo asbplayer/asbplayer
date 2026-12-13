@@ -10,6 +10,8 @@ import { TemplateRenderCache, compileTemplate } from '@project/common/custom-fie
 export interface RenderedCustomFields {
     readonly values: Record<string, string>;
     readonly diagnostics: Record<string, readonly Diagnostic[]>;
+    /** Context values that were empty, so an effectful call was skipped. */
+    readonly unresolved: Record<string, readonly string[]>;
     /** Per field: present while that field's render is in flight. */
     readonly pending: Readonly<Record<string, true>>;
     readonly regenerate: (name: string) => void;
@@ -37,12 +39,20 @@ interface RenderedState {
     readonly cardKey: string;
     readonly values: Record<string, string>;
     readonly diagnostics: Record<string, readonly Diagnostic[]>;
+    readonly unresolved: Record<string, readonly string[]>;
     readonly pending: Record<string, true>;
 }
 
-const emptyState = (cardKey: string): RenderedState => ({ cardKey, values: {}, diagnostics: {}, pending: {} });
+const emptyState = (cardKey: string): RenderedState => ({
+    cardKey,
+    values: {},
+    diagnostics: {},
+    unresolved: {},
+    pending: {},
+});
 const emptyValues: Record<string, string> = {};
 const emptyDiagnostics: Record<string, readonly Diagnostic[]> = {};
+const emptyUnresolved: Record<string, readonly string[]> = {};
 const emptyPending: Readonly<Record<string, true>> = {};
 
 const signatureFor = (source: string, values: ExprContextValues, dependencies: readonly string[]): string =>
@@ -97,17 +107,20 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
                 cardKey: string;
                 values: Record<string, string>;
                 diagnostics: Record<string, readonly Diagnostic[]>;
+                unresolved: Record<string, readonly string[]>;
                 pending: Record<string, true>;
             } = {
                 cardKey,
                 values: { ...kept.values },
                 diagnostics: { ...kept.diagnostics },
+                unresolved: { ...kept.unresolved },
                 pending: { ...kept.pending },
             };
 
             for (const name of staleNames) {
                 delete next.values[name];
                 delete next.diagnostics[name];
+                delete next.unresolved[name];
                 delete next.pending[name];
             }
 
@@ -126,8 +139,19 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
                     cardKey,
                     values: { ...previous.values, [name]: result.value },
                     diagnostics: { ...previous.diagnostics, [name]: result.diagnostics },
+                    unresolved: { ...previous.unresolved, [name]: result.unresolved },
                     pending,
                 };
+            });
+        };
+
+        const clearUnresolved = (name: string) => {
+            setState((previous) => {
+                if (previous.unresolved[name] === undefined) return previous;
+
+                const unresolved = { ...previous.unresolved };
+                delete unresolved[name];
+                return { ...previous, unresolved };
             });
         };
 
@@ -158,6 +182,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
 
             field.timer = undefined;
             field.activeSignature = signature;
+            clearUnresolved(name);
 
             const cached = cache.current.get(source, values, template.dependencies);
 
@@ -211,6 +236,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
                 commit(name, field, generation, {
                     value: '',
                     diagnostics: compiled.errors.map((message) => ({ message })),
+                    unresolved: [],
                 });
                 continue;
             }
@@ -230,6 +256,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
 
             if (!regenerate && template.debounceMs > 0) {
                 field.activeSignature = signature;
+                clearUnresolved(name);
                 field.timer = setTimeout(
                     () => startRender(name, source, template, signature, field),
                     template.debounceMs
@@ -262,10 +289,17 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
     const isCurrentCard = state.cardKey === cardKey;
     const valuesForCard = isCurrentCard ? state.values : emptyValues;
     const diagnosticsForCard = isCurrentCard ? state.diagnostics : emptyDiagnostics;
+    const unresolvedForCard = isCurrentCard ? state.unresolved : emptyUnresolved;
     const pendingForCard = isCurrentCard ? state.pending : emptyPending;
 
     return useMemo(
-        () => ({ values: valuesForCard, diagnostics: diagnosticsForCard, pending: pendingForCard, regenerate }),
-        [valuesForCard, diagnosticsForCard, pendingForCard, regenerate]
+        () => ({
+            values: valuesForCard,
+            diagnostics: diagnosticsForCard,
+            unresolved: unresolvedForCard,
+            pending: pendingForCard,
+            regenerate,
+        }),
+        [valuesForCard, diagnosticsForCard, unresolvedForCard, pendingForCard, regenerate]
     );
 }

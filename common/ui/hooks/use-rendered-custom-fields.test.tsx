@@ -8,6 +8,7 @@ import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-c
 interface Outcome {
     value: string;
     diagnostics: { message: string }[];
+    unresolved: readonly string[];
 }
 
 interface Behavior {
@@ -17,7 +18,7 @@ interface Behavior {
 }
 
 const fake = vi.hoisted(() => {
-    type Outcome = { value: string; diagnostics: { message: string }[] };
+    type Outcome = { value: string; diagnostics: { message: string }[]; unresolved: readonly string[] };
     type Values = ReadonlyMap<string, string>;
     interface Behavior {
         dependencies: readonly string[];
@@ -88,6 +89,7 @@ const Harness = (props: HarnessProps) => {
             {JSON.stringify({
                 values: latest.values,
                 diagnostics: latest.diagnostics,
+                unresolved: latest.unresolved,
                 pending: latest.pending,
             })}
         </output>
@@ -125,7 +127,7 @@ const recordingBehavior = (
     render: async (values) => {
         const word = values.get('word') ?? '';
         calls.push(word);
-        return { value: value(word), diagnostics: [] };
+        return { value: value(word), diagnostics: [], unresolved: [] };
     },
 });
 
@@ -147,8 +149,42 @@ it('renders templated fields and ignores manual fields', async () => {
     expect(displayed()).toEqual({
         values: { templated: 'value:cat' },
         diagnostics: { templated: [] },
+        unresolved: { templated: [] },
         pending: {},
     });
+});
+
+it('exposes unresolved values per field', async () => {
+    fake.behaviors.set('{{ prompt("x") }}', {
+        dependencies: [],
+        debounceMs: 0,
+        render: async () => ({ value: '', diagnostics: [], unresolved: ['word'] }),
+    });
+    await show({ templated: '{{ prompt("x") }}' }, { word: '' });
+
+    expect(displayed().unresolved).toEqual({ templated: ['word'] });
+});
+
+it('drops the previous unresolved list when a new render starts', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    fake.behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    await show({ templated: '{{ word }}' }, { word: '' });
+    await act(async () => requests[0].resolve({ value: '', diagnostics: [], unresolved: ['word'] }));
+    expect(displayed().unresolved).toEqual({ templated: ['word'] });
+
+    await show({ templated: '{{ word }}' }, { word: 'cat' });
+    expect(displayed().unresolved).toEqual({});
+
+    await act(async () => requests[1].resolve({ value: 'cat', diagnostics: [], unresolved: [] }));
+    expect(displayed().unresolved).toEqual({ templated: [] });
 });
 
 it('re-renders only when a declared dependency changes', async () => {
@@ -199,7 +235,7 @@ it('retains the previous value while a render is in flight and discards supersed
         },
     });
     await show({ templated: '{{ word }}' }, { word: 'a' });
-    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [] }));
+    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] }));
 
     expect(displayed().values).toEqual({ templated: 'a' });
 
@@ -207,11 +243,11 @@ it('retains the previous value while a render is in flight and discards supersed
     expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
 
     await show({ templated: '{{ word }}' }, { word: 'c' });
-    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [] }));
+    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] }));
 
     expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
 
-    await act(async () => requests[2].resolve({ value: 'c', diagnostics: [] }));
+    await act(async () => requests[2].resolve({ value: 'c', diagnostics: [], unresolved: [] }));
 
     expect(displayed()).toMatchObject({ values: { templated: 'c' }, pending: {} });
 });
@@ -228,13 +264,13 @@ it('does not commit a render after the values return to the value already shown'
         },
     });
     await show({ templated: '{{ word }}' }, { word: 'a' });
-    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [] }));
+    await act(async () => requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] }));
     await show({ templated: '{{ word }}' }, { word: 'b' });
     await show({ templated: '{{ word }}' }, { word: 'a' });
 
     expect(requests).toHaveLength(2);
 
-    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [] }));
+    await act(async () => requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] }));
 
     expect(displayed()).toMatchObject({ values: { templated: 'a' }, pending: {} });
 });
@@ -251,12 +287,12 @@ it('clears retained values when the card changes', async () => {
         },
     });
     await show({ templated: '{{ word }}' }, { word: 'a' });
-    await act(async () => requests[0].resolve({ value: 'card a', diagnostics: [] }));
+    await act(async () => requests[0].resolve({ value: 'card a', diagnostics: [], unresolved: [] }));
     await show({ templated: '{{ word }}' }, { word: 'a' }, 'card-2');
 
     expect(displayed().values).toEqual({});
 
-    await act(async () => requests[1].resolve({ value: 'card b', diagnostics: [] }));
+    await act(async () => requests[1].resolve({ value: 'card b', diagnostics: [], unresolved: [] }));
 
     expect(displayed().values).toEqual({ templated: 'card b' });
 });
@@ -268,7 +304,7 @@ it('reuses a cached result, including a diagnostic-only one, instead of renderin
         debounceMs: 0,
         render: async (values) => {
             calls.push(values.get('word') ?? '');
-            return { value: '', diagnostics: [{ message: 'failed' }] };
+            return { value: '', diagnostics: [{ message: 'failed' }], unresolved: [] };
         },
     });
     await show({ templated: '{{ word }}' }, { word: 'a' });

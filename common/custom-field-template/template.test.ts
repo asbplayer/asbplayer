@@ -187,7 +187,7 @@ describe('blocks', () => {
 });
 
 describe('TemplateRenderCache', () => {
-    const result = (value: string): RenderResult => ({ value, diagnostics: [] });
+    const result = (value: string): RenderResult => ({ value, diagnostics: [], unresolved: [] });
 
     it('returns undefined for a miss and the stored result for a hit', () => {
         const cache = new TemplateRenderCache();
