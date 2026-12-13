@@ -31,8 +31,8 @@ export const contextValueNames = [
     'subtitle_end_ms',
     'subtitle_duration_ms',
     'subtitle_display_time',
-    'video_title',
-    'card_title',
+    'media_file_name',
+    'subtitle_file_name',
     'deck',
     'note_type',
     'word_reading',
@@ -238,9 +238,9 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
                 return String(subtitle.end - subtitle.start);
             case 'subtitle_display_time':
                 return subtitle.displayTime ?? '';
-            case 'video_title':
+            case 'media_file_name':
                 return card.file?.name ?? '';
-            case 'card_title':
+            case 'subtitle_file_name':
                 return card.subtitleFileName;
             case 'deck':
                 return input.deck;
@@ -314,11 +314,11 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
         get subtitle_display_time() {
             return value('subtitle_display_time');
         },
-        get video_title() {
-            return value('video_title');
+        get media_file_name() {
+            return value('media_file_name');
         },
-        get card_title() {
-            return value('card_title');
+        get subtitle_file_name() {
+            return value('subtitle_file_name');
         },
         get deck() {
             return value('deck');
