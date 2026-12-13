@@ -1,3 +1,5 @@
+import { vttDataUrl } from '@project/extension/src/pages/util';
+
 // NPO Start (npo.nl/start) streams its video as DASH, and generic detection only finds the seek-bar thumbnail
 // VTT. The player gets its subtitle list from the prod.npoplayer.nl stream-link response (assets.subtitles),
 // and those files live on cdn.npoplayer.nl, keyed by the episode's productId (prid, e.g. AT_300024115).
@@ -176,5 +178,5 @@ export const npoVttDataUrl = (text: string): string | undefined => {
     }
 
     const vtt = cleanNpoVtt(text);
-    return vtt.includes('-->') ? `data:text/vtt;charset=utf-8,${encodeURIComponent(vtt)}` : undefined;
+    return vtt.includes('-->') ? vttDataUrl(vtt) : undefined;
 };
