@@ -1,61 +1,40 @@
-import { asbError } from '@project/common/util/log';
 import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 import type { VideoDataSubtitleTrack } from '@project/common';
 import { subtitleTracksFromMpdManifest } from '@/pages/mpd-util';
-import { trackFromDef } from '@/pages/util';
 import {
-    fetchSegments,
-    isTv2PlayApiUrl,
-    stppSegmentsToVtt,
-    tv2PlayGuid,
-    tv2PlayStream,
+    answerSyncedDataRequests,
+    BoundedMap,
+    observeJsonResponses,
+    poll,
+    trackFromDef,
     vttDataUrl,
-} from '@/pages/tv2-play';
+} from '@/pages/util';
+import { fetchSegments, isTv2PlayApiUrl, stppSegmentsToVtt, tv2PlayGuid, tv2PlayStream } from '@/pages/tv2-play';
 import type { Tv2PlayStream } from '@/pages/tv2-play';
 
 const maxCacheEntries = 20;
 const streamWaitMs = 3000;
-
-const remember = <K, V>(map: Map<K, V>, key: K, value: V) => {
-    map.delete(key);
-    map.set(key, value);
-
-    while (map.size > maxCacheEntries) {
-        map.delete(map.keys().next().value as K);
-    }
-};
+const streamPollIntervalMs = 100;
 
 export default defineUnlistedScript(() => {
     // The streams the player opened, by episode guid.
-    const streams = new Map<string, Tv2PlayStream>();
+    const streams = new BoundedMap<string, Tv2PlayStream>(maxCacheEntries);
     // Converted subtitle tracks by manifest URL, so repeated picker opens reuse the same content and track ids.
-    const tracksByManifest = new Map<string, Promise<VideoDataSubtitleTrack[]>>();
-
-    // The player reads its play_web_Playback response with Response.json(). Observe that call for TV 2's API only,
-    // and hand the page back its own promise untouched.
+    const tracksByManifest = new BoundedMap<string, Promise<VideoDataSubtitleTrack[]>>(maxCacheEntries);
     const originalFetch = window.fetch.bind(window);
-    const originalResponseJson = Response.prototype.json;
-    Response.prototype.json = function (this: Response) {
-        const value = originalResponseJson.call(this);
 
-        try {
-            if (isTv2PlayApiUrl(this.url)) {
-                value
-                    .then((json: unknown) => {
-                        const stream = tv2PlayStream(json);
+    // The player reads its play_web_Playback response with Response.json(). Observe TV 2's API only.
+    observeJsonResponses((url) => {
+        if (!isTv2PlayApiUrl(url)) return;
 
-                        if (stream !== undefined) {
-                            remember(streams, stream.guid, stream);
-                        }
-                    })
-                    .catch(() => {});
+        return (json) => {
+            const stream = tv2PlayStream(json);
+
+            if (stream !== undefined) {
+                streams.set(stream.guid, stream);
             }
-        } catch {
-            // Never interfere with the page's own request.
-        }
-
-        return value;
-    };
+        };
+    });
 
     const convertTracks = async (manifestUrl: string): Promise<VideoDataSubtitleTrack[]> => {
         const manifest = await (await originalFetch(manifestUrl)).text();
@@ -102,18 +81,10 @@ export default defineUnlistedScript(() => {
         }
 
         const promise = convertTracks(manifestUrl);
-        remember(tracksByManifest, manifestUrl, promise);
+        tracksByManifest.set(manifestUrl, promise);
         // Don't cache network failures.
         promise.catch(() => tracksByManifest.delete(manifestUrl));
         return promise;
-    };
-
-    const waitForStream = async (guid: string) => {
-        const t0 = Date.now();
-
-        while (!streams.has(guid) && Date.now() - t0 < streamWaitMs) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
     };
 
     const resolve = async (pathname: string): Promise<{ basename: string; subtitles: VideoDataSubtitleTrack[] }> => {
@@ -123,7 +94,8 @@ export default defineUnlistedScript(() => {
             return { basename: '', subtitles: [] };
         }
 
-        await waitForStream(guid);
+        // The player may not have fetched the episode's stream yet.
+        await poll(() => streams.has(guid), streamWaitMs, streamPollIntervalMs);
         const stream = streams.get(guid);
 
         if (stream === undefined) {
@@ -133,29 +105,5 @@ export default defineUnlistedScript(() => {
         return { basename: stream.basename, subtitles: await tracksFor(stream.manifestUrl) };
     };
 
-    const dispatch = (detail: { error: string; basename?: string; subtitles?: VideoDataSubtitleTrack[] }) =>
-        document.dispatchEvent(new CustomEvent('asbplayer-synced-data', { detail }));
-
-    document.addEventListener(
-        'asbplayer-get-synced-data',
-        () => {
-            void (async () => {
-                // Answer with one complete track list. If the player moved on to another episode while resolving,
-                // resolve again for the episode now showing.
-                let pathname = window.location.pathname;
-                let result = await resolve(pathname);
-
-                for (let attempt = 0; attempt < 2 && pathname !== window.location.pathname; ++attempt) {
-                    pathname = window.location.pathname;
-                    result = await resolve(pathname);
-                }
-
-                dispatch({ error: '', ...result });
-            })().catch((error) => {
-                asbError('tv2-play', 'Failed to resolve subtitles', error);
-                dispatch({ error: error instanceof Error ? error.message : String(error) });
-            });
-        },
-        false
-    );
+    answerSyncedDataRequests('tv2-play', resolve);
 });

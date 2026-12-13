@@ -10,7 +10,6 @@ import {
     ttmlTimeMs,
     tv2PlayGuid,
     tv2PlayStream,
-    vttDataUrl,
 } from '@/pages/tv2-play';
 
 const encoder = new TextEncoder();
@@ -177,7 +176,6 @@ describe('tv2-play', () => {
                 '00:01:55.200 --> 00:01:57.040\nLine one\nLine &lt;two&gt; &amp; more\n\n' +
                 '01:02:03.004 --> 01:02:04.000\nLater\n'
         );
-        expect(decodeURIComponent(vttDataUrl('WEBVTT\n').split(',')[1])).toBe('WEBVTT\n');
     });
 
     it('converts stpp segments into one WebVTT file', () => {

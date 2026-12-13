@@ -200,8 +200,6 @@ export const stppSegmentsToVtt = (segments: Uint8Array[]): string | undefined =>
     return cues.length === 0 ? undefined : cuesToVtt(mergeSplitCues(cues));
 };
 
-export const vttDataUrl = (vtt: string) => `data:text/vtt;charset=utf-8,${encodeURIComponent(vtt)}`;
-
 /** Fetches every segment, a few at a time, in order. Rejects when one of them can't be fetched. */
 export const fetchSegments = async (
     urls: string[],
