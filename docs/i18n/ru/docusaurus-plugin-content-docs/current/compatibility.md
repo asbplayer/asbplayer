@@ -45,6 +45,7 @@ import project from '@site/src/project';
 | BiliBili | ✓ | Для субтитров материкового Китая может потребоваться вход в систему. Дождитесь появления субтитров в проигрывателе и только потом открывайте выбор дорожки в asbplayer. VPN может замедлить загрузку; если открыть список раньше, дорожки могут не отобразиться. |
 | Crunchyroll | ✓ | |
 | Disney Plus | ✓ | |
+| DRTVStart | ✓ | |
 | Dreaming | ✓ | |
 | Emby/Jellyfin | ✓ | Настройте пользовательские домены в параметрах конкретной страницы. |
 | HBO Max | ✓ | |
@@ -63,6 +64,7 @@ import project from '@site/src/project';
 | Rutube | ✓ | |
 | Stremio | ✓ | |
 | SVT Play | ✓ | |
+| TV 2 Play | ✓ | |
 | TVer | ✓ | |
 | UR Play | ✓ | |
 | VK Video | ✓ | |
