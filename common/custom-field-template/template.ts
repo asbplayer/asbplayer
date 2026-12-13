@@ -29,7 +29,13 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
 
     function visitParts(list: readonly TemplatePart[]): void {
         for (const part of list) {
-            if (part.kind === 'expression') visitExpr(part.expr);
+            if (part.kind === 'expression') {
+                visitExpr(part.expr);
+            } else if (part.kind === 'conditional') {
+                visitExpr(part.condition);
+                visitParts(part.thenParts);
+                visitParts(part.elseParts);
+            }
         }
     }
 

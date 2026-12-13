@@ -26,12 +26,18 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{ trim(word, word) }}', /Function "trim" expects 1 arguments, got 2/],
     ['{{ replace(word, "a") }}', /Function "replace" expects 3 arguments, got 2/],
     ['{{ lower(1, 2, 3) }}', /Function "lower" expects 1 arguments, got 3/],
-    ['{{ if(word) }}', /Function "if" expects 2 to 3 arguments, got 1/],
-    ['{{ default(word) }}', /Function "default" expects 2 arguments, got 1/],
     ['{{ }}', /Expected an expression/],
     ['{{ word', /Unterminated "\{\{"/],
     ['{{ word + 1 }}', /Unexpected character "\+"/],
     ['{{ Word }}', /Unexpected character "W"/],
+    ['{{#if word}}a', /Unclosed \{\{#if\}\}/],
+    ['{{else}}', /\{\{else\}\} without a matching \{\{#if\}\}/],
+    ['{{/if}}', /\{\{\/if\}\} without a matching \{\{#if\}\}/],
+    ['{{#if word}}a{{else}}b{{else}}c{{/if}}', /Duplicate \{\{else\}\}/],
+    ['{{#each word}}a{{/each}}', /Unknown block/],
+    ['{{#if word}}a{{/foo}}', /Unknown block closer/],
+    ['{{else if word}}', /Only a bare \{\{else\}\}/],
+    ['{{#if}}a{{/if}}', /Expected an expression/],
 ];
 
 describe('expression parsing and rendering', () => {
@@ -54,11 +60,12 @@ describe('expression parsing and rendering', () => {
         ['empty on zero', '{{ empty("0") }}', 'true'],
         ['empty on false', '{{ empty("false") }}', 'true'],
         ['empty on text', '{{ empty(word) }}', 'false'],
-        ['if taken branch', '{{ if(empty(definition), "none", definition) }}', 'cat'],
-        ['if untaken branch', '{{ if(definition, word, "none") }}', '猫'],
-        ['if without else', '{{ if(empty(word), "none") }}', ''],
-        ['default uses value', '{{ default(definition, "fallback") }}', 'cat'],
-        ['default uses fallback', '{{ default("", definition) }}', 'cat'],
+        ['block taken branch', '{{#if empty(definition)}}none{{else}}{{ definition }}{{/if}}', 'cat'],
+        ['block present branch', '{{#if definition}}{{ word }}{{/if}}', '猫'],
+        ['block with a false condition renders nothing', '{{#if empty(word)}}none{{/if}}', ''],
+        ['conditional separator', '{{ word }}{{#if definition}} — {{/if}}{{ definition }}', '猫 — cat'],
+        ['nested blocks', '{{#if word}}{{#if definition}}{{ word }}{{/if}}{{/if}}', '猫'],
+        ['block inside a string', '{{ "a{{#if word}}b{{/if}}c" }}', 'abc'],
         ['interpolation inside a string', '{{ "with {{word}}." }}', 'with 猫.'],
         ['interpolation inside a function argument', '{{ lower("{{definition}}!") }}', 'cat!'],
     ])('%s', async (_name: string, source: string, expected?: string) => {
@@ -69,33 +76,37 @@ describe('expression parsing and rendering', () => {
         expect(await renderValue('[{{ "  x  " }}]')).toBe('[  x  ]');
     });
 
-    it('does not evaluate the untaken default fallback', async () => {
+    it('does not evaluate the untaken else branch', async () => {
         const spy = vi.spyOn(expressionFunctions.replace, 'call');
 
         try {
-            expect(await renderValue('{{ default(word, replace("a", "a", "b")) }}')).toBe('猫');
+            expect(await renderValue('{{#if word}}{{ word }}{{else}}{{ replace("a", "a", "b") }}{{/if}}')).toBe('猫');
             expect(spy).not.toHaveBeenCalled();
         } finally {
             spy.mockRestore();
         }
     });
 
-    it('does not evaluate the untaken if branch', async () => {
+    it('does not evaluate the untaken then branch', async () => {
         const spy = vi.spyOn(expressionFunctions.replace, 'call');
 
         try {
-            expect(await renderValue('{{ if(definition, word, replace("a", "a", "b")) }}')).toBe('猫');
+            expect(await renderValue('{{#if empty(word)}}{{ replace("a", "a", "b") }}{{else}}{{ word }}{{/if}}')).toBe(
+                '猫'
+            );
             expect(spy).not.toHaveBeenCalled();
         } finally {
             spy.mockRestore();
         }
     });
 
-    it('evaluates the taken if branch', async () => {
+    it('evaluates the taken else branch', async () => {
         const spy = vi.spyOn(expressionFunctions.replace, 'call');
 
         try {
-            expect(await renderValue('{{ if(empty(word), word, replace("a", "a", "b")) }}')).toBe('b');
+            expect(await renderValue('{{#if empty(word)}}{{ word }}{{else}}{{ replace("a", "a", "b") }}{{/if}}')).toBe(
+                'b'
+            );
             expect(spy).toHaveBeenCalledTimes(1);
         } finally {
             spy.mockRestore();

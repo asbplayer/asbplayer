@@ -25,12 +25,6 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     prompt: { call: ([text]) => promptText(text), debounceMs: 600 },
 };
 
-/** Special forms receive their arguments unevaluated and decide what to evaluate. */
-export const specialForms: Readonly<Record<string, FunctionSignature>> = {
-    if: { minArgs: 2, maxArgs: 3 },
-    default: { minArgs: 2, maxArgs: 2 },
-};
-
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
     trim: exactlyOne,
     strip_html: exactlyOne,

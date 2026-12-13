@@ -134,6 +134,58 @@ describe('compilation', () => {
     });
 });
 
+describe('blocks', () => {
+    it('renders the matching branch inline', async () => {
+        const result = await render('{{#if word}}A{{else}}B{{/if}}', new Map([['word', 'cat']]));
+        expect(result.value).toBe('A');
+    });
+
+    it('renders the else branch when the condition is falsey', async () => {
+        const result = await render('{{#if word}}A{{else}}B{{/if}}', new Map());
+        expect(result.value).toBe('B');
+    });
+
+    it('drops a block tag that is alone on its line, including its indentation', async () => {
+        const result = await render('x\n  {{#if word}}\n  A\n  {{/if}}\ny', new Map([['word', 'cat']]));
+
+        expect(result.value).toBe('x\n  A\ny');
+    });
+
+    it('keeps the line ending of an expression tag', async () => {
+        const result = await render('{{ word }}\na', new Map([['word', '猫']]));
+
+        expect(result.value).toBe('猫\na');
+    });
+
+    it('keeps surrounding text on a line with inline block tags', async () => {
+        const result = await render('a {{#if word}}b{{/if}} c', new Map([['word', 'cat']]));
+
+        expect(result.value).toBe('a b c');
+    });
+
+    it('handles CRLF line endings around block tags', async () => {
+        const result = await render('{{#if word}}\r\nA\r\n{{/if}}', new Map([['word', 'cat']]));
+
+        expect(result.value).toBe('A');
+    });
+
+    it('collects dependencies from the condition and both branches', () => {
+        const compiled = compileTemplate('{{#if word}}{{ definition }}{{else}}{{ sentence }}{{/if}}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'sentence', 'word']);
+    });
+
+    it('debounces when an untaken branch prompts', () => {
+        const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.debounceMs).toBeGreaterThan(0);
+    });
+});
+
 describe('TemplateRenderCache', () => {
     const result = (value: string): RenderResult => ({ value, diagnostics: [] });
 
