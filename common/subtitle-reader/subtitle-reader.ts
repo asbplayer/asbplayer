@@ -59,37 +59,54 @@ const isValidBitmapDimension = (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= maximumBitmapDimension;
 const assNewLineRegex = RegExp(/\\[nN]/, 'ig');
 
-// Override tags that ordinary dialogue also uses: emphasis, and placement that doesn't restyle the text.
-const assDialogueTags = new Set([
-    'b',
-    'i',
-    'u',
-    's',
-    'an',
-    'a',
-    'pos',
-    'move',
-    'org',
-    'fad',
-    'fade',
-    'q',
-    'clip',
-    'iclip',
-]);
-
 type AssDialogue = ParsedASS['events']['dialogue'][number];
+type AssTag = AssDialogue['Text']['parsed'][number]['tags'][number];
 
-// Typeset signs (translations of on-screen text, credits) are placed at a fixed point with \pos or \move and
-// restyled with font, size, color, rotation or scale overrides, or drawn as vector shapes. asbplayer can't place
-// them where the script puts them, so shown as text they pile up on top of the dialogue. Dialogue that is only
-// repositioned, e.g. `{\pos(460,247)}Look up!`, has no such overrides and is kept.
-const isTypesetAssSign = (dialogue: AssDialogue) => {
-    const segments = dialogue.Text.parsed;
-    const tags = segments.flatMap((segment) => segment.tags.flatMap((tag) => Object.keys(tag)));
-    const positioned = tags.some((tag) => tag === 'pos' || tag === 'move');
+const assSpokenOrSungStyleRegex = /\b(?:dialogue|speech|karaoke|lyrics)\b|^(?:op|ed)(?:$|[- _])/i;
+const assSignStyleRegex =
+    /(?:^|[^a-z0-9])(?:signs?|typesets?|typesetting|on[-_ ]?screen|screen[-_ ]text)(?:$|[^a-z0-9])/i;
+const assSignActorRegex = /^signs?$/i;
+// How ass-compiler splits text into override blocks. It reads the text before a block's first backslash, which is a
+// comment such as `{TL note}`, as if it were a tag.
+const assOverrideBlockRegex = /{([^{}]*?)}/;
+const assFontSizeRegex = /^\d+(?:\.\d+)?$/;
+
+const isAssPositioned = ({ pos, move }: AssTag) => pos?.length === 2 || move?.length === 4 || move?.length === 6;
+const hasAssFontSize = ({ fs }: AssTag) => fs !== undefined && assFontSizeRegex.test(fs) && Number(fs) > 0;
+const hasAssFont = ({ fn }: AssTag) => Boolean(fn?.trim());
+const hasAssRotation = ({ fr, frz }: AssTag) =>
+    [fr, frz].some((angle) => angle !== undefined && Number.isFinite(angle) && angle % 360 !== 0);
+
+/**
+ * Whether a cue is placed with \pos or \move and has text whose override block sets a font size together with a font
+ * or a rotation. Dialogue may be positioned, colored or scaled, but rarely combines these overrides.
+ */
+const isTypesetAssText = ({ raw, parsed }: AssDialogue['Text']) => {
+    const blocks = raw.split(assOverrideBlockRegex).filter((_, index) => index % 2);
+    const segments = parsed.slice(parsed.length - blocks.length).map((segment, index) => ({
+        text: segment.text,
+        tags: blocks[index].startsWith('\\') ? segment.tags : segment.tags.slice(1), // Skips a comment's tag
+    }));
+    if (!segments.some(({ tags }) => tags.some(isAssPositioned))) return false;
+    return segments.some(
+        ({ text, tags }) =>
+            text.trim() && tags.some(hasAssFontSize) && (tags.some(hasAssFont) || tags.some(hasAssRotation))
+    );
+};
+
+/**
+ * Whether a cue is likely a sign: a translation of on-screen text or a credit. Subtitle authors usually label signs
+ * with a sign style or a Sign actor, and typeset unlabeled ones with overrides that dialogue rarely combines. Cues in
+ * styles for speech or song lyrics are kept even when they carry those labels or overrides.
+ */
+const isAssSign = ({ Style, Name, Text }: AssDialogue) => {
+    // ass-compiler leaves out fields the events format doesn't list. NFKC folds full-width labels such as ＳＩＧＮ.
+    const style = (Style ?? '').normalize('NFKC');
+    if (assSpokenOrSungStyleRegex.test(style)) return false;
     return (
-        positioned &&
-        (segments.some((segment) => segment.drawing.length > 0) || tags.some((tag) => !assDialogueTags.has(tag)))
+        assSignStyleRegex.test(style) ||
+        assSignActorRegex.test((Name ?? '').normalize('NFKC')) ||
+        isTypesetAssText(Text)
     );
 };
 
@@ -377,9 +394,7 @@ export default class SubtitleReader {
 
     private _assSubtitles(dialogues: ParsedASS['events']['dialogue'], track: number): SubtitleNode[] {
         return dialogues
-            .filter(
-                (dialogue) => dialogue.Start < dialogue.End && !(this._removeAssSigns && isTypesetAssSign(dialogue))
-            )
+            .filter((dialogue) => dialogue.Start < dialogue.End && !(this._removeAssSigns && isAssSign(dialogue)))
             .sort((a, b) => a.Start - b.Start || a.End - b.End)
             .map((dialogue) => ({
                 start: Math.round(dialogue.Start * 1000),

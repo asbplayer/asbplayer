@@ -121,6 +121,51 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         expect(texts).toEqual(expected);
     });
 
+    it('removes cues labeled or typeset as signs', async () => {
+        const texts = await assTexts(createReader({ assSigns: AssSigns.remove }), [
+            labeledDialogue('Default', 'Sign', 'Sign actor', '0:00:01.00'),
+            labeledDialogue('Default', 'ＳＩＧＮ', 'Full-width sign actor', '0:00:02.00'),
+            labeledDialogue('Signs_EpTitle', 'TITLE', 'Sign style', '0:00:03.00'),
+            labeledDialogue('Default', '', String.raw`{\pos(10,10)\fs20\fnArial}Font and size`, '0:00:04.00'),
+            labeledDialogue('Default', '', String.raw`{\move(10,10,20,20)\fs20\frz15}Rotation and size`, '0:00:05.00'),
+            labeledDialogue('Default', 'TEACHER', 'Dialogue', '0:00:06.00'),
+        ]);
+        expect(texts).toEqual(['Dialogue']);
+    });
+
+    it('keeps speech, lyrics, and cues without the full sign typesetting', async () => {
+        const texts = await assTexts(createReader({ assSigns: AssSigns.remove }), [
+            labeledDialogue('Dialogue', 'Sign', String.raw`{\pos(10,10)\fs20\fnArial}Speech style`, '0:00:01.00'),
+            labeledDialogue('OP', '', String.raw`{\pos(10,10)\fs20\fnArial}Opening style`, '0:00:02.00'),
+            labeledDialogue('Default', 'Signature', 'Actor that only starts with Sign', '0:00:03.00'),
+            labeledDialogue(
+                'Default',
+                '',
+                String.raw`{\pos(10,10)\c&H00FFFF&\fscx120}Colored and scaled`,
+                '0:00:04.00'
+            ),
+            labeledDialogue('Default', '', String.raw`{\fs30\fnArial}Not positioned`, '0:00:05.00'),
+            labeledDialogue('Default', '', String.raw`{\pos(10,10)\fs20\frz360}Full turn`, '0:00:06.00'),
+            labeledDialogue('Default', '', String.raw`{fn TL note\pos(10,10)\fs20}Comment in a block`, '0:00:07.00'),
+            labeledDialogue(
+                'Default',
+                '',
+                String.raw`{\pos(10,10)\p1}m 0 0 l 10 0 10 10{\p0}After a drawing`,
+                '0:00:08.00'
+            ),
+        ]);
+        expect(texts).toEqual([
+            'Speech style',
+            'Opening style',
+            'Actor that only starts with Sign',
+            'Colored and scaled',
+            'Not positioned',
+            'Full turn',
+            'Comment in a block',
+            'After a drawing',
+        ]);
+    });
+
     it('keeps each progressive reader independent', () => {
         const reader = createReader();
         const first = reader.createProgressiveReader('ass');
