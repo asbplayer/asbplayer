@@ -21,7 +21,7 @@ export interface CustomFieldTemplateDialogProps {
     onClose: () => void;
 }
 
-const CustomFieldTemplateDialog: React.FC<CustomFieldTemplateDialogProps> = ({
+const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     open,
     name,
     initialTemplate,
@@ -42,7 +42,7 @@ const CustomFieldTemplateDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         <MobileFullScreenDialog open={open} fullScreen={fullScreen} maxWidth="sm" fullWidth onClose={onClose}>
             <Toolbar>
                 <Typography variant="h6" sx={{ flexGrow: 1 }}>
-                    {t('customFieldtemplate.title', { name })}
+                    {t('customField.title', { name })}
                 </Typography>
 
                 <IconButton edge="end" onClick={onClose}>
@@ -51,7 +51,7 @@ const CustomFieldTemplateDialog: React.FC<CustomFieldTemplateDialogProps> = ({
             </Toolbar>
             <DialogContent>
                 <TextField
-                    label={t('customFieldtemplate.template')}
+                    label={t('customField.template')}
                     value={templateValue}
                     onChange={(e) => setTemplateValue(e.target.value)}
                     fullWidth
@@ -74,4 +74,4 @@ const CustomFieldTemplateDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     );
 };
 
-export default CustomFieldTemplateDialog;
+export default CustomFieldDialog;
