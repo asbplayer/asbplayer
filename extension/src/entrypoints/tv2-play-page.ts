@@ -39,10 +39,11 @@ export default defineUnlistedScript(() => {
     const convertTracks = async (manifestUrl: string): Promise<VideoDataSubtitleTrack[]> => {
         const manifest = await (await originalFetch(manifestUrl)).text();
         const segmentedTracks = subtitleTracksFromMpdManifest(manifestUrl, manifest, (playlist, label, metadata) =>
-            playlist.attributes?.CODECS === 'stpp'
+            String(playlist.attributes?.CODECS).startsWith('stpp')
                 ? {
                       label: genericSubtitleDisplayLabel(
-                          label === (metadata?.language ?? label) ? undefined : label,
+                          // TV 2 writes "(CC)"; asbplayer shows a detail bare, as in "Dansk · SDH".
+                          label === (metadata?.language ?? label) ? undefined : label.replace(/[()]/g, ''),
                           metadata?.language ?? label,
                           ''
                       ),
