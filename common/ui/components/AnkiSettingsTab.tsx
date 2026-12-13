@@ -32,7 +32,7 @@ import { Direction, TutorialStep } from '@project/common/ui/components/settings-
 import { Anki, exportCard } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
-import CustomFieldTemplateDialog from '@project/common/ui/components/CustomFieldTemplateDialog';
+import CustomFieldDialog from '@project/common/ui/components/CustomFieldDialog';
 
 const defaultDeckName = 'Sentences';
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
@@ -81,10 +81,11 @@ const defaultNoteType = {
 };
 
 interface AddCustomFieldProps {
+    customFields: { [key: string]: string };
     onAddCustomField: (fieldName: string) => void;
 }
 
-function AddCustomField({ onAddCustomField }: AddCustomFieldProps) {
+function AddCustomField({ customFields, onAddCustomField }: AddCustomFieldProps) {
     const { t } = useTranslation();
     const [fieldName, setFieldName] = useState<string>('');
 
@@ -101,7 +102,7 @@ function AddCustomField({ onAddCustomField }: AddCustomFieldProps) {
                     endAdornment: (
                         <InputAdornment position="end">
                             <IconButton
-                                disabled={fieldName.trim() === ''}
+                                disabled={fieldName.trim() === '' || fieldName.trim() in customFields}
                                 onClick={() => {
                                     onAddCustomField(fieldName.trim());
                                     setFieldName('');
@@ -155,30 +156,9 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [showAnkiConnectApiKey, setShowAnkiConnectApiKey] = useState<boolean>(() => !settings.ankiConnectApiKey);
     const [fieldNames, setFieldNames] = useState<string[]>();
     const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] = useState<{ name: string }>();
-
-    const handleAddCustomField = useCallback(
-        (customFieldName: string) => {
-            void onSettingChanged('customAnkiFields', { ...settings.customAnkiFields, [customFieldName]: '' });
-        },
-        [settings.customAnkiFields, onSettingChanged]
-    );
-    const handleCustomFieldChange = useCallback(
-        (customFieldName: string, value: string) => {
-            void onSettingChanged('customAnkiFields', { ...settings.customAnkiFields, [customFieldName]: value });
-        },
-        [settings.customAnkiFields, onSettingChanged]
-    );
-    const handleCustomFieldRemoval = useCallback(
-        (customFieldName: string) => {
-            const newCustomFields = { ...settings.customAnkiFields };
-            delete newCustomFields[customFieldName];
-            void onSettingChanged('customAnkiFields', newCustomFields);
-        },
-        [onSettingChanged, settings.customAnkiFields]
-    );
     const handleCloseCustomFieldTemplate = useCallback(() => setCustomFieldTemplateDialogState(undefined), []);
-    const handleOpenCustomFieldTemplate = useCallback((model: AnkiFieldUiModel) => {
-        setCustomFieldTemplateDialogState({ name: model.key });
+    const handleOpenCustomFieldTemplate = useCallback((name: string) => {
+        setCustomFieldTemplateDialogState({ name });
     }, []);
     const handleSaveCustomFieldTemplate = useCallback(
         (name: string, template: string | undefined) => {
@@ -206,6 +186,29 @@ const AnkiSettingsTab: React.FC<Props> = ({
             });
         },
         [settings, onSettingsChanged]
+    );
+
+    const handleAddCustomField = useCallback(
+        (customFieldName: string) => {
+            onSettingChanged('customAnkiFields', { ...settings.customAnkiFields, [customFieldName]: '' })
+                .then(() => handleOpenCustomFieldTemplate(customFieldName))
+                .catch((e) => asbError('anki/add-custom-field', e));
+        },
+        [handleOpenCustomFieldTemplate, onSettingChanged, settings.customAnkiFields]
+    );
+    const handleCustomFieldChange = useCallback(
+        (customFieldName: string, value: string) => {
+            void onSettingChanged('customAnkiFields', { ...settings.customAnkiFields, [customFieldName]: value });
+        },
+        [settings.customAnkiFields, onSettingChanged]
+    );
+    const handleCustomFieldRemoval = useCallback(
+        (customFieldName: string) => {
+            const newCustomFields = { ...settings.customAnkiFields };
+            delete newCustomFields[customFieldName];
+            void onSettingChanged('customAnkiFields', newCustomFields);
+        },
+        [onSettingChanged, settings.customAnkiFields]
     );
 
     const {
@@ -442,7 +445,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     return (
         <>
             {customFieldTemplateDialogState && (
-                <CustomFieldTemplateDialog
+                <CustomFieldDialog
                     open
                     name={customFieldTemplateDialogState.name}
                     initialTemplate={customAnkiFieldSettings[customFieldTemplateDialogState.name]?.template ?? ''}
@@ -716,7 +719,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     selections={fieldNames}
                                     onValueChange={(value) => handleCustomFieldChange(model.key, value)}
                                     onRemoval={() => handleCustomFieldRemoval(model.key)}
-                                    onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model)}
+                                    onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model.key)}
                                     removable
                                     {...rest}
                                 />
@@ -724,7 +727,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                         </React.Fragment>
                     );
                 })}
-                <AddCustomField onAddCustomField={handleAddCustomField} />
+                <AddCustomField customFields={settings.customAnkiFields} onAddCustomField={handleAddCustomField} />
                 <ListField
                     textFieldComponent={SettingsTextField}
                     label={t('settings.tags')}

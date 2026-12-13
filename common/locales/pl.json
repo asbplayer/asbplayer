@@ -881,9 +881,10 @@
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     },
-    "customFieldtemplate": {
-        "title": "{{name}} template",
-        "template": "Template",
+    "customField": {
+        "title": "Custom field \"{{name}}\"",
+        "template": "Template (optional)",
         "requires": "Requires: {{values}}"
-    }
+    },
+    "customFieldtemplate": {}
 }

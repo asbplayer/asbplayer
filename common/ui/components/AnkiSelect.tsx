@@ -7,7 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import MenuItem from '@mui/material/MenuItem';
-import CodeIcon from '@mui/icons-material/Code';
+import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -119,7 +119,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                                             onOpenCustomFieldTemplate?.();
                                         }}
                                     >
-                                        <CodeIcon fontSize="small" />
+                                        <EditIcon fontSize="small" />
                                     </IconButton>
                                 )}
                                 {(removable || onOrderChange) && (
