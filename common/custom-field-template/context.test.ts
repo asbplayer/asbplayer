@@ -248,6 +248,20 @@ describe('buildExprContext', () => {
 });
 
 describe('templates over a built context', () => {
+    it('treats a zero pitch accent as present', async () => {
+        const cue = subtitle('猫', 0, 500, {
+            tokenization: tokenized(token(0, 1, { pitchAccent: 0 })),
+        });
+
+        const compiled = compileTemplate('{{#if word_pitch_accent}}accent {{ word_pitch_accent }}{{/if}}');
+
+        if (!compiled.ok) throw new Error(compiled.errors.join(', '));
+
+        const result = await compiled.template.render(buildExprContext(fieldContext(card(cue), { word: '猫' })));
+
+        expect(result.value).toBe('accent 0');
+    });
+
     it('resolves offset functions and glossary values', async () => {
         const cue = subtitle('current', 1000, 2000);
         const cardModel = card(cue, {

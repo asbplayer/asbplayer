@@ -208,9 +208,24 @@ const AnkiSettingsTab: React.FC<Props> = ({
         (customFieldName: string) => {
             const newCustomFields = { ...settings.customAnkiFields };
             delete newCustomFields[customFieldName];
-            void onSettingChanged('customAnkiFields', newCustomFields);
+
+            if (!(customFieldName in settings.customAnkiFieldSettings)) {
+                onSettingsChanged({ customAnkiFields: newCustomFields });
+                return;
+            }
+
+            // The settings provider prunes orphaned entries on load, but until then
+            // the leftover template would keep rendering for a field that no longer
+            // exists, and re-adding the name would silently restore it.
+            const newCustomAnkiFieldSettings = { ...settings.customAnkiFieldSettings };
+            delete newCustomAnkiFieldSettings[customFieldName];
+
+            onSettingsChanged({
+                customAnkiFields: newCustomFields,
+                customAnkiFieldSettings: newCustomAnkiFieldSettings,
+            });
         },
-        [onSettingChanged, settings.customAnkiFields]
+        [onSettingsChanged, settings.customAnkiFields, settings.customAnkiFieldSettings]
     );
 
     const {
@@ -724,7 +739,9 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     onRemoval={() => handleCustomFieldRemoval(model.key)}
                                     onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model.key)}
                                     removable
-                                    extensionSupportsCustomFieldTemplates={extensionSupportsCustomFieldTemplates}
+                                    extensionSupportsCustomFieldTemplates={
+                                        !extensionInstalled || extensionSupportsCustomFieldTemplates
+                                    }
                                     {...rest}
                                 />
                             )}

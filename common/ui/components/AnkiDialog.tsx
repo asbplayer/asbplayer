@@ -55,6 +55,7 @@ import CardSelectView from '@project/common/ui/components/CardSelectView';
 import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import { buildExprContext, templatedCustomFieldSources } from '@project/common/custom-field-template';
 import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
+import { resolveCustomFieldValues } from '@project/common/ui/custom-field-values';
 
 const quickSelectShortcut = isMacOs ? '⌘+⇧+Enter' : 'Alt+Shift+Enter';
 
@@ -333,15 +334,16 @@ const AnkiDialog = ({
         cardKey,
         deferEffectful,
     });
-    const resolvedCustomFieldValues = useMemo(() => {
-        const resolved: { [key: string]: string } = { ...customFieldValues };
-
-        for (const name of Object.keys(templatedCustomFields)) {
-            resolved[name] = customFieldOverrides[name] ?? renderedCustomFields.values[name] ?? '';
-        }
-
-        return resolved;
-    }, [customFieldValues, customFieldOverrides, templatedCustomFields, renderedCustomFields.values]);
+    const resolvedCustomFieldValues = useMemo(
+        () =>
+            resolveCustomFieldValues(
+                customFieldValues,
+                customFieldOverrides,
+                renderedCustomFields.values,
+                templatedCustomFields
+            ),
+        [customFieldValues, customFieldOverrides, templatedCustomFields, renderedCustomFields.values]
+    );
 
     const buildExportParams = useCallback(
         (mode: AnkiExportMode, noteId?: number): ExportParams => ({

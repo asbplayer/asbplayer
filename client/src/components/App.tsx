@@ -42,7 +42,11 @@ import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
 import type { ExportParams } from '@project/common/integrations/anki';
-import { renderCustomFieldTemplates, templatedCustomFieldSources } from '@project/common/custom-field-template';
+import {
+    renderCustomFieldTemplates,
+    templatedCustomFieldSources,
+    templatesMissingWordOrDefinition,
+} from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
 import Alert from '@project/common/app/ui/components/Alert';
@@ -680,23 +684,31 @@ function App({
                     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
                     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
                     const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
-                    const templatedCustomFieldValues = await renderCustomFieldTemplates(
-                        templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings),
-                        {
-                            card: newCard,
-                            text,
-                            track1,
-                            track2,
-                            track3,
+                    const templates = templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings);
+                    const needsExistingNote =
+                        postMineAction === PostMineAction.updateLastCard &&
+                        templatesMissingWordOrDefinition(templates, {
                             word: newCard.word ?? '',
                             definition: newCard.definition ?? '',
-                            source,
-                            url: '',
-                            tags: settingsRef.current.tags,
-                            deck: settingsRef.current.deck,
-                            noteType: settingsRef.current.noteType,
-                        }
-                    );
+                        });
+                    const existingNote = needsExistingNote ? await anki.updateTargetInfo('updateLast') : undefined;
+                    const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
+                        card: newCard,
+                        text,
+                        track1,
+                        track2,
+                        track3,
+                        word: newCard.word || existingNote?.fields?.[settingsRef.current.wordField]?.value || '',
+                        definition:
+                            newCard.definition ||
+                            existingNote?.fields?.[settingsRef.current.definitionField]?.value ||
+                            '',
+                        source,
+                        url: '',
+                        tags: settingsRef.current.tags,
+                        deck: settingsRef.current.deck,
+                        noteType: settingsRef.current.noteType,
+                    });
 
                     void handleAnkiDialogProceed({
                         text,
@@ -730,6 +742,7 @@ function App({
         },
         [
             miningContext,
+            anki,
             retainCardAudioSource,
             handleError,
             saveCopyHistoryItemWithForcedCapture,

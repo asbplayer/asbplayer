@@ -1,6 +1,6 @@
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CompileResult } from '@project/common/custom-field-template/template';
-import { buildExprContext } from '@project/common/custom-field-template/context';
+import { buildExprContext, wordValueNames } from '@project/common/custom-field-template/context';
 import type { FieldTemplateContext } from '@project/common/custom-field-template/context';
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
 
@@ -51,6 +51,31 @@ export function compileTemplate(source: string): CompileResult {
     const result = compileTemplateUncached(source);
     compiledTemplates.set(source, result);
     return result;
+}
+
+/**
+ * True when a template reads `word` or `definition`, or a value derived from
+ * `word`, that `values` leaves empty. Callers use it to skip fetching an
+ * existing note whose values could not change the render.
+ */
+export function templatesMissingWordOrDefinition(
+    templates: Readonly<Record<string, string | undefined>>,
+    values: { readonly word: string; readonly definition: string }
+): boolean {
+    for (const source of Object.values(templates)) {
+        if (source === undefined || source.trim() === '') continue;
+
+        const compiled = compileTemplate(source);
+
+        if (!compiled.ok) continue;
+
+        for (const dependency of compiled.template.dependencies) {
+            if (dependency === 'definition' && values.definition === '') return true;
+            if (values.word === '' && wordValueNames.has(dependency)) return true;
+        }
+    }
+
+    return false;
 }
 
 /**
