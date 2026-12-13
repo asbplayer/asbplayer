@@ -1,6 +1,5 @@
-import { asbError } from '@project/common/util/log';
 import type { VideoDataSubtitleTrack } from '@project/common';
-import { trackFromDef } from '@/pages/util';
+import { answerSyncedDataRequests, BoundedMap, observeJsonResponses, poll, trackFromDef } from '@/pages/util';
 import {
     isNpoStreamLinkUrl,
     npoBasename,
@@ -14,49 +13,29 @@ import type { NpoTrack } from '@/pages/npo';
 
 const maxCacheEntries = 20;
 const streamLinkWaitMs = 2000;
-
-const remember = <K, V>(map: Map<K, V>, key: K, value: V) => {
-    map.delete(key);
-    map.set(key, value);
-
-    while (map.size > maxCacheEntries) {
-        map.delete(map.keys().next().value as K);
-    }
-};
+const streamLinkPollIntervalMs = 100;
 
 export default defineUnlistedScript(() => {
     // Subtitle lists from the player's stream-link responses, by productId. The latest response wins, including
     // an empty list.
-    const streamSubtitles = new Map<string, NpoTrack[]>();
+    const streamSubtitles = new BoundedMap<string, NpoTrack[]>(maxCacheEntries);
     // Cleaned subtitle data URLs by source URL, so repeated picker opens reuse the same content and track ids.
-    const cleanedSubtitles = new Map<string, Promise<string | undefined>>();
+    const cleanedSubtitles = new BoundedMap<string, Promise<string | undefined>>(maxCacheEntries);
 
     // The player keeps its own reference to fetch from before this script runs, then reads the stream-link
-    // response with Response.json(). Observe that call for stream-link responses only, and hand the page back the
-    // very same promise so its behaviour can't change.
+    // response with Response.json(). Observe that call for stream-link responses only.
     const originalFetch = window.fetch.bind(window);
-    const originalResponseJson = Response.prototype.json;
-    Response.prototype.json = function (this: Response) {
-        const value = originalResponseJson.call(this);
+    observeJsonResponses((url) => {
+        if (!isNpoStreamLinkUrl(url)) return;
 
-        try {
-            if (isNpoStreamLinkUrl(this.url)) {
-                value
-                    .then((json: unknown) => {
-                        const found = npoStreamLinkSubtitles(json);
+        return (json) => {
+            const found = npoStreamLinkSubtitles(json);
 
-                        if (found !== undefined) {
-                            remember(streamSubtitles, found.productId, found.tracks);
-                        }
-                    })
-                    .catch(() => {});
+            if (found !== undefined) {
+                streamSubtitles.set(found.productId, found.tracks);
             }
-        } catch {
-            // Never interfere with the page's own request.
-        }
-
-        return value;
-    };
+        };
+    });
 
     const loadSubtitle = (url: string): Promise<string | undefined> => {
         const cached = cleanedSubtitles.get(url);
@@ -69,18 +48,10 @@ export default defineUnlistedScript(() => {
             const response = await originalFetch(url);
             return response.ok ? npoVttDataUrl(await response.text()) : undefined;
         })();
-        remember(cleanedSubtitles, url, promise);
+        cleanedSubtitles.set(url, promise);
         // Don't cache network failures.
         promise.catch(() => cleanedSubtitles.delete(url));
         return promise;
-    };
-
-    const waitForStreamLink = async (productId: string) => {
-        const t0 = Date.now();
-
-        while (!streamSubtitles.has(productId) && Date.now() - t0 < streamLinkWaitMs) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
     };
 
     const resolve = async (pathname: string): Promise<{ basename: string; subtitles: VideoDataSubtitleTrack[] }> => {
@@ -98,7 +69,7 @@ export default defineUnlistedScript(() => {
             return { basename, subtitles: [] };
         }
 
-        await waitForStreamLink(productId);
+        await poll(() => streamSubtitles.has(productId), streamLinkWaitMs, streamLinkPollIntervalMs);
         const tracks = await npoTracks(productId, streamSubtitles.get(productId), loadSubtitle);
         return {
             basename,
@@ -106,29 +77,5 @@ export default defineUnlistedScript(() => {
         };
     };
 
-    const dispatch = (detail: { error: string; basename?: string; subtitles?: VideoDataSubtitleTrack[] }) =>
-        document.dispatchEvent(new CustomEvent('asbplayer-synced-data', { detail }));
-
-    document.addEventListener(
-        'asbplayer-get-synced-data',
-        () => {
-            void (async () => {
-                // Answer with one complete track list. If the page navigated to another episode while resolving,
-                // resolve again for the episode now showing.
-                let pathname = window.location.pathname;
-                let result = await resolve(pathname);
-
-                for (let attempt = 0; attempt < 2 && pathname !== window.location.pathname; ++attempt) {
-                    pathname = window.location.pathname;
-                    result = await resolve(pathname);
-                }
-
-                dispatch({ error: '', ...result });
-            })().catch((error) => {
-                asbError('npo-start', 'Failed to resolve subtitles', error);
-                dispatch({ error: error instanceof Error ? error.message : String(error) });
-            });
-        },
-        false
-    );
+    answerSyncedDataRequests('npo-start', resolve);
 });

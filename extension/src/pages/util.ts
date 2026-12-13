@@ -40,7 +40,7 @@ export function mediaSourceIdentity(media: HTMLMediaElement): unknown {
     return media.srcObject ?? mediaSourceUrl(media) ?? undefined;
 }
 
-export async function poll(test: () => boolean, timeout: number = 10000): Promise<boolean> {
+export async function poll(test: () => boolean, timeout: number = 10000, interval: number = 1000): Promise<boolean> {
     if (test()) {
         return true;
     }
@@ -53,7 +53,7 @@ export async function poll(test: () => boolean, timeout: number = 10000): Promis
             setTimeout(() => {
                 passed = test();
                 loopResolve();
-            }, 1000);
+            }, interval);
         });
     }
 
@@ -84,6 +84,87 @@ export const trackFromDef = (def: VideoDataSubtitleTrackDef) => {
 export const trackId = (def: VideoDataSubtitleTrackDef) => {
     return `${def.language}:${def.label}:${def.url}`;
 };
+
+export const vttDataUrl = (vtt: string) => `data:text/vtt;charset=utf-8,${encodeURIComponent(vtt)}`;
+
+/** A map that keeps only the most recently set entries, so a long-lived page script doesn't grow without bound. */
+export class BoundedMap<K, V> extends Map<K, V> {
+    constructor(private readonly maxEntries: number) {
+        super();
+    }
+
+    override set(key: K, value: V) {
+        // Setting a key again makes it the newest entry.
+        super.delete(key);
+        super.set(key, value);
+
+        for (const oldestKey of this.keys()) {
+            if (this.size <= this.maxEntries) break;
+            super.delete(oldestKey);
+        }
+
+        return this;
+    }
+}
+
+/**
+ * Observes the JSON bodies the page reads with Response.json(). `handlerForUrl` picks the responses to observe by
+ * returning a handler for them. The page gets back its own promise untouched, and an observer that throws never
+ * affects it.
+ */
+export function observeJsonResponses(handlerForUrl: (url: string) => ((json: unknown) => void) | undefined) {
+    const originalJson = Response.prototype.json;
+
+    Response.prototype.json = function (this: Response) {
+        const value = originalJson.call(this);
+
+        try {
+            const handle = handlerForUrl(this.url);
+            if (handle) value.then(handle).catch(() => {});
+        } catch {
+            // Never interfere with the page's own request.
+        }
+
+        return value;
+    };
+}
+
+// How many times a request is resolved again when the page moves to another path while resolving.
+const maxPathChangeRetries = 2;
+
+/**
+ * Answers each asbplayer-get-synced-data request with one complete asbplayer-synced-data event for the page's
+ * path. If the page moves to another path while resolving, it resolves again for the path now showing. An error
+ * thrown while resolving is reported in the event.
+ */
+export function answerSyncedDataRequests(
+    logLabel: string,
+    resolve: (pathname: string) => Promise<{ basename: string; subtitles: VideoDataSubtitleTrack[] }>
+) {
+    const dispatch = (detail: { error: string; basename?: string; subtitles?: VideoDataSubtitleTrack[] }) =>
+        document.dispatchEvent(new CustomEvent('asbplayer-synced-data', { detail }));
+
+    document.addEventListener(
+        'asbplayer-get-synced-data',
+        () => {
+            void (async () => {
+                let pathname = window.location.pathname;
+                let result = await resolve(pathname);
+
+                for (let retry = 0; retry < maxPathChangeRetries && pathname !== window.location.pathname; ++retry) {
+                    pathname = window.location.pathname;
+                    result = await resolve(pathname);
+                }
+
+                dispatch({ error: '', ...result });
+            })().catch((error) => {
+                asbError(logLabel, 'Failed to resolve subtitles', error);
+                dispatch({ error: error instanceof Error ? error.message : String(error) });
+            });
+        },
+        false
+    );
+}
 
 export function inferTracks(
     { onJson, onRequest, observeResponseJson = false, getCacheKey, waitForBasename }: InferHooks,
