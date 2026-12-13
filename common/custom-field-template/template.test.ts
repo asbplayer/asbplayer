@@ -105,10 +105,13 @@ describe('compilation', () => {
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['deck', 'word']);
     });
 
-    it('reports zero debounce without effectful functions', () => {
+    it('reports zero debounce and no effects without effectful functions', () => {
         const compiled = compileTemplate('{{ word }}');
 
-        if (compiled.ok) expect(compiled.template.debounceMs).toBe(0);
+        if (compiled.ok) {
+            expect(compiled.template.debounceMs).toBe(0);
+            expect(compiled.template.hasEffects).toBe(false);
+        }
     });
 
     it('exposes the original source', () => {

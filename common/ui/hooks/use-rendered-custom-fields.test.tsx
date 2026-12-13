@@ -16,6 +16,7 @@ interface Outcome {
 interface Behavior {
     dependencies: readonly ContextValueName[];
     debounceMs: number;
+    hasEffects?: boolean;
     render: (context: ExprContext) => Promise<Outcome>;
 }
 
@@ -24,6 +25,7 @@ const fake = vi.hoisted(() => {
     interface Behavior {
         dependencies: readonly ContextValueName[];
         debounceMs: number;
+        hasEffects?: boolean;
         render: (context: ExprContext) => Promise<Outcome>;
     }
 
@@ -38,7 +40,7 @@ const fake = vi.hoisted(() => {
 
             if (behavior === undefined) throw new Error(`No behavior for ${source}`);
 
-            return { ok: true, template: { source, ...behavior } };
+            return { ok: true, template: { source, hasEffects: false, ...behavior } };
         },
         cacheKey,
     };
@@ -80,6 +82,7 @@ interface HarnessProps {
     templates: Record<string, string | undefined>;
     context: ExprContext;
     cardKey: string;
+    deferEffectful?: boolean;
 }
 
 const Harness = (props: HarnessProps) => {
@@ -92,6 +95,7 @@ const Harness = (props: HarnessProps) => {
                 diagnostics: latest.diagnostics,
                 unresolved: latest.unresolved,
                 pending: latest.pending,
+                deferred: latest.deferred,
             })}
         </output>
     );
@@ -102,10 +106,18 @@ const displayed = () => JSON.parse(container.textContent!);
 const show = async (
     templates: Record<string, string | undefined>,
     values: Partial<ExprContext>,
-    cardKey = 'card-1'
+    cardKey = 'card-1',
+    deferEffectful = false
 ) => {
     await act(async () =>
-        root.render(<Harness templates={templates} context={exprContext(values)} cardKey={cardKey} />)
+        root.render(
+            <Harness
+                templates={templates}
+                context={exprContext(values)}
+                cardKey={cardKey}
+                deferEffectful={deferEffectful}
+            />
+        )
     );
 };
 
@@ -152,6 +164,7 @@ it('renders templated fields and ignores manual fields', async () => {
         diagnostics: { templated: [] },
         unresolved: { templated: [] },
         pending: {},
+        deferred: {},
     });
 });
 
@@ -186,6 +199,40 @@ it('drops the previous unresolved list when a new render starts', async () => {
 
     await act(async () => requests[1].resolve({ value: 'cat', diagnostics: [], unresolved: [] }));
     expect(displayed().unresolved).toEqual({ templated: [] });
+});
+
+it('defers effectful templates until asked', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    await show({ templated: '{{ prompt("x") }}' }, { word: 'cat' }, 'card-1', true);
+
+    expect(calls).toEqual([]);
+    expect(displayed().deferred).toEqual({ templated: true });
+
+    await act(async () => latest!.regenerate('templated'));
+
+    expect(calls).toEqual(['cat']);
+    expect(displayed().deferred).toEqual({});
+});
+
+it('renders a generated effectful template automatically on later changes', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    await show({ templated: '{{ prompt("x") }}' }, { word: 'a' }, 'card-1', true);
+    await act(async () => latest!.regenerate('templated'));
+
+    await show({ templated: '{{ prompt("x") }}' }, { word: 'b' }, 'card-1', true);
+
+    expect(calls).toEqual(['a', 'b']);
+});
+
+it('renders non-effectful templates normally when deferring', async () => {
+    const calls: string[] = [];
+    fake.behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    await show({ templated: '{{ word }}' }, { word: 'cat' }, 'card-1', true);
+
+    expect(calls).toEqual(['cat']);
+    expect(displayed().deferred).toEqual({});
 });
 
 it('re-renders only when a declared dependency changes', async () => {

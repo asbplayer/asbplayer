@@ -69,10 +69,29 @@ export interface CopyHistoryRepository {
     delete: (id: string) => Promise<void>;
 }
 
-const stripSubtitle = (s: SubtitleModel) => {
-    const clone = { ...s };
-    delete clone['tokenization'];
-    return clone;
+/**
+ * Keeps the token fields templates read, including the lemma key used to match
+ * inflected words. The overlay-only fields are what make records large.
+ */
+const stripSubtitle = (s: SubtitleModel): SubtitleModel => {
+    if (s.tokenization === undefined) return s;
+
+    return {
+        ...s,
+        tokenization: {
+            ...s.tokenization,
+            tokens: s.tokenization.tokens.map((token) => ({
+                pos: token.pos,
+                states: [],
+                readings: token.readings,
+                status: token.status,
+                frequency: token.frequency,
+                gloss: token.gloss,
+                pitchAccent: token.pitchAccent,
+                lemmasGroupingKey: token.lemmasGroupingKey,
+            })),
+        },
+    };
 };
 
 export class IndexedDBCopyHistoryRepository implements CopyHistoryRepository {

@@ -11,6 +11,8 @@ export interface CompiledTemplate {
     readonly dependencies: readonly ContextValueName[];
     /** Max debounceMs over every table function in the AST. 0 when none. */
     readonly debounceMs: number;
+    /** True when any reachable function has side effects. */
+    readonly hasEffects: boolean;
     render(context: ExprContext): Promise<RenderResult>;
 }
 
@@ -21,11 +23,13 @@ export type CompileResult =
 interface Analysis {
     readonly dependencies: readonly ContextValueName[];
     readonly debounceMs: number;
+    readonly hasEffects: boolean;
 }
 
 const analyze = (parts: readonly TemplatePart[]): Analysis => {
     const dependencies = new Set<ContextValueName>();
     let debounceMs = 0;
+    let hasEffects = false;
 
     function visitParts(list: readonly TemplatePart[]): void {
         for (const part of list) {
@@ -56,6 +60,7 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
                 const fn = expressionFunctions[expr.name];
 
                 if (fn?.debounceMs !== undefined) debounceMs = Math.max(debounceMs, fn.debounceMs);
+                if (fn?.effectful === true) hasEffects = true;
 
                 for (const arg of expr.args) visitExpr(arg);
                 return;
@@ -65,7 +70,7 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
 
     visitParts(parts);
 
-    return { dependencies: [...dependencies].sort(), debounceMs };
+    return { dependencies: [...dependencies].sort(), debounceMs, hasEffects };
 };
 
 export function compileTemplateUncached(source: string): CompileResult {
@@ -73,7 +78,7 @@ export function compileTemplateUncached(source: string): CompileResult {
 
     if (!parsed.ok) return { ok: false, errors: parsed.errors };
 
-    const { dependencies, debounceMs } = analyze(parsed.parts);
+    const { dependencies, debounceMs, hasEffects } = analyze(parsed.parts);
 
     return {
         ok: true,
@@ -81,6 +86,7 @@ export function compileTemplateUncached(source: string): CompileResult {
             source,
             dependencies,
             debounceMs,
+            hasEffects,
             render: (context) => renderTemplateParts(parsed.parts, context),
         },
     };

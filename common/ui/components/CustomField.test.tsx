@@ -34,6 +34,8 @@ describe('CustomField', () => {
         overrideValue?: string;
         templated?: boolean;
         unresolved?: readonly string[];
+        deferred?: boolean;
+        onGenerate?: () => void;
     }) => {
         const onOverrideChange = props.templated === false ? undefined : vi.fn();
 
@@ -47,6 +49,8 @@ describe('CustomField', () => {
                     onOverrideChange={onOverrideChange}
                     onOverrideClear={onOverrideChange === undefined ? undefined : vi.fn()}
                     unresolved={props.unresolved}
+                    deferred={props.deferred}
+                    onGenerate={props.onGenerate}
                     onTextChange={vi.fn()}
                 />
             );
@@ -88,13 +92,26 @@ describe('CustomField', () => {
     it('shows which values a skipped prompt requires', () => {
         const { helperText } = renderField({ text: '', unresolved: ['sentence', 'word'] });
 
-        expect(helperText?.textContent).toBe('customFieldtemplate.requires:sentence, word');
+        expect(helperText?.textContent).toBe('customField.requires:sentence, word');
     });
 
     it('shows no helper text without unresolved values', () => {
         const { helperText } = renderField({ text: 'computed', unresolved: [] });
 
         expect(helperText).toBeNull();
+    });
+
+    it('shows a re-render action for a deferred template', () => {
+        const onGenerate = vi.fn();
+        const { buttons, progress } = renderField({ text: '', deferred: true, onGenerate });
+
+        expect(progress).toBeNull();
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].getAttribute('aria-label')).toBe('customField.rerender');
+
+        act(() => buttons[0].click());
+
+        expect(onGenerate).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the clear affordance reachable while an override is rendering', () => {

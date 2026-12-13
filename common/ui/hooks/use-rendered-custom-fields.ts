@@ -15,6 +15,8 @@ export interface RenderedCustomFields {
     readonly unresolved: Record<string, readonly string[]>;
     /** Per field: present while that field's render is in flight. */
     readonly pending: Readonly<Record<string, true>>;
+    /** Per field: not rendered yet because it may have side effects. */
+    readonly deferred: Readonly<Record<string, true>>;
     readonly regenerate: (name: string) => void;
 }
 
@@ -24,6 +26,8 @@ interface Options {
     readonly context: ExprContext;
     /** Retained values are cleared when this changes, so a new card never shows the previous card's text. */
     readonly cardKey: string;
+    /** Leave effectful templates unrendered until asked, e.g. when viewing history. */
+    readonly deferEffectful?: boolean;
 }
 
 interface FieldBookkeeping {
@@ -34,6 +38,8 @@ interface FieldBookkeeping {
     timer: ReturnType<typeof setTimeout> | undefined;
     /** Bumped when a render is superseded so a late result cannot overwrite a newer one. */
     generation: number;
+    /** True once this field has rendered, so a deferred field only defers once. */
+    generated: boolean;
 }
 
 interface RenderedState {
@@ -42,6 +48,7 @@ interface RenderedState {
     readonly diagnostics: Record<string, readonly Diagnostic[]>;
     readonly unresolved: Record<string, readonly string[]>;
     readonly pending: Record<string, true>;
+    readonly deferred: Record<string, true>;
 }
 
 const emptyState = (cardKey: string): RenderedState => ({
@@ -50,16 +57,23 @@ const emptyState = (cardKey: string): RenderedState => ({
     diagnostics: {},
     unresolved: {},
     pending: {},
+    deferred: {},
 });
 const emptyValues: Record<string, string> = {};
 const emptyDiagnostics: Record<string, readonly Diagnostic[]> = {};
 const emptyUnresolved: Record<string, readonly string[]> = {};
 const emptyPending: Readonly<Record<string, true>> = {};
+const emptyDeferred: Readonly<Record<string, true>> = {};
 
 const signatureFor = (source: string, context: ExprContext, dependencies: readonly string[]): string =>
     JSON.stringify([source, dependencies.map((dependency) => context[dependency as ContextValueName])]);
 
-export function useRenderedCustomFields({ templates, context, cardKey }: Options): RenderedCustomFields {
+export function useRenderedCustomFields({
+    templates,
+    context,
+    cardKey,
+    deferEffectful,
+}: Options): RenderedCustomFields {
     const bookkeeping = useRef<Record<string, FieldBookkeeping>>({});
     const cache = useRef(new TemplateRenderCache());
     const regenerateRequests = useRef(new Set<string>());
@@ -110,12 +124,14 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
                 diagnostics: Record<string, readonly Diagnostic[]>;
                 unresolved: Record<string, readonly string[]>;
                 pending: Record<string, true>;
+                deferred: Record<string, true>;
             } = {
                 cardKey,
                 values: { ...kept.values },
                 diagnostics: { ...kept.diagnostics },
                 unresolved: { ...kept.unresolved },
                 pending: { ...kept.pending },
+                deferred: { ...kept.deferred },
             };
 
             for (const name of staleNames) {
@@ -123,10 +139,19 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
                 delete next.diagnostics[name];
                 delete next.unresolved[name];
                 delete next.pending[name];
+                delete next.deferred[name];
             }
 
             return next;
         });
+
+        const markDeferred = (name: string) => {
+            setState((previous) => {
+                if (previous.deferred[name] === true) return previous;
+
+                return { ...previous, deferred: { ...previous.deferred, [name]: true } };
+            });
+        };
 
         const commit = (name: string, field: FieldBookkeeping, generation: number, result: RenderResult) => {
             if (field.generation !== generation) return;
@@ -135,6 +160,8 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
             setState((previous) => {
                 const pending = { ...previous.pending };
                 delete pending[name];
+                const deferred = { ...previous.deferred };
+                delete deferred[name];
 
                 return {
                     cardKey,
@@ -142,6 +169,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
                     diagnostics: { ...previous.diagnostics, [name]: result.diagnostics },
                     unresolved: { ...previous.unresolved, [name]: result.unresolved },
                     pending,
+                    deferred,
                 };
             });
         };
@@ -183,6 +211,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
 
             field.timer = undefined;
             field.activeSignature = signature;
+            field.generated = true;
             clearUnresolved(name);
 
             const cached = cache.current.get(source, context, template.dependencies);
@@ -211,6 +240,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
                 activeSignature: undefined,
                 timer: undefined,
                 generation: 0,
+                generated: false,
             });
             const regenerate = regenerateRequests.current.delete(name);
 
@@ -243,6 +273,12 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
             }
 
             const { template } = compiled;
+
+            if (!regenerate && deferEffectful && template.hasEffects && !field.generated) {
+                markDeferred(name);
+                continue;
+            }
+
             const signature = signatureFor(source, context, template.dependencies);
 
             // An in-flight render must not overwrite the value we returned to.
@@ -269,7 +305,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
         }
 
         regenerateRequests.current.clear();
-    }, [templates, context, cardKey, regeneration]);
+    }, [templates, context, cardKey, regeneration, deferEffectful]);
 
     useEffect(() => {
         const fields = bookkeeping.current;
@@ -292,6 +328,7 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
     const diagnosticsForCard = isCurrentCard ? state.diagnostics : emptyDiagnostics;
     const unresolvedForCard = isCurrentCard ? state.unresolved : emptyUnresolved;
     const pendingForCard = isCurrentCard ? state.pending : emptyPending;
+    const deferredForCard = isCurrentCard ? state.deferred : emptyDeferred;
 
     return useMemo(
         () => ({
@@ -299,8 +336,9 @@ export function useRenderedCustomFields({ templates, context, cardKey }: Options
             diagnostics: diagnosticsForCard,
             unresolved: unresolvedForCard,
             pending: pendingForCard,
+            deferred: deferredForCard,
             regenerate,
         }),
-        [valuesForCard, diagnosticsForCard, unresolvedForCard, pendingForCard, regenerate]
+        [valuesForCard, diagnosticsForCard, unresolvedForCard, pendingForCard, deferredForCard, regenerate]
     );
 }
