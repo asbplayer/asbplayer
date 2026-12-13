@@ -45,6 +45,16 @@ export const contextValueNames = [
 
 export type ContextValueName = (typeof contextValueNames)[number];
 
+/** Values derived from subtitle token annotations, so they need dictionary tracks. */
+export const annotationValueNames: ReadonlySet<string> = new Set([
+    'word_reading',
+    'word_frequency',
+    'word_status',
+    'word_gloss',
+    'word_pitch_accent',
+    'subtitle_furigana',
+]);
+
 const contextValueNameSet: ReadonlySet<string> = new Set(contextValueNames);
 
 export const isContextValueName = (name: string): name is ContextValueName => contextValueNameSet.has(name);

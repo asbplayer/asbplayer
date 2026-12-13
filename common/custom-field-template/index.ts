@@ -11,6 +11,18 @@ export type {
     SurroundingSubtitles,
 } from '@project/common/custom-field-template/context';
 export { buildExprContext, contextValueNames } from '@project/common/custom-field-template/context';
+export type {
+    CaretContext,
+    CompletionKind,
+    Insertion,
+    TemplateCompletion,
+} from '@project/common/custom-field-template/completions';
+export {
+    caretContext,
+    filterCompletions,
+    insertCompletion,
+    templateCompletions,
+} from '@project/common/custom-field-template/completions';
 export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
 export type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
