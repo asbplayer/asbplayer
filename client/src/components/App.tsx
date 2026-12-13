@@ -679,7 +679,7 @@ function App({
                     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
                     const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
                     const templatedCustomFieldValues = await renderCustomFieldTemplates(
-                        templatedCustomFieldSources(settingsRef.current),
+                        templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings),
                         {
                             card: newCard,
                             text,

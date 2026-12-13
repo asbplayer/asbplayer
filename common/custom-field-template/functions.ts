@@ -1,3 +1,5 @@
+import { promptText } from '@project/common/custom-field-template/prompt';
+
 export interface ExprFunction {
     readonly call: (args: string[]) => string | Promise<string>;
     readonly debounceMs?: number;
@@ -19,6 +21,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
+    // Debounced so that typing in the dialog does not start a model call per keystroke.
+    prompt: { call: ([text]) => promptText(text), debounceMs: 600 },
 };
 
 /** Special forms receive their arguments unevaluated and decide what to evaluate. */
@@ -33,6 +37,7 @@ export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
     replace: { minArgs: 3, maxArgs: 3 },
     lower: exactlyOne,
     empty: exactlyOne,
+    prompt: exactlyOne,
 };
 
 export function isTruthy(value: string): boolean {

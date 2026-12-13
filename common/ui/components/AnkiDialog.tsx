@@ -292,7 +292,7 @@ const AnkiDialog = ({
     // An empty or whitespace-only template means the field is manual; settings
     // written by an older build or an import can contain one.
     const templatedCustomFields = useMemo(
-        () => templatedCustomFieldSources(settings),
+        () => templatedCustomFieldSources(settings.customAnkiFieldSettings),
         [settings.customAnkiFieldSettings]
     );
     const cardKey = useMemo(
