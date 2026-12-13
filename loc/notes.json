@@ -127,6 +127,7 @@
         "copyHistory.exportToAnki": "Button that opens asbplayer's card creator with a mined subtitle.",
         "copyHistory.miningHistoryEmpty": "Placeholder text that is shown in the mining history when mining history is empty.",
         "customField.requires": "Helper text under a custom field when a prompt could not run because the listed values are empty. {{values}} is a comma-separated list of field names.",
+        "customField.rerender": "Tooltip for the button that re-renders a custom field template in the mining dialog. Explains that rendering may have side effects such as LLM inference.",
         "customField.template": "Label for the text input where the user writes the template for a custom Anki field.",
         "customField.title": "Title of the dialog for editing a custom Anki field template. {{name}} is the name of the field being edited.",
         "error.bothAudioAndVideNotAllowed": "Error displayed when user tries to open both an audio and video file at the same time.",

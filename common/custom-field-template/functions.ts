@@ -6,6 +6,8 @@ export interface ExprFunction {
     readonly debounceMs?: number;
     /** Skip the call when any value its arguments reference is empty. */
     readonly requiresResolvedArguments?: boolean;
+    /** Has side effects, so history views must not run it automatically. */
+    readonly effectful?: boolean;
 }
 
 export interface FunctionSignature {
@@ -48,7 +50,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     // `prompt` is intentionally absent while the built-in Prompt API integration
     // is paused. Restoring the entry here and in `functionSignatures` is all the
-    // language needs. `prompt.ts` and its tests are unchanged.
+    // language needs. Mark it `effectful: true` so history views defer it. `prompt.ts`
+    // and its tests are unchanged.
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {

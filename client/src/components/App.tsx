@@ -454,6 +454,7 @@ function App({
     const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
     const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
     const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
+    const [ankiDialogDeferEffectful, setAnkiDialogDeferEffectful] = useState(false);
     const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
     const retainCardAudioSource = useCardAudioSources([
         ...copyHistoryItems,
@@ -499,6 +500,7 @@ function App({
             }
 
             const item = ankiDialogItem ?? copyHistoryItemsRef.current[copyHistoryItemsRef.current.length - 1];
+            setAnkiDialogDeferEffectful(ankiDialogItem === undefined);
             setAnkiDialogCard(item);
             setAnkiDialogOpen(true);
             setAnkiDialogDisabled(false);
@@ -996,7 +998,8 @@ function App({
         setJumpToSubtitle(undefined);
     }, []);
 
-    const handleAnki = useCallback((card: CardModel) => {
+    const handleAnki = useCallback((card: CardModel, options?: { fromHistory?: boolean }) => {
+        setAnkiDialogDeferEffectful(options?.fromHistory === true);
         setAnkiDialogCard(card);
         setAnkiDialogOpen(true);
         setAnkiDialogDisabled(false);
@@ -1749,6 +1752,7 @@ function App({
                                     anki={anki}
                                     settings={settings}
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
+                                    deferEffectful={ankiDialogDeferEffectful}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onCopyImageToClipboard={handleCopyImageToClipboard}
@@ -1774,7 +1778,7 @@ function App({
                                 onDownloadImage={handleDownloadImage}
                                 onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
                                 onSelect={handleSelectCopyHistoryItem}
-                                onAnki={handleAnki}
+                                onAnki={(item) => handleAnki(item, { fromHistory: true })}
                             />
                             <StatisticsDrawer
                                 asDialog={isMobile}
@@ -1800,6 +1804,7 @@ function App({
                                     anki={anki}
                                     settings={settings}
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
+                                    deferEffectful={ankiDialogDeferEffectful}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onOpenSettings={handleOpenSettings}

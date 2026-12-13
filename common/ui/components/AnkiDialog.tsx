@@ -223,6 +223,8 @@ interface AnkiDialogProps {
     showQuickSelectFtue?: boolean;
     onDismissShowQuickSelectFtue?: () => void;
     inTutorial?: boolean;
+    /** Leave effectful templates unrendered until asked, e.g. when viewing history. */
+    deferEffectful?: boolean;
 }
 
 const AnkiDialog = ({
@@ -253,6 +255,7 @@ const AnkiDialog = ({
     showQuickSelectFtue,
     onDismissShowQuickSelectFtue,
     inTutorial,
+    deferEffectful,
 }: AnkiDialogProps) => {
     const classes = useStyles();
     const [definition, setDefinition] = useState<string>('');
@@ -328,6 +331,7 @@ const AnkiDialog = ({
         templates: templatedCustomFields,
         context: fieldTemplateContext,
         cardKey,
+        deferEffectful,
     });
     const resolvedCustomFieldValues = useMemo(() => {
         const resolved: { [key: string]: string } = { ...customFieldValues };
@@ -1082,6 +1086,8 @@ const AnkiDialog = ({
                                             pending={renderedCustomFields.pending[model.key] === true}
                                             diagnostics={renderedCustomFields.diagnostics[model.key]}
                                             unresolved={renderedCustomFields.unresolved[model.key]}
+                                            deferred={renderedCustomFields.deferred[model.key] === true}
+                                            onGenerate={() => renderedCustomFields.regenerate(model.key)}
                                             overrideValue={customFieldOverrides[model.key]}
                                             onOverrideChange={
                                                 templatedCustomFields[model.key] === undefined
