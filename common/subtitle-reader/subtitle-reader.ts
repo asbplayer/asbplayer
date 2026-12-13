@@ -9,7 +9,7 @@ import { removeSubtitleHtml } from '@project/common/util';
 import { WebVTT } from 'videojs-vtt.js';
 import { XMLParser } from 'fast-xml-parser';
 import type { LoadableSubtitleTrack, SubtitleTextImage, Token, Tokenization } from '@project/common';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import DOMPurify from 'dompurify';
 
@@ -191,6 +191,7 @@ export default class SubtitleReader {
     private readonly _textFilter?: TextFilter;
     private readonly _removeXml: boolean;
     private readonly _convertNetflixRuby: boolean;
+    private readonly _removeAssSigns: boolean;
     private readonly _pgsWorkerFactory: () => Promise<Worker>;
     private xmlParser?: XMLParser;
 
@@ -199,12 +200,14 @@ export default class SubtitleReader {
         regexFilterTextReplacement,
         subtitleHtml,
         convertNetflixRuby,
+        assSigns,
         pgsParserWorkerFactory: pgsWorkerFactory,
     }: {
         regexFilter: string;
         regexFilterTextReplacement: string;
         subtitleHtml: SubtitleHtml;
         convertNetflixRuby: boolean;
+        assSigns: AssSigns;
         pgsParserWorkerFactory: () => Promise<Worker>;
     }) {
         let regex: RegExp | undefined;
@@ -223,6 +226,7 @@ export default class SubtitleReader {
 
         this._removeXml = subtitleHtml === SubtitleHtml.remove;
         this._convertNetflixRuby = convertNetflixRuby;
+        this._removeAssSigns = assSigns === AssSigns.remove;
 
         this._pgsWorkerFactory = pgsWorkerFactory;
     }
@@ -373,7 +377,9 @@ export default class SubtitleReader {
 
     private _assSubtitles(dialogues: ParsedASS['events']['dialogue'], track: number): SubtitleNode[] {
         return dialogues
-            .filter((dialogue) => dialogue.Start < dialogue.End && !isTypesetAssSign(dialogue))
+            .filter(
+                (dialogue) => dialogue.Start < dialogue.End && !(this._removeAssSigns && isTypesetAssSign(dialogue))
+            )
             .sort((a, b) => a.Start - b.Start || a.End - b.End)
             .map((dialogue) => ({
                 start: Math.round(dialogue.Start * 1000),

@@ -1,7 +1,7 @@
 import { ReadableStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SubtitleHtml } from '@project/common';
+import { AssSigns, SubtitleHtml } from '@project/common';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleStream } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
@@ -28,6 +28,7 @@ const createReader = (regexFilter: string, regexFilterTextReplacement = '') =>
         regexFilterTextReplacement,
         subtitleHtml: SubtitleHtml.render,
         convertNetflixRuby: false,
+        assSigns: AssSigns.text,
         pgsParserWorkerFactory: async () => {
             throw new Error('Not an image source');
         },

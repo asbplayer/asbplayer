@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import SubtitleReader, { sanitizeSubtitleHtml } from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
+
+// A special test file separated from the main test file that all other subtile reader tests are added to.
+// This ensures that these tests do not get lost among the rest as they focus on security.
 
 const file = (name: string, text: string) => ({ name, text: async () => text }) as unknown as File;
 
@@ -17,6 +20,7 @@ const reader = (
         regexFilterTextReplacement: options.replacement ?? '',
         subtitleHtml: options.subtitleHtml ?? SubtitleHtml.render,
         convertNetflixRuby: options.convertNetflixRuby ?? false,
+        assSigns: AssSigns.text,
         pgsParserWorkerFactory: () => Promise.reject(new Error('PGS worker is not used in these tests')),
     });
 

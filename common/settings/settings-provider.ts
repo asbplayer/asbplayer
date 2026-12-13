@@ -22,7 +22,14 @@ import {
     defaultDictionaryTracks,
     ensureDictionaryTracksConsistency,
 } from '@project/common/settings/settings-dictionary';
-import { AutoPausePreference, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
+import {
+    AssSigns,
+    AutoPausePreference,
+    PlayMode,
+    PostMineAction,
+    PostMinePlayback,
+    SubtitleHtml,
+} from '@project/common/model';
 import { isMacOs } from '@project/common/environment';
 
 const defaultSubtitleTextSettings = {
@@ -107,6 +114,7 @@ export const defaultSettings: AsbplayerSettings = {
     seekableTracks: 1, // Bitset with first bit flipped i.e. first track
     autoCopyableTracks: 1, // Also bitset
     subtitleHtml: SubtitleHtml.remove,
+    assSigns: AssSigns.text,
     seekDuration: 3,
     speedChangeStep: 0.1,
     playbackRate: 1,

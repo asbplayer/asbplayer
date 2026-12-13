@@ -1,4 +1,11 @@
-import type { AnkiExportMode, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
+import type {
+    AnkiExportMode,
+    AssSigns,
+    PlayMode,
+    PostMineAction,
+    PostMinePlayback,
+    SubtitleHtml,
+} from '@project/common/model';
 import { AutoPausePreference } from '@project/common/model';
 import { arrayEquals } from '@project/common/util/array-equals';
 import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
@@ -124,6 +131,7 @@ export interface MiscSettings {
     readonly autoCopyCurrentSubtitle: boolean;
     readonly alwaysPlayOnSubtitleRepeat: boolean;
     readonly subtitleHtml: SubtitleHtml;
+    readonly assSigns: AssSigns;
     readonly subtitleRegexFilter: string;
     readonly subtitleRegexFilterTextReplacement: string;
     readonly convertNetflixRuby: boolean;

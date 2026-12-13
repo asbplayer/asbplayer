@@ -333,6 +333,7 @@ function App({
             regexFilterTextReplacement: settings.subtitleRegexFilterTextReplacement,
             subtitleHtml: settings.subtitleHtml,
             convertNetflixRuby: settings.convertNetflixRuby,
+            assSigns: settings.assSigns,
             pgsParserWorkerFactory: async () => new pgsParserWorkerFactory(),
         });
     }, [
@@ -340,6 +341,7 @@ function App({
         settings.subtitleRegexFilterTextReplacement,
         settings.subtitleHtml,
         settings.convertNetflixRuby,
+        settings.assSigns,
     ]);
     const supportsDictionaryPlayback = !extension.installed || extension.supportsDictionaryPlayback;
     const supportsDictionaryStatistics = !extension.installed || extension.supportsDictionaryStatistics;

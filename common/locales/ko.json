@@ -538,6 +538,8 @@
         "subtitleHtml": "자막 HTML",
         "subtitleHtmlRemove": "삭제",
         "subtitleHtmlRender": "렌더링",
+        "assSigns": "ASS Signs",
+        "assSignsText": "Text",
         "subtitles": "Subtitles",
         "subtitleSize": "자막 크기",
         "subtitleThickness": "자막 폰트 두께",

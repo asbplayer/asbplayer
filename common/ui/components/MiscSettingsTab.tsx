@@ -26,7 +26,7 @@ import { isTrackAutoCopyable } from '@project/common/util/bitset';
 import { exportSettings, mergeImportedSettings, validateSettings } from '@project/common/settings/import-export';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import { WebSocketClient } from '@project/common/external-commands';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
@@ -99,6 +99,7 @@ const MiscSettingTab: React.FC<Props> = ({
         tabName,
         subtitleRegexFilterTextReplacement,
         subtitleHtml,
+        assSigns,
         convertNetflixRuby,
         webSocketClientEnabled,
         webSocketServerUrl,
@@ -488,6 +489,35 @@ const MiscSettingTab: React.FC<Props> = ({
                                 />
                             }
                             label={t('settings.subtitleHtmlRender')}
+                        />
+                    </RadioGroup>
+                </FormControl>
+                <FormControl>
+                    <FormLabel>{t('settings.assSigns')}</FormLabel>
+                    <RadioGroup row>
+                        <LabelWithHoverEffect
+                            control={
+                                <Radio
+                                    checked={assSigns === AssSigns.text}
+                                    value={AssSigns.text}
+                                    onChange={(event) =>
+                                        event.target.checked && void onSettingChanged('assSigns', AssSigns.text)
+                                    }
+                                />
+                            }
+                            label={t('settings.assSignsText')}
+                        />
+                        <LabelWithHoverEffect
+                            control={
+                                <Radio
+                                    checked={assSigns === AssSigns.remove}
+                                    value={AssSigns.remove}
+                                    onChange={(event) =>
+                                        event.target.checked && void onSettingChanged('assSigns', AssSigns.remove)
+                                    }
+                                />
+                            }
+                            label={t('action.remove')}
                         />
                     </RadioGroup>
                 </FormControl>

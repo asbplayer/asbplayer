@@ -74,6 +74,7 @@ const subtitleParsingSettingsKeys = [
     'subtitleRegexFilterTextReplacement',
     'subtitleHtml',
     'convertNetflixRuby',
+    'assSigns',
 ] as const;
 
 type SubtitleParsingSettings = Pick<AsbplayerSettings, (typeof subtitleParsingSettingsKeys)[number]>;
@@ -804,6 +805,7 @@ export default class VideoDataSyncController {
             regexFilterTextReplacement: parsingSettings.subtitleRegexFilterTextReplacement,
             subtitleHtml: parsingSettings.subtitleHtml,
             convertNetflixRuby: parsingSettings.convertNetflixRuby,
+            assSigns: parsingSettings.assSigns,
             pgsParserWorkerFactory,
         });
         const pending = selected.flatMap((selection, track) => {

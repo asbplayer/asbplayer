@@ -187,6 +187,7 @@ const subtitleParsingSettingsKeys = [
     'subtitleRegexFilterTextReplacement',
     'subtitleHtml',
     'convertNetflixRuby',
+    'assSigns',
 ] as const;
 
 type SubtitleParsingSettings = Pick<AsbplayerSettings, (typeof subtitleParsingSettingsKeys)[number]>;
@@ -1551,6 +1552,7 @@ export default class Binding {
                 subtitleRegexFilterTextReplacement: currentSettings.subtitleRegexFilterTextReplacement,
                 subtitleHtml: currentSettings.subtitleHtml,
                 convertNetflixRuby: currentSettings.convertNetflixRuby,
+                assSigns: currentSettings.assSigns,
             };
             void this._reloadSubtitles(subtitleSource).catch((error) =>
                 asbError('video/binding', 'Failed to refresh subtitles:', error)
@@ -1947,12 +1949,14 @@ export default class Binding {
             subtitleRegexFilterTextReplacement,
             subtitleHtml,
             convertNetflixRuby: convertNetflixRuby,
+            assSigns,
         } = await this.settings.get([
             'streamingSubtitleListPreference',
             'subtitleRegexFilter',
             'subtitleRegexFilterTextReplacement',
             'subtitleHtml',
             'convertNetflixRuby',
+            'assSigns',
         ]);
         const syncWithAsbplayerTab = async (withSyncedAsbplayerOnly: boolean, withAsbplayerId: string | undefined) => {
             // The existing sync protocol carries a flat file list. Include each
@@ -1997,6 +2001,7 @@ export default class Binding {
                         subtitleRegexFilterTextReplacement,
                         subtitleHtml,
                         convertNetflixRuby,
+                        assSigns,
                     },
                     offset: this.playbackEngine.lastSubtitleOffset,
                 };
@@ -2080,6 +2085,7 @@ export default class Binding {
             regexFilterTextReplacement: settings.subtitleRegexFilterTextReplacement,
             subtitleHtml: settings.subtitleHtml,
             convertNetflixRuby: settings.convertNetflixRuby,
+            assSigns: settings.assSigns,
             pgsParserWorkerFactory,
         });
         const subtitles = await reader.subtitles(source.tracks);

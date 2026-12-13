@@ -353,6 +353,8 @@
         "settings.subtitleHtml": "Label for setting that controls subtitle HTML.",
         "settings.subtitleHtmlRemove": "If this option is chosen, all HTML tags will be removed from the subtitle text.",
         "settings.subtitleHtmlRender": "If this option is chosen, the HTML found in subtitles will be rendered.",
+        "settings.assSigns": "Label for setting that controls signs in ASS subtitles, which are translations of text shown on screen.",
+        "settings.assSignsText": "If this option is chosen, signs in ASS subtitles are shown as regular subtitle text.",
         "settings.subtitleOutlineColor": "Setting that controls the outline color of the subtitle.",
         "settings.subtitleOutlineThickness": "Setting that controls the outline thickness in pixels of the subtitle.",
         "settings.subtitleOutlineThicknessHelperText": "Helper text for subtitle outline thickness setting.",

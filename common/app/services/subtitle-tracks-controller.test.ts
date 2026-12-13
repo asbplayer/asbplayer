@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import type {
     DisplaySubtitleModel,
     LoadableSubtitleTrack,
@@ -79,6 +79,7 @@ describe('SubtitleTracksController', () => {
             regexFilterTextReplacement: '',
             subtitleHtml: SubtitleHtml.render,
             convertNetflixRuby: false,
+            assSigns: AssSigns.text,
             pgsParserWorkerFactory: () => Promise.reject(new Error('PGS is not used in this test')),
         });
         state = { sources: [], loadingFiles: false };

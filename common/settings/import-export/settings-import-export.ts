@@ -24,7 +24,7 @@ import {
     themeTypes,
     VideoSubtitleSplitBehavior,
 } from '@project/common/settings/settings';
-import { ankiExportModes, SubtitleHtml } from '@project/common/model';
+import { ankiExportModes, AssSigns, SubtitleHtml } from '@project/common/model';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import { defaultSettings, ensureConsistencyOnRead } from '@project/common/settings/settings-provider';
 import { asbTrace } from '@project/common/util/log';
@@ -250,6 +250,7 @@ export const settingsSchema = z
         seekableTracks: z.number(),
         autoCopyableTracks: z.number(),
         subtitleHtml: z.enum(SubtitleHtml),
+        assSigns: z.enum(AssSigns),
         seekDuration: z.number(),
         speedChangeStep: z.number(),
         playbackRate: z.number(),

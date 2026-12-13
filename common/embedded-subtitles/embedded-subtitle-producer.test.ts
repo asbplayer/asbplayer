@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { TextDecoder, TextEncoder } from 'util';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import type { LoadableSubtitleTrack } from '@project/common';
 import type { FileWithId } from '@project/common/file-selector';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
@@ -70,6 +70,7 @@ const createReader = () =>
         regexFilterTextReplacement: '',
         subtitleHtml: SubtitleHtml.render,
         convertNetflixRuby: false,
+        assSigns: AssSigns.text,
         pgsParserWorkerFactory: async () => {
             throw new Error('Text source');
         },

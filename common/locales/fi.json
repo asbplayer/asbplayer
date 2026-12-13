@@ -538,6 +538,8 @@
         "subtitleHtml": "Tekstityksen HTML",
         "subtitleHtmlRemove": "Poista",
         "subtitleHtmlRender": "Renderöi",
+        "assSigns": "ASS Signs",
+        "assSignsText": "Text",
         "subtitles": "Subtitles",
         "subtitleSize": "Tekstitysten koko",
         "subtitleThickness": "Tekstityksen fontin paksuus",

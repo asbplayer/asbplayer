@@ -3,7 +3,14 @@ import { ReadableStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { AutoPausePreference, PlayMode, PostMineAction, SubtitleHtml, VideoDataUiOpenReason } from '@project/common';
+import {
+    AssSigns,
+    AutoPausePreference,
+    PlayMode,
+    PostMineAction,
+    SubtitleHtml,
+    VideoDataUiOpenReason,
+} from '@project/common';
 import type {
     AnkiDialogSettings,
     ExtensionSyncMessage,
@@ -337,12 +344,11 @@ describe('Binding playback mode integration', () => {
         for (const listener of runtimeListeners) listener(request, {}, () => undefined);
     };
 
-    const vttFile = (
-        text: string,
-        name = 'subtitles.vtt',
+    const textFile = (
+        content: string,
+        name: string,
         readText: (content: string) => Promise<string> = async (content) => content
     ): File => {
-        const content = `WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n${text}\n\n`;
         const file = new File([content], name);
         // jsdom's File lacks the browser's Blob reading methods.
         Object.defineProperties(file, {
@@ -351,6 +357,9 @@ describe('Binding playback mode integration', () => {
         });
         return file;
     };
+
+    const vttFile = (text: string, name = 'subtitles.vtt', readText?: (content: string) => Promise<string>) =>
+        textFile(`WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n${text}\n\n`, name, readText);
 
     beforeEach(() => {
         syncControllerMock.useRealController = false;
@@ -764,6 +773,7 @@ describe('Binding playback mode integration', () => {
                 regexFilterTextReplacement: '',
                 subtitleHtml: SubtitleHtml.remove,
                 convertNetflixRuby: false,
+                assSigns: AssSigns.text,
                 pgsParserWorkerFactory: () => Promise.reject(new Error('Not an image source')),
             });
             const tracks = await sources.subtitleTracksForExport(reader, binding.subtitleController.subtitles);
@@ -813,6 +823,7 @@ describe('Binding playback mode integration', () => {
                 regexFilterTextReplacement: '',
                 subtitleHtml: SubtitleHtml.remove,
                 convertNetflixRuby: false,
+                assSigns: AssSigns.text,
                 pgsParserWorkerFactory: () => Promise.reject(new Error('Not an image source')),
             });
             const tracks = await sources.subtitleTracksForExport(reader, binding.subtitleController.subtitles);
@@ -1472,6 +1483,32 @@ describe('Binding playback mode integration', () => {
         sendSettingsUpdated(binding);
         await flushPlaybackTiming();
         expect(binding.subtitleController.subtitles[0]?.text).toBe('漢字(かんじ)');
+        binding.unbind();
+    });
+
+    it('refreshes loaded ASS subtitles when the sign setting changes in either direction', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await flushPlaybackTiming();
+        const ass = [
+            '[Events]',
+            'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+            String.raw`Dialogue: 0,0:00:01.00,0:00:05.00,Default,SIGN,0,0,0,,{\pos(10,10)\fs20\fnArial}Classroom`,
+            'Dialogue: 0,0:00:02.00,0:00:05.00,Default,,0,0,0,,Look up!',
+        ].join('\n');
+        await binding.loadSubtitles([{ fileParts: [textFile(ass, 'subtitles.ass')] }]);
+        const texts = () => binding.subtitleController.subtitles.map((subtitle) => subtitle.text);
+        expect(texts()).toEqual(['Classroom', 'Look up!']);
+
+        await storage.set({ assSigns: AssSigns.remove });
+        sendSettingsUpdated(binding);
+        await flushPlaybackTiming();
+        expect(texts()).toEqual(['Look up!']);
+
+        await storage.set({ assSigns: AssSigns.text });
+        sendSettingsUpdated(binding);
+        await flushPlaybackTiming();
+        expect(texts()).toEqual(['Classroom', 'Look up!']);
         binding.unbind();
     });
 

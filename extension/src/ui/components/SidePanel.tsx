@@ -124,6 +124,7 @@ export default function SidePanel({
                 regexFilterTextReplacement: settings.subtitleRegexFilterTextReplacement,
                 subtitleHtml: settings.subtitleHtml,
                 convertNetflixRuby: settings.convertNetflixRuby,
+                assSigns: settings.assSigns,
                 pgsParserWorkerFactory,
             }),
         [
@@ -131,6 +132,7 @@ export default function SidePanel({
             settings.subtitleRegexFilterTextReplacement,
             settings.subtitleHtml,
             settings.convertNetflixRuby,
+            settings.assSigns,
         ]
     );
     const [subtitles, setSubtitles] = useState<DisplaySubtitleModel[]>();

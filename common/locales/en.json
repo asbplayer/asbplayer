@@ -538,6 +538,8 @@
         "subtitleHtml": "Subtitle HTML",
         "subtitleHtmlRemove": "Remove",
         "subtitleHtmlRender": "Render",
+        "assSigns": "ASS Signs",
+        "assSignsText": "Text",
         "subtitles": "Subtitles",
         "subtitleSize": "Subtitle Size",
         "subtitleThickness": "Subtitle Font Thickness",

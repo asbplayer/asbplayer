@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import type {
     DisplaySubtitleModel,
     LoadableSubtitleTrack,
@@ -125,6 +125,7 @@ describe('useSubtitleTracks React integration', () => {
             regexFilterTextReplacement: '',
             subtitleHtml: SubtitleHtml.render,
             convertNetflixRuby: false,
+            assSigns: AssSigns.text,
             pgsParserWorkerFactory: () => Promise.reject(new Error('PGS is not used in this test')),
         });
         container = document.createElement('div');
@@ -409,6 +410,7 @@ describe('useSubtitleTracks React integration', () => {
             regexFilterTextReplacement: '',
             subtitleHtml: SubtitleHtml.render,
             convertNetflixRuby: false,
+            assSigns: AssSigns.text,
             pgsParserWorkerFactory: () => Promise.reject(new Error('PGS is not used in this test')),
         });
         await act(async () => root.render(<Player tracks={[track('Ignored')]} producer={source.producer} />));

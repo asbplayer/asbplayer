@@ -4,7 +4,7 @@ import type { ConfirmedVideoDataSubtitleTrack, SerializedSubtitleFile } from '@p
 import { MediaSources, decodeSubtitleSourceFiles } from '@project/common/media-sources';
 import { LocalizedError } from '@project/common/util/localized-error';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import { makeSubtitle } from '@project/common/playback/playback-test-utils';
 import { embeddedDescriptor, embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-source';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
@@ -275,6 +275,7 @@ describe('subtitle downloads', () => {
         regexFilterTextReplacement: '',
         subtitleHtml: SubtitleHtml.remove,
         convertNetflixRuby: false,
+        assSigns: AssSigns.text,
         pgsParserWorkerFactory: () => Promise.reject(new Error('Image tracks must not be exported')),
     });
 

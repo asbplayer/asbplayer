@@ -357,6 +357,11 @@ export enum SubtitleHtml {
     render = 1,
 }
 
+export enum AssSigns {
+    text = 0,
+    remove = 1,
+}
+
 export enum PlayMode {
     normal = 1,
     condensed = 2,

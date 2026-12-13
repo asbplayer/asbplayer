@@ -3,7 +3,7 @@ import { TextDecoder, TextEncoder } from 'util';
 import { strFromU8, unzipSync } from 'fflate';
 
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common/model';
+import { AssSigns, SubtitleHtml } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings';
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 
@@ -13,6 +13,7 @@ const createReader = (options: Partial<ConstructorParameters<typeof SubtitleRead
         regexFilterTextReplacement: '',
         subtitleHtml: SubtitleHtml.render,
         convertNetflixRuby: false,
+        assSigns: AssSigns.text,
         pgsParserWorkerFactory: () => Promise.reject(new Error('PGS worker is not used in these tests')),
         ...options,
     });
@@ -88,6 +89,37 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             });
         }
     );
+
+    const labeledDialogue = (style: string, actor: string, text: string, start: string) =>
+        `Dialogue: 0,${start},0:00:09.00,${style},${actor},0,0,0,,${text}`;
+
+    /** Parses through both entry points, which must agree, and returns the cue texts. */
+    const assTexts = async (reader: SubtitleReader, events: string[]) => {
+        const text = header + events.join('\n');
+        const nodes = await reader.subtitles([
+            { fileParts: [{ name: 'subtitles.ass', text: async () => text } as File] },
+        ]);
+        const cues = reader.createProgressiveReader('ass').read(text, true);
+        expect(cues.map((cue) => cue.text)).toEqual(nodes.map((node) => node.text));
+        return nodes.map((node) => node.text);
+    };
+
+    it.each([
+        { mode: 'text', assSigns: AssSigns.text, expected: ['Classroom', 'This is where it starts.', 'Look up!'] },
+        { mode: 'remove', assSigns: AssSigns.remove, expected: ['This is where it starts.', 'Look up!'] },
+    ])('keeps or removes signs as configured ($mode)', async ({ assSigns, expected }) => {
+        const texts = await assTexts(createReader({ assSigns }), [
+            labeledDialogue(
+                'Default',
+                'SIGN',
+                String.raw`{\an8\fs12\fnGeorgia\move(264,22,251,22)}Classroom`,
+                '0:00:01.00'
+            ),
+            labeledDialogue('Default', 'TEACHER', 'This is where it starts.', '0:00:02.00'),
+            labeledDialogue('Default', 'ASHITO', String.raw`{\pos(460,247.5)}Look up!`, '0:00:03.00'),
+        ]);
+        expect(texts).toEqual(expected);
+    });
 
     it('keeps each progressive reader independent', () => {
         const reader = createReader();
@@ -1235,7 +1267,7 @@ it('loads shared subtitle readers and session restoration without FFmpeg build d
         vi.resetModules();
         {
             const { SubtitleReader } = await import('@project/common/subtitle-reader');
-            const { SubtitleHtml } = await import('@project/common');
+            const { AssSigns, SubtitleHtml } = await import('@project/common');
             const { restoreSessionFiles } = await import('@project/common/file-system-access');
             const { embeddedSubtitleId } = await import('@project/common/embedded-subtitles/subtitle-source');
             const reader = new SubtitleReader({
@@ -1243,6 +1275,7 @@ it('loads shared subtitle readers and session restoration without FFmpeg build d
                 regexFilterTextReplacement: '',
                 subtitleHtml: SubtitleHtml.render,
                 convertNetflixRuby: false,
+                assSigns: AssSigns.text,
                 pgsParserWorkerFactory: async () => {
                     throw new Error('Text subtitles do not need an image worker');
                 },

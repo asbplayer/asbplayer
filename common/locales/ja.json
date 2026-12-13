@@ -538,6 +538,8 @@
         "subtitleHtml": "字幕に含まれるHTML",
         "subtitleHtmlRemove": "削除する",
         "subtitleHtmlRender": "レンダリングする",
+        "assSigns": "ASS Signs",
+        "assSignsText": "Text",
         "subtitles": "字幕",
         "subtitleSize": "字幕のサイズ",
         "subtitleThickness": "字幕のフォントの太さ",
