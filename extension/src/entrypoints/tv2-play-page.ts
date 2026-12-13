@@ -1,4 +1,5 @@
 import { asbError } from '@project/common/util/log';
+import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 import type { VideoDataSubtitleTrack } from '@project/common';
 import { subtitleTracksFromMpdManifest } from '@/pages/mpd-util';
 import { trackFromDef } from '@/pages/util';
@@ -61,7 +62,11 @@ export default defineUnlistedScript(() => {
         const segmentedTracks = subtitleTracksFromMpdManifest(manifestUrl, manifest, (playlist, label, metadata) =>
             playlist.attributes?.CODECS === 'stpp'
                 ? {
-                      label,
+                      label: genericSubtitleDisplayLabel(
+                          label === (metadata?.language ?? label) ? undefined : label,
+                          metadata?.language ?? label,
+                          ''
+                      ),
                       language: metadata?.language ?? label,
                       url: playlist.segments.map((segment) => segment.resolvedUri),
                       extension: 'vtt',
