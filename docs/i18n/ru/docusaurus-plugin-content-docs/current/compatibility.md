@@ -45,16 +45,17 @@ import project from '@site/src/project';
 | BiliBili | ✓ | Для субтитров материкового Китая может потребоваться вход в систему. Дождитесь появления субтитров в проигрывателе и только потом открывайте выбор дорожки в asbplayer. VPN может замедлить загрузку; если открыть список раньше, дорожки могут не отобразиться. |
 | Crunchyroll | ✓ | |
 | Disney Plus | ✓ | |
+| DRTVStart | ✓ | |
 | Dreaming | ✓ | |
 | Emby/Jellyfin | ✓ | Настройте пользовательские домены в параметрах конкретной страницы. |
 | HBO Max | ✓ | |
 | Hulu | ✓ | |
 | Hulu JP | ✓ | |
-| Internet Archive   | ✓ | |
+| Internet Archive | ✓ | |
 | iWantTFC | ✓ | |
 | Natural Japanese | ✓ | |
 | Netflix | ✓ | |
-| NPO Start          |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
+| NPO Start | ✓ | |
 | NRK TV | ✓ | |
 | OK Ru | ✓ | |
 | osnplus | Совместимость с osnplus пока неизвестна. Если у вас есть сведения, сообщите нам. | |
@@ -63,8 +64,10 @@ import project from '@site/src/project';
 | Rutube | ✓ | |
 | Stremio | ✓ | |
 | SVT Play | ✓ | |
+| TV 2 Play | ✓ | |
 | TVer | ✓ | |
 | UR Play | ✓ | |
+| Viaplay | ✓ | |
 | VK Video | ✓ | |
 | Yle Areena | ✓ | |
 | YouTube | ✓ | |
