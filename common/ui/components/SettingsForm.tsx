@@ -178,6 +178,7 @@ interface Props {
     extensionSupportsOverlay: boolean;
     extensionSupportsSidePanel: boolean;
     extensionSupportsOrderableAnkiFields: boolean;
+    extensionSupportsCustomFieldTemplates: boolean;
     extensionSupportsTrackSpecificSettings: boolean;
     extensionSupportsSubtitlesWidthSetting: boolean;
     extensionSupportsSubtitlesWidthInPixels: boolean;
@@ -246,6 +247,7 @@ export default function SettingsForm({
     extensionSupportsSubtitleTrackSelectorInWebApp,
     extensionSupportsSubtitleListCustomization,
     extensionSupportsOrderableAnkiFields,
+    extensionSupportsCustomFieldTemplates,
     extensionSupportsTrackSpecificSettings,
     extensionSupportsSubtitlesWidthSetting,
     extensionSupportsSubtitlesWidthInPixels,
@@ -531,6 +533,7 @@ export default function SettingsForm({
                         settings={settings}
                         extensionInstalled={extensionInstalled}
                         extensionSupportsOrderableAnkiFields={extensionSupportsOrderableAnkiFields}
+                        extensionSupportsCustomFieldTemplates={extensionSupportsCustomFieldTemplates}
                         isMobile={isMobile}
                         insideApp={insideApp}
                         inTutorial={inTutorial}
