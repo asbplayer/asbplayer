@@ -62,8 +62,8 @@ A block tag that is alone on its line does not add a line break to the output. T
 | `subtitle_end_ms` | End of the mined subtitle, in milliseconds. |
 | `subtitle_duration_ms` | Duration of the mined subtitle, in milliseconds. |
 | `subtitle_display_time` | Formatted start time of the mined subtitle. |
-| `video_title` | The video file name, when available. |
-| `card_title` | The subtitle file name. |
+| `media_file_name` | The media file name, when available. |
+| `subtitle_file_name` | The subtitle file name. |
 | `deck` | The configured deck. |
 | `note_type` | The configured note type. |
 | `word_reading` | Reading of the mined word. Requires [annotations](../guides/annotation.md). |

@@ -97,8 +97,8 @@ describe('buildExprContext', () => {
         expect(values.subtitle_end_ms).toBe('2500');
         expect(values.subtitle_duration_ms).toBe('1500');
         expect(values.subtitle_display_time).toBe('00:02');
-        expect(values.video_title).toBe('episode.mkv');
-        expect(values.card_title).toBe('episode.srt');
+        expect(values.media_file_name).toBe('episode.mkv');
+        expect(values.subtitle_file_name).toBe('episode.srt');
         expect(values.deck).toBe('Japanese');
         expect(values.note_type).toBe('Note');
     });
