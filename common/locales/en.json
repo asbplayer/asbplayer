@@ -885,6 +885,7 @@
         "title": "Custom field \"{{name}}\"",
         "template": "Template (optional)",
         "requires": "Requires: {{values}}",
-        "rerender": "Re-render custom field template. May have side effects, such as LLM inference."
+        "rerender": "Re-render custom field template. May have side effects, such as LLM inference.",
+        "override": "Manually override rendered template"
     }
 }

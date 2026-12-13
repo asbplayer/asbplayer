@@ -3,7 +3,7 @@ import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import CircularProgress from '@mui/material/CircularProgress';
-import ClearIcon from '@mui/icons-material/Clear';
+import UndoIcon from '@mui/icons-material/Undo';
 import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import Tooltip from '@mui/material/Tooltip';
@@ -42,7 +42,6 @@ export default function CustomField({
     const overridden = overrideValue !== undefined;
     const value = overridden ? overrideValue : text;
     const canGenerate = deferred === true && !overridden;
-    const generateLabel = t('customField.rerender');
 
     return (
         <TextField
@@ -71,22 +70,29 @@ export default function CustomField({
                 htmlInput: { readOnly: templated && !overridden },
                 input: {
                     endAdornment: templated ? (
-                        <InputAdornment position="end" sx={{ gap: 0.5 }}>
+                        <InputAdornment position="end" sx={{ alignSelf: 'flex-start', height: 0, mt: 1.5, gap: 0.5 }}>
                             {pending && <CircularProgress size={16} color="inherit" />}
                             {canGenerate ? (
-                                <Tooltip title={generateLabel}>
-                                    <IconButton aria-label={generateLabel} onClick={() => onGenerate?.()}>
+                                <Tooltip title={t('customField.rerender')}>
+                                    <IconButton aria-label={t('customField.rerender')} onClick={() => onGenerate?.()}>
                                         <RefreshIcon fontSize="small" />
                                     </IconButton>
                                 </Tooltip>
                             ) : overridden ? (
-                                <IconButton onClick={() => onOverrideClear?.()}>
-                                    <ClearIcon fontSize="small" />
-                                </IconButton>
+                                <Tooltip title={t('action.revert')}>
+                                    <IconButton title={t('action.revert')} onClick={() => onOverrideClear?.()}>
+                                        <UndoIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
                             ) : (
-                                <IconButton onClick={() => onOverrideChange?.(text)}>
-                                    <EditIcon fontSize="small" />
-                                </IconButton>
+                                <Tooltip title={t('customField.override')}>
+                                    <IconButton
+                                        aria-label={t('customField.override')}
+                                        onClick={() => onOverrideChange?.(text)}
+                                    >
+                                        <EditIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
                             )}
                         </InputAdornment>
                     ) : undefined,
