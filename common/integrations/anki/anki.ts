@@ -6,7 +6,11 @@ import { MediaFragment } from '@project/common/media-fragment';
 import { HttpFetcher } from '@project/common/fetcher';
 import { ankiSettingsFieldKeys, ankiSubtitleFieldKeys } from '@project/common/settings';
 import type { AnkiSettings, AnkiSettingsFieldKey } from '@project/common/settings';
-import { renderCustomFieldTemplates, templatedCustomFieldSources } from '@project/common/custom-field-template';
+import {
+    renderCustomFieldTemplates,
+    templatedCustomFieldSources,
+    templatesMissingWordOrDefinition,
+} from '@project/common/custom-field-template';
 import sanitize from 'sanitize-filename';
 
 const ANKI_CARDS_INFO_BATCH_SIZE = 10;
@@ -38,6 +42,9 @@ const timedMediaBase64 = async (
     logMediaCreationTime(type, extension, Date.now() - startedAt, fileName);
     return data;
 };
+
+/** The note added last, which is the highest note ID. */
+const lastNoteIdOf = (noteIds: readonly number[]): number => [...noteIds].sort((a, b) => a - b)[noteIds.length - 1];
 
 export function escapeAnkiQuery(query: string) {
     let escaped = '';
@@ -215,23 +222,31 @@ export async function exportCard(
                   card.audio.extension,
                   card.audio.error
               );
-    const templatedCustomFieldValues = await renderCustomFieldTemplates(
-        templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings),
-        {
-            card,
-            text,
-            track1,
-            track2,
-            track3,
+    const templates = templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings);
+    const isUpdate = exportMode === 'updateLast' || exportMode === 'updateSpecific';
+    // The target note only supplies word/definition fallbacks, so skip the lookup
+    // when no template reads a value the card does not carry.
+    const needsExistingNote =
+        isUpdate &&
+        templatesMissingWordOrDefinition(templates, {
             word: card.word ?? '',
             definition: card.definition ?? '',
-            source,
-            url: card.url ?? '',
-            tags: ankiSettings.tags,
-            deck: ankiSettings.deck,
-            noteType: ankiSettings.noteType,
-        }
-    );
+        });
+    const existingNote = needsExistingNote ? await anki.updateTargetInfo(exportMode, noteId) : undefined;
+    const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
+        card,
+        text,
+        track1,
+        track2,
+        track3,
+        word: card.word || existingNote?.fields?.[ankiSettings.wordField]?.value || '',
+        definition: card.definition || existingNote?.fields?.[ankiSettings.definitionField]?.value || '',
+        source,
+        url: card.url ?? '',
+        tags: ankiSettings.tags,
+        deck: ankiSettings.deck,
+        noteType: ankiSettings.noteType,
+    });
 
     return anki.export({
         text,
@@ -254,6 +269,9 @@ export async function exportCard(
         word: card.word,
         source: source,
         url: card.url,
+        // Templates win over stored values so a re-export picks up template changes.
+        // A card carrying user overrides must go through `Anki.export` instead, as
+        // the mining dialog does; an override cannot be told apart from a render here.
         customFieldValues: { ...card.customFieldValues, ...templatedCustomFieldValues },
         tags: ankiSettings.tags,
         mode: exportMode,
@@ -468,6 +486,37 @@ export class Anki {
         return response.result;
     }
 
+    /** The note an update mode targets, for rendering templates against its fields. */
+    async updateTargetInfo(
+        mode: AnkiExportMode,
+        noteId?: number,
+        ankiConnectUrl?: string
+    ): Promise<NoteInfo | undefined> {
+        if (mode === 'updateSpecific') {
+            return noteId === undefined ? undefined : (await this.notesInfo([noteId], ankiConnectUrl))[0];
+        }
+
+        if (mode !== 'updateLast') return undefined;
+
+        const recentNotes = await this.recentUpdateNotes(ankiConnectUrl);
+
+        if (recentNotes.length === 0) return undefined;
+
+        return (await this.notesInfo([lastNoteIdOf(recentNotes)], ankiConnectUrl))[0];
+    }
+
+    /**
+     * IDs of the notes an update-last export considers. `export` uses the same
+     * window to update notes that share the mined subtitle, so both must agree on
+     * which note is the target.
+     */
+    private async recentUpdateNotes(ankiConnectUrl?: string): Promise<number[]> {
+        const updateMatching =
+            this.settingsProvider.updateLastCardForSameSubtitle ||
+            this.settingsProvider.updateLastCardSentenceForSameSubtitle;
+        return this.findNotes(updateMatching ? 'added:2' : 'added:1', ankiConnectUrl);
+    }
+
     async notesInfo(allNotes: number[], ankiConnectUrl?: string): Promise<NoteInfo[]> {
         if (!allNotes.length) return [];
         return (
@@ -593,9 +642,7 @@ export class Anki {
         const updateMatchingSentences = updateLast && this.settingsProvider.updateLastCardSentenceForSameSubtitle;
         const updateMatchingNotes = updateMatchingMedia || updateMatchingSentences;
 
-        const recentNotes = updateLast
-            ? await this.findNotes(updateMatchingNotes ? 'added:2' : 'added:1', ankiConnectUrl)
-            : [];
+        const recentNotes = updateLast ? await this.recentUpdateNotes(ankiConnectUrl) : [];
         if (updateLast && recentNotes.length === 0) {
             throw new Error('Could not find note to update');
         }
@@ -624,7 +671,7 @@ export class Anki {
             case 'gui':
                 return (await this._executeAction('guiAddCards', params, ankiConnectUrl)).result;
             case 'updateLast': {
-                const lastNoteId = [...recentNotes].sort((a, b) => a - b)[recentNotes.length - 1];
+                const lastNoteId = lastNoteIdOf(recentNotes);
 
                 if (recentNotes.length === 0) {
                     throw new Error('Could not find note to update');

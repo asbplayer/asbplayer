@@ -59,6 +59,19 @@ const contextValueNameSet: ReadonlySet<string> = new Set(contextValueNames);
 
 export const isContextValueName = (name: string): name is ContextValueName => contextValueNameSet.has(name);
 
+/**
+ * Values that `word` feeds: the word itself and the token annotations matched
+ * from it. A template that reads one cannot render without a word.
+ */
+export const wordValueNames: ReadonlySet<ContextValueName> = new Set([
+    'word',
+    'word_reading',
+    'word_frequency',
+    'word_status',
+    'word_gloss',
+    'word_pitch_accent',
+]);
+
 export interface SurroundingSubtitles {
     /** Same track as the card's subtitle, in time order. */
     readonly subtitles: readonly SubtitleModel[];

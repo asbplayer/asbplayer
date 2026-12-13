@@ -29,6 +29,7 @@ export default function CustomField({
     name,
     text,
     pending,
+    diagnostics,
     unresolved,
     deferred,
     onGenerate,
@@ -41,7 +42,14 @@ export default function CustomField({
     const templated = onOverrideChange !== undefined;
     const overridden = overrideValue !== undefined;
     const value = overridden ? overrideValue : text;
+    const empty = value === '';
     const canGenerate = deferred === true && !overridden;
+    // The diagnostic describes the rendered value, which the override replaces.
+    const diagnostic = overridden ? undefined : diagnostics?.[0];
+    const unresolvedHelperText =
+        unresolved !== undefined && unresolved.length > 0
+            ? t('customField.requires', { values: unresolved.join(', ') })
+            : undefined;
 
     return (
         <TextField
@@ -53,11 +61,8 @@ export default function CustomField({
             maxRows={8}
             label={name}
             value={value}
-            helperText={
-                unresolved !== undefined && unresolved.length > 0
-                    ? t('customField.requires', { values: unresolved.join(', ') })
-                    : undefined
-            }
+            error={diagnostic !== undefined}
+            helperText={diagnostic?.message ?? unresolvedHelperText}
             onChange={(e) => {
                 if (overridden) {
                     onOverrideChange?.(e.target.value);
@@ -70,7 +75,20 @@ export default function CustomField({
                 htmlInput: { readOnly: templated && !overridden },
                 input: {
                     endAdornment: templated ? (
-                        <InputAdornment position="end" sx={{ alignSelf: 'flex-start', height: 0, mt: 1.5, gap: 0.5 }}>
+                        <InputAdornment
+                            position="end"
+                            sx={
+                                empty
+                                    ? {
+                                          position: 'absolute',
+                                          top: '50%',
+                                          right: 12,
+                                          transform: 'translateY(-50%)',
+                                          gap: 0.5,
+                                      }
+                                    : { alignSelf: 'flex-start', height: 0, mt: 1.5, gap: 0.5 }
+                            }
+                        >
                             {pending && <CircularProgress size={16} color="inherit" />}
                             {canGenerate ? (
                                 <Tooltip title={t('customField.rerender')}>

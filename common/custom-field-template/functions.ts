@@ -42,7 +42,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     strip_html: { call: ([value]) => value.replace(/<[^>]*>/g, '') },
     replace: {
         // An empty `from` would otherwise insert the replacement between every character.
-        call: ([value, from, to]) => (from === '' ? value : value.replaceAll(from, to)),
+        // A function replacement keeps `$&`, `$'` and friends in `to` literal.
+        call: ([value, from, to]) => (from === '' ? value : value.replaceAll(from, () => to)),
     },
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
@@ -66,6 +67,12 @@ export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
     surrounding_subtitle_furigana: exactlyOne('offset'),
 };
 
+/**
+ * Values are strings, and the language encodes booleans as the text `true` and
+ * `false` (`empty()` returns them, and they can be written literally). Only an
+ * empty string or `false` is falsey. `"0"` is a real value: pitch accent 0 is
+ * valid, and a subtitle can start at 0 ms.
+ */
 export function isTruthy(value: string): boolean {
-    return value !== '' && value !== '0' && value !== 'false';
+    return value !== '' && value !== 'false';
 }

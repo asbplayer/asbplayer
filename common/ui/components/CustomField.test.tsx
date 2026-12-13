@@ -33,6 +33,7 @@ describe('CustomField', () => {
         pending?: boolean;
         overrideValue?: string;
         templated?: boolean;
+        diagnostics?: readonly { message: string }[];
         unresolved?: readonly string[];
         deferred?: boolean;
         onGenerate?: () => void;
@@ -48,6 +49,7 @@ describe('CustomField', () => {
                     overrideValue={props.overrideValue}
                     onOverrideChange={onOverrideChange}
                     onOverrideClear={onOverrideChange === undefined ? undefined : vi.fn()}
+                    diagnostics={props.diagnostics}
                     unresolved={props.unresolved}
                     deferred={props.deferred}
                     onGenerate={props.onGenerate}
@@ -97,6 +99,36 @@ describe('CustomField', () => {
 
     it('shows no helper text without unresolved values', () => {
         const { helperText } = renderField({ text: 'computed', unresolved: [] });
+
+        expect(helperText).toBeNull();
+    });
+
+    it('shows the first diagnostic as an error', () => {
+        const { helperText } = renderField({
+            text: '',
+            diagnostics: [{ message: 'Unknown function "nope"' }, { message: 'Render failed: boom' }],
+        });
+
+        expect(helperText?.textContent).toBe('Unknown function "nope"');
+        expect(helperText?.classList.contains('Mui-error')).toBe(true);
+    });
+
+    it('prefers a diagnostic over the unresolved helper text', () => {
+        const { helperText } = renderField({
+            text: '',
+            diagnostics: [{ message: 'Function "prompt" failed: no model' }],
+            unresolved: ['word'],
+        });
+
+        expect(helperText?.textContent).toBe('Function "prompt" failed: no model');
+    });
+
+    it('hides the diagnostic while the user has overridden the value', () => {
+        const { helperText } = renderField({
+            text: 'computed',
+            overrideValue: 'typed',
+            diagnostics: [{ message: 'Unknown function "nope"' }],
+        });
 
         expect(helperText).toBeNull();
     });

@@ -7,7 +7,7 @@ description: Syntax reference for custom Anki card field templates.
 
 Custom card fields can render their value from a template. The template is evaluated for each card and the result is written to the configured Anki field. Leave the template blank to fill the field manually.
 
-Configure templates from **Settings → Anki → Custom card fields** with the code icon next to the field.
+Configure templates from **Settings → Anki → Custom card fields** with the pencil icon next to the field.
 
 ## Syntax {#syntax}
 
