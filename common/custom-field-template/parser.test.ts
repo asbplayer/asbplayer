@@ -1,13 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
 import { compileTemplate } from '@project/common/custom-field-template';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
+import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
-const values = new Map<string, string>([
-    ['word', '猫'],
-    ['definition', 'cat'],
-    ['sentence', '猫が好き'],
-    ['deck', 'Japanese'],
-]);
+const values = exprContext({
+    word: '猫',
+    definition: 'cat',
+    subtitle: '猫が好き',
+    deck: 'Japanese',
+    surrounding: {
+        subtitles: [
+            subtitle('前', 0, 10),
+            subtitle('今', 20, 30),
+            subtitle('次', 40, 50, {
+                tokenization: {
+                    tokens: [{ pos: [0, 1], states: [], readings: [{ pos: [0, 1], reading: 'つぎ' }] }],
+                },
+            }),
+        ],
+        cueIndex: 1,
+    },
+});
 
 const render = async (source: string) => {
     const compiled = compileTemplate(source);
@@ -26,6 +39,7 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{ trim(word, word) }}', /Function "trim" expects 1 arguments, got 2/],
     ['{{ replace(word, "a") }}', /Function "replace" expects 3 arguments, got 2/],
     ['{{ lower(1, 2, 3) }}', /Function "lower" expects 1 arguments, got 3/],
+    ['{{ surrounding_subtitle() }}', /expects 1 arguments, got 0/],
     ['{{ }}', /Expected an expression/],
     ['{{ word', /Unterminated "\{\{"/],
     ['{{ word + 1 }}', /Unexpected character "\+"/],
@@ -64,6 +78,16 @@ describe('expression parsing and rendering', () => {
         ['block present branch', '{{#if definition}}{{ word }}{{/if}}', '猫'],
         ['block with a false condition renders nothing', '{{#if empty(word)}}none{{/if}}', ''],
         ['conditional separator', '{{ word }}{{#if definition}} — {{/if}}{{ definition }}', '猫 — cat'],
+        ['surrounding subtitle by offset', '{{ surrounding_subtitle(1) }}', '次'],
+        ['surrounding subtitle by negative offset', '{{ surrounding_subtitle(-1) }}', '前'],
+        ['surrounding subtitle at the current cue', '{{ surrounding_subtitle(0) }}', '今'],
+        [
+            'surrounding subtitle furigana by index',
+            '{{ surrounding_subtitle_furigana(1) }}',
+            '<ruby>次<rt>つぎ</rt></ruby>',
+        ],
+        ['surrounding subtitle out of range', '{{ surrounding_subtitle(9) }}', ''],
+        ['surrounding subtitle with a non-numeric index', '{{ surrounding_subtitle("x") }}', ''],
         ['nested blocks', '{{#if word}}{{#if definition}}{{ word }}{{/if}}{{/if}}', '猫'],
         ['block inside a string', '{{ "a{{#if word}}b{{/if}}c" }}', 'abc'],
         ['interpolation inside a string', '{{ "with {{word}}." }}', 'with 猫.'],

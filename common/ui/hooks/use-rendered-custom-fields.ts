@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
     CompiledTemplate,
+    ContextValueName,
     Diagnostic,
-    ExprContextValues,
+    ExprContext,
     RenderResult,
 } from '@project/common/custom-field-template';
 import { TemplateRenderCache, compileTemplate } from '@project/common/custom-field-template';
@@ -20,7 +21,7 @@ export interface RenderedCustomFields {
 interface Options {
     /** Field name to template source. Fields without a source are manual and are ignored. */
     readonly templates: Readonly<Record<string, string | undefined>>;
-    readonly values: ExprContextValues;
+    readonly context: ExprContext;
     /** Retained values are cleared when this changes, so a new card never shows the previous card's text. */
     readonly cardKey: string;
 }
@@ -55,10 +56,10 @@ const emptyDiagnostics: Record<string, readonly Diagnostic[]> = {};
 const emptyUnresolved: Record<string, readonly string[]> = {};
 const emptyPending: Readonly<Record<string, true>> = {};
 
-const signatureFor = (source: string, values: ExprContextValues, dependencies: readonly string[]): string =>
-    JSON.stringify([source, dependencies.map((dependency) => values.get(dependency) ?? '')]);
+const signatureFor = (source: string, context: ExprContext, dependencies: readonly string[]): string =>
+    JSON.stringify([source, dependencies.map((dependency) => context[dependency as ContextValueName])]);
 
-export function useRenderedCustomFields({ templates, values, cardKey }: Options): RenderedCustomFields {
+export function useRenderedCustomFields({ templates, context, cardKey }: Options): RenderedCustomFields {
     const bookkeeping = useRef<Record<string, FieldBookkeeping>>({});
     const cache = useRef(new TemplateRenderCache());
     const regenerateRequests = useRef(new Set<string>());
@@ -184,7 +185,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
             field.activeSignature = signature;
             clearUnresolved(name);
 
-            const cached = cache.current.get(source, values, template.dependencies);
+            const cached = cache.current.get(source, context, template.dependencies);
 
             if (cached !== undefined) {
                 field.renderedSignature = signature;
@@ -196,9 +197,9 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
                 previous.pending[name] ? previous : { ...previous, pending: { ...previous.pending, [name]: true } }
             );
 
-            void template.render(values).then((result) => {
+            void template.render(context).then((result) => {
                 if (field.generation !== generation) return;
-                cache.current.set(source, values, template.dependencies, result);
+                cache.current.set(source, context, template.dependencies, result);
                 field.renderedSignature = signature;
                 commit(name, field, generation, result);
             });
@@ -222,7 +223,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
             const compiled = compileTemplate(source);
 
             if (!compiled.ok) {
-                const signature = signatureFor(source, values, []);
+                const signature = signatureFor(source, context, []);
 
                 if (!regenerate && field.renderedSignature === signature) continue;
 
@@ -242,7 +243,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
             }
 
             const { template } = compiled;
-            const signature = signatureFor(source, values, template.dependencies);
+            const signature = signatureFor(source, context, template.dependencies);
 
             // Returning to the value already shown must not be overwritten by a render that is still in flight.
             if (field.renderedSignature === signature) {
@@ -268,7 +269,7 @@ export function useRenderedCustomFields({ templates, values, cardKey }: Options)
         }
 
         regenerateRequests.current.clear();
-    }, [templates, values, cardKey, regeneration]);
+    }, [templates, context, cardKey, regeneration]);
 
     useEffect(() => {
         const fields = bookkeeping.current;

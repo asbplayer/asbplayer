@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { promptText } from '@project/common/custom-field-template/prompt';
 import { compileTemplate } from '@project/common/custom-field-template';
+import { exprContext } from '@project/common/custom-field-template/test-context';
 
 interface FakeSession {
     readonly prompt: ReturnType<typeof vi.fn>;
@@ -103,7 +104,7 @@ describe.skip('prompt in templates', () => {
 
         if (!compiled.ok) throw new Error(compiled.errors.join(', '));
 
-        const result = await compiled.template.render(new Map([['word', '猫']]));
+        const result = await compiled.template.render(exprContext({ word: '猫' }));
 
         expect(result.value).toBe('answer: define 猫');
         expect(result.diagnostics).toEqual([]);
@@ -122,7 +123,7 @@ describe.skip('prompt in templates', () => {
 
         if (!compiled.ok) throw new Error(compiled.errors.join(', '));
 
-        const result = await compiled.template.render(new Map());
+        const result = await compiled.template.render(exprContext());
 
         expect(result.value).toBe('');
         expect(result.diagnostics[0]?.message).toContain('not available in this browser');
@@ -147,7 +148,7 @@ describe.skip('prompt dependencies', () => {
         const fake = installLanguageModel({});
         const template = compiledPrompt('{{ prompt("define {{word}}") }}');
 
-        const result = await template.render(new Map([['word', '']]));
+        const result = await template.render(exprContext({ word: '' }));
 
         expect(result.value).toBe('');
         expect(result.unresolved).toEqual(['word']);
@@ -156,12 +157,12 @@ describe.skip('prompt dependencies', () => {
 
     it('does not run when a referenced value is missing', async () => {
         const fake = installLanguageModel({});
-        const template = compiledPrompt('{{ prompt("define {{word}} in {{sentence}}") }}');
+        const template = compiledPrompt('{{ prompt("define {{word}} in {{subtitle}}") }}');
 
-        const result = await template.render(new Map([['word', '猫']]));
+        const result = await template.render(exprContext({ word: '猫' }));
 
         expect(result.value).toBe('');
-        expect(result.unresolved).toEqual(['sentence']);
+        expect(result.unresolved).toEqual(['subtitle']);
         expect(fake.create).not.toHaveBeenCalled();
     });
 
@@ -169,7 +170,7 @@ describe.skip('prompt dependencies', () => {
         const fake = installLanguageModel({});
         const template = compiledPrompt('{{ prompt("{{#if word}}about {{ word }}{{/if}}") }}');
 
-        const result = await template.render(new Map([['word', '']]));
+        const result = await template.render(exprContext({ word: '' }));
 
         expect(result.value).toBe('');
         expect(result.unresolved).toEqual(['word']);
@@ -180,7 +181,7 @@ describe.skip('prompt dependencies', () => {
         const fake = installLanguageModel({ prompt: async (input) => input });
         const template = compiledPrompt('{{ prompt("hello") }}');
 
-        const result = await template.render(new Map([['definition', '']]));
+        const result = await template.render(exprContext({ definition: '' }));
 
         expect(result.value).toBe('hello');
         expect(result.unresolved).toEqual([]);
@@ -191,7 +192,7 @@ describe.skip('prompt dependencies', () => {
         installLanguageModel({ prompt: async (input) => `answer: ${input}` });
         const template = compiledPrompt('{{ prompt("hi") }}{{ definition }}');
 
-        const result = await template.render(new Map([['definition', '']]));
+        const result = await template.render(exprContext({ definition: '' }));
 
         expect(result.value).toBe('answer: hi');
     });

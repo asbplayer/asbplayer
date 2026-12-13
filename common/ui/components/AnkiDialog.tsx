@@ -53,7 +53,7 @@ import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import AnkiDialogTutorialBubble from '@project/common/ui/components/AnkiDialogTutorialBubble';
 import CardSelectView from '@project/common/ui/components/CardSelectView';
 import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
-import { contextValuesFor, templatedCustomFieldSources } from '@project/common/custom-field-template';
+import { buildExprContext, templatedCustomFieldSources } from '@project/common/custom-field-template';
 import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
 
 const quickSelectShortcut = isMacOs ? '⌘+⇧+Enter' : 'Alt+Shift+Enter';
@@ -306,9 +306,9 @@ const AnkiDialog = ({
             ]),
         [card.id, card.subtitleFileName, card.subtitle.start, card.subtitle.end, card.subtitle.track]
     );
-    const fieldTemplateValues = useMemo(
+    const fieldTemplateContext = useMemo(
         () =>
-            contextValuesFor({
+            buildExprContext({
                 card,
                 text,
                 word,
@@ -326,7 +326,7 @@ const AnkiDialog = ({
     );
     const renderedCustomFields = useRenderedCustomFields({
         templates: templatedCustomFields,
-        values: fieldTemplateValues,
+        context: fieldTemplateContext,
         cardKey,
     });
     const resolvedCustomFieldValues = useMemo(() => {

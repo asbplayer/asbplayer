@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { RenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
 import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template';
+import { exprContext } from '@project/common/custom-field-template/test-context';
 
 interface Outcome {
     value: string;
@@ -12,23 +14,22 @@ interface Outcome {
 }
 
 interface Behavior {
-    dependencies: readonly string[];
+    dependencies: readonly ContextValueName[];
     debounceMs: number;
-    render: (values: ReadonlyMap<string, string>) => Promise<Outcome>;
+    render: (context: ExprContext) => Promise<Outcome>;
 }
 
 const fake = vi.hoisted(() => {
     type Outcome = { value: string; diagnostics: { message: string }[]; unresolved: readonly string[] };
-    type Values = ReadonlyMap<string, string>;
     interface Behavior {
-        dependencies: readonly string[];
+        dependencies: readonly ContextValueName[];
         debounceMs: number;
-        render: (values: Values) => Promise<Outcome>;
+        render: (context: ExprContext) => Promise<Outcome>;
     }
 
     const behaviors = new Map<string, Behavior>();
-    const cacheKey = (source: string, values: Values, dependencies: readonly string[]) =>
-        JSON.stringify([source, dependencies.map((dependency) => values.get(dependency) ?? '')]);
+    const cacheKey = (source: string, context: ExprContext, dependencies: readonly ContextValueName[]) =>
+        JSON.stringify([source, dependencies.map((dependency) => context[dependency] ?? '')]);
 
     return {
         behaviors,
@@ -47,12 +48,12 @@ vi.mock('@project/common/custom-field-template', () => {
     class TemplateRenderCache {
         private readonly entries = new Map<string, Outcome>();
 
-        get(source: string, values: ReadonlyMap<string, string>, dependencies: readonly string[]) {
-            return this.entries.get(fake.cacheKey(source, values, dependencies));
+        get(source: string, context: ExprContext, dependencies: readonly ContextValueName[]) {
+            return this.entries.get(fake.cacheKey(source, context, dependencies));
         }
 
-        set(source: string, values: ReadonlyMap<string, string>, dependencies: readonly string[], result: Outcome) {
-            this.entries.set(fake.cacheKey(source, values, dependencies), result);
+        set(source: string, context: ExprContext, dependencies: readonly ContextValueName[], result: Outcome) {
+            this.entries.set(fake.cacheKey(source, context, dependencies), result);
         }
 
         evict(source: string) {
@@ -77,7 +78,7 @@ let latest: RenderedCustomFields | undefined;
 
 interface HarnessProps {
     templates: Record<string, string | undefined>;
-    values: ReadonlyMap<string, string>;
+    context: ExprContext;
     cardKey: string;
 }
 
@@ -100,11 +101,11 @@ const displayed = () => JSON.parse(container.textContent!);
 
 const show = async (
     templates: Record<string, string | undefined>,
-    values: Record<string, string>,
+    values: Partial<ExprContext>,
     cardKey = 'card-1'
 ) => {
     await act(async () =>
-        root.render(<Harness templates={templates} values={new Map(Object.entries(values))} cardKey={cardKey} />)
+        root.render(<Harness templates={templates} context={exprContext(values)} cardKey={cardKey} />)
     );
 };
 
@@ -119,13 +120,13 @@ const deferred = () => {
 
 const recordingBehavior = (
     calls: string[],
-    dependencies: readonly string[],
+    dependencies: readonly ContextValueName[],
     value = (word: string) => `value:${word}`
 ): Behavior => ({
     dependencies,
     debounceMs: 0,
-    render: async (values) => {
-        const word = values.get('word') ?? '';
+    render: async (context) => {
+        const word = context.word;
         calls.push(word);
         return { value: value(word), diagnostics: [], unresolved: [] };
     },
@@ -190,12 +191,12 @@ it('drops the previous unresolved list when a new render starts', async () => {
 it('re-renders only when a declared dependency changes', async () => {
     const calls: string[] = [];
     fake.behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
-    await show({ templated: '{{ word }}' }, { word: 'cat', unrelated: 'one' });
-    await show({ templated: '{{ word }}' }, { word: 'cat', unrelated: 'two' });
+    await show({ templated: '{{ word }}' }, { word: 'cat', definition: 'one' });
+    await show({ templated: '{{ word }}' }, { word: 'cat', definition: 'two' });
 
     expect(calls).toEqual(['cat']);
 
-    await show({ templated: '{{ word }}' }, { word: 'dog', unrelated: 'two' });
+    await show({ templated: '{{ word }}' }, { word: 'dog', definition: 'two' });
 
     expect(calls).toEqual(['cat', 'dog']);
     expect(displayed().values).toEqual({ templated: 'value:dog' });
@@ -302,8 +303,8 @@ it('reuses a cached result, including a diagnostic-only one, instead of renderin
     fake.behaviors.set('{{ word }}', {
         dependencies: ['word'],
         debounceMs: 0,
-        render: async (values) => {
-            calls.push(values.get('word') ?? '');
+        render: async (context) => {
+            calls.push(context.word);
             return { value: '', diagnostics: [{ message: 'failed' }], unresolved: [] };
         },
     });

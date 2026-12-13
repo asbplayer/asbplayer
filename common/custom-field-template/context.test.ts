@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TokenStatus } from '@project/common/settings/settings-dictionary';
 import type { CardModel, FileModel, SubtitleModel, Token, Tokenization } from '@project/common/model';
-import { contextValuesFor } from '@project/common/custom-field-template';
+import { buildExprContext, compileTemplate } from '@project/common/custom-field-template';
 import { furiganaHtml } from '@project/common/custom-field-template/context';
 import type { FieldTemplateContext } from '@project/common/custom-field-template';
 
@@ -49,20 +49,21 @@ const fieldContext = (card: CardModel, overrides: Partial<FieldTemplateContext> 
 });
 
 const annotations = (card: CardModel, word: string) => {
-    const values = contextValuesFor(fieldContext(card, { word }));
+    const values = buildExprContext(fieldContext(card, { word }));
 
     return {
-        reading: values.get('word_reading'),
-        frequency: values.get('word_frequency'),
-        status: values.get('word_status'),
-        pitchAccent: values.get('word_pitch_accent'),
+        reading: values.word_reading,
+        frequency: values.word_frequency,
+        status: values.word_status,
+        gloss: values.word_gloss,
+        pitchAccent: values.word_pitch_accent,
     };
 };
 
-describe('contextValuesFor', () => {
+describe('buildExprContext', () => {
     it('fills the base values', () => {
         const file: FileModel = { name: 'episode.mkv', blobUrl: 'blob:episode' };
-        const values = contextValuesFor(
+        const values = buildExprContext(
             fieldContext(
                 card(subtitle('テスト', 1000, 2500, { displayTime: '00:02' }), {
                     file,
@@ -83,35 +84,34 @@ describe('contextValuesFor', () => {
             )
         );
 
-        expect(values.get('word')).toBe('テスト');
-        expect(values.get('definition')).toBe('test');
-        expect(values.get('sentence')).toBe('テスト');
-        expect(values.get('source')).toBe('source');
-        expect(values.get('url')).toBe('https://example.com');
-        expect(values.get('track1')).toBe('one');
-        expect(values.get('track2')).toBe('two');
-        expect(values.get('track3')).toBe('three');
-        expect(values.get('tags')).toBe('a, b');
-        expect(values.get('subtitle_start_ms')).toBe('1000');
-        expect(values.get('subtitle_end_ms')).toBe('2500');
-        expect(values.get('subtitle_duration_ms')).toBe('1500');
-        expect(values.get('subtitle_display_time')).toBe('00:02');
-        expect(values.get('prev_sentence')).toBe('');
-        expect(values.get('next_sentence')).toBe('');
-        expect(values.get('video_title')).toBe('episode.mkv');
-        expect(values.get('card_title')).toBe('episode.srt');
-        expect(values.get('deck')).toBe('Japanese');
-        expect(values.get('note_type')).toBe('Note');
+        expect(values.word).toBe('テスト');
+        expect(values.definition).toBe('test');
+        expect(values.subtitle).toBe('テスト');
+        expect(values.source).toBe('source');
+        expect(values.url).toBe('https://example.com');
+        expect(values.track1).toBe('one');
+        expect(values.track2).toBe('two');
+        expect(values.track3).toBe('three');
+        expect(values.tags).toBe('a, b');
+        expect(values.subtitle_start_ms).toBe('1000');
+        expect(values.subtitle_end_ms).toBe('2500');
+        expect(values.subtitle_duration_ms).toBe('1500');
+        expect(values.subtitle_display_time).toBe('00:02');
+        expect(values.video_title).toBe('episode.mkv');
+        expect(values.card_title).toBe('episode.srt');
+        expect(values.deck).toBe('Japanese');
+        expect(values.note_type).toBe('Note');
     });
 
     it('leaves annotation values empty without tokenization', () => {
-        const values = contextValuesFor(fieldContext(card(subtitle('猫', 0, 500)), { word: '猫' }));
+        const values = buildExprContext(fieldContext(card(subtitle('猫', 0, 500)), { word: '猫' }));
 
-        expect(values.get('word_reading')).toBe('');
-        expect(values.get('word_frequency')).toBe('');
-        expect(values.get('word_status')).toBe('');
-        expect(values.get('word_pitch_accent')).toBe('');
-        expect(values.get('sentence_furigana')).toBe('');
+        expect(values.word_reading).toBe('');
+        expect(values.word_frequency).toBe('');
+        expect(values.word_status).toBe('');
+        expect(values.word_gloss).toBe('');
+        expect(values.word_pitch_accent).toBe('');
+        expect(values.subtitle_furigana).toBe('');
     });
 
     it('extracts annotations from the first exact match', () => {
@@ -122,6 +122,7 @@ describe('contextValuesFor', () => {
                         readings: [{ pos: [0, 1], reading: 'ねこ' }],
                         frequency: 5,
                         status: TokenStatus.UNKNOWN,
+                        gloss: 'cat',
                         pitchAccent: 1,
                     }),
                     token(2, 3, { frequency: 9, status: TokenStatus.MATURE })
@@ -133,6 +134,7 @@ describe('contextValuesFor', () => {
             reading: 'ねこ',
             frequency: '5',
             status: 'unknown',
+            gloss: 'cat',
             pitchAccent: '1',
         });
 
@@ -140,6 +142,7 @@ describe('contextValuesFor', () => {
             reading: '',
             frequency: '',
             status: '',
+            gloss: '',
             pitchAccent: '',
         });
     });
@@ -171,6 +174,7 @@ describe('contextValuesFor', () => {
             reading: 'た',
             frequency: '',
             status: 'learning',
+            gloss: '',
             pitchAccent: '',
         });
     });
@@ -204,30 +208,64 @@ describe('contextValuesFor', () => {
             })
         );
 
-        expect(contextValuesFor(fieldContext(cardModel)).get('sentence_furigana')).toBe(
+        expect(buildExprContext(fieldContext(cardModel)).subtitle_furigana).toBe(
             '<ruby>日<rt>にほん</rt></ruby><ruby>本<rt>ご</rt></ruby>語を<ruby>読<rt>よ</rt></ruby>む'
         );
     });
 
-    it('uses surrounding subtitles from the card track for prev and next', () => {
-        const cardModel = card(subtitle('current', 1000, 2000, { track: 0 }), {
+    it('offsets surrounding subtitles relative to the card track', () => {
+        const cue = subtitle('current', 1000, 2000, { track: 0 });
+        const cardModel = card(cue, {
             surroundingSubtitles: [
                 subtitle('prev', 100, 900, {
                     track: 0,
                     tokenization: tokenized(token(0, 4, { readings: [{ pos: [0, 4], reading: 'P' }] })),
                 }),
+                cue,
                 subtitle('wrong track', 100, 950, { track: 1 }),
                 subtitle('next', 2100, 2200, { track: 0, tokenization: tokenized(token(0, 4)) }),
                 subtitle('wrong track', 2050, 2150, { track: 1 }),
             ],
         });
 
-        const values = contextValuesFor(fieldContext(cardModel));
+        const values = buildExprContext(fieldContext(cardModel));
 
-        expect(values.get('prev_sentence')).toBe('prev');
-        expect(values.get('next_sentence')).toBe('next');
-        expect(values.get('prev_sentence_furigana')).toBe('<ruby>prev<rt>P</rt></ruby>');
-        expect(values.get('next_sentence_furigana')).toBe('next');
+        expect(values.surrounding.cueIndex).toBe(1);
+        expect(values.surrounding.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current', 'next']);
+    });
+
+    it('anchors offsets by time when the cue object is not the same instance', () => {
+        const cue = subtitle('current', 1000, 2000, { track: 0 });
+        const cardModel = card(cue, {
+            surroundingSubtitles: [subtitle('prev', 100, 900), subtitle('current', 1000, 2000)],
+        });
+
+        const values = buildExprContext(fieldContext(cardModel));
+
+        expect(values.surrounding.cueIndex).toBe(1);
+        expect(values.surrounding.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current']);
+    });
+});
+
+describe('templates over a built context', () => {
+    it('resolves offset functions and glossary values', async () => {
+        const cue = subtitle('current', 1000, 2000);
+        const cardModel = card(cue, {
+            surroundingSubtitles: [subtitle('prev', 100, 900), cue, subtitle('next', 2100, 2200)],
+            subtitle: subtitle('猫', 1000, 2000, {
+                tokenization: tokenized(token(0, 1, { gloss: 'cat' })),
+            }),
+        });
+
+        const compiled = compileTemplate(
+            '{{ surrounding_subtitle(-1) }}|{{ surrounding_subtitle(1) }}|{{ word_gloss }}'
+        );
+
+        if (!compiled.ok) throw new Error(compiled.errors.join(', '));
+
+        const result = await compiled.template.render(buildExprContext(fieldContext(cardModel, { word: '猫' })));
+
+        expect(result.value).toBe('prev|next|cat');
     });
 });
 
