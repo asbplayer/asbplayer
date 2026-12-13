@@ -87,6 +87,7 @@ import pgsParserWorkerFactory from '@project/common/subtitle-reader/pgs-parser-w
 import CssBaseline from '@mui/material/CssBaseline';
 import { StyledEngineProvider } from '@mui/material/styles';
 import { useServiceWorker } from '@project/client/src/hooks/use-service-worker';
+import { videoTabsChanged } from '@project/client/src/video-tabs';
 import NeedRefreshDialog from '@project/common/app/ui/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
@@ -1014,32 +1015,8 @@ function App({
 
     useEffect(() => {
         function onTabs(tabs: VideoTabModel[]) {
-            if (availableTabs === undefined || tabs.length !== availableTabs.length) {
+            if (videoTabsChanged(availableTabs, tabs)) {
                 setAvailableTabs(tabs);
-            } else {
-                let update = false;
-
-                for (let i = 0; i < availableTabs.length; ++i) {
-                    const t1 = availableTabs[i];
-                    const t2 = tabs[i];
-                    if (
-                        t1.id !== t2.id ||
-                        t1.title !== t2.title ||
-                        t1.src !== t2.src ||
-                        t1.faviconUrl !== t2.faviconUrl ||
-                        t1.subscribed !== t2.subscribed ||
-                        t1.synced !== t2.synced ||
-                        t1.syncedTimestamp !== t2.syncedTimestamp ||
-                        t1.faviconUrl !== t2.faviconUrl
-                    ) {
-                        update = true;
-                        break;
-                    }
-                }
-
-                if (update) {
-                    setAvailableTabs(tabs);
-                }
             }
 
             const selectedTabMissing = tab && tabs.filter((t) => t.id === tab.id && t.src === tab.src).length === 0;
