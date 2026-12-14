@@ -111,8 +111,8 @@ describe('filterCompletions', () => {
         expect(filterCompletions(templateCompletions, '')).toHaveLength(templateCompletions.length);
     });
 
-    it('offers prompt with its parameter', () => {
-        expect(templateCompletions.find((entry) => entry.name === 'prompt')?.label).toBe('prompt(text)');
+    it('does not offer prompt while it is disabled', () => {
+        expect(templateCompletions.map((entry) => entry.name)).not.toContain('prompt');
     });
 
     it('labels functions with their parameters', () => {

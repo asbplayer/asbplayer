@@ -342,6 +342,16 @@ export default class AnkiUiController {
                             return;
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
+
+                            if (exportedMessage.result) {
+                                context.notifyCardResult(
+                                    exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
+                                        ? 'card-updated'
+                                        : 'card-exported',
+                                    exportedMessage.result
+                                );
+                            }
+
                             void context.settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
                                 .then(() => {
@@ -373,12 +383,6 @@ export default class AnkiUiController {
                                 src: context.registeredVideoSrc,
                             };
                             send(cardExportedDialogCommand);
-                            return;
-                        }
-                        case 'anki-error': {
-                            // Reopen the dialog the background export closed.
-                            this._prepareShow(context);
-                            this.frame?.show();
                             return;
                         }
                     }

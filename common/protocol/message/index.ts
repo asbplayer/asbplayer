@@ -648,11 +648,8 @@ export interface AnkiUiBridgeRerecordMessage extends Message {
 export interface AnkiUiBridgeExportedMessage extends Message {
     readonly command: 'exported';
     readonly mode: AnkiExportMode;
-}
-
-export interface AnkiUiBridgeErrorMessage extends Message {
-    readonly command: 'anki-error';
-    readonly message: string;
+    /** Note id from AnkiConnect, when it returned one. */
+    readonly result?: string;
 }
 
 export interface VideoDataUiBridgeConfirmMessage extends Message {

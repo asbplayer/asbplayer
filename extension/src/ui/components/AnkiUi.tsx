@@ -21,7 +21,6 @@ import type {
     ActiveProfileMessage,
     AnkiDialogSettings,
     AnkiUiBridgeExportedMessage,
-    AnkiUiBridgeErrorMessage,
     AnkiDialogDismissedQuickSelectFtueMessage,
 } from '@project/common';
 import { createTheme } from '@project/common/ui/theme';
@@ -177,22 +176,27 @@ export default function AnkiUi({ bridge }: Props) {
 
     const handleProceed = useCallback(
         async (params: ExportParams) => {
-            const uiState = savedState();
-
-            // Audio and images arrive serialized here, so nothing depends on the
-            // dialog staying open.
-            setOpen(false);
-            const resumeMessage: AnkiUiBridgeResumeMessage = { command: 'resume', uiState, cardExported: true };
-            bridge.sendMessageFromServer(resumeMessage);
+            setDisabled(true);
 
             try {
-                await anki!.export(params);
+                const result = await anki!.export(params);
 
                 const message: AnkiUiBridgeExportedMessage = {
                     command: 'exported',
                     mode: params.mode,
+                    result: result === undefined || result === null ? undefined : String(result),
                 };
                 bridge.sendMessageFromServer(message);
+
+                if (params.mode !== 'gui') {
+                    setOpen(false);
+                    const resumeMessage: AnkiUiBridgeResumeMessage = {
+                        command: 'resume',
+                        uiState: savedState(),
+                        cardExported: true,
+                    };
+                    bridge.sendMessageFromServer(resumeMessage);
+                }
 
                 if (params.mode === 'updateLast' || params.mode === 'updateSpecific') {
                     bridge.sendMessageFromServer({ command: 'card-updated-dialog' });
@@ -201,17 +205,17 @@ export default function AnkiUi({ bridge }: Props) {
                 }
             } catch (e) {
                 asbError('anki/ui', e);
-
-                const message = e instanceof Error ? e.message : String(e);
-
-                // Reopen so the user can retry; the host re-shows the frame.
-                setOpen(true);
                 setAlertSeverity('error');
-                setAlert(message);
-                setAlertOpen(true);
 
-                const errorMessage: AnkiUiBridgeErrorMessage = { command: 'anki-error', message };
-                bridge.sendMessageFromServer(errorMessage);
+                if (e instanceof Error) {
+                    setAlert(e.message);
+                } else {
+                    setAlert(String(e));
+                }
+
+                setAlertOpen(true);
+            } finally {
+                setDisabled(false);
             }
         },
         [anki, bridge, savedState]
