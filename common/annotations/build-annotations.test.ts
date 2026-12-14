@@ -1425,6 +1425,157 @@ describe('BuildAnnotations public boundary', () => {
         expect(updated).not.toHaveBeenCalled();
     });
 
+    describe('when a reset or settings change cancels a build', () => {
+        // A reset, such as the player switching subtitle sources, clears each track's Yomitan while a build
+        // awaits Yomitan. A settings change also replaces the track states.
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        // Holds the first call until released. Later calls answer at once.
+        const holdFirstCall = <T>(answer: (text: string) => T) => {
+            const started = deferred<void>();
+            const held = deferred<T>();
+            let calls = 0;
+            const implementation = async (text: string) => {
+                if (calls++) return answer(text);
+                started.resolve();
+                return held.promise;
+            };
+            return { started: started.promise, release: held.resolve, implementation };
+        };
+
+        const holdFirstFrequency = () => {
+            const frequency = holdFirstCall(() => 7);
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'frequency').mockImplementation(frequency.implementation);
+            return frequency;
+        };
+
+        it('stops lemmatizing without an error', async () => {
+            const consoleError = silenceErrors();
+            const lemmas = holdFirstCall((text) => [text]);
+            const lemmatize = vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(lemmas.implementation);
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.LEMMA_OR_EXACT_FORM_COLLECTED,
+                    })
+                )
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }), makeSubtitle({ index: 1, text: 'second' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await lemmas.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            lemmas.release(['word']);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(lemmatize).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('stops enriching tokens without an error', async () => {
+            const consoleError = silenceErrors();
+            const frequency = holdFirstFrequency();
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true }))
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await frequency.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            frequency.release(7);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('stops merging around supplied tokens without an error', async () => {
+            const consoleError = silenceErrors();
+            const lemmas = holdFirstCall((text) => [text]);
+            const lemmatize = vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(lemmas.implementation);
+            const echoTokenizer: Fetcher = {
+                fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
+                    if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
+                    if (url.endsWith('/tokenize')) {
+                        const texts = Array.isArray(request.text) ? request.text : [request.text ?? ''];
+                        return texts.map((text, index) => ({
+                            id: 'id',
+                            source: 'source',
+                            dictionary: 'dictionary',
+                            index,
+                            content: [[{ text, reading: '' }]],
+                        }));
+                    }
+                    if (url.endsWith('/termEntries')) return { dictionaryEntries: [] };
+                    throw new Error(`unexpected request: ${url}`);
+                }),
+            };
+            // Without lemma collection, the first lemmatized text is the one before the supplied token
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                    })
+                ),
+                echoTokenizer
+            );
+            subtitles.push(
+                makeSubtitle({
+                    text: 'first word last',
+                    originalText: 'first word last',
+                    tokenization: { tokens: [makeToken({ pos: [6, 10] })] },
+                })
+            );
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await lemmas.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            lemmas.release(['word']);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(lemmatize).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('sets up Yomitan right away for settings changed during the build', async () => {
+            const consoleError = silenceErrors();
+            const frequency = holdFirstFrequency();
+            const version = vi.spyOn(Yomitan.prototype, 'version');
+            const { build, settings, subtitles } = makeBuild(
+                makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true }))
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await frequency.started;
+            const changedTrack = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
+            changedTrack.dictionaryTokenAnnotationConfig.onStatuses[TokenStatus.UNKNOWN].reading = true;
+            build.updateSettings({ ...settings, dictionaryTracks: makeDictionaryTracks(changedTrack) });
+            frequency.release(7);
+            await expect(initialBuild).resolves.toBe(false);
+            version.mockClear();
+            await refreshTicks(build, 1);
+
+            // A failure blamed on the replaced track state would delay the rebuild's Yomitan by the retry interval
+            expect(version).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+        });
+    });
+
     it('retries a failed tokenization after the retry interval', async () => {
         let now = 100_000;
         vi.spyOn(Date, 'now').mockImplementation(() => now);

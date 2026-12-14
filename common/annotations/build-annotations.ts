@@ -122,7 +122,7 @@ export class BuildAnnotations {
     private pendingBuild?: { annotationsStartIndex: number; annotationsEndIndex: number; init?: boolean };
     private pendingPublicationIndexes = new Set<number>();
     private publicationTimeout?: ReturnType<typeof setTimeout>;
-    private tokenRequestFailedForTracks = new Set<number>();
+    private tokenRequestFailedTrackStates = new Set<TrackState>(); // Settings changes replace track states mid-build
     private prefetchRequest: readonly IndexedSubtitleModel[] = []; // Latest lines builds need Yomitan data for
     private prefetching = false;
     private prefetchedSinceBuild = false;
@@ -965,11 +965,11 @@ export class BuildAnnotations {
                 updateThresholds = false;
             }
         } finally {
-            if (this.tokenRequestFailedForTracks.size) {
+            if (this.tokenRequestFailedTrackStates.size) {
                 buildOutcome = 'retry';
                 updateThresholds = false;
-                for (const track of this.tokenRequestFailedForTracks) this.trackStates[track]?.resetYomitan();
-                this.tokenRequestFailedForTracks.clear();
+                for (const ts of this.tokenRequestFailedTrackStates) ts.resetYomitan();
+                this.tokenRequestFailedTrackStates.clear();
             } else if (!this.shouldCancelBuild && !skipTracks.length) {
                 if (builtNewTokenization) this.inferFrequencyModesFromTokenOccurrences();
                 this.initialized = true;
@@ -1165,6 +1165,7 @@ export class BuildAnnotations {
                     if (ts.tokenCollectionExact.enabled) ts.tokenCollectionExact.addQuery(forExactFormQuery, token);
                     if (ts.tokenCollectionLemma.enabled || ts.tokenCollectionAny.enabled) {
                         const scriptLemmas = await ts.lemmatizeForScript(token, false);
+                        if (this.shouldCancelBuild) return;
                         const lemmas = scriptLemmas?.lemmas ?? [];
                         if (ts.tokenCollectionLemma.enabled) {
                             for (const lemma of lemmas) ts.tokenCollectionLemma.addQuery(forLemmaFormQuery, lemma);
@@ -1261,7 +1262,7 @@ export class BuildAnnotations {
         ts: TrackState
     ): Promise<{ reconstructedText: string; tokenization: Tokenization } | undefined> {
         if (!ts.yt) {
-            this.tokenRequestFailedForTracks.add(ts.track);
+            this.tokenRequestFailedTrackStates.add(ts);
             asbError('annotations/yomitan', `Yomitan not initialized`);
             return { reconstructedText: fullText, tokenization: { ...existingTokenization, error: true } };
         }
@@ -1282,6 +1283,7 @@ export class BuildAnnotations {
             (left, right, existingToken?: Token) => {
                 if (existingToken === undefined) {
                     promise = promise.then(async () => {
+                        if (this.shouldCancelBuild) return;
                         const model = await this.tokenizationModel(fullText.substring(left, right), index, ts, left);
                         if (this.shouldCancelBuild) return;
                         if (!model) {
@@ -1299,6 +1301,7 @@ export class BuildAnnotations {
                     });
                 } else {
                     promise = promise.then(async () => {
+                        if (this.shouldCancelBuild) return;
                         const tokenText = fullText.substring(existingToken.pos[0], existingToken.pos[1]);
                         const trimmedToken = tokenText.trim();
                         const normalizedToken = normalizeToken(trimmedToken);
@@ -1323,6 +1326,7 @@ export class BuildAnnotations {
                             states.includes(TokenState.IGNORED) || !HAS_LETTER_REGEX.test(trimmedToken)
                                 ? { status: getFullyKnownTokenStatus() }
                                 : ((await resolveTokenStatus(trimmedToken, normalizedToken, ts)) ?? { status: null });
+                        if (this.shouldCancelBuild) return;
                         const token: Token = {
                             pos: [existingToken.pos[0], existingToken.pos[1]],
                             readings: existingToken.readings.map((r) => ({
@@ -1354,7 +1358,7 @@ export class BuildAnnotations {
         try {
             await promise;
         } catch (e) {
-            this.tokenRequestFailedForTracks.add(ts.track);
+            this.tokenRequestFailedTrackStates.add(ts);
             asbError('annotations/tokenization', `Tokenization request failed for index ${index}:`, e);
             this.erroredCache.add(index);
             return { reconstructedText: fullText, tokenization: { ...existingTokenization, error: true } };
@@ -1432,6 +1436,7 @@ export class BuildAnnotations {
                     token.states.includes(TokenState.IGNORED) || !HAS_LETTER_REGEX.test(trimmedToken)
                         ? { status: getFullyKnownTokenStatus() }
                         : ((await resolveTokenStatus(trimmedToken, normalizedToken, ts)) ?? { status: null });
+                if (this.shouldCancelBuild) return;
                 token.status = tokenStatusResult.status;
                 const { groupingKey, lemmasGroupingKey } = ts.groupingKeysForToken(
                     trimmedToken,
@@ -1451,7 +1456,7 @@ export class BuildAnnotations {
             }
             return { reconstructedText: reconstructedTextParts.join(''), tokenization: { tokens } };
         } catch (error) {
-            this.tokenRequestFailedForTracks.add(ts.track);
+            this.tokenRequestFailedTrackStates.add(ts);
             asbError('annotations/tokenization', `Error annotating subtitle text for Track${ts.track + 1}:`, error);
             this.erroredCache.add(index);
             return { reconstructedText: fullText, tokenization: { tokens: [], error: true } };
@@ -1459,12 +1464,14 @@ export class BuildAnnotations {
     }
 
     private async updateFrequency(token: Token, trimmedToken: string, index: number, ts: TrackState): Promise<void> {
+        if (this.shouldCancelBuild) return;
         if (!ts.yt) throw new Error('Yomitan uninitialized - cannot update token frequency');
         if (this.initialized || ts.yt.getSupportsBulkFrequency()) token.frequency = await ts.yt.frequency(trimmedToken);
         else this.deferredRefreshCache.add(index);
     }
 
     private async updateGloss(token: Token, trimmedToken: string, index: number, ts: TrackState): Promise<void> {
+        if (this.shouldCancelBuild) return;
         if (!ts.yt) throw new Error('Yomitan uninitialized - cannot update token gloss');
         if (token.status == null || !shouldUseAnnotation('gloss', token.status, token.states, ts.dt)) return; // gloss is not always in tokenize so prevent unnecessary requests
         if ((this.initialized && !this.statisticsBatchRequested) || ts.yt.getSupportsBulkGloss()) {
@@ -1479,6 +1486,7 @@ export class BuildAnnotations {
     }
 
     private async updatePitchAccent(token: Token, trimmedToken: string, index: number, ts: TrackState): Promise<void> {
+        if (this.shouldCancelBuild) return;
         if (!ts.yt) throw new Error('Yomitan uninitialized - cannot update token pitch accent');
         if ((this.initialized && !this.statisticsBatchRequested) || ts.yt.getSupportsBulkPitchAccent()) {
             token.pitchAccent = await ts.yt.pitchAccent(trimmedToken);
