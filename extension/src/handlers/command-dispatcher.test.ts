@@ -56,16 +56,20 @@ describe('createCommandDispatcher', () => {
         expect(sendResponse).toHaveBeenCalledExactlyOnceWith(7);
     });
 
-    it('still replies when a handler throws', () => {
+    it('replies with the error and logs it when a handler throws', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
         const sendResponse = vi.fn();
+        const error = new Error('broken');
         const dispatch = createCommandDispatcher([
             handler('video', 'sync', () => {
-                throw new Error('broken');
+                throw error;
             }),
         ]);
 
-        expect(() => dispatch(message('video', 'sync'), {}, sendResponse)).toThrow('broken');
-        expect(sendResponse).toHaveBeenCalledExactlyOnceWith(undefined);
+        expect(dispatch(message('video', 'sync'), {}, sendResponse)).toBeUndefined();
+        expect(sendResponse).toHaveBeenCalledExactlyOnceWith({ asbplayerError: 'broken' });
+        expect(consoleError).toHaveBeenCalledWith(expect.any(String), expect.any(String), error);
+        consoleError.mockRestore();
     });
 
     it('prefers a specific handler over the catch-all regardless of registration order', () => {

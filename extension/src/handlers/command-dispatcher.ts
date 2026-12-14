@@ -1,5 +1,7 @@
 import type { Command, Message } from '@project/common';
+import { asbError } from '@project/common/util/log';
 import type { CommandHandler } from '@project/extension/src/handlers/command-handler';
+import { errorReply } from '@project/extension/src/services/messaging';
 
 type Route = { handlersByCommand: Map<string, CommandHandler>; fallback?: CommandHandler };
 
@@ -13,7 +15,7 @@ type Route = { handlersByCommand: Map<string, CommandHandler>; fallback?: Comman
  *   extension page as well as the background, and when no listener replies, Chromium settles the
  *   sender's promise only once all of them have handled the message, so one unresponsive page would
  *   stall the sender. A handler that replies asynchronously returns `true`. Otherwise the dispatcher
- *   replies with `undefined` as soon as the handler returns.
+ *   replies with `undefined` as soon as the handler returns, or with `errorReply` when it throws.
  * - A handler that returns `true` must call `sendResponse` on every path, replying with `errorReply`
  *   from services/messaging.ts on failure. This cannot be checked here. The one exception is a message
  *   that another receiver answers itself, such as an extension page hosting its own video: the
@@ -63,14 +65,14 @@ export function createCommandDispatcher(handlers: readonly CommandHandler[]) {
             replied = true;
             sendResponse(response);
         };
-        let repliesLater = false;
 
         try {
-            repliesLater = handler.handle(request, sender, reply) === true;
-        } finally {
-            if (!repliesLater) reply();
+            if (handler.handle(request, sender, reply) === true) return true;
+        } catch (error) {
+            asbError('messaging', `Handler for '${request.message?.command}' from '${request.sender}' failed:`, error);
+            reply(errorReply(error));
         }
 
-        return repliesLater ? true : undefined;
+        reply();
     };
 }
