@@ -1765,24 +1765,27 @@ describe('Binding playback mode integration', () => {
     ];
 
     it.each([
-        { initialRecipeId: null, action: 0 as const, activeRecipeId: 0, playbackRate: 0.8 },
-        { initialRecipeId: 0, action: 0 as const, activeRecipeId: null, playbackRate: 1 },
-    ])('applies saved recipe action $action locally when its broadcast fails', async (selection) => {
-        await storage.set({ recipes: shortcutRecipes, activeRecipeId: selection.initialRecipeId });
+        { broadcast: 'fails', reply: () => Promise.reject(new Error('unavailable')) },
+        // An extension page that never handles the message holds runtime.sendMessage open (#1574)
+        { broadcast: 'never settles', reply: () => new Promise<void>(() => {}) },
+    ])('applies recipe shortcuts locally when their broadcast $broadcast', async ({ reply }) => {
+        await storage.set({ recipes: shortcutRecipes, activeRecipeId: null });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
         await flushPlaybackTiming();
         sendSubtitles(binding, [makeSubtitle()]);
         await flushPlaybackTiming();
-        const error = new Error('unavailable');
-        sendRuntimeMessage.mockRejectedValueOnce(error);
+        sendRuntimeMessage.mockImplementation(reply);
 
         try {
-            await expect(binding.selectRecipe(selection.action)).rejects.toThrow(error);
+            await binding.selectRecipe('cycleForward');
+            expect(await binding.settings.getSingle('activeRecipeId')).toBe(0);
+            expect(video.playbackRate).toBe(shortcutRecipes[0].settings.playbackRate);
 
-            expect(await binding.settings.getSingle('activeRecipeId')).toBe(selection.activeRecipeId);
-            expect(video.playbackRate).toBe(selection.playbackRate);
+            await binding.selectRecipe('cycleForward');
+            expect(await binding.settings.getSingle('activeRecipeId')).toBe(1);
+            expect(video.playbackRate).toBe(shortcutRecipes[1].settings.playbackRate);
         } finally {
             binding.unbind();
         }
@@ -1841,10 +1844,7 @@ describe('Binding playback mode integration', () => {
         }
     });
 
-    it.each([
-        { boundary: 'save', activeRecipeId: 0 },
-        { boundary: 'notification', activeRecipeId: 1 },
-    ])('continues queued recipe selections after a failed $boundary', async ({ boundary, activeRecipeId }) => {
+    it('continues queued recipe selections after a failed save', async () => {
         await storage.set({ recipes: shortcutRecipes, activeRecipeId: null });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
@@ -1853,8 +1853,7 @@ describe('Binding playback mode integration', () => {
         sendSubtitles(binding, [makeSubtitle()]);
         await flushPlaybackTiming();
         const error = new Error('unavailable');
-        if (boundary === 'save') vi.spyOn(storage, 'set').mockRejectedValueOnce(error);
-        else sendRuntimeMessage.mockRejectedValueOnce(error);
+        vi.spyOn(storage, 'set').mockRejectedValueOnce(error);
 
         try {
             const failedSelection = binding.selectRecipe('cycleForward');
@@ -1862,8 +1861,8 @@ describe('Binding playback mode integration', () => {
             await expect(failedSelection).rejects.toThrow(error);
             await nextSelection;
 
-            expect(await binding.settings.getSingle('activeRecipeId')).toBe(activeRecipeId);
-            expect(video.playbackRate).toBe(shortcutRecipes[activeRecipeId].settings.playbackRate);
+            expect(await binding.settings.getSingle('activeRecipeId')).toBe(0);
+            expect(video.playbackRate).toBe(shortcutRecipes[0].settings.playbackRate);
         } finally {
             binding.unbind();
         }

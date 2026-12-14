@@ -42,7 +42,7 @@ export const useSettings = () => {
 
     const handleProfileChanged = useCallback(() => {
         void refreshSettings();
-        void notifySettingsUpdated();
+        notifySettingsUpdated();
     }, [refreshSettings]);
 
     const profileContext = useSettingsProfileContext({

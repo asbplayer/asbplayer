@@ -29,6 +29,7 @@ import { isMobile } from '@project/common/environment';
 import useLastScrollableControlType from '@project/common/ui/hooks/use-last-scrollable-control-type';
 import { createTheme } from '@project/common/ui/theme';
 import { StyledEngineProvider } from '@mui/material/styles';
+import { send } from '@project/extension/src/services/messaging';
 
 const settings = new SettingsProvider(new ExtensionSettingsStorage());
 const params = new URLSearchParams(location.search);
@@ -66,7 +67,7 @@ const MobileVideoOverlayUi = () => {
             tabId: location.tabId,
             src: location.src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, [location]);
 
     const handleLoadSubtitles = useCallback(() => {
@@ -80,7 +81,7 @@ const MobileVideoOverlayUi = () => {
             tabId: location.tabId,
             src: location.src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, [location]);
 
     const handleOffset = useCallback(
@@ -95,7 +96,7 @@ const MobileVideoOverlayUi = () => {
                 tabId: location.tabId,
                 src: location.src,
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [location]
     );
@@ -112,7 +113,7 @@ const MobileVideoOverlayUi = () => {
                 tabId: location.tabId,
                 src: location.src,
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [location]
     );
@@ -129,7 +130,7 @@ const MobileVideoOverlayUi = () => {
                 tabId: location.tabId,
                 src: location.src,
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [location]
     );
@@ -146,7 +147,7 @@ const MobileVideoOverlayUi = () => {
             },
             src: location.src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, [isActive, location]);
 
     const handlePlayModeSelectorClosed = useCallback(() => {
@@ -159,7 +160,7 @@ const MobileVideoOverlayUi = () => {
             },
             src: location.src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, [isActive, location]);
 
     const handlePlayModeSelected = useCallback(
@@ -176,7 +177,7 @@ const MobileVideoOverlayUi = () => {
                 },
                 src: location.src,
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [location]
     );
@@ -193,7 +194,7 @@ const MobileVideoOverlayUi = () => {
             },
             src: location.src,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, [location]);
 
     useEffect(() => {
@@ -214,7 +215,7 @@ const MobileVideoOverlayUi = () => {
                         },
                         src: location.src,
                     };
-                    void browser.runtime.sendMessage(command);
+                    send(command);
                     hiddenRef.current = true;
                 }
             }

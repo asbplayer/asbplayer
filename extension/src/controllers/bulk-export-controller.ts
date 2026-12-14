@@ -3,6 +3,7 @@ import { surroundingSubtitlesAroundInterval } from '@project/common/util';
 import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project/common';
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
+import { send } from '@project/extension/src/services/messaging';
 
 export interface BulkExportStartedPayload extends Message {
     command: 'bulk-export-started';
@@ -126,7 +127,7 @@ export default class BulkExportController {
             },
             src: this._context.registeredVideoSrc,
         };
-        browser.runtime.sendMessage(startedMessage).catch((error) => asbError('anki/export', error));
+        send(startedMessage);
 
         // Kick off first item
         this._sendNext();
@@ -153,7 +154,7 @@ export default class BulkExportController {
             },
             src: this._context.registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(cancelledMessage);
+        send(cancelledMessage);
     }
 
     private _sendNext() {
@@ -218,7 +219,7 @@ export default class BulkExportController {
             },
             src: this._context.registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(completedMessage);
+        send(completedMessage);
     }
 
     private _notifyProgress() {

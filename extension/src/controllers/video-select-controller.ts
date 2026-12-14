@@ -16,6 +16,7 @@ import { uiFrameForHtml } from '@project/extension/src/services/ui-frame';
 import { fetchLocalization } from '@project/extension/src/services/localization-fetcher';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
+import { send, request } from '@project/extension/src/services/messaging';
 
 interface VideoSelectControllerOptions {
     readonly isBindingsSorted: boolean;
@@ -142,7 +143,7 @@ export default class VideoSelectController {
             message: { command: 'capture-visible-tab' },
         };
 
-        const tabImageDataUrl = await browser.runtime.sendMessage(captureVisibleTabCommand);
+        const tabImageDataUrl = await request<string>(captureVisibleTabCommand);
         const videoElementPromises: Promise<VideoElement>[] = this._bindings.map(async (b, index) => {
             return {
                 src: b.registeredVideoSrc,
@@ -193,7 +194,7 @@ export default class VideoSelectController {
                                 command: 'open-asbplayer-settings',
                             },
                         };
-                        void browser.runtime.sendMessage(openSettingsCommand);
+                        send(openSettingsCommand);
                     } else if (message.command === 'cancel') {
                         client.updateState({ open: false });
                         this._frame.hide();

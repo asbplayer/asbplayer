@@ -23,6 +23,7 @@ import { DefaultKeyBinder } from '@project/common/key-binder';
 import { incrementallyFindShadowRoots, shadowRootHosts } from '@/services/shadow-roots';
 import { mediaSourceIdentity } from '@/pages/util';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
+import { send, errorReply } from '@project/extension/src/services/messaging';
 
 import './video.css';
 
@@ -64,9 +65,7 @@ export default defineContentScript({
                                     command: 'toggle-side-panel',
                                 },
                             };
-                            void browser.runtime
-                                .sendMessage(command)
-                                .catch((error) => asbError('video', 'Failed to toggle the side panel:', error));
+                            send(command);
                         },
                         () => false,
                         true
@@ -278,7 +277,10 @@ export default defineContentScript({
                             rect,
                             cropAndResizeMessage.dataUrl,
                             cropAndResizeMessage.trimBlackBars
-                        ).then((dataUrl) => sendResponse({ dataUrl }));
+                        ).then(
+                            (dataUrl) => sendResponse({ dataUrl }),
+                            (error) => sendResponse(errorReply(error))
+                        );
                         return true;
                     }
                     case 'resolve-capture-area': {

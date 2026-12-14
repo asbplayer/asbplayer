@@ -29,6 +29,7 @@ import type {
 import type { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
 import type { Asbplayer, VideoElement } from '@/services/tab-registry';
 import type TabRegistry from '@/services/tab-registry';
+import { send, errorReply } from '@project/extension/src/services/messaging';
 
 export default class DictionaryHandler {
     private readonly dictionaryDB: DictionaryDB;
@@ -48,103 +49,75 @@ export default class DictionaryHandler {
     }
 
     handle(command: Command<Message>, sender: Browser.runtime.MessageSender, sendResponse: (response?: any) => void) {
+        const replyWith = (work: Promise<unknown>) => {
+            work.then(sendResponse, (error) => {
+                asbError('dictionary', `Failed to handle ${command.message.command}:`, error);
+                sendResponse(errorReply(error));
+            });
+            return true;
+        };
+
         switch (command.message.command) {
             case 'dictionary-get-bulk': {
                 const message = command.message as DictionaryGetBulkMessage;
-                void this.dictionaryDB
-                    .getBulk(message.profile, message.track, message.tokens)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.getBulk(message.profile, message.track, message.tokens));
             }
             case 'dictionary-get-all-tokens': {
                 const message = command.message as DictionaryGetAllTokensMessage;
-                void this.dictionaryDB
-                    .getAllTokens(message.profile, message.track)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.getAllTokens(message.profile, message.track));
             }
             case 'dictionary-get-by-lemma-bulk': {
                 const message = command.message as DictionaryGetByLemmaBulkMessage;
-                void this.dictionaryDB
-                    .getByLemmaBulk(message.profile, message.track, message.lemmas)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.getByLemmaBulk(message.profile, message.track, message.lemmas));
             }
             case 'dictionary-save-record-local-bulk': {
                 const message = command.message as DictionarySaveRecordLocalBulkMessage;
-                void this.dictionaryDB
-                    .saveRecordLocalBulk(message.profile, message.localTokenInputs, message.applyStates)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(
+                    this.dictionaryDB.saveRecordLocalBulk(
+                        message.profile,
+                        message.localTokenInputs,
+                        message.applyStates
+                    )
+                );
             }
             case 'dictionary-delete-record-local-bulk': {
                 const message = command.message as DictionaryDeleteRecordLocalBulkMessage;
-                void this.dictionaryDB
-                    .deleteRecordLocalBulk(message.profile, message.tokens)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.deleteRecordLocalBulk(message.profile, message.tokens));
             }
             case 'dictionary-delete-profile': {
                 const message = command.message as DictionaryDeleteProfileMessage;
-                void this.dictionaryDB
-                    .deleteProfile(message.profile)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.deleteProfile(message.profile));
             }
             case 'dictionary-export-record-local-bulk': {
-                void this.dictionaryDB
-                    .exportRecordLocalBulk()
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.exportRecordLocalBulk());
             }
             case 'dictionary-import-record-local-bulk': {
                 const message = command.message as DictionaryImportRecordLocalBulkMessage;
-                void this.dictionaryDB
-                    .importRecordLocalBulk(message.records, message.profiles)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.importRecordLocalBulk(message.records, message.profiles));
             }
             case 'dictionary-get-records': {
                 const message = command.message as DictionaryGetRecordsMessage;
-                void this.dictionaryDB
-                    .getRecords(message.profile, message.track)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.getRecords(message.profile, message.track));
             }
             case 'dictionary-update-records': {
                 const message = command.message as DictionaryUpdateRecordsMessage;
-                void this.dictionaryDB
-                    .updateRecords(message.profile, message.updates, message.applyStates)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(
+                    this.dictionaryDB.updateRecords(message.profile, message.updates, message.applyStates)
+                );
             }
             case 'dictionary-delete-records': {
                 const message = command.message as DictionaryDeleteRecordsMessage;
-                void this.dictionaryDB
-                    .deleteRecords(message.profile, message.tokenKeys)
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(this.dictionaryDB.deleteRecords(message.profile, message.tokenKeys));
             }
             case 'dictionary-build-anki-cache': {
                 const message = command.message as DictionaryBuildAnkiCacheMessage;
-                void this.dictionaryDB
-                    .buildAnkiCache(message.profile, (state: DictionaryBuildAnkiCacheState) => {
+                return replyWith(
+                    this.dictionaryDB.buildAnkiCache(message.profile, (state: DictionaryBuildAnkiCacheState) => {
                         const playerMessage: ExtensionToAsbPlayerCommand<DictionaryBuildAnkiCacheStateMessage> = {
                             sender: 'asbplayer-extension-to-player',
                             message: { command: 'dictionary-build-anki-cache-state', ...state },
                         };
-                        void this._relayToExtensionContexts(playerMessage);
+                        send(playerMessage);
                         void this._relayToAsbplayers((asbplayer) => {
                             if (asbplayer.sidePanel) return;
                             return playerMessage;
@@ -160,37 +133,37 @@ export default class DictionaryHandler {
                             } satisfies ExtensionToVideoCommand<DictionaryBuildAnkiCacheStateMessage>;
                         });
                     })
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                );
             }
             case 'dictionary-build-wanikani-cache': {
                 const message = command.message as DictionaryBuildWaniKaniCacheMessage;
-                void this.dictionaryDB
-                    .buildWaniKaniCache(message.profile, (state: DictionaryBuildWaniKaniCacheState) => {
-                        const playerMessage: ExtensionToAsbPlayerCommand<DictionaryBuildWaniKaniCacheStateMessage> = {
-                            sender: 'asbplayer-extension-to-player',
-                            message: { command: 'dictionary-build-wanikani-cache-state', ...state },
-                        };
-                        void this._relayToExtensionContexts(playerMessage);
-                        void this._relayToAsbplayers((asbplayer) => {
-                            if (asbplayer.sidePanel) return;
-                            return playerMessage;
-                        });
-                        void this._relayToVideoElements((videoElement) => {
-                            return {
-                                sender: 'asbplayer-extension-to-video',
-                                src: videoElement.src,
-                                message: {
-                                    command: 'dictionary-build-wanikani-cache-state',
-                                    ...state,
-                                },
-                            } satisfies ExtensionToVideoCommand<DictionaryBuildWaniKaniCacheStateMessage>;
-                        });
-                    })
-                    .then((result) => sendResponse(result))
-                    .catch((error) => asbError('dictionary', `Failed to handle ${command.message.command}:`, error));
-                return true;
+                return replyWith(
+                    this.dictionaryDB.buildWaniKaniCache(
+                        message.profile,
+                        (state: DictionaryBuildWaniKaniCacheState) => {
+                            const playerMessage: ExtensionToAsbPlayerCommand<DictionaryBuildWaniKaniCacheStateMessage> =
+                                {
+                                    sender: 'asbplayer-extension-to-player',
+                                    message: { command: 'dictionary-build-wanikani-cache-state', ...state },
+                                };
+                            send(playerMessage);
+                            void this._relayToAsbplayers((asbplayer) => {
+                                if (asbplayer.sidePanel) return;
+                                return playerMessage;
+                            });
+                            void this._relayToVideoElements((videoElement) => {
+                                return {
+                                    sender: 'asbplayer-extension-to-video',
+                                    src: videoElement.src,
+                                    message: {
+                                        command: 'dictionary-build-wanikani-cache-state',
+                                        ...state,
+                                    },
+                                } satisfies ExtensionToVideoCommand<DictionaryBuildWaniKaniCacheStateMessage>;
+                            });
+                        }
+                    )
+                );
             }
             case 'dictionary-statistics':
             case 'dictionary-request-statistics-generation':
@@ -207,7 +180,7 @@ export default class DictionaryHandler {
                     sender: 'asbplayer-extension-to-player',
                     message: command.message as DSM,
                 };
-                void this._relayToExtensionContexts(playerMessage);
+                send(playerMessage);
                 void this._relayToAsbplayers((asbplayer) => {
                     if (asbplayer.sidePanel) return;
                     if (!playerMessage.message.mediaId) return playerMessage; // Messages without mediaId should be sent to all non-sidePanel App instances
@@ -228,14 +201,6 @@ export default class DictionaryHandler {
                 });
                 return false;
             }
-        }
-    }
-
-    private async _relayToExtensionContexts(message: ExtensionToAsbPlayerCommand<Message>) {
-        try {
-            await browser.runtime.sendMessage(message);
-        } catch {
-            // No extension UI is currently listening.
         }
     }
 

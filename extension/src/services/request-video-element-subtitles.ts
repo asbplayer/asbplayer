@@ -4,6 +4,7 @@ import type {
     RequestSubtitlesResponse,
     SubtitleModel,
 } from '@project/common';
+import { requestFromTab } from '@project/extension/src/services/messaging';
 
 export const requestSubtitlesFromVideoElement = async (
     tabId: number,
@@ -16,10 +17,7 @@ export const requestSubtitlesFromVideoElement = async (
     };
 
     try {
-        const response: RequestSubtitlesResponse | undefined = await browser.tabs.sendMessage(
-            tabId,
-            requestSubtitlesCommand
-        );
+        const response: RequestSubtitlesResponse | undefined = await requestFromTab(tabId, requestSubtitlesCommand);
         return response?.subtitles;
     } catch {
         // Targeting a non-active/discarded tab can fail

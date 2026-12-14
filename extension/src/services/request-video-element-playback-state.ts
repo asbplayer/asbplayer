@@ -3,6 +3,7 @@ import type {
     RequestPlaybackStateMessage,
     RequestPlaybackStateResponse,
 } from '@project/common';
+import { requestFromTab } from '@project/extension/src/services/messaging';
 
 export const requestPlaybackStateFromVideoElement = async (
     tabId: number,
@@ -15,7 +16,7 @@ export const requestPlaybackStateFromVideoElement = async (
     };
 
     try {
-        const response: RequestPlaybackStateResponse | undefined = await browser.tabs.sendMessage(
+        const response: RequestPlaybackStateResponse | undefined = await requestFromTab(
             tabId,
             requestPlaybackStateCommand
         );

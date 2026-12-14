@@ -24,6 +24,7 @@ import { fetchLocalization } from '@project/extension/src/services/localization-
 import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
 import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
+import { send, request } from '@project/extension/src/services/messaging';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -132,7 +133,7 @@ export class TabAnkiUiController {
                                     command: 'open-asbplayer-settings',
                                 },
                             };
-                            void browser.runtime.sendMessage(openSettingsCommand);
+                            send(openSettingsCommand);
                             return;
                         }
                         case 'clipboard-write-foreground': {
@@ -144,7 +145,7 @@ export class TabAnkiUiController {
                                     data: clipboardWriteMessage.data,
                                 },
                             };
-                            void browser.runtime.sendMessage(clipboardWriteCommand);
+                            send(clipboardWriteCommand);
                             return;
                         }
                         case 'encode-mp3': {
@@ -157,7 +158,7 @@ export class TabAnkiUiController {
                                     extension,
                                 },
                             };
-                            const encodedBase64 = await browser.runtime.sendMessage(encodeMp3Command);
+                            const encodedBase64 = await request<string>(encodeMp3Command);
                             client.sendMessage({
                                 messageId,
                                 base64: encodedBase64,
@@ -171,14 +172,14 @@ export class TabAnkiUiController {
                             const activeProfileMessage = message as ActiveProfileMessage;
                             void this._settings
                                 .setActiveProfile(activeProfileMessage.profile)
-                                .then(async () => {
+                                .then(() => {
                                     const settingsUpdatedCommand: TabToExtensionCommand<SettingsUpdatedMessage> = {
                                         sender: 'asbplayer-video-tab',
                                         message: {
                                             command: 'settings-updated',
                                         },
                                     };
-                                    await browser.runtime.sendMessage(settingsUpdatedCommand);
+                                    send(settingsUpdatedCommand);
                                 })
                                 .catch((error) => asbError('anki/ui', 'Failed to set the active profile:', error));
                             return;
@@ -192,14 +193,14 @@ export class TabAnkiUiController {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
                             void this._settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
-                                .then(async () => {
+                                .then(() => {
                                     const settingsUpdatedCommand: TabToExtensionCommand<SettingsUpdatedMessage> = {
                                         sender: 'asbplayer-video-tab',
                                         message: {
                                             command: 'settings-updated',
                                         },
                                     };
-                                    await browser.runtime.sendMessage(settingsUpdatedCommand);
+                                    send(settingsUpdatedCommand);
                                 })
                                 .catch((error) => asbError('anki/ui', 'Failed to save Anki export settings:', error));
                             return;
@@ -209,7 +210,7 @@ export class TabAnkiUiController {
                                 sender: 'asbplayer-video-tab',
                                 message: message as CardUpdatedDialogMessage,
                             };
-                            void browser.runtime.sendMessage(cardUpdatedDialogCommand);
+                            send(cardUpdatedDialogCommand);
                             return;
                         }
                         case 'card-exported-dialog': {
@@ -217,7 +218,7 @@ export class TabAnkiUiController {
                                 sender: 'asbplayer-video-tab',
                                 message: message as CardExportedDialogMessage,
                             };
-                            void browser.runtime.sendMessage(cardExportedDialogCommand);
+                            send(cardExportedDialogCommand);
                             return;
                         }
                     }

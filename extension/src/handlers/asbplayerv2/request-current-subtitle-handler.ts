@@ -6,6 +6,7 @@ import type {
     Message,
     RequestCurrentSubtitleMessage,
 } from '@project/common';
+import { requestFromTab, errorReply } from '@project/extension/src/services/messaging';
 
 export default class RequestCurrentSubtitleHandler {
     get sender() {
@@ -25,12 +26,10 @@ export default class RequestCurrentSubtitleHandler {
                 command: 'request-current-subtitle',
             },
         };
-        void browser.tabs
-            .sendMessage(tabId, requestCurrentSubtitleFromTabCommand)
-            .then(sendResponse)
-            .catch((error) =>
-                asbError('video/request', 'Failed to request the current subtitle from the video tab:', error)
-            );
+        requestFromTab(tabId, requestCurrentSubtitleFromTabCommand).then(sendResponse, (error) => {
+            asbError('video/request', 'Failed to request the current subtitle from the video tab:', error);
+            sendResponse(errorReply(error));
+        });
         return true;
     }
 }

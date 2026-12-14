@@ -17,6 +17,7 @@ import type { SettingsProvider } from '@project/common/settings';
 import { animatedWebpSettings } from '@project/extension/src/services/animated-webp-media';
 import { resolveCaptureArea } from '@project/extension/src/services/video-capturer';
 import { StartRecordingErrorCode } from '@project/common';
+import { request, requestFromTab } from '@project/extension/src/services/messaging';
 
 export interface Requester {
     tabId: number;
@@ -117,16 +118,16 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
         await ensureOffscreenAudioServiceDocument();
         const animatedWebp =
             image === undefined ? undefined : await this._animatedWebpCaptureRequest(tabId, src, image.captureParams);
-        const send = (streamId: string | undefined): Promise<StartRecordingResponse> => {
+        const startRecording = (streamId: string | undefined) => {
             const command: ExtensionToOffscreenDocumentCommand<M> = {
                 sender: 'asbplayer-extension-to-offscreen-document',
                 message: message(streamId, animatedWebp),
             };
-            return browser.runtime.sendMessage(command);
+            return request<StartRecordingResponse>(command);
         };
 
         if (image?.armed) {
-            const response = await send(undefined);
+            const response = await startRecording(undefined);
 
             if (!response.armedCaptureMissing) {
                 return response;
@@ -151,7 +152,7 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
             };
         }
 
-        return send(streamId);
+        return startRecording(streamId);
     }
 
     private async _animatedWebpCaptureRequest(
@@ -174,7 +175,7 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
                 encodeAsMp3,
             },
         };
-        return browser.runtime.sendMessage(command);
+        return request<StopRecordingResponse>(command);
     }
 }
 
@@ -196,7 +197,7 @@ export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
             src,
         };
 
-        return browser.tabs.sendMessage(tabId, command);
+        return requestFromTab<StartRecordingResponse>(tabId, command);
     }
 
     async start(requestId: string, { tabId, src }: Requester) {
@@ -208,7 +209,7 @@ export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
             },
             src,
         };
-        return browser.tabs.sendMessage(tabId, command);
+        return requestFromTab<StartRecordingResponse>(tabId, command);
     }
 
     async stop(encodeAsMp3: boolean, { tabId, src }: Requester): Promise<StopRecordingResponse> {
@@ -220,6 +221,6 @@ export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
             },
             src,
         };
-        return browser.tabs.sendMessage(tabId, command);
+        return requestFromTab<StopRecordingResponse>(tabId, command);
     }
 }

@@ -52,6 +52,11 @@ export default [
                     message:
                         "Use docsUrl(lang, path) from @project/common/util/project so the docs URL includes the user's language.",
                 },
+                {
+                    selector: "MemberExpression[property.name='sendMessage'][object.property.name=/^(runtime|tabs)$/]",
+                    message:
+                        'Use send, sendToTab, request or requestFromTab from @project/extension/src/services/messaging so the call states whether it waits for a reply.',
+                },
             ],
             'no-restricted-imports': [
                 'error',
@@ -112,6 +117,13 @@ export default [
     {
         // docsUrl() itself is the only consumer allowed to assemble docs URLs from the raw base.
         files: ['common/util/project.ts'],
+        rules: {
+            'no-restricted-syntax': 'off',
+        },
+    },
+    {
+        // The messaging helpers are the only callers of the browser's sendMessage APIs.
+        files: ['extension/src/services/messaging.ts'],
         rules: {
             'no-restricted-syntax': 'off',
         },

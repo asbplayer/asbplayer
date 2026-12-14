@@ -1,5 +1,6 @@
 import type { CurrentTabMessage, MobileOverlayCommand } from '@project/common';
 import { useEffect, useState } from 'react';
+import { request } from '@project/extension/src/services/messaging';
 
 export interface Location {
     tabId: number;
@@ -18,7 +19,7 @@ export const useMobileVideoOverlayLocation = () => {
                 },
             };
 
-            const tabId = await browser.runtime.sendMessage(command);
+            const tabId = await request<number | undefined>(command);
 
             if (tabId === undefined) {
                 return;

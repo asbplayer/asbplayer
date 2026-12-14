@@ -67,6 +67,7 @@ import { clearExtensionRequestedLocation } from '@/services/side-panel';
 import { uiTabRegistry } from '@project/extension/src/ui/hooks/use-media-id';
 import { createStatisticsPopup } from '@/services/statistics-util';
 import { docsUrl } from '@project/common/util/project';
+import { send, sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
 
 interface Props {
     dictionaryProvider: DictionaryProvider;
@@ -309,7 +310,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(message);
+        send(message);
     }, [syncedVideoTab, settings.clickToMineDefaultAction]);
 
     const handleLoadSubtitles = useCallback(() => {
@@ -322,7 +323,7 @@ export default function SidePanel({
             message: { command: 'load-subtitles' },
             tabId: currentTabId,
         };
-        void browser.runtime.sendMessage(message);
+        send(message);
     }, [currentTabId]);
 
     const handleDownloadSubtitles = useCallback(() => {
@@ -359,7 +360,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(startCommand);
+        send(startCommand);
     }, [syncedVideoTab]);
 
     const handleBulkExportCancel = useCallback(async () => {
@@ -370,7 +371,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(cancelCommand);
+        send(cancelCommand);
     }, [syncedVideoTab]);
 
     // Local bulk export UI state
@@ -486,7 +487,7 @@ export default function SidePanel({
                             ...item,
                         },
                     };
-                    void browser.tabs.sendMessage(currentTabId, downloadAudioCommand);
+                    sendToTab(currentTabId, downloadAudioCommand);
                 }
             } else {
                 const clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
@@ -514,7 +515,7 @@ export default function SidePanel({
                             ...item,
                         },
                     };
-                    void browser.tabs.sendMessage(currentTabId, downloadImageCommand);
+                    sendToTab(currentTabId, downloadImageCommand);
                 }
             } else {
                 const image = MediaFragment.fromCard(
@@ -565,7 +566,7 @@ export default function SidePanel({
                         subtitleFileName: card.subtitleFileName,
                     },
                 };
-                void browser.tabs.sendMessage(currentTabId, asbplayerCommand);
+                sendToTab(currentTabId, asbplayerCommand);
                 return;
             }
 
@@ -576,7 +577,7 @@ export default function SidePanel({
                     tabId: syncedVideoTab.id,
                     src: syncedVideoTab.src,
                 };
-                void browser.runtime.sendMessage(command);
+                send(command);
             }
         },
         [currentTabId, viewingAsbplayer, syncedVideoTab]
@@ -599,8 +600,8 @@ export default function SidePanel({
                 sender: 'asbplayer-extension-to-player',
                 message,
             };
-            void browser.tabs.sendMessage(currentTabId, videoCommand);
-            void browser.tabs.sendMessage(currentTabId, asbplayerCommand);
+            sendToTab(currentTabId, videoCommand);
+            sendToTab(currentTabId, asbplayerCommand);
         },
         [currentTabId]
     );
@@ -629,7 +630,7 @@ export default function SidePanel({
                 tabId: syncedVideoTab.id,
                 src: syncedVideoTab.src,
             };
-            void browser.runtime.sendMessage(message);
+            send(message);
         },
         [syncedVideoTab, settings.clickToMineDefaultAction, currentTabId]
     );
@@ -662,7 +663,7 @@ export default function SidePanel({
                     force: true,
                 },
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [currentTabId]
     );
@@ -689,10 +690,7 @@ export default function SidePanel({
                 },
                 src: syncedVideoTab.src,
             };
-            const response: RequestSubtitlesResponse | undefined = await browser.tabs.sendMessage(
-                syncedVideoTab.id,
-                message
-            );
+            const response = await requestFromTab<RequestSubtitlesResponse | undefined>(syncedVideoTab.id, message);
 
             if (!response) return;
             const { subtitles: updatedSubtitles } = response;

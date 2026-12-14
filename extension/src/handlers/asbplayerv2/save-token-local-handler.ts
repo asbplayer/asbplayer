@@ -5,6 +5,7 @@ import type {
     Message,
     SaveTokenLocalMessage,
 } from '@project/common';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class SaveTokenLocalHandler {
     get sender() {
@@ -23,7 +24,7 @@ export default class SaveTokenLocalHandler {
             src,
             message: { command: 'save-token-local', track, token, status, states, applyStates },
         };
-        void browser.tabs.sendMessage(tabId, saveTokenLocalCommand);
+        sendToTab(tabId, saveTokenLocalCommand);
         return false;
     }
 }

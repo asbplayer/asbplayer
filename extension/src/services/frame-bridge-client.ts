@@ -1,5 +1,6 @@
 import { asbError } from '@project/common/util/log';
 import type { HttpPostMessage, Message, TabToExtensionCommand, VideoToExtensionCommand } from '@project/common';
+import { request } from '@project/extension/src/services/messaging';
 
 export interface FetchOptions {
     videoSrc?: string;
@@ -154,21 +155,26 @@ export default class FrameBridgeClient {
             };
         }
 
-        browser.runtime.sendMessage(httpPostCommand, (postResponse) => {
-            const response = postResponse
-                ? { ...postResponse, messageId: message.messageId }
-                : { error: browser.runtime.lastError?.message, messageId: message.messageId };
-            this.frame.contentWindow?.postMessage(
-                {
-                    sender: 'asbplayer-video',
-                    message: {
-                        command: 'sendClientMessage',
-                        message: response,
-                        frameId: this.frameId,
+        void request<object | undefined>(httpPostCommand, { timeoutMs: null }) // AnkiConnect can wait for the user
+            .then(
+                (postResponse) => ({ ...postResponse, messageId: message.messageId }),
+                (error) => ({
+                    error: error instanceof Error ? error.message : String(error),
+                    messageId: message.messageId,
+                })
+            )
+            .then((response) =>
+                this.frame.contentWindow?.postMessage(
+                    {
+                        sender: 'asbplayer-video',
+                        message: {
+                            command: 'sendClientMessage',
+                            message: response,
+                            frameId: this.frameId,
+                        },
                     },
-                },
-                '*'
+                    '*'
+                )
             );
-        });
     }
 }

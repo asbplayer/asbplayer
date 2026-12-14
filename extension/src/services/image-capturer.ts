@@ -1,6 +1,7 @@
 import type { CropAndResizeMessage, ExtensionToVideoCommand, ImageCaptureParams, RectModel } from '@project/common';
 import type { SettingsProvider } from '@project/common/settings';
 import { captureVisibleTab } from '@project/extension/src/services/capture-visible-tab';
+import { requestFromTab } from '@project/extension/src/services/messaging';
 
 export interface CaptureOptions {
     maxWidth: number;
@@ -116,7 +117,7 @@ export default class ImageCapturer {
             src: src,
         };
 
-        const response = await browser.tabs.sendMessage(tabId, cropAndResizeCommand);
+        const response = await requestFromTab<{ dataUrl: string }>(tabId, cropAndResizeCommand);
         return response.dataUrl;
     }
 }

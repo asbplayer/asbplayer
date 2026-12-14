@@ -1,6 +1,7 @@
 import type { Command, DeleteCopyHistoryMessage, Message } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
+import { errorReply } from '@project/extension/src/services/messaging';
 
 export default class DeleteCopyHistoryHandler {
     private readonly _copyHistoryRepository: CopyHistoryRepository;
@@ -21,7 +22,10 @@ export default class DeleteCopyHistoryHandler {
 
         Promise.all(message.ids.map((id) => this._copyHistoryRepository.delete(id)))
             .then(() => sendResponse({}))
-            .catch((error) => asbError('copy-history', 'Failed to delete copy history items:', error));
+            .catch((error) => {
+                asbError('copy-history', 'Failed to delete copy history items:', error);
+                sendResponse(errorReply(error));
+            });
 
         return true;
     }

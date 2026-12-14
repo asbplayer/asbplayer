@@ -25,6 +25,7 @@ import { isFirefoxBuild } from '@/services/build-flags';
 import { openExtensionShortcuts } from '@/services/extension-shortcuts';
 import { extensionLogProvider } from '@/services/extension-log-provider';
 import { docsUrl } from '@project/common/util/project';
+import { send, sendToTab } from '@project/extension/src/services/messaging';
 
 interface Props {
     commands: any;
@@ -39,9 +40,7 @@ const notifySettingsUpdated = () => {
             command: 'settings-updated',
         },
     };
-    void browser.runtime
-        .sendMessage(settingsUpdatedCommand)
-        .catch((error) => asbError('settings', 'Failed to notify the extension about updated settings:', error));
+    send(settingsUpdatedCommand);
 };
 
 export function PopupUi({ commands }: Props) {
@@ -110,7 +109,7 @@ export function PopupUi({ commands }: Props) {
             },
             src: tabRequestingActiveTabPermission.src,
         };
-        void browser.tabs.sendMessage(tabRequestingActiveTabPermission.tabId, command);
+        sendToTab(tabRequestingActiveTabPermission.tabId, command);
         window.close();
     }, [requestingActiveTabPermission, tabRequestingActiveTabPermission]);
 

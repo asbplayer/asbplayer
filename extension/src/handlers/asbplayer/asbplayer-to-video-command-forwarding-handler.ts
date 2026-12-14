@@ -1,4 +1,5 @@
 import type { AsbPlayerToVideoCommand, Command, ExtensionToVideoCommand, Message } from '@project/common';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class AsbplayerToVideoCommandForwardingHandler {
     get sender() {
@@ -17,7 +18,7 @@ export default class AsbplayerToVideoCommandForwardingHandler {
             src: asbplayerToVideoCommand.src,
         };
 
-        void browser.tabs.sendMessage(asbplayerToVideoCommand.tabId, extensionToVideoCommand);
+        sendToTab(asbplayerToVideoCommand.tabId, extensionToVideoCommand);
         return false;
     }
 }
