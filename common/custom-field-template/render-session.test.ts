@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContextValueName, ExprContext } from '@project/common/custom-field-template';
+import type { ContextDependency, ExprContext } from '@project/common/custom-field-template';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
-import { exprContext } from '@project/common/custom-field-template/test-context';
+import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
 interface Outcome {
     value: string;
@@ -10,7 +10,7 @@ interface Outcome {
 }
 
 interface Behavior {
-    dependencies: readonly ContextValueName[];
+    dependencies: readonly ContextDependency[];
     debounceMs: number;
     hasEffects?: boolean;
     render: (context: ExprContext) => Promise<Outcome>;
@@ -51,7 +51,7 @@ const deferred = () => {
 
 const recordingBehavior = (
     calls: string[],
-    dependencies: readonly ContextValueName[],
+    dependencies: readonly ContextDependency[],
     value = (word: string) => `value:${word}`
 ): Behavior => ({
     dependencies,
@@ -85,6 +85,38 @@ it('renders templated fields and ignores manual fields', async () => {
         pending: {},
         deferred: {},
     });
+});
+
+it('re-renders a surrounding template when the surrounding window changes', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ surrounding_subtitle(0) }}', {
+        dependencies: ['surrounding'],
+        debounceMs: 0,
+        render: async (context) => {
+            const text = context.surrounding.subtitles[context.surrounding.cueIndex]?.text ?? '';
+            calls.push(text);
+            return { value: text, diagnostics: [], unresolved: [] };
+        },
+    });
+    const session = sessionFor();
+
+    show(
+        session,
+        { templated: '{{ surrounding_subtitle(0) }}' },
+        { surrounding: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } }
+    );
+    await flush();
+    expect(session.getSnapshot().values).toEqual({ templated: 'first' });
+
+    show(
+        session,
+        { templated: '{{ surrounding_subtitle(0) }}' },
+        { surrounding: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } }
+    );
+    await flush();
+
+    expect(calls).toEqual(['first', 'second']);
+    expect(session.getSnapshot().values).toEqual({ templated: 'second' });
 });
 
 it('exposes unresolved values per field', async () => {

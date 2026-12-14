@@ -39,6 +39,9 @@ const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(functio
         if (event.key === 'Tab') {
             if (event.shiftKey) return;
 
+            // Past the last item, default Tab order moves focus to the editor.
+            if (index + 1 >= completions.length) return;
+
             event.preventDefault();
             focusAt(index + 1);
             return;

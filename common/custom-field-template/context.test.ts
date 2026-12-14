@@ -245,6 +245,15 @@ describe('buildExprContext', () => {
         expect(values.surrounding.cueIndex).toBe(1);
         expect(values.surrounding.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current']);
     });
+
+    it('prefers the cue with matching text over an earlier duplicate timestamp', () => {
+        const cue = subtitle('current', 1000, 2000, { track: 0 });
+        const cardModel = card(cue, {
+            surroundingSubtitles: [subtitle('same times, other text', 1000, 2000), subtitle('current', 1000, 2000)],
+        });
+
+        expect(buildExprContext(fieldContext(cardModel)).surrounding.cueIndex).toBe(1);
+    });
 });
 
 describe('templates over a built context', () => {
@@ -294,5 +303,37 @@ describe('furiganaHtml', () => {
         expect(
             furiganaHtml(text, tokenized(token(1, 2, { readings: [{ pos: [0, 1], reading: 'ねこ' }] }), token(4, 5)))
         ).toBe('a<ruby>猫<rt>ねこ</rt></ruby> b犬');
+    });
+
+    it('orders out-of-order readings within a token', () => {
+        expect(
+            furiganaHtml(
+                '日本語',
+                tokenized(
+                    token(0, 2, {
+                        readings: [
+                            { pos: [1, 2], reading: 'ご' },
+                            { pos: [0, 1], reading: 'にほん' },
+                        ],
+                    })
+                )
+            )
+        ).toBe('<ruby>日<rt>にほん</rt></ruby><ruby>本<rt>ご</rt></ruby>語');
+    });
+
+    it('skips a reading that overlaps an earlier one', () => {
+        expect(
+            furiganaHtml(
+                '日本',
+                tokenized(
+                    token(0, 2, {
+                        readings: [
+                            { pos: [0, 2], reading: 'にほん' },
+                            { pos: [1, 2], reading: 'ご' },
+                        ],
+                    })
+                )
+            )
+        ).toBe('<ruby>日本<rt>にほん</rt></ruby>');
     });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TemplateRenderCache, compileTemplate } from '@project/common/custom-field-template';
-import type { ContextValueName, ExprContext, RenderResult } from '@project/common/custom-field-template';
-import { exprContext } from '@project/common/custom-field-template/test-context';
+import type { ContextDependency, ExprContext, RenderResult } from '@project/common/custom-field-template';
+import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
 const render = async (source: string, context: ExprContext): Promise<RenderResult> => {
     const compiled = compileTemplate(source);
@@ -114,6 +114,14 @@ describe('compilation', () => {
         }
     });
 
+    it('records the surrounding window as a dependency', () => {
+        const compiled = compileTemplate('{{ surrounding_subtitle(-1) }}{{ word }}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['surrounding', 'word']);
+    });
+
     it('exposes the original source', () => {
         const compiled = compileTemplate('hello {{ word }}');
 
@@ -199,7 +207,7 @@ describe('TemplateRenderCache', () => {
 
     it('keys on the dependency values only', () => {
         const cache = new TemplateRenderCache();
-        const dependencies: ContextValueName[] = ['word'];
+        const dependencies: ContextDependency[] = ['word'];
         const values = exprContext({ word: 'cat', definition: 'one' });
 
         cache.set('{{ word }}', values, dependencies, result('cat'));
@@ -209,6 +217,21 @@ describe('TemplateRenderCache', () => {
 
         const changedDependency = exprContext({ word: 'dog', definition: 'one' });
         expect(cache.get('{{ word }}', changedDependency, dependencies)).toBeUndefined();
+    });
+
+    it('keys the surrounding dependency on the surrounding window', () => {
+        const cache = new TemplateRenderCache();
+        const source = '{{ surrounding_subtitle(0) }}';
+        const first = exprContext({ surrounding: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } });
+
+        cache.set(source, first, ['surrounding'], result('first'));
+
+        expect(cache.get(source, first, ['surrounding'])).toEqual(result('first'));
+
+        const second = exprContext({ surrounding: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } });
+        expect(cache.get(source, second, ['surrounding'])).toBeUndefined();
+        // No dependency, no hit.
+        expect(cache.get(source, second, [])).toBeUndefined();
     });
 
     it('keys on the source', () => {
@@ -222,7 +245,7 @@ describe('TemplateRenderCache', () => {
 
     it('evicts the oldest entry when a source exceeds four entries', () => {
         const cache = new TemplateRenderCache();
-        const dependencies: ContextValueName[] = ['word'];
+        const dependencies: ContextDependency[] = ['word'];
         const words = ['a', 'b', 'c', 'd', 'e'];
 
         for (const word of words) {

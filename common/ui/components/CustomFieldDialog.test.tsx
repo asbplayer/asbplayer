@@ -192,4 +192,53 @@ describe('CustomFieldDialog suggestions', () => {
 
         expect(textarea.value).toBe('{{ prompt("about {{ word") }}');
     });
+
+    it('refreshes the filter when the caret moves without typing', () => {
+        const { textarea, suggestions } = renderDialog('');
+
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+            setter?.call(textarea, '{{ de');
+            textarea.setSelectionRange(5, 5);
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        expect(suggestions().map((item) => item.textContent)).not.toContain('word');
+
+        // Move the caret out of the identifier.
+        act(() => {
+            textarea.setSelectionRange(2, 2);
+            textarea.dispatchEvent(new Event('select', { bubbles: true }));
+            textarea.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
+        });
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        expect(document.activeElement?.textContent).toBe('word');
+    });
+
+    it('does not trap tab on the last suggestion', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        act(() => {
+            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+
+        const items = suggestions();
+        let lastTabPrevented = false;
+
+        act(() => {
+            for (let index = 0; index < items.length - 1; ++index) {
+                items[index].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            }
+            expect(document.activeElement).toBe(items[items.length - 1]);
+            lastTabPrevented = !items[items.length - 1].dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+            );
+        });
+
+        // Tab stays untouched past the last item.
+        expect(lastTabPrevented).toBe(false);
+    });
 });

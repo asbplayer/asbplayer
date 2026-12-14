@@ -76,6 +76,28 @@ export interface SurroundingSubtitles {
     readonly cueIndex: number;
 }
 
+/** Covers cue index, timing, track, text, and readings. Anything `surrounding_subtitle*` reads must change this. */
+export const surroundingFingerprint = ({ subtitles, cueIndex }: SurroundingSubtitles): string =>
+    JSON.stringify([
+        cueIndex,
+        subtitles.map((subtitle) => [
+            subtitle.start,
+            subtitle.end,
+            subtitle.track,
+            subtitle.text,
+            subtitle.tokenization?.tokens.map((token) => [
+                token.pos,
+                token.readings.map((reading) => [reading.pos, reading.reading]),
+            ]) ?? null,
+        ]),
+    ]);
+
+/** A context value, or `'surrounding'` for the window `surrounding_subtitle*` reads. `'surrounding'` is not valid template syntax. */
+export type ContextDependency = ContextValueName | 'surrounding';
+
+export const dependencyValue = (context: ExprContext, dependency: ContextDependency): string =>
+    dependency === 'surrounding' ? surroundingFingerprint(context.surrounding) : context[dependency];
+
 /**
  * Values available to a template, resolved lazily. Each field is a memoised
  * getter, so token matching and furigana run only when referenced. The mapped
@@ -106,6 +128,17 @@ const cueIndexIn = (surrounding: readonly SubtitleModel[], cue: SubtitleModel): 
     const byIdentity = surrounding.indexOf(cue);
 
     if (byIdentity !== -1) return byIdentity;
+
+    // Restored cues have no identity to match on. Match text first, then times alone.
+    const byText = surrounding.findIndex(
+        (candidate) =>
+            candidate.start === cue.start &&
+            candidate.end === cue.end &&
+            candidate.track === cue.track &&
+            candidate.text === cue.text
+    );
+
+    if (byText !== -1) return byText;
 
     return surrounding.findIndex(
         (candidate) => candidate.start === cue.start && candidate.end === cue.end && candidate.track === cue.track
@@ -161,9 +194,15 @@ export function furiganaHtml(text: string, tokenization: Tokenization | undefine
         } else {
             let readingCursor = tokenStart;
 
-            for (const { pos, reading } of token.readings) {
+            // Readings may arrive out of order. Sort them and skip overlaps.
+            const readings = [...token.readings].sort((left, right) => left.pos[0] - right.pos[0]);
+
+            for (const { pos, reading } of readings) {
                 const baseStart = tokenStart + pos[0];
                 const baseEnd = tokenStart + pos[1];
+
+                if (baseStart < readingCursor) continue;
+
                 html += text.slice(readingCursor, baseStart);
                 html += `<ruby>${text.slice(baseStart, baseEnd)}<rt>${reading}</rt></ruby>`;
                 readingCursor = baseEnd;
