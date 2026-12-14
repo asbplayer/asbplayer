@@ -4,6 +4,12 @@ import { DictionaryTokenSource, TokenMatchStrategy } from '@project/common/setti
 import type { Yomitan } from '@project/common/integrations/yomitan';
 import { TokenCollection, TokenCollectionArray } from '@project/common/annotations/token-collection';
 
+export interface ScriptLemmas {
+    readonly lemmas: readonly string[];
+    /** The token is its own lemma because its lemmas were all filtered out, so records stored with them can't match. */
+    readonly lemmaTokenFallback: boolean;
+}
+
 /**
  * Contains all information specific to a track
  */
@@ -13,6 +19,7 @@ export class TrackState {
     readonly yt: Yomitan | undefined;
     ytLastResetAt: number;
     dictionaryLookupFailedAt: number;
+    /** Also holds the tokens that ANY_FORM_COLLECTED finds by token, even when no strategy uses exact forms. */
     readonly tokenCollectionExact: TokenCollection;
     readonly tokenCollectionLemma: TokenCollection;
     readonly tokenCollectionAny: TokenCollectionArray;
@@ -48,7 +55,8 @@ export class TrackState {
         this.tokenCollectionAny = new TokenCollectionArray(
             TokenMatchStrategy.ANY_FORM_COLLECTED,
             dt,
-            updateTokenStates
+            updateTokenStates,
+            this.tokenCollectionExact
         );
     }
 
@@ -89,18 +97,23 @@ export class TrackState {
      * if not dictionaryMatchAcrossScripts:
      *   - Never match across scripts, downside is if kanji is collected kana will need to be collected too.
      *   - Essentially a strict mode where the user needs to collect all script forms of a word.
+     *
+     * A token whose lemmas are all filtered out is its own lemma, like a token without any (see Yomitan's
+     * lemmaTokenFallback). e.g. MeCab lemmatizes 由 to only ユ and ゆ.
      */
-    private lemmasForScript(trimmedToken: string, lemmas: readonly string[]): readonly string[] {
+    private lemmasForScript(trimmedToken: string, lemmas: readonly string[]): ScriptLemmas {
         const tokenIsKanaOnly = isKanaOnly(trimmedToken);
-        if (tokenIsKanaOnly && this.dt.dictionaryMatchAcrossScripts) return lemmas;
-        return lemmas.filter((lemma) => isKanaOnly(lemma) === tokenIsKanaOnly);
+        if (tokenIsKanaOnly && this.dt.dictionaryMatchAcrossScripts) return { lemmas, lemmaTokenFallback: false };
+        const scriptLemmas = lemmas.filter((lemma) => isKanaOnly(lemma) === tokenIsKanaOnly);
+        if (!scriptLemmas.length && lemmas.length) return { lemmas: [trimmedToken], lemmaTokenFallback: true };
+        return { lemmas: scriptLemmas, lemmaTokenFallback: false };
     }
 
-    async lemmatizeForScript(trimmedToken: string, normalize = true) {
+    async lemmatizeForScript(trimmedToken: string, normalize = true): Promise<ScriptLemmas | undefined> {
         const rawLemmas = await this.yt!.lemmatize(trimmedToken);
         if (!rawLemmas) return;
-        const lemmas = this.lemmasForScript(trimmedToken, rawLemmas);
-        return normalize ? lemmas.map(normalizeToken) : lemmas;
+        const { lemmas, lemmaTokenFallback } = this.lemmasForScript(trimmedToken, rawLemmas);
+        return { lemmas: normalize ? lemmas.map(normalizeToken) : lemmas, lemmaTokenFallback };
     }
 
     groupingKeysForToken(
@@ -120,7 +133,7 @@ export class TrackState {
             strategy === TokenMatchStrategy.LEMMA_OR_EXACT_FORM_COLLECTED ||
             strategy === TokenMatchStrategy.LEMMA_FORM_COLLECTED
         ) {
-            const groupingLemmas = this.lemmasForScript(trimmedToken, lemmas);
+            const groupingLemmas = this.lemmasForScript(trimmedToken, lemmas).lemmas;
             if (groupingLemmas.length) lemmasGroupingKey = JSON.stringify(Array.from(new Set(groupingLemmas)).sort());
         }
 

@@ -32,12 +32,31 @@ describe('TrackState', () => {
     it('filters lemmas by script and honors cross-script matching', async () => {
         const crossScript = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts: true }));
         crossScript.updateYomitan({ lemmatize: vi.fn(async () => ['見る', 'みる']) } as any);
-        await expect(crossScript.lemmatizeForScript('みる')).resolves.toEqual(['見る', 'みる']);
+        await expect(crossScript.lemmatizeForScript('みる')).resolves.toEqual({
+            lemmas: ['見る', 'みる'],
+            lemmaTokenFallback: false,
+        });
 
         const sameScript = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts: false }));
         sameScript.updateYomitan({ lemmatize: vi.fn(async () => ['見る', 'みる']) } as any);
-        await expect(sameScript.lemmatizeForScript('見る', false)).resolves.toEqual(['見る']);
+        await expect(sameScript.lemmatizeForScript('見る', false)).resolves.toEqual({
+            lemmas: ['見る'],
+            lemmaTokenFallback: false,
+        });
     });
+
+    it.each([false, true])(
+        'uses the token as its lemma when every lemma is filtered out (cross-script matching: %s)',
+        async (dictionaryMatchAcrossScripts) => {
+            const state = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts }));
+            state.updateYomitan({
+                lemmatize: vi.fn(async (token: string) => (token === '由' ? ['ユ', 'ゆ'] : [])),
+            } as any);
+
+            await expect(state.lemmatizeForScript('由')).resolves.toEqual({ lemmas: ['由'], lemmaTokenFallback: true });
+            await expect(state.lemmatizeForScript('、')).resolves.toEqual({ lemmas: [], lemmaTokenFallback: false });
+        }
+    );
 
     it('creates stable grouping keys only when the selected strategy uses lemmas', () => {
         const track = makeDictionaryTrack({

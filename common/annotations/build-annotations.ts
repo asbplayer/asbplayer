@@ -1164,12 +1164,17 @@ export class BuildAnnotations {
                         .trim();
                     if (ts.tokenCollectionExact.enabled) ts.tokenCollectionExact.addQuery(forExactFormQuery, token);
                     if (ts.tokenCollectionLemma.enabled || ts.tokenCollectionAny.enabled) {
-                        const lemmas = (await ts.lemmatizeForScript(token, false)) ?? [];
+                        const scriptLemmas = await ts.lemmatizeForScript(token, false);
+                        const lemmas = scriptLemmas?.lemmas ?? [];
                         if (ts.tokenCollectionLemma.enabled) {
                             for (const lemma of lemmas) ts.tokenCollectionLemma.addQuery(forLemmaFormQuery, lemma);
                         }
                         if (ts.tokenCollectionAny.enabled) {
                             for (const lemma of lemmas) ts.tokenCollectionAny.addQuery(forAnyFormQuery, lemma);
+                            // The lemmas this token's records were stored with can't match, so find them by token
+                            if (scriptLemmas?.lemmaTokenFallback) {
+                                ts.tokenCollectionExact.addQuery(forExactFormQuery, token);
+                            }
                         }
                     }
                 }
