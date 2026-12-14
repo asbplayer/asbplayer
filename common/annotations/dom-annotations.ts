@@ -50,8 +50,7 @@ const tokenSelectionScopeSelector = [
 export const tokenSelectionScopeFor = (element: Element): Element | null =>
     element.closest(tokenSelectionScopeSelector);
 
-export const subtitleDomKey = (cue: IndexedSubtitleModel): string =>
-    encodeURIComponent(JSON.stringify(subtitleKey(cue)));
+export const subtitleDomKey = (cue: IndexedSubtitleModel): string => encodeURIComponent(subtitleKey(cue));
 
 export const elementForNode = (node: Node | null): Element | null => {
     if (!node) return null;
