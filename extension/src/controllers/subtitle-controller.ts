@@ -31,9 +31,11 @@ import {
     ASB_SUBTITLE_CONTAINER_TOP_CLASS,
     ASB_SUBTITLE_COPY_CUE_ATTRIBUTE,
     ASB_SUBTITLE_INDEX_ATTRIBUTE,
+    ASB_SUBTITLE_KEY_ATTRIBUTE,
     ASB_PLAYBACK_PAUSED_CLASS,
     renderRichTextOntoSubtitles,
     SubtitleAnnotations,
+    subtitleDomKey,
 } from '@project/common/annotations';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import {
@@ -746,18 +748,18 @@ export default class SubtitleController {
                             className: this._subtitleClasses(subtitle.track),
                         });
                     }
-                    return this._buildTextHtml(subtitle.text, subtitle.track, rendered?.richText, subtitle.index);
+                    return this._buildTextHtml(subtitle.text, subtitle.track, rendered?.richText, subtitle);
                 },
                 key: subtitleKey(subtitle),
             };
         });
     }
 
-    private _buildTextHtml(text: string, track?: number, richText?: string, subtitleIndex?: number) {
+    private _buildTextHtml(text: string, track?: number, richText?: string, subtitle?: IndexedSubtitleModel) {
         const cueAttributes =
-            subtitleIndex === undefined
+            subtitle === undefined
                 ? ''
-                : ` ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitleIndex}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}`;
+                : ` ${ASB_SUBTITLE_INDEX_ATTRIBUTE}="${subtitle.index}" ${ASB_SUBTITLE_KEY_ATTRIBUTE}="${subtitleDomKey(subtitle)}" ${ASB_SUBTITLE_COPY_CUE_ATTRIBUTE}`;
         return `<span data-track="${track ?? 0}"${cueAttributes} class="${this._subtitleClasses(
             track
         )}" style="${this._subtitleStyles(track)}">${richText ?? text}</span>`;

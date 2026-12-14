@@ -10,8 +10,9 @@ asbplayer can annotate subtitles to better assist with language learning. Annota
 
 - **Word Styling**: color/underline/outline, etc. based on a word's status
     - known status can be sourced from and synced with Anki, WaniKani, and/or tracked locally in asbplayer (includes import/export features to help seed known words)
+- **Word Collection**: mark and track words directly in subtitles
 - **Reading Annotation**: readings displayed above each word or based on status
-- **Frequency Annotation**: rank-based frequency displayed below each word or based on status (requires at least on rank-based frequency dictionary)
+- **Frequency Annotation**: rank-based frequency displayed below each word or based on status (requires at least one rank-based frequency dictionary)
 - **Pitch Accent Annotation**: accent patterns displayed on furigana or kana words (requires at least one pitch accent dictionary)
 - **Glossary Annotation**: short definitions or explanations displayed for each word
 - **Statistics and Comprehension**: provides insights into your known words for the current media.

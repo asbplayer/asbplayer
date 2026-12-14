@@ -34,6 +34,7 @@ import type { DictionaryProvider } from '@project/common/dictionary-db';
 import { SubtitleCollection } from '@project/common/subtitle-collection';
 import { mergeSubtitleAnnotations, SubtitleAnnotations } from '@project/common/annotations';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
+import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import type { SubtitleReader } from '@project/common/subtitle-reader';
 import type { KeyBinder } from '@project/common/key-binder';
@@ -1021,26 +1022,28 @@ function PlayerComponent(
             (event, tokenStatus) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, tokenStatus, t);
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 saveTokenLocal(res.track, res.token, tokenStatus, [], ApplyStrategy.ADD);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal, t]);
 
     useEffect(() => {
         return keyBinder.bindToggleHoveredTokenIgnored(
             (event) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, null, t);
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 saveTokenLocal(res.track, res.token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal, t]);
 
     useEffect(() => {
         return channel?.onSaveTokenLocal((track, token, status, states, applyStates) => {

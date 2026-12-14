@@ -1,12 +1,11 @@
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useState } from 'react';
-import { elementForNode } from '@project/common/annotations/dom-annotations';
+import { elementForNode, hoverWordSelector } from '@project/common/annotations/dom-annotations';
 import { parseTokenFromElement } from '@project/common/annotations/dom-hovered-token';
+import type { ParsedToken } from '@project/common/annotations/dom-hovered-token';
 import { bindTouchTap } from '@project/common/annotations/dom-native-selection';
 
 const clickSuppressionWindowMs = 400;
-
-import type { TouchSelectedToken } from '@project/common/ui/types';
 
 interface UseTouchSelectedTokenOptions {
     enabled: boolean;
@@ -20,7 +19,7 @@ const hasActiveTextSelection = () => {
 
 /** Tracks the currently tapped annotated subtitle token on touch devices for inline status marking. */
 export const useTouchSelectedToken = ({ enabled, scopeRef }: UseTouchSelectedTokenOptions) => {
-    const [selectedToken, setSelectedToken] = useState<TouchSelectedToken | null>(null);
+    const [selectedToken, setSelectedToken] = useState<ParsedToken | null>(null);
     const clearSelectedToken = useCallback(() => setSelectedToken(null), []);
 
     useEffect(() => {
@@ -67,9 +66,8 @@ export const useTouchSelectedToken = ({ enabled, scopeRef }: UseTouchSelectedTok
             }
 
             suppressNextClickUntil = Date.now() + clickSuppressionWindowMs;
-            setSelectedToken((previous) =>
-                previous && previous.token === parsed.token && previous.track === parsed.track ? null : parsed
-            );
+            const word = parsed.element.closest(hoverWordSelector) ?? parsed.element;
+            setSelectedToken((previous) => (word.contains(previous?.element ?? null) ? null : parsed));
         });
 
         document.addEventListener('click', onClick, true);

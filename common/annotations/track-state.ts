@@ -11,7 +11,8 @@ export class TrackState {
     readonly track: number;
     readonly dt: DictionaryTrack;
     readonly yt: Yomitan | undefined;
-    readonly ytLastResetAt: number;
+    ytLastResetAt: number;
+    dictionaryLookupFailedAt: number;
     readonly tokenCollectionExact: TokenCollection;
     readonly tokenCollectionLemma: TokenCollection;
     readonly tokenCollectionAny: TokenCollectionArray;
@@ -23,6 +24,7 @@ export class TrackState {
         this.dt = dt;
         this.yt = undefined;
         this.ytLastResetAt = 0;
+        this.dictionaryLookupFailedAt = 0;
         this.tokenStates = new Map();
         this.indexTokenOccurrences = new Map();
 
@@ -61,8 +63,16 @@ export class TrackState {
         (this.yt as any) = yt;
     }
 
+    /** Forgets everything looked up for a token, so the next build queries it again. */
+    deleteToken(token: string) {
+        this.tokenCollectionExact.delete(token);
+        this.tokenCollectionLemma.delete(token);
+        this.tokenCollectionAny.delete(token);
+        this.tokenStates.delete(token);
+    }
+
     resetYomitan() {
-        (this.ytLastResetAt as any) = Date.now();
+        this.ytLastResetAt = Date.now();
         if (!this.yt) return;
         this.yt.resetCache();
         this.updateYomitan(undefined);

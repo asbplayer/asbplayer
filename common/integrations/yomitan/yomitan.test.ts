@@ -643,6 +643,74 @@ describe('Yomitan', () => {
         });
     });
 
+    it('reports a bulk tokenization as complete only after its term entries arrive', async () => {
+        const fetcher = new MockFetcher();
+        const termEntries = deferred<TermEntriesResult[]>();
+        fetcher.fetch
+            .mockResolvedValueOnce({ version: '26.4.6' })
+            .mockResolvedValueOnce([makeMecabSupportResult()])
+            .mockResolvedValueOnce([
+                makeTokenizeResult({
+                    source: 'mecab',
+                    dictionary: 'UniDic 202402',
+                    content: [[makeTokenPart({ text: 'alpha', reading: 'alpha' })]],
+                }),
+            ])
+            .mockReturnValueOnce(termEntries.promise);
+        const yomitan = new Yomitan(testDictionaryTrack({ dictionaryYomitanParser: 'mecab' }), fetcher);
+        await yomitan.version();
+
+        const tokenizing = yomitan.tokenizeBulk(['alpha']);
+        await vi.waitFor(() => expect(fetcher.fetch).toHaveBeenCalledTimes(4));
+        expect(yomitan.hasTokenization('alpha')).toBe(false);
+
+        termEntries.resolve([makeTermEntriesResult(0, [])]);
+        await tokenizing;
+        expect(yomitan.hasTokenization('alpha')).toBe(true);
+    });
+
+    it('rejects a bulk tokenization that leaves out a text', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch
+            .mockResolvedValueOnce({ version: '26.4.6' })
+            .mockResolvedValueOnce([makeMecabSupportResult()])
+            .mockResolvedValueOnce([
+                makeTokenizeResult({
+                    source: 'mecab',
+                    dictionary: 'UniDic 202402',
+                    content: [[makeTokenPart({ text: 'alpha', reading: 'alpha' })]],
+                }),
+            ]);
+        const yomitan = new Yomitan(testDictionaryTrack({ dictionaryYomitanParser: 'mecab' }), fetcher);
+        await yomitan.version();
+
+        await expect(yomitan.tokenizeBulk(['alpha', 'beta'])).rejects.toThrow(
+            'Yomitan returned no tokenization for 1 of 2 texts'
+        );
+        expect(yomitan.hasTokenization('alpha')).toBe(false);
+        expect(yomitan.hasTokenization('beta')).toBe(false);
+    });
+
+    it('does not report a bulk tokenization as complete when its term entries fail', async () => {
+        const fetcher = new MockFetcher();
+        fetcher.fetch
+            .mockResolvedValueOnce({ version: '26.4.6' })
+            .mockResolvedValueOnce([makeMecabSupportResult()])
+            .mockResolvedValueOnce([
+                makeTokenizeResult({
+                    source: 'mecab',
+                    dictionary: 'UniDic 202402',
+                    content: [[makeTokenPart({ text: 'alpha', reading: 'alpha' })]],
+                }),
+            ])
+            .mockRejectedValueOnce(new Error('term entries failed'));
+        const yomitan = new Yomitan(testDictionaryTrack({ dictionaryYomitanParser: 'mecab' }), fetcher);
+        await yomitan.version();
+
+        await expect(yomitan.tokenizeBulk(['alpha'])).rejects.toThrow('term entries failed');
+        expect(yomitan.hasTokenization('alpha')).toBe(false);
+    });
+
     it('does not prefetch term entries in tokenizeBulk when supportsTermEntriesBulk is false', async () => {
         const fetcher = new MockFetcher();
         fetcher.fetch
