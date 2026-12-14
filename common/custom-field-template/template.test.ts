@@ -174,14 +174,20 @@ describe('blocks', () => {
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'subtitle', 'word']);
     });
 
-    // `prompt` is the only function that carries a debounce, and it is currently
-    // disabled. Restore this test when the integration resumes.
-    it.skip('debounces when an untaken branch prompts', () => {
+    it('debounces when an untaken branch prompts', () => {
         const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
 
         if (compiled.ok) expect(compiled.template.debounceMs).toBeGreaterThan(0);
+    });
+
+    it('marks prompt templates as effectful', () => {
+        const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.hasEffects).toBe(true);
     });
 });
 

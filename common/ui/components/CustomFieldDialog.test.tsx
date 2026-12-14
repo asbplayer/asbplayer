@@ -153,4 +153,43 @@ describe('CustomFieldDialog suggestions', () => {
         expect(labels).toContain('definition');
         expect(labels).not.toContain('word');
     });
+
+    it('wraps a suggestion in braces inside a string literal', () => {
+        const { textarea, suggestions } = renderDialog('');
+
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+            setter?.call(textarea, '{{ prompt("") }}');
+            textarea.setSelectionRange(11, 11);
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        const word = suggestions().find((item) => item.textContent === 'word');
+
+        expect(word).toBeDefined();
+
+        act(() => word!.click());
+
+        expect(textarea.value).toBe('{{ prompt("{{ word }}") }}');
+    });
+
+    it('does not double-wrap a suggestion inside an interpolation within a string', () => {
+        const template = '{{ prompt("about {{ wor") }}';
+        const { textarea, suggestions } = renderDialog('');
+
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+            setter?.call(textarea, template);
+            textarea.setSelectionRange(template.indexOf('wor') + 3, template.indexOf('wor') + 3);
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        const word = suggestions().find((item) => item.textContent === 'word');
+
+        expect(word).toBeDefined();
+
+        act(() => word!.click());
+
+        expect(textarea.value).toBe('{{ prompt("about {{ word") }}');
+    });
 });

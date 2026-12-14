@@ -89,7 +89,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
             const context = caretContext(templateValue, start);
             const hasSelection = start !== end;
             const replaceStart = hasSelection ? start : prefixStart.current;
-            const insertion = insertCompletion(templateValue, replaceStart, end, completion, context.inExpression);
+            const insertion = insertCompletion(templateValue, replaceStart, end, completion, context);
 
             setTemplateValue(insertion.text);
             selection.current = { start: insertion.caret, end: insertion.caret };
