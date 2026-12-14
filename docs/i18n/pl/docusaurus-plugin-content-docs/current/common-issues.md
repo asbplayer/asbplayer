@@ -87,6 +87,7 @@ Adnotacje są wyłączone, gdy poniższe ustawienia mają wskazane wartości:
 
 - W sekcji [`Ustawienia > Adnotacje`](./reference/settings.md#annotation):
   - [`Koloruj napisy na podstawie znanych słów`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Wył.**
+  - [`Włącz zbieranie słów z napisów`](./reference/settings.md#enable-word-collection-from-subtitles): **Wył.**
   - [`Automatycznie generuj statystyki`](./reference/settings.md#generate-statistics-automatically): **Wył.**
   - [`Wyświetlaj odczyty słów`](./reference/settings.md#display-word-readings): _Nic nie wybrano_ (pusta wartość)
   - [`Wyświetlaj częstotliwość słów`](./reference/settings.md#display-word-frequency): _Nic nie wybrano_ (pusta wartość)
@@ -117,7 +118,7 @@ Aby usunąć wpisy ścieżki z bazy słów WaniKani, usuń wartość z pola [Tok
 
 ### Usuwanie słów śledzonych lokalnie {#delete-locally-tracked-words}
 
-Aby usunąć słowo śledzone lokalnie, najedź na nie kursorem i za pomocą [skrótów klawiszowych adnotacji](./reference/settings.md#annotation-keyboard-shortcuts) ustaw jego status na **Niezebrane** oraz wyłącz **Zignorowane**, jeśli było włączone.
+Po włączeniu [**Włącz zbieranie słów z napisów**](./reference/settings.md#enable-word-collection-from-subtitles) możesz usunąć słowo śledzone lokalnie, najeżdżając na nie kursorem i za pomocą [skrótów klawiszowych adnotacji](./reference/settings.md#annotation-keyboard-shortcuts) ustawiając jego status na **Niezebrane** oraz wyłączając **Zignorowane**, jeśli było włączone.
 
 Aby zbiorczo usunąć słowa śledzone lokalnie, użyj [`Przeglądarki słów`](./reference/settings.md#word-browser), ustaw ich status na **Niezebrane** i usuń ich stany. Możesz też skorzystać z funkcji [`Importuj słowa`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ Jeśli adnotacje zostały włączone przypadkowo, [wykonaj te kroki](#enable-or-
 
 Jeśli status słów nigdy nie zmienia się z **Niezebrane**:
 
-- Jeśli korzystasz z lokalnych statusów, zaimportuj słowa do lokalnej bazy słów albo najedź na nie i ustaw status za pomocą [skrótów klawiszowych adnotacji](./reference/settings.md#annotation-keyboard-shortcuts).
+- Jeśli korzystasz z lokalnych statusów, zaimportuj słowa do lokalnej bazy słów albo włącz dla ścieżki opcję [**Włącz zbieranie słów z napisów**](./reference/settings.md#enable-word-collection-from-subtitles) i ustaw statusy za pomocą [skrótów klawiszowych adnotacji](./reference/settings.md#annotation-keyboard-shortcuts).
 - Jeśli statusy pobierasz z Anki, upewnij się, że Anki jest uruchomione, a **URL AnkiConnect** jest prawidłowy.
     - Skonfiguruj [`Pola słów Anki`](./reference/settings.md#anki-word-fields) (zalecane) lub [`Pola zdań Anki`](./reference/settings.md#anki-sentence-fields).
     - Użyj opcji [`Odbuduj bazę słów Anki`](./reference/settings.md#re-build-anki-word-database).

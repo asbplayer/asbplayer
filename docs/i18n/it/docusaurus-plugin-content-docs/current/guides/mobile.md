@@ -57,13 +57,13 @@ La pillola dell'overlay mobile appare in cima al video quando la riproduzione è
     - **Estrai / Registra**: tocca per estrarre il sottotitolo corrente (oppure avviare/interrompere la registrazione manuale quando non sono caricati sottotitoli o durante la registrazione). **Tieni premuto** per aprire il menu di acquisizione (**Avvia registrazione** anche se sono caricati sottotitoli, **Copia** il sottotitolo corrente e **Screenshot** per sostituire lo screenshot dell'ultima scheda estratta con il fotogramma corrente).
     - **Sottotitoli**: tocca per attivare o disattivare tutti i sottotitoli. Se sono caricate più tracce, **tieni premuto** per attivare o disattivare singole tracce di sottotitoli video.
     - **Modalità di riproduzione e ricette**: tocca per passare da una modalità di riproduzione o ricetta all'altra.
-    - **Stato della parola** (appare dopo aver toccato una parola annotata): tocca l'icona del tag per impostare lo stato della parola o attivare/disattivare **Ignorato**.
+    - **Stato della parola** (appare dopo aver toccato una parola su una traccia con [**Attivare la raccolta di parole dai sottotitoli**](../reference/settings.md#enable-word-collection-from-subtitles) attivo): tocca l'icona del tag per impostare lo stato della parola o attivare/disattivare **Ignorato**.
 
 ### Elenco dei sottotitoli {#subtitle-list}
 
 In verticale, l'elenco dei sottotitoli si trova sotto il video; in orizzontale, accanto al video. In entrambi gli orientamenti può essere mostrato o nascosto dai controlli video.
 
-- **Tocca un sottotitolo** per raggiungerlo. Toccando una parola annotata vengono mostrate le annotazioni e appare nell'angolo un pulsante con tag per impostarne lo stato o attivare/disattivare **Ignorato**. Tieni premuto con un dito per usare la selezione del testo nativa (per Copia o Cerca).
+- **Tocca un sottotitolo** per raggiungerlo. Toccando una parola vengono mostrate le sue annotazioni al passaggio del puntatore. Se [**Attivare la raccolta di parole dai sottotitoli**](../reference/settings.md#enable-word-collection-from-subtitles) è attivo, appare anche un pulsante con tag nell'angolo per impostarne lo stato o attivare/disattivare **Ignorato**. Tieni premuto con un dito per usare la selezione del testo nativa (per Copia o Cerca).
 - **Tieni due dita** su una riga di sottotitoli per attivare la selezione multipla, quindi **tocca altre righe** per selezionarle o deselezionarle mentre scorri normalmente con un dito. Tocca **Estrai** nella barra superiore per estrarre insieme l'intervallo selezionato oppure **Annulla** (o deseleziona l'ultima riga) per uscire.
 - **Trascina con tre dita** in qualsiasi punto dell'elenco (o trascinane il bordo) per ridimensionarlo (su o giù in verticale, a sinistra o a destra in orizzontale). In verticale, il trascinamento aggancia l'altezza a quella proporzionata al video, ma permette comunque di regolarla in entrambe le direzioni; in orizzontale, la riduzione si arresta quando il video è allineato al display.
 - **Tieni tre dita** sull'elenco dei sottotitoli per aprire la barra di ricerca **Trova** (l'equivalente touch di `Ctrl+F` / `Cmd+F`).

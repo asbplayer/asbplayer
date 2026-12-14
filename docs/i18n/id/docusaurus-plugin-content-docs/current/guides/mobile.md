@@ -57,13 +57,13 @@ Pill overlay seluler muncul di bagian atas video setiap kali pemutaran dijeda (a
     - **Tambang / Rekam**: ketuk untuk menambang subtitle saat ini (atau memulai/menghentikan perekaman manual saat tidak ada subtitle yang dimuat atau saat perekaman berlangsung). **Tekan dan tahan** untuk membuka menu tangkapan: **Mulai Merekam** meski subtitle sudah dimuat, **Salin** subtitle saat ini, atau gunakan **Tangkapan layar** untuk mengganti screenshot kartu terakhir yang ditambang dengan bingkai saat ini.
     - **Subtitle**: ketuk untuk mengaktifkan atau menonaktifkan semua subtitle. Jika beberapa trek subtitle dimuat, **tekan dan tahan** untuk mengaktifkan atau menonaktifkan trek subtitle video satu per satu.
     - **Mode pemutaran & resep**: ketuk untuk beralih di antara mode pemutaran dan resep.
-    - **Status kata** (muncul setelah mengetuk kata beranotasi): ketuk ikon tag untuk menetapkan status kata atau mengaktifkan/menonaktifkan **Diabaikan**.
+    - **Status kata** (muncul setelah mengetuk kata pada trek dengan [**Aktifkan pengumpulan kata dari takarir**](../reference/settings.md#enable-word-collection-from-subtitles) diaktifkan): ketuk ikon tag untuk menetapkan status kata atau mengaktifkan/menonaktifkan **Diabaikan**.
 
 ### Daftar subtitle {#subtitle-list}
 
 Dalam orientasi potret, daftar subtitle berada di bawah video; dalam orientasi lanskap, daftar berada di samping video. Dalam kedua orientasi, daftar dapat ditampilkan atau disembunyikan dari kontrol video.
 
-- **Ketuk subtitle** untuk menuju ke sana. Mengetuk kata beranotasi akan menampilkan anotasinya dan tombol tag di sudut untuk menetapkan status atau mengaktifkan/menonaktifkan **Diabaikan**. Tekan lama dengan satu jari tetap menggunakan pemilihan teks asli (untuk Menyalin atau Mencari).
+- **Ketuk subtitle** untuk menuju ke sana. Mengetuk kata akan menampilkan anotasi saat diarahkan. Dengan [**Aktifkan pengumpulan kata dari takarir**](../reference/settings.md#enable-word-collection-from-subtitles) diaktifkan, tombol tag juga muncul di sudut untuk menetapkan status atau mengaktifkan/menonaktifkan **Diabaikan**. Tekan lama dengan satu jari tetap menggunakan pemilihan teks asli (untuk Menyalin atau Mencari).
 - **Tahan dua jari** pada baris subtitle untuk masuk ke mode pilih beberapa, lalu **ketuk baris lain** untuk memilih atau membatalkannya sambil menggulir seperti biasa dengan satu jari. Ketuk **Tambang** di bilah atas untuk menambang rentang terpilih sekaligus, atau **Batal** (atau batalkan pilihan baris terakhir) untuk keluar.
 - **Seret dengan tiga jari** di mana saja pada daftar subtitle (atau seret tepinya) untuk mengubah ukuran (ke atas atau bawah dalam potret, ke kiri atau kanan dalam lanskap). Dalam potret, daftar akan menyesuaikan ke tinggi sesuai rasio aspek video, tetapi masih dapat disesuaikan ke kedua arah; dalam lanskap, daftar berhenti mengecil setelah video sejajar dengan layar.
 - **Tahan tiga jari** pada daftar subtitle untuk membuka bilah pencarian **Temukan** (padanan sentuh `Ctrl+F` / `Cmd+F`).

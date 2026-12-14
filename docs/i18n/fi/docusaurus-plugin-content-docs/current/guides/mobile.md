@@ -57,13 +57,13 @@ Mobiilikäyttöliittymän pilleri näkyy videon yläreunassa aina toiston olless
     - **Lähetä kortti Ankiin / Tallenna**: napauta, kun haluat lähettää nykyisen tekstityksen (tai aloittaa/lopettaa manuaalisen tallennuksen, kun tekstityksiä ei ole ladattu tai tallennus on käynnissä). Avaa tallennusvalikko **pitämällä painettuna**: voit **Aloittaa tallennuksen** myös silloin, kun tekstityksiä on ladattu, **Kopioida** nykyisen tekstityksen ja valita **Näyttökuvan**, jolla viimeksi lähetetyn kortin kuva korvataan nykyisellä ruudulla.
     - **Tekstitykset**: napauta, kun haluat näyttää tai piilottaa kaikki tekstitykset. Kun ladattuna on useita raitoja, **pidä painettuna**, kun haluat näyttää tai piilottaa yksittäisiä videon tekstitysraitoja.
     - **Toistotilat ja reseptit**: napauta, kun haluat vaihtaa toistotilaa tai reseptiä.
-    - **Sanan tila** (näkyy, kun olet napauttanut annotoitua sanaa): määritä sanan tila tai ota **Ohitettu** käyttöön tai pois käytöstä napauttamalla tunnistekuvaketta.
+    - **Sanan tila** (näkyy, kun olet napauttanut sanaa raidalla, jolla [**Ota sanojen kerääminen tekstityksistä käyttöön**](../reference/settings.md#enable-word-collection-from-subtitles) on käytössä): määritä sanan tila tai ota **Ohitettu** käyttöön tai pois käytöstä napauttamalla tunnistekuvaketta.
 
 ### Tekstityslista {#subtitle-list}
 
 Pystyasennossa tekstityslista näkyy videon alla, vaakasuunnassa sen vieressä. Molemmissa suunnissa listan voi näyttää tai piilottaa videon säätimistä.
 
-- **Napauta tekstitystä**, kun haluat siirtyä siihen. Annotoidun sanan napauttaminen näyttää osoittamalla esiin tulevat annotaatiot ja kulmaan tunnistepainikkeen, jolla voi määrittää sanan tilan tai vaihtaa **Ohitettu**-tilaa. Yhden sormen pitkä painallus käyttää edelleen laitteen omaa tekstinvalintaa (kopiointiin tai hakuun).
+- **Napauta tekstitystä**, kun haluat siirtyä siihen. Sanan napauttaminen näyttää osoittamalla esiin tulevat annotaatiot. Kun [**Ota sanojen kerääminen tekstityksistä käyttöön**](../reference/settings.md#enable-word-collection-from-subtitles) on käytössä, kulmaan ilmestyy myös tunnistepainike, jolla voi määrittää sanan tilan tai vaihtaa **Ohitettu**-tilaa. Yhden sormen pitkä painallus käyttää edelleen laitteen omaa tekstinvalintaa (kopiointiin tai hakuun).
 - **Pidä kahta sormea tekstitysrivin päällä**, kun haluat siirtyä monivalintatilaan. Valitse tai poista sitten rivejä **napauttamalla muita rivejä** ja vieritä samalla normaalisti yhdellä sormella. Napauta yläpalkin **Lähetä kortti Ankiin** -painiketta lähettääksesi valitun jakson yhdessä tai poistu painamalla **Peruuta** (tai poistamalla viimeisen rivin valinnan).
 - **Vedä listaa kolmella sormella** missä tahansa sen kohdassa (tai vedä reunasta), kun haluat muuttaa sen kokoa (pystytilassa ylös tai alas, vaakatilassa vasemmalle tai oikealle). Pystytilassa lista napsahtaa videon kuvasuhdetta vastaavaan korkeuteen, mutta voit säätää sitä edelleen kumpaankin suuntaan. Vaakatilassa pienentäminen pysähtyy, kun video on näytön tasalla.
 - **Pidä kolmea sormea tekstityslistalla**, kun haluat avata **Etsi**-hakupalkin (`Ctrl+F`- tai `Cmd+F`-toimintoa vastaava kosketusele).

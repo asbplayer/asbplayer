@@ -87,6 +87,7 @@ Annotointi katsotaan poistetuksi käytöstä, kun seuraavien asetusten arvot ova
 
   - Kohdassa [`Asetukset > Annotointi`](./reference/settings.md#annotation):
   - [`Väritä tekstitykset tunnettujen sanojen perusteella`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Pois**
+  - [`Ota sanojen kerääminen tekstityksistä käyttöön`](./reference/settings.md#enable-word-collection-from-subtitles): **Pois**
   - [`Luo tilastot automaattisesti`](./reference/settings.md#generate-statistics-automatically): **Pois**
   - [`Näytä sanojen lukutavat`](./reference/settings.md#display-word-readings): _Ei mitään valittuna_ (tyhjä arvo)
   - [`Näytä sanojen yleisyys`](./reference/settings.md#display-word-frequency): _Ei mitään valittuna_ (tyhjä arvo)
@@ -117,7 +118,7 @@ Tyhjennä raidan WaniKanin sanatietokannan merkinnät tyhjentämällä [WaniKani
 
 ### Paikallisesti seurattujen sanojen poistaminen {#delete-locally-tracked-words}
 
-Voit poistaa paikallisesti seurattavan sanan viemällä osoittimen sen päälle ja asettamalla sen tilaksi **Ei kerätty** [annotoinnin pikanäppäimillä](./reference/settings.md#annotation-keyboard-shortcuts). Poista myös **Ohitettu**-tila, jos se oli käytössä.
+Kun [**Ota sanojen kerääminen tekstityksistä käyttöön**](./reference/settings.md#enable-word-collection-from-subtitles) on käytössä, voit poistaa paikallisesti seurattavan sanan viemällä osoittimen sen päälle ja asettamalla sen tilaksi **Ei kerätty** [annotoinnin pikanäppäimillä](./reference/settings.md#annotation-keyboard-shortcuts). Poista myös **Ohitettu**-tila, jos se oli käytössä.
 
 Voit poistaa useita paikallisesti seurattuja sanoja kerralla merkitsemällä ne [`Sanat selaimessa`](./reference/settings.md#word-browser) tilaan **Ei kerätty** ja poistamalla niiden tilat. Voit käyttää myös [`Tuo sanoja`](./reference/settings.md#import-words) -ominaisuutta.
 
@@ -127,7 +128,7 @@ Jos otit annotoinnin vahingossa käyttöön, [poista se käytöstä näillä ohj
 
 Jos sanojen tilat eivät koskaan vaihdu tilasta **Ei kerätty**:
 
-- Jos käytät paikallisia tilatietoja, tuo sanoja paikalliseen sanatietokantaan tai aseta niiden tilat viemällä osoitin sanojen päälle ja käyttämällä [annotoinnin pikanäppäimiä](./reference/settings.md#annotation-keyboard-shortcuts).
+- Jos käytät paikallisia tilatietoja, tuo sanoja paikalliseen sanatietokantaan tai ota raidalla käyttöön [**Ota sanojen kerääminen tekstityksistä käyttöön**](./reference/settings.md#enable-word-collection-from-subtitles) ja aseta tilat [annotoinnin pikanäppäimillä](./reference/settings.md#annotation-keyboard-shortcuts).
 - Jos käytät tilatietoihin Ankia, varmista, että Anki on käynnissä ja **AnkiConnect-URL** on oikein.
     - Määritä [`Ankin sanakentät`](./reference/settings.md#anki-word-fields) (suositeltu) ja/tai [`Ankin lausekentät`](./reference/settings.md#anki-sentence-fields).
     - Suorita [`Rakenna Ankin sanatietokanta uudelleen`](./reference/settings.md#re-build-anki-word-database).

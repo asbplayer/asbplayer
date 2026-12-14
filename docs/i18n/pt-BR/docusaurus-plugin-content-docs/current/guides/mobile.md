@@ -57,13 +57,13 @@ A cápsula da interface móvel aparece na parte superior do vídeo sempre que a 
     - **Minerar / Gravar**: toque para minerar a legenda atual (ou iniciar/parar a gravação manual quando não houver legendas carregadas ou durante a gravação). **Mantenha pressionado** para abrir o menu de captura (**Iniciar gravação**, mesmo com legendas carregadas, **Copiar** a legenda atual e **Captura de tela** para substituir a captura de tela do último cartão minerado pelo quadro atual).
     - **Legendas**: toque para ativar ou desativar todas as legendas. Quando várias faixas de legenda estiverem carregadas, **mantenha pressionado** para ativar ou desativar faixas de legenda de vídeo individualmente.
     - **Modos de reprodução e receitas**: toque para alternar entre modos de reprodução e receitas.
-    - **Status da palavra** (aparece após tocar em uma palavra anotada): toque no ícone da etiqueta para definir o status da palavra ou ativar/desativar **Ignorado**.
+    - **Status da palavra** (aparece após tocar em uma palavra em uma faixa com [**Ativar a coleta de palavras das legendas**](../reference/settings.md#enable-word-collection-from-subtitles) ativado): toque no ícone da etiqueta para definir o status da palavra ou ativar/desativar **Ignorado**.
 
 ### Lista de legendas {#subtitle-list}
 
 No modo retrato, a lista de legendas fica abaixo do vídeo; no modo paisagem, ao lado dele. Em ambas as orientações, é possível ativá-la ou desativá-la nos controles do vídeo.
 
-- **Toque em uma legenda** para buscá-la. Ao tocar em uma palavra anotada, suas anotações são exibidas e um botão de etiqueta aparece no canto para definir o status ou ativar/desativar **Ignorado**. Um toque longo com um dedo mantém a seleção de texto nativa (para Copiar ou Pesquisar).
+- **Toque em uma legenda** para buscá-la. Ao tocar em uma palavra, suas anotações são exibidas. Com [**Ativar a coleta de palavras das legendas**](../reference/settings.md#enable-word-collection-from-subtitles) ativado, também aparece um botão de etiqueta no canto para definir o status ou ativar/desativar **Ignorado**. Um toque longo com um dedo mantém a seleção de texto nativa (para Copiar ou Pesquisar).
 - **Segure dois dedos** sobre uma linha de legenda para entrar no modo de seleção múltipla e, em seguida, **toque em outras linhas** para selecioná-las ou desmarcá-las enquanto rola normalmente com um dedo. Toque em **Minerar** na barra superior para minerar o intervalo selecionado em conjunto ou em **Cancelar** (ou desmarque a última linha) para sair.
 - **Arraste com três dedos** em qualquer lugar da lista de legendas (ou arraste sua borda) para redimensioná-la (para cima ou para baixo no retrato, para a esquerda ou direita na paisagem). No retrato, o arrasto encaixa a lista na altura proporcional ao vídeo, mas ainda permite ajustá-la em qualquer direção; na paisagem, ela para de encolher quando o vídeo fica alinhado à tela.
 - **Segure três dedos** na lista de legendas para abrir a barra de pesquisa **Buscar** (o equivalente ao toque de `Ctrl+F` / `Cmd+F`).

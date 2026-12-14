@@ -87,6 +87,7 @@ import project from '@site/src/project';
 
 - [`설정 > 주석`](./reference/settings.md#annotation)에서:
 -  [`알려진 단어에 따라 자막 색상 지정`](./reference/settings.md#colorize-subtitles-based-on-known-words): **끔**
+  - [`자막에서 단어 수집 사용 설정`](./reference/settings.md#enable-word-collection-from-subtitles): **끔**
 -  [`통계 자동 생성`](./reference/settings.md#generate-statistics-automatically): **끔**
 -  [`단어 읽는 법 표시`](./reference/settings.md#display-word-readings): _선택 항목 없음_ (빈 값)
 -  [`단어 빈도 표시`](./reference/settings.md#display-word-frequency): _선택 항목 없음_ (빈 값)
@@ -117,7 +118,7 @@ import project from '@site/src/project';
 
 ### 로컬에서 추적한 단어 삭제 {#delete-locally-tracked-words}
 
-단어 위에 마우스를 올리고 [주석 키보드 단축키](./reference/settings.md#annotation-keyboard-shortcuts)를 사용해 상태를 **미수집**으로 설정하고, **무시됨** 상태가 설정되어 있다면 해제해 로컬에서 추적한 단어를 삭제할 수 있습니다.
+[**자막에서 단어 수집 사용 설정**](./reference/settings.md#enable-word-collection-from-subtitles)이 활성화되어 있으면 단어 위에 마우스를 올리고 [주석 키보드 단축키](./reference/settings.md#annotation-keyboard-shortcuts)를 사용해 상태를 **미수집**으로 설정하고, **무시됨** 상태가 설정되어 있다면 해제해 로컬에서 추적한 단어를 삭제할 수 있습니다.
 
 로컬에서 추적한 단어를 일괄 삭제하려면 [`단어 브라우저`](./reference/settings.md#word-browser)에서 단어를 **미수집**으로 표시하고 상태를 제거합니다. [`단어 가져오기`](./reference/settings.md#import-words) 기능을 사용할 수도 있습니다.
 
@@ -127,7 +128,7 @@ import project from '@site/src/project';
 
 단어 상태가 계속 **미수집**으로 표시된다면 다음을 확인합니다.
 
-- 로컬 상태를 사용한다면 로컬 단어 데이터베이스로 단어를 가져오거나, 단어에 마우스를 올린 뒤 [주석 키보드 단축키](./reference/settings.md#annotation-keyboard-shortcuts)를 사용해 상태를 설정합니다.
+- 로컬 상태를 사용한다면 로컬 단어 데이터베이스로 단어를 가져오거나, 트랙에서 [**자막에서 단어 수집 사용 설정**](./reference/settings.md#enable-word-collection-from-subtitles)을 활성화한 뒤 [주석 키보드 단축키](./reference/settings.md#annotation-keyboard-shortcuts)를 사용해 상태를 설정합니다.
 - 상태 확인에 Anki를 사용한다면 Anki가 실행 중이고 **AnkiConnect URL**이 올바른지 확인합니다.
     - [`Anki 단어 필드`](./reference/settings.md#anki-word-fields)(권장) 및/또는 [`Anki 문장 필드`](./reference/settings.md#anki-sentence-fields)를 설정합니다.
     - [`Anki 단어 데이터베이스 다시 만들기`](./reference/settings.md#re-build-anki-word-database)를 실행합니다.

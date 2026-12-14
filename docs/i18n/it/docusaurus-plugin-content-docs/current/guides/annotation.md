@@ -10,6 +10,7 @@ asbplayer può annotare i sottotitoli per aiutarti a imparare le lingue. Le funz
 
 - **Stile delle parole**: colore, sottolineatura, contorno e altro in base allo stato della parola
     - Lo stato di conoscenza può provenire da Anki, WaniKani e/o essere tracciato localmente in asbplayer; sono incluse funzioni di importazione ed esportazione per iniziare a compilare le parole conosciute.
+- **Raccolta di parole**: contrassegna e tieni traccia delle parole direttamente nei sottotitoli
 - **Annotazione della lettura**: mostra la lettura sopra ogni parola oppure in base al suo stato.
 - **Annotazione della frequenza**: mostra la frequenza basata sul rango sotto ogni parola oppure in base al suo stato (è necessario almeno un dizionario di frequenza basato sul rango).
 - **Annotazione dell'accento tonale**: mostra gli schemi di accento sui furigana o sulle parole in kana (è necessario almeno un dizionario degli accenti tonali).

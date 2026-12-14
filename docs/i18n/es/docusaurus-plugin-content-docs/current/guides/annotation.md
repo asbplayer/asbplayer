@@ -10,6 +10,7 @@ asbplayer puede añadir anotaciones a los subtítulos para facilitar el aprendiz
 
 - **Estilo de palabras**: color, subrayado, contorno, etc., según el estado de una palabra.
     - El estado de palabra conocida se puede obtener y sincronizar con Anki o WaniKani, o guardarse localmente en asbplayer (incluye funciones de importación y exportación para añadir palabras conocidas).
+- **Recopilación de palabras**: marca y sigue palabras directamente en los subtítulos
 - **Anotación de lectura**: muestra las lecturas encima de cada palabra o según su estado.
 - **Anotación de frecuencia**: muestra debajo de cada palabra la frecuencia basada en su rango o según su estado (requiere al menos un diccionario de frecuencia basado en rangos).
 - **Anotación de acento tonal**: muestra patrones de acento en furigana o en palabras escritas en kana (requiere al menos un diccionario de acento tonal).

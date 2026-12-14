@@ -88,6 +88,7 @@ A anotação é considerada desativada quando as configurações a seguir estão
 - Em [`Configurações > Anotação`](./reference/settings.md#annotation):
 - Em [`Configurações > Anotação`](./reference/settings.md#annotation):
   - [`Colorir legendas com base nas palavras conhecidas`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Desativado**
+  - [`Ativar a coleta de palavras das legendas`](./reference/settings.md#enable-word-collection-from-subtitles): **Desativado**
   - [`Gerar estatísticas automaticamente`](./reference/settings.md#generate-statistics-automatically): **Desativado**
   - [`Exibir leituras das palavras`](./reference/settings.md#display-word-readings): _Nada selecionado_ (valor vazio)
   - [`Exibir frequência das palavras`](./reference/settings.md#display-word-frequency): _Nada selecionado_ (valor vazio)
@@ -118,7 +119,7 @@ Para limpar as entradas do banco de dados de palavras do WaniKani de uma faixa, 
 
 ### Excluir palavras registradas localmente {#delete-locally-tracked-words}
 
-Você pode excluir uma palavra registrada localmente passando o cursor sobre ela e usando os [atalhos de teclado da anotação](./reference/settings.md#annotation-keyboard-shortcuts) para definir o estado como **Não coletada** e desativar **Ignorada**, caso esteja ativado.
+Com [**Ativar a coleta de palavras das legendas**](./reference/settings.md#enable-word-collection-from-subtitles) ativado, você pode excluir uma palavra registrada localmente passando o cursor sobre ela e usando os [atalhos de teclado da anotação](./reference/settings.md#annotation-keyboard-shortcuts) para definir o estado como **Não coletada** e desativar **Ignorada**, caso esteja ativado.
 
 Para excluir em lote palavras registradas localmente, use o [`navegador de palavras`](./reference/settings.md#word-browser) para marcá-las como **Não coletadas** e remover seus estados. Você também pode usar o recurso [`Importar palavras`](./reference/settings.md#import-words).
 
@@ -128,7 +129,7 @@ Se você ativou a anotação por acidente, [siga estas etapas](#enable-or-disabl
 
 Se o estado das palavras nunca muda de **Não coletada**:
 
-- Se você usa estados locais, importe palavras para o banco de dados local ou passe o cursor sobre elas e use os [atalhos de teclado da anotação](./reference/settings.md#annotation-keyboard-shortcuts) para definir os estados.
+- Se você usa estados locais, importe palavras para o banco de dados local ou ative [**Ativar a coleta de palavras das legendas**](./reference/settings.md#enable-word-collection-from-subtitles) para a faixa e use os [atalhos de teclado da anotação](./reference/settings.md#annotation-keyboard-shortcuts) para definir os estados.
 - Se você usa o Anki para definir os estados, verifique se ele está em execução e se o **URL do AnkiConnect** está correto.
     - Configure os [`campos de palavras do Anki`](./reference/settings.md#anki-word-fields) (recomendado) e/ou os [`campos de frases do Anki`](./reference/settings.md#anki-sentence-fields).
     - Execute [`Reconstruir banco de dados de palavras do Anki`](./reference/settings.md#re-build-anki-word-database).

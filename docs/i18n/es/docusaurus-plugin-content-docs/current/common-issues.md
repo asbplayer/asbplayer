@@ -87,6 +87,7 @@ Las anotaciones se consideran desactivadas si los siguientes ajustes tienen esto
 
 - En [`Ajustes > Anotaciones`](./reference/settings.md#annotation):
   - [`Colorear subtítulos según las palabras conocidas`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Desactivado**
+  - [`Activar la recopilación de palabras desde los subtítulos`](./reference/settings.md#enable-word-collection-from-subtitles): **Desactivado**
   - [`Generar estadísticas automáticamente`](./reference/settings.md#generate-statistics-automatically): **Desactivado**
   - [`Mostrar lecturas de palabras`](./reference/settings.md#display-word-readings): _Nada seleccionado_ (valor vacío)
   - [`Mostrar frecuencia de palabras`](./reference/settings.md#display-word-frequency): _Nada seleccionado_ (valor vacío)
@@ -117,7 +118,7 @@ Para vaciar las entradas de una pista en la base de datos de palabras de WaniKan
 
 ### Eliminar palabras guardadas localmente {#delete-locally-tracked-words}
 
-Puedes eliminar una palabra guardada localmente al pasar el cursor sobre ella y usar los [atajos de teclado para anotaciones](./reference/settings.md#annotation-keyboard-shortcuts) para cambiar su estado a **Sin recopilar** y desactivar **Ignorada**, si estaba activada.
+Con [**Activar la recopilación de palabras desde los subtítulos**](./reference/settings.md#enable-word-collection-from-subtitles) activado, puedes eliminar una palabra guardada localmente al pasar el cursor sobre ella y usar los [atajos de teclado para anotaciones](./reference/settings.md#annotation-keyboard-shortcuts) para cambiar su estado a **Sin recopilar** y desactivar **Ignorada**, si estaba activada.
 
 Para eliminar en bloque las palabras guardadas localmente, usa el [`Explorador de palabras`](./reference/settings.md#word-browser) para marcar las palabras como **Sin recopilar** y quitar sus estados. También puedes usar la función [`Importar palabras`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ Si activaste las anotaciones por accidente, [sigue estos pasos](#enable-or-disab
 
 Si el estado de las palabras nunca cambia de **Sin recopilar**:
 
-- Si usas estados locales, importa palabras a la base de datos local o pasa el cursor sobre ellas y usa los [atajos de teclado para anotaciones](./reference/settings.md#annotation-keyboard-shortcuts) para establecer sus estados.
+- Si usas estados locales, importa palabras a la base de datos local o activa [**Activar la recopilación de palabras desde los subtítulos**](./reference/settings.md#enable-word-collection-from-subtitles) para la pista y usa los [atajos de teclado para anotaciones](./reference/settings.md#annotation-keyboard-shortcuts) para establecer sus estados.
 - Si usas Anki para determinar el estado, asegúrate de que Anki esté en ejecución y que la **URL de AnkiConnect** sea correcta.
     - Configura [`Campos de palabras de Anki`](./reference/settings.md#anki-word-fields) (recomendado) o [`Campos de oraciones de Anki`](./reference/settings.md#anki-sentence-fields), o ambos.
     - Ejecuta [`Reconstruir la base de datos de palabras de Anki`](./reference/settings.md#re-build-anki-word-database).

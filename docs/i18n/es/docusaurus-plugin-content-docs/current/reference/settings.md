@@ -340,7 +340,7 @@ Las palabras importadas se consideran locales y tienen prioridad sobre las fuent
 El cuadro de diálogo de importación permite pegar cualquier texto (asbplayer lo dividirá en palabras) e importar archivos exportados anteriormente.
 
 :::tip
-Puedes pasar el cursor sobre las palabras y usar los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) para cambiar su estado localmente.
+Con [**Activar la recopilación de palabras desde los subtítulos**](#enable-word-collection-from-subtitles) activado, puedes pasar el cursor sobre las palabras y usar los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) para cambiar su estado localmente.
 :::
 
 ### Exportar palabras {#export-words}
@@ -378,6 +378,16 @@ Selecciona la pista de subtítulos a la que se aplican estos ajustes de anotacio
 ### Colorear subtítulos según las palabras conocidas {#colorize-subtitles-based-on-known-words}
 
 Activa el estilo de palabras según su estado (sin recopilar, desconocidas, en aprendizaje, etc.). El estilo usa los ajustes configurados en [**Estilo de color de palabra**](#word-color-style) y [**Colores de estado de palabra**](#word-status-colors).
+
+### Activar la recopilación de palabras desde los subtítulos {#enable-word-collection-from-subtitles}
+
+Permite marcar estados de palabras y activar o desactivar **Ignorada** en la pista seleccionada. Usa los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) sobre una palabra señalada o seleccionada con el teclado, o toca una palabra y abre el menú de etiquetas en [dispositivos móviles](../guides/mobile.md#mobile-overlay). La pista necesita una [conexión de Yomitan](../guides/annotation.md#setup) funcional. Siempre está activado mientras lo esté [**Colorear subtítulos según las palabras conocidas**](#colorize-subtitles-based-on-known-words).
+
+Con el coloreado desactivado, una etiqueta encima de la palabra muestra el cambio una vez guardado, por ejemplo **Desconocida → En aprendizaje**.
+
+:::info
+Los atajos de teclado requieren que el reproductor tenga el foco. Si no hacen nada, haz clic en el reproductor para enfocarlo. Los atajos funcionan en el vídeo o en la lista de subtítulos (pero no en ambos a la vez), según dónde esté el foco. [**Resaltar palabras al pasar el cursor**](#highlight-words-on-hover) muestra a qué palabra se aplica un atajo.
+:::
 
 ### Generar estadísticas automáticamente {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Controla el grosor (en píxeles) de los estilos **Subrayado**, **Línea superior
 
 ### Resaltar palabras al pasar el cursor {#highlight-words-on-hover}
 
-:::info
-Este resaltado indica dónde está el foco que asbplayer necesita para registrar los atajos de teclado. Si no aparece, quizá tengas que hacer clic en el reproductor para enfocarlo. Los atajos de teclado solo funcionan en el vídeo o en la lista de subtítulos, pero no en ambos a la vez, según dónde esté el foco.
-
-El resaltado sirve principalmente para que sepas qué palabra estás señalando para recopilarla. Por eso, solo aparece si señalas una palabra y tienes activada la opción de colorear.
-:::
-
-Si está activado, al señalar una palabra esta se resalta para que puedas ver cómo la ha dividido Yomitan.
+Resalta la palabra bajo el puntero mientras el vídeo o la lista de subtítulos tiene el foco. Así se muestra cómo Yomitan divide el subtítulo en palabras.
 
 ### Mostrar el color de la palabra solo al pasar el cursor {#only-display-word-color-on-hover}
 

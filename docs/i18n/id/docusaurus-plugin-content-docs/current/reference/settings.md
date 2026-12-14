@@ -340,7 +340,7 @@ Kata yang diimpor dianggap lokal dan lebih diutamakan daripada sumber eksternal 
 Dialog impor mendukung penempelan teks apa pun (asbplayer akan memecahnya menjadi token) dan mengimpor berkas yang sebelumnya diekspor.
 
 :::tip
-Anda dapat mengarahkan kursor ke kata dan menggunakan [pintasan keyboard Anotasi](#annotation-keyboard-shortcuts) untuk mengubah statusnya secara lokal.
+Dengan [**Aktifkan pengumpulan kata dari takarir**](#enable-word-collection-from-subtitles) diaktifkan, Anda dapat mengarahkan kursor ke kata dan menggunakan [pintasan keyboard Anotasi](#annotation-keyboard-shortcuts) untuk mengubah statusnya secara lokal.
 :::
 
 ### Ekspor kata {#export-words}
@@ -378,6 +378,16 @@ Memilih trek takarir yang dikenai pengaturan anotasi ini.
 ### Warnai takarir berdasarkan kata yang diketahui {#colorize-subtitles-based-on-known-words}
 
 Mengaktifkan gaya status kata (belum dikumpulkan/tidak diketahui/sedang dipelajari/dll.). Gaya menggunakan [**Gaya warna kata**](#word-color-style) dan [**Warna status kata**](#word-status-colors) yang dikonfigurasi.
+
+### Aktifkan pengumpulan kata dari takarir {#enable-word-collection-from-subtitles}
+
+Mengaktifkan penandaan status kata dan pengalihan **Diabaikan** pada trek yang dipilih. Gunakan [pintasan keyboard Anotasi](#annotation-keyboard-shortcuts) pada kata yang diarahkan kursor atau dipilih dengan papan ketik, atau ketuk kata dan buka menu tag di [perangkat seluler](../guides/mobile.md#mobile-overlay). Trek memerlukan [koneksi Yomitan](../guides/annotation.md#setup) yang berfungsi. Pengaturan ini selalu aktif selama [**Warnai takarir berdasarkan kata yang diketahui**](#colorize-subtitles-based-on-known-words) aktif.
+
+Saat pewarnaan nonaktif, label di atas kata menampilkan perubahan setelah disimpan, seperti **Tidak diketahui → Sedang dipelajari**.
+
+:::info
+Pintasan keyboard memerlukan fokus pada pemutar. Jika tidak berfungsi, klik pemutar untuk memfokuskannya. Bergantung pada lokasi fokus, pintasan hanya berfungsi untuk video atau daftar takarir (tetapi tidak keduanya sekaligus). [**Sorot kata saat kursor diarahkan**](#highlight-words-on-hover) menunjukkan kata mana yang dikenai pintasan.
+:::
 
 ### Buat statistik secara otomatis {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Mengatur ketebalan (dalam piksel) gaya **Garis bawah**, **Garis atas**, dan **Ke
 
 ### Sorot kata saat kursor diarahkan {#highlight-words-on-hover}
 
-:::info
-Sorotan ini menunjukkan fokus yang dimiliki asbplayer untuk mendaftarkan pintasan keyboard. Jika sorotan tidak muncul, Anda mungkin perlu mengklik pemutar untuk memfokuskannya. Pintasan keyboard hanya berfungsi untuk video atau daftar takarir (tetapi tidak keduanya sekaligus), bergantung pada lokasi fokus.
-
-Sorotan ini terutama membantu Anda mengetahui kata mana yang sedang diarahkan kursor untuk dikumpulkan. Karena itu, sasaran kursor harus berupa kata dan pewarnaan harus diaktifkan.
-:::
-
-Jika diaktifkan, mengarahkan kursor ke kata akan menyorotnya sehingga Anda dapat melihat cara Yomitan memecahnya menjadi token.
+Menyorot kata di bawah kursor saat video atau daftar takarir memiliki fokus. Ini menunjukkan cara Yomitan memecah takarir menjadi kata.
 
 ### Tampilkan warna kata hanya saat diarahkan {#only-display-word-color-on-hover}
 

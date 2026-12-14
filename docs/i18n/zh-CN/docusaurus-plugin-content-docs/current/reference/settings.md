@@ -340,7 +340,7 @@ asbplayer 可以同时加载多个字幕轨道。此下拉菜单用于选择以�
 导入对话框支持粘贴任意文本（asbplayer 会进行分词），也支持导入先前导出的文件。
 
 :::tip
-你可以将鼠标悬停在单词上，并使用[字幕词汇标注键盘快捷键](#annotation-keyboard-shortcuts)在本地更改其状态。
+启用[**启用从字幕收集单词**](#enable-word-collection-from-subtitles)后，你可以将鼠标悬停在单词上，并使用[字幕词汇标注键盘快捷键](#annotation-keyboard-shortcuts)在本地更改其状态。
 :::
 
 ### 导出单词 {#export-words}
@@ -378,6 +378,16 @@ asbplayer 可以同时加载多个字幕轨道。此下拉菜单用于选择以�
 ### 根据已知单词为字幕着色 {#colorize-subtitles-based-on-known-words}
 
 启用单词状态样式（未收集、未知、学习中等）。样式使用已配置的[**单词颜色样式**](#word-color-style)和[**单词状态颜色**](#word-status-colors)。
+
+### 启用从字幕收集单词 {#enable-word-collection-from-subtitles}
+
+允许在所选轨道上标记单词状态和切换**已忽略**。在鼠标悬停或键盘选中的单词上使用[字幕词汇标注键盘快捷键](#annotation-keyboard-shortcuts)，或在[移动端](../guides/mobile.md#mobile-overlay)轻点单词并打开标签菜单。轨道需要可用的 [Yomitan 连接](../guides/annotation.md#setup)。当[**根据已知单词为字幕着色**](#colorize-subtitles-based-on-known-words)启用时，此功能始终启用。
+
+关闭着色后，保存更改时单词上方会显示标签，例如 **未知 → 学习中**。
+
+:::info
+键盘快捷键需要播放器具有焦点。如果没有反应，请点击播放器使其获得焦点。快捷键只对当前获得焦点的视频或字幕列表生效（不能同时对两者生效）。[**悬停时突出显示单词**](#highlight-words-on-hover)会显示快捷键作用于哪个单词。
+:::
 
 ### 自动生成统计数据 {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ asbplayer 只使用 `vocabulary` 和 `kana_vocabulary` 主题类型确定已知�
 
 ### 悬停时突出显示单词 {#highlight-words-on-hover}
 
-:::info
-此突出显示表示 asbplayer 当前捕获键盘快捷键的焦点。如果没有出现突出显示，可能需要点击播放器使其获得焦点。键盘快捷键只对当前获得焦点的视频或字幕列表生效，不能同时对两者生效。
-
-突出显示主要用于帮助你了解当前悬停并准备收集的是哪个单词。因此，悬停目标必须是单词，并且必须启用着色。
-:::
-
-启用后，悬停在单词上时会突出显示该单词，帮助你了解 Yomitan 如何对其分词。
+当视频或字幕列表获得焦点时，突出显示鼠标指针下的单词。这可以显示 Yomitan 如何将字幕拆分为单词。
 
 ### 仅在悬停时显示单词颜色 {#only-display-word-color-on-hover}
 
