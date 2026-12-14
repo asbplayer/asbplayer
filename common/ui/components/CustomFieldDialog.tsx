@@ -51,7 +51,6 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     const prefixStart = useRef(initialTemplate.length);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const suggestionsRef = useRef<TemplateSuggestionsHandle>(null);
-    // Uncached so that editing does not add one compiled entry per keystroke to the shared cache.
     const error = useMemo(() => {
         const compiled = compileTemplateUncached(templateValue);
         return compiled.ok ? undefined : compiled.errors[0];

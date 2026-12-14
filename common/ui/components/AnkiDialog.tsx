@@ -54,6 +54,7 @@ import AnkiDialogTutorialBubble from '@project/common/ui/components/AnkiDialogTu
 import CardSelectView from '@project/common/ui/components/CardSelectView';
 import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import { buildExprContext, templatedCustomFieldSources } from '@project/common/custom-field-template';
+import type { CustomFieldRenderSession, CustomFieldValue } from '@project/common/custom-field-template';
 import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
 import { resolveCustomFieldValues } from '@project/common/ui/custom-field-values';
 
@@ -224,8 +225,8 @@ interface AnkiDialogProps {
     showQuickSelectFtue?: boolean;
     onDismissShowQuickSelectFtue?: () => void;
     inTutorial?: boolean;
-    /** Leave effectful templates unrendered until asked, e.g. when viewing history. */
-    deferEffectful?: boolean;
+    /** Owned by the host, one per mined card. */
+    customFieldSession: CustomFieldRenderSession;
 }
 
 const AnkiDialog = ({
@@ -256,7 +257,7 @@ const AnkiDialog = ({
     showQuickSelectFtue,
     onDismissShowQuickSelectFtue,
     inTutorial,
-    deferEffectful,
+    customFieldSession,
 }: AnkiDialogProps) => {
     const classes = useStyles();
     const [definition, setDefinition] = useState<string>('');
@@ -292,23 +293,14 @@ const AnkiDialog = ({
         setWidth(element?.getBoundingClientRect().width ?? 0);
     }, []);
     const { t } = useTranslation();
+    // Without a connection or a target note type, the actions cannot work.
+    const ankiActionsDisabled = disabled || !ankiIsAvailable || !settings.deck || !settings.noteType;
 
     // An empty template means the field is manual. Older settings and imports can
     // contain one.
     const templatedCustomFields = useMemo(
         () => templatedCustomFieldSources(settings.customAnkiFieldSettings),
         [settings.customAnkiFieldSettings]
-    );
-    const cardKey = useMemo(
-        () =>
-            JSON.stringify([
-                card.id ?? '',
-                card.subtitleFileName,
-                card.subtitle.start,
-                card.subtitle.end,
-                card.subtitle.track,
-            ]),
-        [card.id, card.subtitleFileName, card.subtitle.start, card.subtitle.end, card.subtitle.track]
     );
     const fieldTemplateContext = useMemo(
         () =>
@@ -329,10 +321,9 @@ const AnkiDialog = ({
         [card, text, word, definition, source, url, track1, track2, track3, tags, settings.deck, settings.noteType]
     );
     const renderedCustomFields = useRenderedCustomFields({
+        session: customFieldSession,
         templates: templatedCustomFields,
         context: fieldTemplateContext,
-        cardKey,
-        deferEffectful,
     });
     const resolvedCustomFieldValues = useMemo(
         () =>
@@ -344,9 +335,40 @@ const AnkiDialog = ({
             ),
         [customFieldValues, customFieldOverrides, templatedCustomFields, renderedCustomFields.values]
     );
-
     const buildExportParams = useCallback(
-        (mode: AnkiExportMode, noteId?: number): ExportParams => ({
+        (mode: AnkiExportMode, noteId?: number): ExportParams => {
+            // Built at click time, not in a memo, so the session's current context
+            // is captured even if no render has committed yet.
+            const exportCustomFieldValues: { [key: string]: string | CustomFieldValue } = { ...customFieldValues };
+
+            for (const name of Object.keys(templatedCustomFields)) {
+                const override = customFieldOverrides[name];
+
+                if (override !== undefined) {
+                    exportCustomFieldValues[name] = override;
+                } else {
+                    exportCustomFieldValues[name] = customFieldSession.value(name);
+                }
+            }
+
+            return {
+                text,
+                track1,
+                track2,
+                track3,
+                definition,
+                audioClip,
+                image,
+                word,
+                source,
+                url,
+                customFieldValues: exportCustomFieldValues,
+                tags,
+                mode,
+                noteId,
+            };
+        },
+        [
             text,
             track1,
             track2,
@@ -357,12 +379,12 @@ const AnkiDialog = ({
             word,
             source,
             url,
-            customFieldValues: resolvedCustomFieldValues,
+            customFieldValues,
+            customFieldOverrides,
+            templatedCustomFields,
+            customFieldSession,
             tags,
-            mode,
-            noteId,
-        }),
-        [text, track1, track2, track3, definition, audioClip, image, word, source, url, resolvedCustomFieldValues, tags]
+        ]
     );
 
     if (stateRef) {
@@ -1218,7 +1240,7 @@ const AnkiDialog = ({
                     <Tooltip title={t('cardSelectUi.title')}>
                         <AnkiDialogButton
                             ref={updateSpecificButtonRef}
-                            disabled={disabled}
+                            disabled={ankiActionsDisabled}
                             focusVisible={focusedAction === 'updateSpecific'}
                             onBlurVisible={handleActionBlur}
                             onClick={() => setCardSelectDialogOpen(true)}
@@ -1231,7 +1253,7 @@ const AnkiDialog = ({
                     </Tooltip>
                     <AnkiDialogButton
                         ref={openInAnkiButtonRef}
-                        disabled={disabled}
+                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'gui'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleOpenInAnki}
@@ -1240,7 +1262,7 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={updateLastButtonRef}
-                        disabled={disabled}
+                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'updateLast'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleUpdateLastCard}
@@ -1249,7 +1271,7 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={exportButtonRef}
-                        disabled={disabled}
+                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'default'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleExport}

@@ -22,6 +22,7 @@ import type {
     SubtitleTrack,
     AudioTrackModel,
     AnkiUiSavedState,
+    AnkiUiOrigin,
     ConfirmedVideoDataSubtitleTrack,
     PostMineAction,
     PlayMode,
@@ -292,6 +293,7 @@ export interface ScreenshotTakenMessage extends Message {
 export interface ShowAnkiUiMessage extends Message, CardModel {
     readonly command: 'show-anki-ui';
     readonly id: string;
+    readonly origin?: AnkiUiOrigin;
 }
 
 export interface ShowCardSelectUiMessage extends Message, CardModel {
@@ -646,6 +648,11 @@ export interface AnkiUiBridgeRerecordMessage extends Message {
 export interface AnkiUiBridgeExportedMessage extends Message {
     readonly command: 'exported';
     readonly mode: AnkiExportMode;
+}
+
+export interface AnkiUiBridgeErrorMessage extends Message {
+    readonly command: 'anki-error';
+    readonly message: string;
 }
 
 export interface VideoDataUiBridgeConfirmMessage extends Message {

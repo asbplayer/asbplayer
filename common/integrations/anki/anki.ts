@@ -11,6 +11,7 @@ import {
     templatedCustomFieldSources,
     templatesMissingWordOrDefinition,
 } from '@project/common/custom-field-template';
+import type { CustomFieldValue } from '@project/common/custom-field-template';
 import sanitize from 'sanitize-filename';
 
 const ANKI_CARDS_INFO_BATCH_SIZE = 10;
@@ -179,7 +180,7 @@ export interface ExportParams {
     word: string | undefined;
     source: string | undefined;
     url: string | undefined;
-    customFieldValues: { [key: string]: string };
+    customFieldValues: { [key: string]: string | CustomFieldValue };
     tags: string[];
     mode: AnkiExportMode;
     noteId?: number;
@@ -225,7 +226,7 @@ export async function exportCard(
     const templates = templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings);
     const isUpdate = exportMode === 'updateLast' || exportMode === 'updateSpecific';
     // The target note only supplies word/definition fallbacks, so skip the lookup
-    // when no template reads a value the card does not carry.
+    // when no template needs one.
     const needsExistingNote =
         isUpdate &&
         templatesMissingWordOrDefinition(templates, {
@@ -270,8 +271,8 @@ export async function exportCard(
         source: source,
         url: card.url,
         // Templates win over stored values so a re-export picks up template changes.
-        // A card carrying user overrides must go through `Anki.export` instead, as
-        // the mining dialog does; an override cannot be told apart from a render here.
+        // A card with user overrides must go through `Anki.export` instead; an
+        // override cannot be told apart from a render here.
         customFieldValues: { ...card.customFieldValues, ...templatedCustomFieldValues },
         tags: ankiSettings.tags,
         mode: exportMode,
@@ -506,9 +507,8 @@ export class Anki {
     }
 
     /**
-     * IDs of the notes an update-last export considers. `export` uses the same
-     * window to update notes that share the mined subtitle, so both must agree on
-     * which note is the target.
+     * Recent notes for an update-last export. `export` uses the same window, so
+     * both must agree on which note is the target.
      */
     private async recentUpdateNotes(ankiConnectUrl?: string): Promise<number[]> {
         const updateMatching =
@@ -608,17 +608,6 @@ export class Anki {
         this._appendField(fields, this.settingsProvider.sourceField, source, false);
         this._appendField(fields, this.settingsProvider.urlField, url, false);
 
-        if (customFieldValues) {
-            for (const customFieldName of Object.keys(customFieldValues)) {
-                this._appendField(
-                    fields,
-                    this.settingsProvider.customAnkiFields[customFieldName],
-                    customFieldValues[customFieldName],
-                    true
-                );
-            }
-        }
-
         const params: any = {
             note: {
                 deckName: this.settingsProvider.deck,
@@ -652,10 +641,19 @@ export class Anki {
         const exportableImage =
             this.settingsProvider.imageField && image && image.error === undefined ? image : undefined;
 
-        const [encodedAudio, encodedImage] = await Promise.all([
+        const [encodedAudio, encodedImage, resolvedCustomFieldValues] = await Promise.all([
             this._encodeMedia(exportableAudio, 'audio'),
             this._encodeMedia(exportableImage, image?.extension === 'webm' ? 'clip' : 'image'),
+            Promise.all(
+                Object.entries(customFieldValues ?? {}).map(
+                    async ([name, value]) => [name, typeof value === 'string' ? value : await value.resolve()] as const
+                )
+            ),
         ]);
+
+        for (const [customFieldName, value] of resolvedCustomFieldValues) {
+            this._appendField(fields, this.settingsProvider.customAnkiFields[customFieldName], value, true);
+        }
 
         if (encodedAudio) {
             await this._attachAudio(params, fields, encodedAudio, gui || isUpdate, ankiConnectUrl);

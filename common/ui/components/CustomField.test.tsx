@@ -146,6 +146,19 @@ describe('CustomField', () => {
         expect(onGenerate).toHaveBeenCalledTimes(1);
     });
 
+    it('disables the re-render action while a render is pending', () => {
+        const onGenerate = vi.fn();
+        const { buttons, progress } = renderField({ text: '', pending: true, deferred: true, onGenerate });
+
+        expect(progress).not.toBeNull();
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].disabled).toBe(true);
+
+        act(() => buttons[0].click());
+
+        expect(onGenerate).not.toHaveBeenCalled();
+    });
+
     it('keeps the clear affordance reachable while an override is rendering', () => {
         const { textarea, buttons, progress } = renderField({
             text: 'computed',

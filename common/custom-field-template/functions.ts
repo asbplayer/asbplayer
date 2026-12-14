@@ -42,15 +42,14 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     trim: { call: ([value]) => value.trim() },
     strip_html: { call: ([value]) => value.replace(/<[^>]*>/g, '') },
     replace: {
-        // An empty `from` would otherwise insert the replacement between every character.
-        // A function replacement keeps `$&`, `$'` and friends in `to` literal.
+        // An empty `from` would insert the replacement between every character. The
+        // function form keeps `$&` and friends in `to` literal.
         call: ([value, from, to]) => (from === '' ? value : value.replaceAll(from, () => to)),
     },
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
-    // Debounced so typing in the dialog does not start a model call per keystroke.
-    // Skipped when a value it interpolates is empty: there is nothing to ask
-    // about. Effectful, so history views must not run it automatically.
+    // Debounced so typing does not start a model call per keystroke. Skipped when
+    // an interpolated value is empty; effectful, so history views must not run it.
     prompt: {
         call: ([text]) => promptText(text),
         debounceMs: 600,
@@ -75,10 +74,9 @@ export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
 };
 
 /**
- * Values are strings, and the language encodes booleans as the text `true` and
- * `false` (`empty()` returns them, and they can be written literally). Only an
- * empty string or `false` is falsey. `"0"` is a real value: pitch accent 0 is
- * valid, and a subtitle can start at 0 ms.
+ * The language encodes booleans as the text `true`/`false`, so only an empty
+ * string or `false` is falsey. `0` is a real value: pitch accent 0 and a cue
+ * starting at 0 ms both exist.
  */
 export function isTruthy(value: string): boolean {
     return value !== '' && value !== 'false';

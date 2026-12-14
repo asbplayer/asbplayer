@@ -59,10 +59,7 @@ const contextValueNameSet: ReadonlySet<string> = new Set(contextValueNames);
 
 export const isContextValueName = (name: string): name is ContextValueName => contextValueNameSet.has(name);
 
-/**
- * Values that `word` feeds: the word itself and the token annotations matched
- * from it. A template that reads one cannot render without a word.
- */
+/** Values fed by `word`: the word itself and the token annotations matched from it. */
 export const wordValueNames: ReadonlySet<ContextValueName> = new Set([
     'word',
     'word_reading',
