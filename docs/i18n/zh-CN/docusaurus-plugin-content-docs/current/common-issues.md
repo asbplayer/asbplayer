@@ -87,6 +87,7 @@ asbplayer 目前与 Volume Master 扩展不兼容，因此需要禁用 Volume Ma
 
 - 在[`设置 > 字幕词汇标注`](./reference/settings.md#annotation)中：
   - [`根据已知单词为字幕着色`](./reference/settings.md#colorize-subtitles-based-on-known-words)：**关**
+  - [`启用从字幕收集单词`](./reference/settings.md#enable-word-collection-from-subtitles): **关**
   - [`自动生成统计数据`](./reference/settings.md#generate-statistics-automatically)：**关**
   - [`显示单词读音`](./reference/settings.md#display-word-readings)：_未选择任何项_（空值）
   - [`显示单词词频`](./reference/settings.md#display-word-frequency)：_未选择任何项_（空值）
@@ -117,7 +118,7 @@ asbplayer 目前与 Volume Master 扩展不兼容，因此需要禁用 Volume Ma
 
 ### 删除本地追踪的单词 {#delete-locally-tracked-words}
 
-将鼠标悬停在本地追踪的单词上，使用[字幕词汇标注键盘快捷键](./reference/settings.md#annotation-keyboard-shortcuts)将其状态设为**未收集**，并在已启用**已忽略**时将其关闭，即可删除该单词。
+启用[**启用从字幕收集单词**](./reference/settings.md#enable-word-collection-from-subtitles)后，将鼠标悬停在本地追踪的单词上，使用[字幕词汇标注键盘快捷键](./reference/settings.md#annotation-keyboard-shortcuts)将其状态设为**未收集**，并在已启用**已忽略**时将其关闭，即可删除该单词。
 
 要批量删除本地追踪的单词，请使用[`单词浏览器`](./reference/settings.md#word-browser)将单词标记为**未收集**并移除其标记。也可以使用[`导入单词`](./reference/settings.md#import-words)功能。
 
@@ -127,7 +128,7 @@ asbplayer 目前与 Volume Master 扩展不兼容，因此需要禁用 Volume Ma
 
 如果单词状态始终为**未收集**：
 
-- 如果依赖本地状态，请将单词导入本地词库，或将鼠标悬停在单词上并使用[字幕词汇标注键盘快捷键](./reference/settings.md#annotation-keyboard-shortcuts)设置状态。
+- 如果依赖本地状态，请将单词导入本地词库，或为轨道启用[**启用从字幕收集单词**](./reference/settings.md#enable-word-collection-from-subtitles)，并使用[字幕词汇标注键盘快捷键](./reference/settings.md#annotation-keyboard-shortcuts)设置状态。
 - 如果依赖 Anki 状态，请确保 Anki 正在运行，并确认 **AnkiConnect URL** 正确。
     - 配置[`Anki 单词字段`](./reference/settings.md#anki-word-fields)（推荐）和/或 [`Anki 句子字段`](./reference/settings.md#anki-sentence-fields)。
     - 运行[`重建 Anki 词库`](./reference/settings.md#re-build-anki-word-database)。

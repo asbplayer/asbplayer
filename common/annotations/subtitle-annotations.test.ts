@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     ApplyStrategy,
     TokenMatchStrategy,
@@ -6,7 +6,7 @@ import {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 import { mergeSubtitleAnnotations, needsReset } from '@project/common/annotations/subtitle-annotations';
 import type { IndexedSubtitleModel } from '@project/common';
@@ -20,23 +20,43 @@ import {
     makeSubtitle,
     makeSubtitleAnnotations,
     makeToken,
+    mockTokenizeBulk,
 } from '@project/common/annotations/annotations-test-utils';
 
 afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
 describe('TrackState', () => {
     it('filters lemmas by script and honors cross-script matching', async () => {
         const crossScript = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts: true }));
-        crossScript.updateYomitan({ lemmatize: jest.fn(async () => ['見る', 'みる']) } as any);
-        await expect(crossScript.lemmatizeForScript('みる')).resolves.toEqual(['見る', 'みる']);
+        crossScript.updateYomitan({ lemmatize: vi.fn(async () => ['見る', 'みる']) } as any);
+        await expect(crossScript.lemmatizeForScript('みる')).resolves.toEqual({
+            lemmas: ['見る', 'みる'],
+            lemmaTokenFallback: false,
+        });
 
         const sameScript = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts: false }));
-        sameScript.updateYomitan({ lemmatize: jest.fn(async () => ['見る', 'みる']) } as any);
-        await expect(sameScript.lemmatizeForScript('見る', false)).resolves.toEqual(['見る']);
+        sameScript.updateYomitan({ lemmatize: vi.fn(async () => ['見る', 'みる']) } as any);
+        await expect(sameScript.lemmatizeForScript('見る', false)).resolves.toEqual({
+            lemmas: ['見る'],
+            lemmaTokenFallback: false,
+        });
     });
+
+    it.each([false, true])(
+        'uses the token as its lemma when every lemma is filtered out (cross-script matching: %s)',
+        async (dictionaryMatchAcrossScripts) => {
+            const state = new TrackState(0, makeDictionaryTrack({ dictionaryMatchAcrossScripts }));
+            state.updateYomitan({
+                lemmatize: vi.fn(async (token: string) => (token === '由' ? ['ユ', 'ゆ'] : [])),
+            } as any);
+
+            await expect(state.lemmatizeForScript('由')).resolves.toEqual({ lemmas: ['由'], lemmaTokenFallback: true });
+            await expect(state.lemmatizeForScript('、')).resolves.toEqual({ lemmas: [], lemmaTokenFallback: false });
+        }
+    );
 
     it('creates stable grouping keys only when the selected strategy uses lemmas', () => {
         const track = makeDictionaryTrack({
@@ -208,7 +228,7 @@ const waitForTokenization = async (annotations: ReturnType<typeof makeSubtitleAn
 };
 
 const makeFetcher = () => ({
-    fetch: jest.fn(async (url: string) => {
+    fetch: vi.fn(async (url: string) => {
         if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
         if (url.endsWith('/tokenize')) {
             return [
@@ -227,40 +247,56 @@ const makeFetcher = () => ({
 });
 
 describe('SubtitleAnnotations public boundary', () => {
-    it('builds annotations from subtitle input and publishes the observable tokenization', async () => {
-        const fetcher = makeFetcher();
-        const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
-        const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
-            makeSettings(makeDictionaryTracks(track)),
-            fetcher
-        );
+    it.each([
+        { color: true, collect: true, statistics: false, canSave: true },
+        { color: false, collect: true, statistics: false, canSave: true },
+        { color: true, collect: false, statistics: false, canSave: true },
+        { color: false, collect: false, statistics: true, canSave: false },
+    ])(
+        'publishes tokenization and gates saves with coloring $color, collection $collect and statistics $statistics',
+        async ({ color, collect, statistics, canSave }) => {
+            const fetcher = makeFetcher();
+            const track = makeDictionaryTrack({
+                dictionaryColorizeSubtitles: color,
+                dictionaryCollectWords: collect,
+                dictionaryAutoGenerateStatistics: statistics,
+            });
+            const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
+                makeSettings(makeDictionaryTracks(track)),
+                fetcher
+            );
 
-        const published = new Promise<void>((resolve) => {
-            subtitleAnnotationsUpdated.mockImplementation(() => resolve());
-        });
-        subtitleAnnotations.setSubtitles([makeSubtitle({ text: 'word' })], []);
-        await published;
+            const published = new Promise<void>((resolve) => {
+                subtitleAnnotationsUpdated.mockImplementation(() => resolve());
+            });
+            subtitleAnnotations.setSubtitles([makeSubtitle({ text: 'word' })], []);
+            await published;
 
-        expect(subtitleAnnotations.subtitles[0].tokenization?.tokens[0]).toEqual(
-            expect.objectContaining({ pos: [0, 4], status: expect.any(Number), frequency: null })
-        );
-        expect(subtitleAnnotationsUpdated).toHaveBeenCalledWith(
-            [expect.objectContaining({ index: 0 })],
-            expect.any(Array)
-        );
-        await subtitleAnnotations.saveTokenLocal(
-            0,
-            'word',
-            TokenStatus.UNKNOWN,
-            [TokenState.IGNORED],
-            ApplyStrategy.ADD
-        );
-        expect(storage.saveRecordLocalBulk).toHaveBeenCalledWith(
-            undefined,
-            [{ token: 'word', status: TokenStatus.UNKNOWN, lemmas: ['word'], states: [TokenState.IGNORED] }],
-            ApplyStrategy.ADD
-        );
-    });
+            expect(subtitleAnnotations.subtitles[0].tokenization?.tokens[0]).toEqual(
+                expect.objectContaining({ pos: [0, 4], status: expect.any(Number), frequency: null })
+            );
+            expect(subtitleAnnotationsUpdated).toHaveBeenCalledWith(
+                [expect.objectContaining({ index: 0 })],
+                expect.any(Array)
+            );
+            await subtitleAnnotations.saveTokenLocal(
+                0,
+                'word',
+                TokenStatus.UNKNOWN,
+                [TokenState.IGNORED],
+                ApplyStrategy.ADD
+            );
+            if (canSave) {
+                expect(storage.saveRecordLocalBulk).toHaveBeenCalledWith(
+                    undefined,
+                    [{ token: 'word', status: TokenStatus.UNKNOWN, lemmas: ['word'], states: [TokenState.IGNORED] }],
+                    ApplyStrategy.ADD
+                );
+            } else {
+                expect(storage.saveRecordLocalBulk).not.toHaveBeenCalled();
+            }
+        }
+    );
 
     it('defaults source text, clones caller data, and preserves generated tokenization on replacement', async () => {
         const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
@@ -308,16 +344,14 @@ describe('SubtitleAnnotations public boundary', () => {
             release = resolve;
         });
         // Hold the external service response while the caller changes subtitle timing.
-        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map(() => [{ text: 'word', reading: '' }])
-        );
-        jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async () => {
+        vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
+        mockTokenizeBulk(async (texts) => texts.map(() => [{ text: 'word', reading: '' }]));
+        vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async () => {
             started();
             await tokenizationGate;
             return [[{ text: 'word', reading: '' }]];
         });
-        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         const { subtitleAnnotations, subtitleAnnotationsUpdated } = makeSubtitleAnnotations(
             makeSettings(makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true })))
         );
@@ -336,12 +370,10 @@ describe('SubtitleAnnotations public boundary', () => {
     });
 
     it('preserves all annotations when the player sends subtitle state back after each update', async () => {
-        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map(() => [{ text: 'word', reading: '' }])
-        );
-        jest.spyOn(Yomitan.prototype, 'tokenize').mockResolvedValue([[{ text: 'word', reading: '' }]]);
-        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
+        mockTokenizeBulk(async (texts) => texts.map(() => [{ text: 'word', reading: '' }]));
+        vi.spyOn(Yomitan.prototype, 'tokenize').mockResolvedValue([[{ text: 'word', reading: '' }]]);
+        vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         const { subtitleAnnotations, subtitleAnnotationsUpdated } = makeSubtitleAnnotations(
             makeSettings(makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true })))
         );
@@ -365,19 +397,17 @@ describe('SubtitleAnnotations public boundary', () => {
     });
 
     it('keeps completed cue processing while later batches insert and correct cues', async () => {
-        jest.useFakeTimers();
-        jest.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
-        jest.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
-        jest.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
-        jest.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
-        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-            texts.map((text) => [{ text, reading: '' }])
-        );
-        const tokenize = jest
+        vi.useFakeTimers();
+        vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+        vi.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
+        vi.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
+        vi.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
+        vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
+        mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
+        const tokenize = vi
             .spyOn(Yomitan.prototype, 'tokenize')
             .mockImplementation(async (text) => [[{ text, reading: '' }]]);
-        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         const { subtitleAnnotations } = makeSubtitleAnnotations(
             makeSettings(makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true })))
         );
@@ -392,7 +422,7 @@ describe('SubtitleAnnotations public boundary', () => {
         subtitleAnnotations.bind();
         try {
             subtitleAnnotations.setSubtitles([first], sources);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             const originalTokens = subtitleAnnotations.subtitles[0].tokenization;
             const earlier = makeSubtitle({
                 text: 'earlier',
@@ -400,7 +430,7 @@ describe('SubtitleAnnotations public boundary', () => {
                 source: { loadId: 'stream', cueId: 1 },
             });
             subtitleAnnotations.setSubtitles([earlier, { ...first, index: 1 }], sources);
-            await jest.advanceTimersByTimeAsync(10000);
+            await vi.advanceTimersByTimeAsync(10100); // The refresh cadence, then a tick to build the prefetched cue
             expect(subtitleAnnotations.subtitles[1].tokenization).toBe(originalTokens);
             expect(tokenize.mock.calls.filter(([text]) => text === 'first')).toHaveLength(1);
             expect(tokenize.mock.calls.some(([text]) => text === 'earlier')).toBe(true);
@@ -411,7 +441,7 @@ describe('SubtitleAnnotations public boundary', () => {
                 ],
                 sources
             );
-            await jest.advanceTimersByTimeAsync(10000);
+            await vi.advanceTimersByTimeAsync(10100);
             expect(tokenize.mock.calls.some(([text]) => text === 'corrected')).toBe(true);
             expect(subtitleAnnotations.subtitles[1].tokenization).toBe(originalTokens);
         } finally {
@@ -422,11 +452,11 @@ describe('SubtitleAnnotations public boundary', () => {
     it.each(['complete', 'failed'] as const)(
         'applies the latest pending collection and %s state after in-flight work',
         async (status) => {
-            jest.useFakeTimers();
-            jest.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
-            jest.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
-            jest.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
-            jest.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
+            vi.useFakeTimers();
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
             let release!: () => void;
             let started!: () => void;
             const startedPromise = new Promise<void>((resolve) => {
@@ -435,18 +465,16 @@ describe('SubtitleAnnotations public boundary', () => {
             const gate = new Promise<void>((resolve) => {
                 release = resolve;
             });
-            jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-            jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-                texts.map((text) => [{ text, reading: '' }])
-            );
-            const tokenize = jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => {
+            vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
+            mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
+            const tokenize = vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => {
                 if (text === 'first') {
                     started();
                     await gate;
                 }
                 return [[{ text, reading: '' }]];
             });
-            jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+            vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
             const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
                 makeSettings(
                     makeDictionaryTracks(
@@ -492,11 +520,11 @@ describe('SubtitleAnnotations public boundary', () => {
                     [{ ...sources[0], status }]
                 );
                 release();
-                await jest.advanceTimersByTimeAsync(0);
+                await vi.advanceTimersByTimeAsync(0);
                 expect(subtitleAnnotations.subtitles[1].tokenization?.tokens).toHaveLength(1);
                 expect(subtitleAnnotations.subtitles[0].tokenization).toBeUndefined();
                 expect(tokenize.mock.calls.filter(([text]) => text === 'first')).toHaveLength(1);
-                await jest.advanceTimersByTimeAsync(10000);
+                await vi.advanceTimersByTimeAsync(10000);
                 expect(
                     subtitleAnnotations.subtitles.map((cue) => [
                         cue.originalText,
@@ -568,11 +596,11 @@ describe('SubtitleAnnotations public boundary', () => {
 
     it('binds provider callbacks and removes them on unbind', () => {
         const { subtitleAnnotations, storage } = makeSubtitleAnnotations();
-        const removeAnkiBuild = jest.fn();
-        const removeWaniKaniBuild = jest.fn();
-        const removeAnkiCard = jest.fn();
-        const removeSnapshot = jest.fn();
-        const removeGeneration = jest.fn();
+        const removeAnkiBuild = vi.fn();
+        const removeWaniKaniBuild = vi.fn();
+        const removeAnkiCard = vi.fn();
+        const removeSnapshot = vi.fn();
+        const removeGeneration = vi.fn();
         storage.onBuildAnkiCacheStateChange.mockReturnValue(removeAnkiBuild);
         storage.onBuildWaniKaniCacheStateChange.mockReturnValue(removeWaniKaniBuild);
         storage.onAnkiCardModified.mockReturnValue(removeAnkiCard);
@@ -593,18 +621,18 @@ describe('SubtitleAnnotations public boundary', () => {
 
     it('keeps imported ASCII and numeric readings visible when reused on a later subtitle', async () => {
         // Yomitan is an external service; keep annotation building and rendering real.
-        jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-        jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
+        vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
+        mockTokenizeBulk(async (texts) =>
             texts.map(() => [
                 { text: 'MIU', reading: '' },
                 { text: '007', reading: '' },
             ])
         );
-        jest.spyOn(Yomitan.prototype, 'tokenize').mockResolvedValue([
+        vi.spyOn(Yomitan.prototype, 'tokenize').mockResolvedValue([
             [{ text: 'MIU', reading: 'dictionary reading' }],
             [{ text: '007', reading: 'dictionary reading' }],
         ]);
-        jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+        vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
         const track = makeDictionaryTrack({ dictionaryTokenReadingAnnotation: TokenReadingAnnotation.ALWAYS });
         const settings = makeSettings(makeDictionaryTracks(track));
         const { subtitleAnnotations, subtitleAnnotationsUpdated } = makeSubtitleAnnotations(settings);

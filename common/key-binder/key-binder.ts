@@ -1,7 +1,8 @@
-import type { SubtitleModel } from '@project/common/src/model';
+import type { SubtitleModel } from '@project/common/model';
 import hotkeys from 'hotkeys-js';
 import type { KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/common/settings';
-import { isTrackSeekable, TokenState, TokenStatus } from '@project/common/settings';
+import { TokenState, TokenStatus } from '@project/common/settings';
+import { isTrackSeekable } from '@project/common/util/bitset';
 import { adjacentSubtitle } from '@project/common/util';
 
 export type RecipeShortcut = 'cycleForward' | 'cycleBackward' | number;
@@ -20,7 +21,7 @@ export interface KeyBinder {
         capture?: boolean
     ): () => void;
     bindCopyCurrentSubtitle(
-        copyCurrentSubtitle: () => boolean,
+        copyCurrentSubtitle: (event: KeyboardEvent) => boolean,
         disabledGetter: () => boolean,
         capture?: boolean
     ): () => void;
@@ -194,12 +195,16 @@ export class DefaultKeyBinder implements KeyBinder {
         this.keyBindSet = keyBindSet;
     }
 
-    bindCopyCurrentSubtitle(copyCurrentSubtitle: () => boolean, disabledGetter: () => boolean, capture = false) {
+    bindCopyCurrentSubtitle(
+        copyCurrentSubtitle: (event: KeyboardEvent) => boolean,
+        disabledGetter: () => boolean,
+        capture = false
+    ) {
         const shortcut = this.keyBindSet.copyCurrentSubtitle.keys;
         if (!shortcut) return () => {};
 
         return this._bind(shortcut, capture, (event) => {
-            if (disabledGetter() || !copyCurrentSubtitle()) return false;
+            if (disabledGetter() || !copyCurrentSubtitle(event)) return false;
 
             event.preventDefault();
             event.stopImmediatePropagation();

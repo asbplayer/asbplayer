@@ -12,18 +12,18 @@ O primeiro passo para usar o asbplayer é carregar legendas em uma fonte de víd
 
 ## Vídeo por streaming {#streaming-video}
 
-1. Instale a extensão pela <a href={project.extension.chrome.storeUrl}>loja virtual</a> do Google para navegadores baseados no Chromium, pela <a href={project.extension.firefox.storeUrl}>loja de complementos</a> da Mozilla para Firefox ou pelo <a href={`${project.urls.repo}/releases/latest`}>lançamento no GitHub</a>.
+1. Instale a extensão pela <a href={project.extension.chrome.storeUrl}>Chrome Web Store</a> do Google para navegadores baseados no Chromium, pela <a href={project.extension.firefox.storeUrl}>loja de complementos</a> da Mozilla para o Firefox ou pela <a href={`${project.urls.repo}/releases/latest`}>versão do GitHub</a>.
 
     :::warning
-    O asbplayer não tem alguns recursos no Firefox. Consulte a seção de [Compatibilidade](../compatibility.md#extension).
+    Alguns recursos do asbplayer não estão disponíveis no Firefox. Consulte a seção [Compatibilidade](../compatibility.md#extension).  
     :::
 
-2. Clique no ícone 🧩 na barra de ferramentas do navegador → asbplayer → **Abrir painel lateral**
+2. Clique no ícone 🧩 na barra de ferramentas do navegador → asbplayer → **Painel lateral**
 
     <div>
         <BrowserPopup
             src="/img/generated/extension-popup.png"
-            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+            alt="Janela do asbplayer aberta pela barra de ferramentas do navegador, com a dica do botão Painel lateral"
         />
     </div>
 
@@ -32,21 +32,21 @@ O primeiro passo para usar o asbplayer é carregar legendas em uma fonte de víd
 <div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
     <Screenshot
         src="/img/generated/side-panel-load-subtitles.png"
-        alt="The asbplayer side panel with the Load Subtitles button selected"
+        alt="Painel lateral do asbplayer com o botão Carregar legendas selecionado"
         width={220}
     />
     <Screenshot
         src="/img/generated/subtitle-file-dialog.png"
-        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        alt="Janela de legendas do asbplayer aberta sobre um vídeo, com uma faixa de legenda detectada selecionada"
         width={460}
     />
 </div>
 
 ### Android {#android}
 
-Consulte o [guia para Android](../guides/android.md).
+Consulte o [guia do Android](../guides/mobile.md#android).
 
 ## Arquivos de vídeo {#video-files}
 
 1. Abra o <a href={project.urls.app}>site</a>.
-2. Arraste os arquivos de vídeo e legenda para o site.
+2. Arraste os arquivos de vídeo e de legendas para o site.

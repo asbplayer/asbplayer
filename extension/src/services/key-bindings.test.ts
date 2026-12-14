@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayMode } from '@project/common';
-import { currentTokenSelectionLocation, HoveredToken, selectTokenInRoot } from '@project/common/annotations';
 import { makeSubtitle, makeToken } from '@project/common/annotations/annotations-test-utils';
+import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
+import { currentTokenSelectionLocation, selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
 import { ApplyStrategy, defaultSettings, TokenStatus } from '@project/common/settings';
 import type Binding from '@project/extension/src/services/binding';
 import KeyBindings from '@project/extension/src/services/key-bindings';
@@ -17,7 +18,7 @@ describe('KeyBindings playback modes', () => {
     });
 
     it('toggles repeat between subtitles when a subtitle track is loaded', () => {
-        const togglePlayMode = jest.fn();
+        const togglePlayMode = vi.fn();
         const context = {
             subtitleController: {
                 subtitles: [{}],
@@ -40,7 +41,7 @@ describe('KeyBindings playback modes', () => {
     });
 
     it('ignores recipe shortcuts until subtitles are loaded and after they are cleared', () => {
-        const selectRecipe = jest.fn<Binding['selectRecipe']>().mockResolvedValue(undefined);
+        const selectRecipe = vi.fn<Binding['selectRecipe']>().mockResolvedValue(undefined);
         const context = {
             synced: true,
             subtitleController: { subtitles: [] as unknown[] },
@@ -87,8 +88,8 @@ describe('KeyBindings playback modes', () => {
                 tokenization: { tokens: [makeToken({ pos: [0, 6], status: TokenStatus.UNCOLLECTED })] },
             }),
         ];
-        const seek = jest.fn<Binding['seek']>().mockResolvedValue(undefined);
-        const saveTokenLocal = jest.fn();
+        const seek = vi.fn<Binding['seek']>().mockResolvedValue(undefined);
+        const saveTokenLocal = vi.fn();
         const tokenContainer = document.createElement('div');
         tokenContainer.className = 'asb-token-container';
         tokenContainer.tabIndex = -1;
@@ -161,7 +162,7 @@ describe('KeyBindings playback modes', () => {
                 tokenization: { tokens: [makeToken({ pos: [0, 6], status: TokenStatus.MATURE })] },
             }),
         ];
-        const seek = jest.fn<Binding['seek']>().mockResolvedValue(undefined);
+        const seek = vi.fn<Binding['seek']>().mockResolvedValue(undefined);
         const context = {
             subtitleController: {
                 subtitles,
@@ -214,7 +215,7 @@ describe('KeyBindings playback modes', () => {
                 },
             }),
         ];
-        const seek = jest.fn<Binding['seek']>().mockResolvedValue(undefined);
+        const seek = vi.fn<Binding['seek']>().mockResolvedValue(undefined);
         const context = {
             subtitleController: {
                 subtitles,

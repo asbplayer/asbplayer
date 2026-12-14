@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutoPauseResumeMode } from '@project/common/settings';
 import { makeSubtitle } from '@project/common/playback/playback-test-utils';
 import type { PlaybackPlanAutoPauseResume } from '@project/common/playback/plan/playback-plan';
@@ -103,10 +103,10 @@ describe('autoPauseDurationMs', () => {
 
 describe('AutoPauseController', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('keeps the automatic pause active through the reading and resume delay until playback starts', () => {
@@ -115,11 +115,11 @@ describe('AutoPauseController', () => {
         expect(controller.automaticallyPaused).toBe(false);
         controller.autoPaused([subtitleOfLength(10)]);
         expect(controller.automaticallyPaused).toBe(true);
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
         expect(events).toEqual(['resume-delay-started']);
         expect(controller.automaticallyPaused).toBe(true);
 
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(events).toEqual(['resume-delay-started', 'play']);
         expect(controller.automaticallyPaused).toBe(true);
         controller.playbackStarted();
@@ -129,7 +129,7 @@ describe('AutoPauseController', () => {
     it('waits indefinitely in manual mode', () => {
         const { controller, events } = harness(manualResume);
         controller.autoPaused([subtitleOfLength(10)]);
-        jest.advanceTimersByTime(60_000);
+        vi.advanceTimersByTime(60_000);
         expect(events).toEqual([]);
         expect(controller.automaticallyPaused).toBe(true);
     });
@@ -138,7 +138,7 @@ describe('AutoPauseController', () => {
         const { controller, events } = harness(subtitleLengthResume);
         controller.autoPaused([subtitleOfLength(10)]);
         controller.replacePlan({ ...subtitleLengthResume });
-        jest.advanceTimersByTime(1300);
+        vi.advanceTimersByTime(1300);
         expect(events).toEqual(['resume-delay-started', 'play']);
         expect(controller.automaticallyPaused).toBe(true);
     });
@@ -153,7 +153,7 @@ describe('AutoPauseController', () => {
         controller.autoPaused([subtitleOfLength(10)]);
         interrupt(controller);
         expect(controller.automaticallyPaused).toBe(false);
-        jest.advanceTimersByTime(60_000);
+        vi.advanceTimersByTime(60_000);
         expect(events).toEqual([]);
     });
 });

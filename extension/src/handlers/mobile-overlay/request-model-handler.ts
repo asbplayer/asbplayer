@@ -1,4 +1,5 @@
 import type { Command, Message } from '@project/common';
+import { requestFromTab, errorReply } from '@project/extension/src/services/messaging';
 
 export default class RequestModelHandler {
     get sender() {
@@ -19,15 +20,13 @@ export default class RequestModelHandler {
             .get(tabId)
             .then((tab) => {
                 if (tab.url?.startsWith(browser.runtime.getURL(''))) {
-                    // runtime.sendMessage already goes directly to extension page content scripts
+                    // An extension page receives the overlay's runtime message directly and replies to it itself
                     return;
                 }
 
-                void browser.tabs.sendMessage(tabId, command).then((model) => sendResponse(model));
+                return requestFromTab(tabId, command).then(sendResponse);
             })
-            .catch(() => {
-                // Tab may have been closed
-            });
+            .catch((error) => sendResponse(errorReply(error))); // The tab may have been closed
         return true;
     }
 }

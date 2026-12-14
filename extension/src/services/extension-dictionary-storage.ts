@@ -39,9 +39,17 @@ import type {
     DictionaryRecordUpdateInput,
     DictionaryRecordUpdateResult,
     DictionaryRecordsResult,
+    DictionarySaveRecordLocalResult,
+    DictionaryDeleteRecordLocalResult,
+    DictionaryDeleteProfileResult,
+    DictionaryExportRecordLocalResult,
+    DictionaryImportRecordLocalResult,
+    LemmaResults,
+    TokenResults,
 } from '@project/common/dictionary-db';
 import type { ApplyStrategy } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
+import { send, request } from '@project/extension/src/services/messaging';
 
 type ExtensionDictionaryStatisticsCommand<T extends Message> =
     | ExtensionToAsbPlayerCommand<T>
@@ -99,7 +107,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
         this.dictionaryStatisticsMineSentencesCallbacks = [];
     }
 
-    getBulk(profile: string | undefined, track: number, tokens: string[]) {
+    getBulk(profile: string | undefined, track: number, tokens: string[]): Promise<TokenResults> {
         const message: DictionaryDBCommand<DictionaryGetBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -110,10 +118,10 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    getAllTokens(profile: string | undefined, track: number) {
+    getAllTokens(profile: string | undefined, track: number): Promise<TokenResults> {
         const message: DictionaryDBCommand<DictionaryGetAllTokensMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -123,10 +131,10 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 track,
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    getByLemmaBulk(profile: string | undefined, track: number, lemmas: string[]) {
+    getByLemmaBulk(profile: string | undefined, track: number, lemmas: string[]): Promise<LemmaResults> {
         const message: DictionaryDBCommand<DictionaryGetByLemmaBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -137,14 +145,14 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
     saveRecordLocalBulk(
         profile: string | undefined,
         localTokenInputs: readonly DictionaryLocalTokenInput[],
         applyStates: ApplyStrategy
-    ) {
+    ): Promise<DictionarySaveRecordLocalResult> {
         const message: DictionaryDBCommand<DictionarySaveRecordLocalBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -155,10 +163,10 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    deleteRecordLocalBulk(profile: string | undefined, tokens: string[]) {
+    deleteRecordLocalBulk(profile: string | undefined, tokens: string[]): Promise<DictionaryDeleteRecordLocalResult> {
         const message: DictionaryDBCommand<DictionaryDeleteRecordLocalBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -168,10 +176,10 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    deleteProfile(profile: string) {
+    deleteProfile(profile: string): Promise<DictionaryDeleteProfileResult> {
         const message: DictionaryDBCommand<DictionaryDeleteProfileMessage> = {
             sender: 'asbplayer-dictionary',
             message: {
@@ -180,23 +188,26 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    exportRecordLocalBulk() {
+    exportRecordLocalBulk(): Promise<DictionaryExportRecordLocalResult> {
         const message: DictionaryDBCommand<DictionaryExportRecordLocalBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-export-record-local-bulk', messageId: uuidv4() },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message, { timeoutMs: null }); // Scales with the size of the collection
     }
 
-    importRecordLocalBulk(records: Partial<DictionaryTokenRecord>[], profiles: string[]) {
+    importRecordLocalBulk(
+        records: Partial<DictionaryTokenRecord>[],
+        profiles: string[]
+    ): Promise<DictionaryImportRecordLocalResult> {
         const message: DictionaryDBCommand<DictionaryImportRecordLocalBulkMessage> = {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-import-record-local-bulk', messageId: uuidv4(), records, profiles },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message, { timeoutMs: null }); // Scales with the size of the collection
     }
 
     getRecords(profile: string | undefined, track: number | undefined): Promise<DictionaryRecordsResult> {
@@ -209,7 +220,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 track,
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
     updateRecords(
@@ -227,7 +238,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
     deleteRecords(profile: string | undefined, tokenKeys: DictionaryTokenKey[]): Promise<DictionaryRecordDeleteResult> {
@@ -240,27 +251,27 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 messageId: uuidv4(),
             },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message);
     }
 
-    buildAnkiCache(profile: string | undefined) {
+    buildAnkiCache(profile: string | undefined): Promise<void> {
         const message: DictionaryDBCommand<DictionaryBuildAnkiCacheMessage> = {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-build-anki-cache', messageId: uuidv4(), profile },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message, { timeoutMs: null }); // Scales with the size of the collection
     }
 
-    buildWaniKaniCache(profile: string | undefined) {
+    buildWaniKaniCache(profile: string | undefined): Promise<void> {
         const message: DictionaryDBCommand<DictionaryBuildWaniKaniCacheMessage> = {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-build-wanikani-cache', messageId: uuidv4(), profile },
         };
-        return browser.runtime.sendMessage(message);
+        return request(message, { timeoutMs: null }); // Scales with the size of the collection
     }
 
     ankiCardWasModified() {
-        void browser.runtime.sendMessage({
+        send({
             sender: 'asbplayer-dictionary',
             message: { command: 'card-updated-dialog' },
         });
@@ -339,7 +350,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-statistics', mediaId, snapshot },
         };
-        return browser.runtime.sendMessage(message);
+        send(message);
     }
 
     onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot) => void) {
@@ -368,7 +379,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-request-statistics-snapshot', mediaId },
         };
-        return browser.runtime.sendMessage(message);
+        send(message);
     }
 
     onRequestStatisticsSnapshot(callback: () => void) {
@@ -400,7 +411,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
             sender: 'asbplayer-dictionary',
             message: { command: 'dictionary-request-statistics-generation', mediaId },
         };
-        return browser.runtime.sendMessage(message);
+        send(message);
     }
 
     onRequestStatisticsGeneration(callback: () => void) {
@@ -436,7 +447,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 mediaId,
             },
         };
-        return browser.runtime.sendMessage(message);
+        send(message);
     }
 
     onRequestStatisticsSeek(callback: (timestamp: number) => void) {
@@ -470,7 +481,7 @@ export class ExtensionDictionaryStorage implements DictionaryStorage {
                 subtitles,
             },
         };
-        return browser.runtime.sendMessage(message);
+        send(message);
     }
 
     onRequestStatisticsMineSentences(callback: (mediaId: string, subtitles: readonly SubtitleReference[]) => void) {

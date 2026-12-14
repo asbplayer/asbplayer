@@ -1,7 +1,10 @@
 import project from '@project/common/project';
-import { asbError } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/util/log';
+import { isClipboardText } from '@project/common/util/clipboard';
 import type {
     AddProfileMessage,
+    AsbPlayerCommand,
+    ClipboardWriteBackgroundMessage,
     DictionaryBuildAnkiCacheMessage,
     DictionaryBuildWaniKaniCacheMessage,
     DictionaryGetAllTokensMessage,
@@ -34,6 +37,8 @@ import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-stor
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
+import { isClipboardAppOrigin, isClipboardExtensionOrigin } from '@/services/clipboard';
+import { send, request } from '@project/extension/src/services/messaging';
 
 const matches = [`*://${new URL(project.urls.app).hostname}/*`];
 
@@ -77,8 +82,46 @@ export default defineContentScript({
 
                 const command = event.data;
 
-                if (command.sender === 'asbplayer' || command.sender === 'asbplayerv2') {
+                if (command?.sender === 'asbplayer' || command?.sender === 'asbplayerv2') {
                     switch (command.message.command) {
+                        case 'clipboard-write-background': {
+                            const { messageId, data } = command.message;
+                            const authorizedOrigin =
+                                event.origin === window.origin &&
+                                (isClipboardAppOrigin(event.origin, { allowDevOrigin: import.meta.env.DEV }) ||
+                                    isClipboardExtensionOrigin(event.origin));
+                            // Reject legacy senders, synthetic/untrusted events, cross-origin frames, and any origin
+                            // outside the official web app, configured dev origin, or this extension's own pages so
+                            // untrusted pages or frames cannot hijack background clipboard writes.
+                            if (
+                                command.sender !== 'asbplayerv2' ||
+                                !event.isTrusted ||
+                                !authorizedOrigin ||
+                                typeof messageId !== 'string'
+                            ) {
+                                asbWarn('content/clipboard', 'Rejected unauthorized clipboard request');
+                                return;
+                            }
+
+                            if (!isClipboardText(data)) {
+                                asbError('content/clipboard', 'Rejected invalid clipboard payload');
+                                sendMessageToPlayer({ response: false, messageId });
+                                return;
+                            }
+
+                            let written = false;
+                            try {
+                                written =
+                                    (await request<boolean, AsbPlayerCommand<ClipboardWriteBackgroundMessage>>({
+                                        sender: 'asbplayerv2',
+                                        message: { command: 'clipboard-write-background', data },
+                                    })) === true;
+                            } catch (error) {
+                                asbError('content/clipboard', error);
+                            }
+                            sendMessageToPlayer({ response: written, messageId });
+                            break;
+                        }
                         case 'get-settings': {
                             const getSettingsMessage = command.message as GetSettingsMessage;
                             sendMessageToPlayer({
@@ -271,18 +314,18 @@ export default defineContentScript({
                         }
                         case 'request-subtitles':
                             sendMessageToPlayer({
-                                response: await browser.runtime.sendMessage(command),
+                                response: await request(command),
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'save-token-local':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({ messageId: command.message.messageId });
                             break;
                         case 'request-copy-history': {
                             const requestCopyHistoryRequest = command.message as RequestCopyHistoryMessage;
                             sendMessageToPlayer({
-                                response: await browser.runtime.sendMessage(command),
+                                response: await request(command),
                                 messageId: requestCopyHistoryRequest.messageId,
                                 count: requestCopyHistoryRequest.count,
                                 cardIds: requestCopyHistoryRequest.cardIds,
@@ -290,19 +333,19 @@ export default defineContentScript({
                             break;
                         }
                         case 'save-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'delete-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
                             break;
                         case 'clear-copy-history':
-                            await browser.runtime.sendMessage(command);
+                            await request(command);
                             sendMessageToPlayer({
                                 messageId: command.message.messageId,
                             });
@@ -330,7 +373,7 @@ export default defineContentScript({
                         case 'append-logs':
                         case 'get-logs': {
                             try {
-                                const response = await browser.runtime.sendMessage(command);
+                                const response = await request(command);
                                 sendMessageToPlayer({ response, messageId: command.message.messageId });
                             } catch (error) {
                                 sendMessageToPlayer({
@@ -341,7 +384,7 @@ export default defineContentScript({
                             break;
                         }
                         default:
-                            void browser.runtime.sendMessage(command);
+                            send(command);
                             break;
                     }
                 }
@@ -358,21 +401,21 @@ export default defineContentScript({
 
         window.addEventListener('DOMContentLoaded', () => {
             void (async () => {
-                const commandsPromise = browser.runtime.sendMessage({
+                const commandsPromise = request<ExtensionVersionMessage['extensionCommands']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'extension-commands',
                     },
                 });
 
-                const pageConfigPromise = browser.runtime.sendMessage({
+                const pageConfigPromise = request<ExtensionVersionMessage['pageConfig']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'page-config',
                     },
                 });
 
-                const browserFeaturesPromise = browser.runtime.sendMessage({
+                const browserFeaturesPromise = request<ExtensionVersionMessage['browserFeatures']>({
                     sender: 'asbplayerv2',
                     message: {
                         command: 'browser-features',

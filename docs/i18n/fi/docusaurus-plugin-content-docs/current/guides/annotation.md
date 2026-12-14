@@ -10,6 +10,7 @@ asbplayer voi annotoida tekstityksiä ja auttaa näin kielten oppimisessa. Annot
 
 - **Sanojen tyyli**: väri, alleviivaus, ääriviiva ja muut tyylit sanan tilan perusteella
     - Tunnettujen sanojen tiedot voidaan hakea ja synkronoida Ankista tai WaniKanista ja/tai tallentaa paikallisesti asbplayeriin (sisältää tuonti- ja vientiominaisuudet tunnettujen sanojen lisäämiseksi).
+- **Sanojen kerääminen**: merkitse ja seuraa sanoja suoraan tekstityksissä
 - **Lukutapojen annotointi**: lukutavat näytetään kunkin sanan yläpuolella tai sanan tilan perusteella.
 - **Yleisyysannotointi**: yleisyys sijoituksen perusteella näytetään kunkin sanan alapuolella tai sanan tilan perusteella (vaatii vähintään yhden sijoitukseen perustuvan yleisyyssanakirjan).
 - **Korkoaksentin annotointi**: aksenttikuviot näytetään furiganassa tai kana-merkkisissä sanoissa (vaatii vähintään yhden korkoaksenttisanakirjan).

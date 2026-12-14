@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
     ASB_SUBTITLE_CONTAINER_BOTTOM_CLASS,
     ASB_TOKEN_CONTAINER_CLASS,
-    selectTokenInRoot,
 } from '@project/common/annotations/dom-annotations';
+import { selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 
 describe('CachingElementOverlay fullscreen transitions', () => {
@@ -697,7 +697,7 @@ describe('CachingElementOverlay document focus', () => {
         documentFocused = true;
         fullscreenElement = null;
         // jsdom cannot focus the viewport. Supply that browser state at its public boundary.
-        jest.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused);
+        vi.spyOn(document, 'hasFocus').mockImplementation(() => documentFocused);
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,
             get: () => fullscreenElement,
@@ -714,7 +714,7 @@ describe('CachingElementOverlay document focus', () => {
         document.body.replaceChildren();
         document.getSelection()?.removeAllRanges();
         delete (document as unknown as { fullscreenElement?: Element | null }).fullscreenElement;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it.each([

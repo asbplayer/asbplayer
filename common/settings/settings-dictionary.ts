@@ -1,7 +1,7 @@
 import project from '@project/common/project';
 import { arrayEquals } from '@project/common/util/array-equals';
-import { compareField, fieldsEqual } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 
 export enum DictionaryTokenSource {
@@ -162,6 +162,7 @@ export interface TokenAnnotationTriggerOptions {
 
 export interface TokenAnnotationConfigOptions {
     onHoverEnabled: boolean;
+    hoverPerToken: boolean;
     size: number;
 }
 
@@ -357,6 +358,7 @@ export function areTokenAnnotationTriggerOptionsEqual(
 
 const tokenAnnotationConfigOptionsComparators: FieldComparators<TokenAnnotationConfigOptions> = {
     onHoverEnabled: (a, b) => a === b,
+    hoverPerToken: (a, b) => a === b,
     size: (a, b) => a === b,
 };
 
@@ -377,6 +379,7 @@ export function areTokenAnnotationConfigOptionsEqual(
 
 const tokenAnnotationConfigOptionsRenderOnlyComparators: FieldComparators<TokenAnnotationConfigOptions> = {
     onHoverEnabled: () => true,
+    hoverPerToken: () => true,
     size: () => true,
 };
 
@@ -504,6 +507,7 @@ export function dictionaryTrackEnabled(dt: DictionaryTrack): boolean {
         ) ||
         dictionaryPlaybackFeatureEnabled(dt.dictionaryPlaybackConfig, 'selectOnPause') ||
         dt.dictionaryPlaybackConfig.fastForward.rateByComprehension.enabled ||
+        dt.dictionaryCollectWords ||
         dt.dictionaryTokenAnnotationConfig.colorizeEnabled ||
         dt.dictionaryTokenAnnotationConfig.onStatuses.some((s) => Object.values(s).some((v) => v)) ||
         dt.dictionaryTokenAnnotationConfig.onStates.some((s) => Object.values(s).some((v) => v)) ||
@@ -519,7 +523,13 @@ export function dictionaryStatusCollectionEnabled(dt: DictionaryTrack, options: 
         if (onStatuses.some((status) => status.enabled)) return true;
         if (includeStates && onStates.some((state) => state.enabled)) return true;
     }
-    if (dt.dictionaryTokenAnnotationConfig.colorizeEnabled || dt.dictionaryAutoGenerateStatistics) return true;
+    if (
+        dt.dictionaryCollectWords ||
+        dt.dictionaryTokenAnnotationConfig.colorizeEnabled ||
+        dt.dictionaryAutoGenerateStatistics
+    ) {
+        return true;
+    }
     const { onStatuses, onStates } = dt.dictionaryTokenAnnotationConfig;
     for (const annotation of Object.keys(onStatuses[0]) as (keyof TokenAnnotationTriggerOptions)[]) {
         const numStatusEnabled = onStatuses.filter((s) => s[annotation]).length;
@@ -527,6 +537,10 @@ export function dictionaryStatusCollectionEnabled(dt: DictionaryTrack, options: 
         if (includeStates && onStates.some((s) => s[annotation])) return true; // Check states for lookups but not building
     }
     return false;
+}
+
+export function dictionaryCollectWordsEnabled(dt: DictionaryTrack): boolean {
+    return dt.dictionaryCollectWords || dt.dictionaryTokenAnnotationConfig.colorizeEnabled;
 }
 
 export function getEnabledAnnotations(dt: DictionaryTrack): EnabledAnnotations {
@@ -550,12 +564,14 @@ export function getEnabledAnnotationsForHover(
     enabledAnnotations: EnabledAnnotations,
     dt: DictionaryTrack,
     target: TokenAnnotationConfigTarget,
-    onHoverEnabled: boolean
+    hover: 'none' | 'cue' | 'token'
 ): EnabledAnnotations {
+    if (hover === 'token') return enabledAnnotations; // Token hover also "activates" cue hover and includes the trivial non-hover annotations
     const config = dt.dictionaryTokenAnnotationConfig[target];
     const enabledAnnotationsForHover: EnabledAnnotations = {} as any;
     for (const ano of Object.keys(enabledAnnotations) as (keyof EnabledAnnotations)[]) {
-        enabledAnnotationsForHover[ano] = enabledAnnotations[ano] && config[ano].onHoverEnabled === onHoverEnabled;
+        enabledAnnotationsForHover[ano] =
+            enabledAnnotations[ano] && (!config[ano].onHoverEnabled || (hover === 'cue' && !config[ano].hoverPerToken));
     }
     return enabledAnnotationsForHover;
 }
@@ -588,6 +604,7 @@ export const dictionaryAnkiTreatSuspendedNormal = 'NORMAL' as const;
 export type DictionaryAnkiTreatSuspended = TokenStatus | typeof dictionaryAnkiTreatSuspendedNormal;
 
 export interface DictionaryTrack {
+    readonly dictionaryCollectWords: boolean;
     /** @deprecated Use dictionaryTokenAnnotationConfig.colorizeEnabled */
     readonly dictionaryColorizeSubtitles: boolean;
     readonly dictionaryAutoGenerateStatistics: boolean;
@@ -629,6 +646,7 @@ export interface DictionarySettings {
 }
 
 const dictionaryTrackComparators: FieldComparators<DictionaryTrack> = {
+    dictionaryCollectWords: (a, b) => a === b,
     dictionaryColorizeSubtitles: (a, b) => a === b,
     dictionaryAutoGenerateStatistics: (a, b) => a === b,
     dictionaryColorizeOnHoverOnly: (a, b) => a === b,
@@ -671,6 +689,7 @@ export function areDictionaryTracksEqual(dt1: DictionaryTrack | undefined, dt2: 
 }
 
 const dictionaryTrackRenderOnlyComparators: FieldComparators<DictionaryTrack> = {
+    dictionaryCollectWords: () => true,
     dictionaryColorizeSubtitles: () => true,
     dictionaryAutoGenerateStatistics: () => false,
     dictionaryColorizeOnHoverOnly: () => true,
@@ -724,18 +743,18 @@ function makeDefaultDictionaryTokenAnnotationConfigs(): DictionaryTrack['diction
     return {
         colorizeEnabled: false,
         video: {
-            color: { onHoverEnabled: false, size: 1 },
-            reading: { onHoverEnabled: false, size: 0.5 },
-            frequency: { onHoverEnabled: false, size: 0.3 },
-            gloss: { onHoverEnabled: true, size: 0.5 },
-            pitchAccent: { onHoverEnabled: true, size: 0.1 },
+            color: { onHoverEnabled: false, hoverPerToken: false, size: 1 },
+            reading: { onHoverEnabled: false, hoverPerToken: false, size: 0.5 },
+            frequency: { onHoverEnabled: false, hoverPerToken: false, size: 0.3 },
+            gloss: { onHoverEnabled: true, hoverPerToken: false, size: 0.5 },
+            pitchAccent: { onHoverEnabled: true, hoverPerToken: false, size: 0.1 },
         },
         subtitlePlayer: {
-            color: { onHoverEnabled: false, size: 1 },
-            reading: { onHoverEnabled: false, size: 0.5 },
-            frequency: { onHoverEnabled: false, size: 0.5 },
-            gloss: { onHoverEnabled: true, size: 0.5 },
-            pitchAccent: { onHoverEnabled: true, size: 0.1 },
+            color: { onHoverEnabled: false, hoverPerToken: false, size: 1 },
+            reading: { onHoverEnabled: false, hoverPerToken: false, size: 0.5 },
+            frequency: { onHoverEnabled: false, hoverPerToken: false, size: 0.5 },
+            gloss: { onHoverEnabled: true, hoverPerToken: false, size: 0.5 },
+            pitchAccent: { onHoverEnabled: true, hoverPerToken: false, size: 0.1 },
         },
         onStatuses: [
             { reading: false, frequency: false, gloss: false, pitchAccent: false },
@@ -777,6 +796,7 @@ const makeDefaultDictionaryPlaybackConfig = (): DictionaryTrack['dictionaryPlayb
 };
 
 const defaultDictionaryTrackSettings: DictionaryTrack = {
+    dictionaryCollectWords: false,
     dictionaryColorizeSubtitles: false,
     dictionaryAutoGenerateStatistics: false,
     dictionaryColorizeOnHoverOnly: false,
@@ -853,6 +873,12 @@ const fillFromDefault = <T>(base: T, override: unknown): T => {
 /**
  * Ensures `dictionaryTracks` are consistent, according to this version of the code. If
  * dictionaryTracks is an older version of the model, migrates it to the current one.
+ *
+ * A new field inside a config already handled by `fillFromDefault` needs no change
+ * here if it has a built-in default and can use the normal fallback when omitted:
+ * the default value for saved settings or the current profile's value for imports.
+ * Add an explicit migration if the value must be derived from legacy settings or
+ * needs a different fallback.
  *
  * @param settings The data being migrated.
  * @param fillSource Fallbacks for missing keys.
@@ -936,6 +962,10 @@ export const ensureDictionaryTracksConsistency = (
         }
         if (dt.dictionaryTokenAnnotationConfig.colorizeEnabled !== dt.dictionaryColorizeSubtitles) {
             dt.dictionaryTokenAnnotationConfig.colorizeEnabled = dt.dictionaryColorizeSubtitles;
+        }
+        // Legacy tracks used coloring to enable collection.
+        if (dt.dictionaryCollectWords === undefined) {
+            (dt as any).dictionaryCollectWords = dt.dictionaryTokenAnnotationConfig.colorizeEnabled;
         }
 
         // Default for new settings

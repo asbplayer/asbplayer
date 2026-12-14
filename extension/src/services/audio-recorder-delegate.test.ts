@@ -1,21 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import type { ImageCaptureParams } from '@project/common';
 import { OffscreenAudioRecorder } from '@project/extension/src/services/audio-recorder-delegate';
 import type { SettingsProvider } from '@project/common/settings';
 import { StartRecordingErrorCode } from '@project/common';
 
-jest.mock('@project/extension/src/services/build-flags', () => ({ isFirefoxBuild: false }));
-jest.mock('@project/extension/src/services/animated-webp-media', () => ({
-    animatedWebpSettings: jest.fn(async () => ({ fps: 10, quality: 0.85 })),
+vi.mock('@project/extension/src/services/build-flags', () => ({ isFirefoxBuild: false }));
+vi.mock('@project/extension/src/services/animated-webp-media', () => ({
+    animatedWebpSettings: vi.fn(async () => ({ fps: 10, quality: 0.85 })),
 }));
-jest.mock('@project/extension/src/services/video-capturer', () => ({
-    resolveCaptureArea: jest.fn(async () => ({
+vi.mock('@project/extension/src/services/video-capturer', () => ({
+    resolveCaptureArea: vi.fn(async () => ({
         rect: { left: 10, top: 20, width: 100, height: 100 },
         viewport: { width: 1000, height: 500, devicePixelRatio: 2 },
     })),
 }));
-jest.mock('@project/extension/src/services/offscreen-document', () => ({
-    ensureOffscreenAudioServiceDocument: jest.fn(async () => undefined),
+vi.mock('@project/extension/src/services/offscreen-document', () => ({
+    ensureOffscreenAudioServiceDocument: vi.fn(async () => undefined),
 }));
 
 const requester = { tabId: 1, src: 'blob:video' };
@@ -28,7 +29,7 @@ const captureParams: ImageCaptureParams = {
 const image = { captureParams, armed: false };
 
 describe('OffscreenAudioRecorder', () => {
-    let sendMessage: jest.Mock<(command: any) => Promise<unknown>>;
+    let sendMessage: Mock<(command: any) => Promise<unknown>>;
     let recorder: OffscreenAudioRecorder;
     const animatedWebp = {
         rect: { left: 10, top: 20, width: 100, height: 100 },
@@ -41,7 +42,7 @@ describe('OffscreenAudioRecorder', () => {
     const sentMessages = () => sendMessage.mock.calls.map(([command]) => command.message);
 
     beforeEach(() => {
-        sendMessage = jest.fn(async () => ({ started: true }));
+        sendMessage = vi.fn(async () => ({ started: true }));
         (globalThis as any).browser = {
             runtime: { sendMessage },
             tabCapture: { getMediaStreamId: (_: unknown, callback: (id: string) => void) => callback('stream') },

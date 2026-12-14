@@ -1,4 +1,4 @@
-import { expect, it, jest } from '@jest/globals';
+import { expect, it, vi } from 'vitest';
 import type { Command, Message } from '@project/common';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 import { publishCopyHistoryChanged } from '@project/extension/src/services/copy-history-changed';
@@ -23,7 +23,7 @@ it.each([0, 1, 2])('relays changes to all %s app instances, including player fra
 });
 
 it('does not turn a completed mutation into a failure when notification delivery fails', async () => {
-    const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
         await expect(
             publishCopyHistoryChanged({

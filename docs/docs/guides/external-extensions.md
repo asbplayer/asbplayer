@@ -10,6 +10,8 @@ As of v1.23, asbplayer exposes a way for other browser extensions to communicate
 
 A template implementation of an extension that integrates with asbplayer in this way is provided <a href={`${project.urls.externalExtensionTemplateRepo}`}>here</a>.
 
+A list of external extensions that integrate with asbplayer is [here](../compatibility.md#external-extensions).
+
 ## Connecting and obtaining user approval
 
 Any extension wishing to communicate with asbplayer must first connect using code like below. asbplayer's extension ID can be obtained from the browser's extension manager (on Chrome `chrome://extensions`, on Firefox `about:addons`).

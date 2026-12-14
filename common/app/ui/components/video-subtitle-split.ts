@@ -1,0 +1,69 @@
+import { VideoSubtitleSplitBehavior } from '@project/common/settings';
+
+interface ResolveVideoSubtitleSplitLayoutArgs {
+    behavior: VideoSubtitleSplitBehavior;
+    persistedSize?: number;
+    autoSize?: number;
+}
+
+interface CalculateSubtitlePlayerMinResizeWidthArgs {
+    windowWidth: number;
+    playerHeight: number;
+    videoAspectRatio?: number;
+    minSubtitleWidth: number;
+    maxResizeWidth: number;
+}
+
+interface CalculateStackedPortraitVideoHeightArgs {
+    windowWidth: number;
+    playerHeight: number;
+    videoAspectRatio?: number;
+}
+
+const defaultPortraitVideoAspectRatio = 16 / 9;
+const maxPortraitVideoHeightFraction = 0.45;
+export const minPortraitVideoHeightPx = 180;
+
+export function clampSubtitlePlayerSize(size: number, minSize: number, maxSize: number) {
+    return Math.min(maxSize, Math.max(minSize, size));
+}
+
+export function calculateSubtitlePlayerMinResizeWidth({
+    windowWidth,
+    playerHeight,
+    videoAspectRatio,
+    minSubtitleWidth,
+    maxResizeWidth,
+}: CalculateSubtitlePlayerMinResizeWidthArgs) {
+    if (!videoAspectRatio || videoAspectRatio <= 0 || playerHeight <= 0 || maxResizeWidth <= minSubtitleWidth) {
+        return minSubtitleWidth;
+    }
+
+    // Width where the video fills playerHeight flush with the display. Shrinking the list further only adds pillarbox bars.
+    const flushVideoWidth = Math.round(playerHeight * videoAspectRatio);
+    const aspectFitMinWidth = windowWidth - flushVideoWidth;
+    return Math.min(maxResizeWidth, Math.max(minSubtitleWidth, aspectFitMinWidth));
+}
+
+export function calculateStackedPortraitVideoHeight({
+    windowWidth,
+    playerHeight,
+    videoAspectRatio,
+}: CalculateStackedPortraitVideoHeightArgs) {
+    const ratio = videoAspectRatio && videoAspectRatio > 0 ? videoAspectRatio : defaultPortraitVideoAspectRatio;
+    const aspectFitHeight = Math.round(windowWidth / ratio);
+    const maxHeight = Math.max(minPortraitVideoHeightPx, Math.round(playerHeight * maxPortraitVideoHeightFraction));
+    return Math.min(playerHeight, Math.min(aspectFitHeight, maxHeight));
+}
+
+export function resolveVideoSubtitleSplitLayout({
+    behavior,
+    persistedSize,
+    autoSize,
+}: ResolveVideoSubtitleSplitLayoutArgs) {
+    if (behavior === VideoSubtitleSplitBehavior.rememberSplitPosition) {
+        return persistedSize;
+    }
+
+    return autoSize;
+}

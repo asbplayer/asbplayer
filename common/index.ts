@@ -1,9 +1,7 @@
-export { default as MediaFragment, CancelledMediaFragmentDataRenderingError } from './src/media-fragment';
-export * from './src/image-transformer';
-export * from './src/webp-muxer';
-export * from './src/media-fragment';
-export type * from './src/command';
-export * from './src/model';
-export * from './src/message';
-export * from './src/fetcher';
-export { default as OffscreenDomCache } from './src/offscreen-dom-cache';
+export * from './model';
+export type * from './protocol/command';
+export * from './protocol/message';
+export * from './fetcher';
+export * from './image-processing';
+export * from './media-fragment';
+export * from './offscreen-dom-cache';

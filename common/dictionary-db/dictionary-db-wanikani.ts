@@ -8,12 +8,19 @@ import type {
     DictionaryBuildWaniKaniCacheStats,
     Progress,
 } from '@project/common';
-import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
+import {
+    DictionaryBuildWaniKaniCacheStateErrorCode,
+    DictionaryBuildWaniKaniCacheStateType,
+} from '@project/common/protocol/message';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { dictionaryStatusCollectionEnabled, DictionaryTokenSource, isWaniKaniSource } from '@project/common/settings';
-import type { WaniKaniAssignment, WaniKaniSpacedRepetitionSystem, WaniKaniSubject } from '@project/common/wanikani';
-import { WaniKani, WaniKaniApiError } from '@project/common/wanikani';
-import { Yomitan } from '@project/common/yomitan';
+import type {
+    WaniKaniAssignment,
+    WaniKaniSpacedRepetitionSystem,
+    WaniKaniSubject,
+} from '@project/common/integrations/wanikani';
+import { WaniKani, WaniKaniApiError } from '@project/common/integrations/wanikani';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { v4 as uuidv4 } from 'uuid';
 import type {
     _DictionaryDatabase,
@@ -26,7 +33,7 @@ import type {
     TrackStateForDB,
     WaniKaniDataUpdatedAt,
     WaniKaniMetaBuildChanges,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 import {
     BUILD_MIN_EXPIRATION_MS,
     _buildIdExpiration,
@@ -37,7 +44,7 @@ import {
     _getFromSourceBulk,
     _newWaniKaniMeta,
     _saveRecordBulk,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 
 /**
  * If adding/removing fields here, add/remove the UI helperText in the settings tab.

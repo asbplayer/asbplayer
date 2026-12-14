@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after, describe, test } from 'node:test';
+import { afterAll, describe, test } from 'vitest';
 
 import {
     buildPayload,
@@ -45,7 +45,7 @@ function fixturePath(name: string, contents: string): string {
     return path;
 }
 
-after(() => {
+afterAll(() => {
     if (tempDir) rmSync(tempDir, { recursive: true, force: true });
 });
 
@@ -209,27 +209,29 @@ if (filesFile && existsSync(filesFile)) {
         .map((line) => line.trim())
         .filter(Boolean);
 
-    describe('new blog posts', () => {
-        for (const file of files) {
-            test(file, () => {
-                const payload = convertPostFile(file);
-                const text = textOf(payload);
+    if (files.length > 0) {
+        describe('new blog posts', () => {
+            for (const file of files) {
+                test(file, () => {
+                    const payload = convertPostFile(file);
+                    const text = textOf(payload);
 
-                assert.equal(payload.flags, MESSAGE_FLAGS);
-                assert.equal(payload.components[0].type, 10);
-                assert.ok(text.length <= COMPONENTS_TEXT_LIMIT, 'text exceeds the components v2 limit');
-                assert.match(
-                    text,
-                    /\(\[read the full blog post\]\(https:\/\/docs\.asbplayer\.dev\/blog\//,
-                    'footer link is missing'
-                );
-                assert.doesNotMatch(text, /(^|\n)[ \t]*(?:import|export)\s/, 'MDX leaked into output');
-                assert.doesNotMatch(text, /<!--/, 'HTML comment leaked into output');
+                    assert.equal(payload.flags, MESSAGE_FLAGS);
+                    assert.equal(payload.components[0].type, 10);
+                    assert.ok(text.length <= COMPONENTS_TEXT_LIMIT, 'text exceeds the components v2 limit');
+                    assert.match(
+                        text,
+                        /\(\[read the full blog post\]\(https:\/\/docs\.asbplayer\.dev\/blog\//,
+                        'footer link is missing'
+                    );
+                    assert.doesNotMatch(text, /(^|\n)[ \t]*(?:import|export)\s/, 'MDX leaked into output');
+                    assert.doesNotMatch(text, /<!--/, 'HTML comment leaked into output');
 
-                for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
-                    assert.ok(/^(https?:\/\/|mailto:|#)/.test(target), `link target is not absolute: ${target}`);
-                }
-            });
-        }
-    });
+                    for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+                        assert.ok(/^(https?:\/\/|mailto:|#)/.test(target), `link target is not absolute: ${target}`);
+                    }
+                });
+            }
+        });
+    }
 }

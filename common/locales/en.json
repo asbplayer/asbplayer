@@ -122,7 +122,8 @@
         "miningHistory": "Mining History",
         "settings": "Settings",
         "submitIssue": "Submit Issue",
-        "copyLastError": "Copy Last Error"
+        "copyLastError": "Copy Last Error",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Adjust subtitle offset by ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Subtitle Alignment",
         "toggleSubtitles": "Toggle Subtitles",
         "playbackMode": "Playback Mode",
-        "unloadVideo": "Unload Video",
         "selectAudioTrack": "Select Audio Track",
         "selectVideoElement": "Select Streaming Video Element",
         "popOut": "Pop Out",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "Allow video elements with blank src",
                 "youtube": {
                     "targetLanguages": "Target language codes for machine translation"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -370,8 +379,9 @@
     },
     "landing": {
         "cta": "Drag and drop subtitle and media files, or <1>browse</1>.",
-        "extensionNotInstalled": "Install the <1>Chrome extension</1> to sync subtitles with streaming video.",
+        "extensionNotInstalled": "Install the <1>extension</1> to sync subtitles with streaming video.",
         "extensionUpdateAvailable": "An extension <1>update</1> is available.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "No subtitles",
         "videoElementsDetected": "Load subtitles onto a video to start using asbplayer.",
         "noVideoElementsDetected": "No videos detected.",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki word database",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "Colorize subtitles based on known words",
         "dictionaryAutoGenerateStatistics": "Generate statistics automatically",
         "dictionaryColorizeOnHoverOnly": "Only show annotations on hover",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "Thickness",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -827,9 +839,6 @@
             "sentenceStatistics": "How easily this content can be mined.",
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch and promotes all word status up one level each rewatch."
         }
-    },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Click, hold, and drag to mine multiple subtitles"
     },
     "app": {
         "pwaUpdatePromptTitle": "App update",

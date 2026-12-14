@@ -1,6 +1,6 @@
 import type { IndexedSubtitleModel } from '@project/common';
 import type PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
-import { advanceTimestampIndex, firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline';
+import { advanceTimestampIndex, firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline-index';
 
 export interface PlaybackTimelineLookaheadOptions {
     readonly lookaheadTimestampMs?: number;

@@ -15,15 +15,15 @@ El primer paso para usar asbplayer es cargar subtítulos en una fuente de vídeo
 1. Instala la extensión desde la <a href={project.extension.chrome.storeUrl}>tienda web</a> de Google para navegadores basados en Chromium, la <a href={project.extension.firefox.storeUrl}>tienda de complementos</a> de Mozilla para Firefox o desde la <a href={`${project.urls.repo}/releases/latest`}>versión de GitHub</a>.
 
     :::warning
-    asbplayer no incluye algunas funciones en Firefox. Consulta la sección de [compatibilidad](../compatibility.md#extension).
+    Algunas funciones de asbplayer no están disponibles en Firefox. Consulta la sección [Compatibilidad](../compatibility.md#extension).  
     :::
 
-2. Haz clic en el icono 🧩 de la barra de herramientas del navegador → asbplayer → **Abrir panel lateral**
+2. Haz clic en el icono 🧩 de la barra de herramientas del navegador → asbplayer → **Panel lateral**
 
     <div>
         <BrowserPopup
             src="/img/generated/extension-popup.png"
-            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+            alt="Ventana emergente de asbplayer abierta desde la barra de herramientas del navegador, con la información emergente del botón Panel lateral"
         />
     </div>
 
@@ -32,19 +32,19 @@ El primer paso para usar asbplayer es cargar subtítulos en una fuente de vídeo
 <div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
     <Screenshot
         src="/img/generated/side-panel-load-subtitles.png"
-        alt="The asbplayer side panel with the Load Subtitles button selected"
+        alt="Panel lateral de asbplayer con el botón Cargar subtítulos seleccionado"
         width={220}
     />
     <Screenshot
         src="/img/generated/subtitle-file-dialog.png"
-        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        alt="Diálogo de subtítulos de asbplayer abierto sobre un vídeo, con una pista de subtítulos detectada seleccionada"
         width={460}
     />
 </div>
 
 ### Android {#android}
 
-Consulta la [guía de Android](../guides/android.md).
+Consulta la [guía de Android](../guides/mobile.md#android).
 
 ## Archivos de vídeo {#video-files}
 

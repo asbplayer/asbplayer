@@ -1,5 +1,5 @@
 import { TextDecoder } from 'util';
-import { beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
     audioCodecDisplayName,
     audioTrackRequiringTranscode,
@@ -259,14 +259,14 @@ describe('audio container parsing', () => {
 describe('audioTrackRequiringTranscode', () => {
     // Like Chrome: opens the containers, decodes nothing patent-encumbered.
     const playsContainersButNoDolby = (playableContainers = ['video/x-matroska', 'video/mp4']) =>
-        jest
+        vi
             .spyOn(HTMLMediaElement.prototype, 'canPlayType')
             .mockImplementation((type) => (playableContainers.includes(type) ? 'maybe' : ''));
 
     it.each([false, true])('shares one metadata read with picker discovery (picker cancelled: %s)', async (cancel) => {
         playsContainersButNoDolby();
         const media = blobOf(matroskaFile({ audioCodecIds: ['A_EAC3'] }));
-        const read = jest.spyOn(media, 'slice');
+        const read = vi.spyOn(media, 'slice');
         const controller = new AbortController();
         const discovery = probeAudioTracks(media, controller.signal);
         const playback = audioTrackRequiringTranscode(media);
@@ -321,7 +321,7 @@ describe('audioTrackRequiringTranscode', () => {
     it.each(['maybe', 'probably'] as const)(
         'leaves Dolby audio alone when the browser reports %s support',
         async (support) => {
-            jest.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type) =>
+            vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type) =>
                 type === 'video/mp4' ? 'maybe' : type === 'audio/mp4; codecs="ec-3"' ? support : ''
             );
             expect(
@@ -462,7 +462,7 @@ describe('audioCodecDisplayName', () => {
 describe('audio track discovery', () => {
     it('retries a failed metadata read for the same file', async () => {
         const media = blobOf(matroskaFile({ audioCodecIds: ['A_AAC'] }));
-        const read = jest.spyOn(media, 'slice').mockImplementationOnce(() => {
+        const read = vi.spyOn(media, 'slice').mockImplementationOnce(() => {
             throw new Error('File temporarily unavailable');
         });
         await expect(probeAudioTracks(media)).rejects.toThrow('File temporarily unavailable');

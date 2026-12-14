@@ -14,7 +14,7 @@ import type {
     AnkiUiSavedState,
     CardExportedDialogMessage,
     CardUpdatedDialogMessage,
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     EncodeMp3InServiceWorkerMessage,
     EncodeMp3Message,
     OpenAsbplayerSettingsMessage,
@@ -32,6 +32,7 @@ import { uiFrameForHtml } from '@project/extension/src/services/ui-frame';
 import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
 import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
+import { send, request } from '@project/extension/src/services/messaging';
 
 // We need to write the HTML into the iframe manually so that the iframe keeps it's about:blank URL.
 // Otherwise, Chrome won't insert content scripts into the iframe (e.g. Yomichan won't work).
@@ -272,20 +273,20 @@ export default class AnkiUiController {
                                 },
                                 src: context.registeredVideoSrc,
                             };
-                            void browser.runtime.sendMessage(openSettingsCommand);
+                            send(openSettingsCommand);
                             return;
                         }
-                        case 'copy-to-clipboard': {
-                            const copyToClipboardMessage = message as CopyToClipboardMessage;
-                            const copyToClipboardCommand: VideoToExtensionCommand<CopyToClipboardMessage> = {
+                        case 'clipboard-write-foreground': {
+                            const clipboardWriteMessage = message as ClipboardWriteForegroundMessage;
+                            const clipboardWriteCommand: VideoToExtensionCommand<ClipboardWriteForegroundMessage> = {
                                 sender: 'asbplayer-video',
                                 message: {
-                                    command: 'copy-to-clipboard',
-                                    dataUrl: copyToClipboardMessage.dataUrl,
+                                    command: 'clipboard-write-foreground',
+                                    data: clipboardWriteMessage.data,
                                 },
                                 src: context.registeredVideoSrc,
                             };
-                            void browser.runtime.sendMessage(copyToClipboardCommand);
+                            send(clipboardWriteCommand);
                             return;
                         }
                         case 'encode-mp3': {
@@ -299,7 +300,7 @@ export default class AnkiUiController {
                                 },
                                 src: context.registeredVideoSrc,
                             };
-                            const encodedBase64 = await browser.runtime.sendMessage(encodeMp3Command);
+                            const encodedBase64 = await request<string>(encodeMp3Command);
                             client.sendMessage({
                                 messageId,
                                 base64: encodedBase64,
@@ -310,7 +311,7 @@ export default class AnkiUiController {
                             const activeProfileMessage = message as ActiveProfileMessage;
                             void context.settings
                                 .setActiveProfile(activeProfileMessage.profile)
-                                .then(async () => {
+                                .then(() => {
                                     const settingsUpdatedCommand: VideoToExtensionCommand<SettingsUpdatedMessage> = {
                                         sender: 'asbplayer-video',
                                         message: {
@@ -318,7 +319,7 @@ export default class AnkiUiController {
                                         },
                                         src: context.registeredVideoSrc,
                                     };
-                                    await browser.runtime.sendMessage(settingsUpdatedCommand);
+                                    send(settingsUpdatedCommand);
                                 })
                                 .catch((error) => asbError('anki/ui', 'Failed to set the active profile:', error));
                             return;
@@ -332,7 +333,7 @@ export default class AnkiUiController {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
                             void context.settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
-                                .then(async () => {
+                                .then(() => {
                                     const settingsUpdatedCommand: VideoToExtensionCommand<SettingsUpdatedMessage> = {
                                         sender: 'asbplayer-video',
                                         message: {
@@ -340,7 +341,7 @@ export default class AnkiUiController {
                                         },
                                         src: context.registeredVideoSrc,
                                     };
-                                    await browser.runtime.sendMessage(settingsUpdatedCommand);
+                                    send(settingsUpdatedCommand);
                                 })
                                 .catch((error) => asbError('anki/ui', 'Failed to save Anki export settings:', error));
                             return;
@@ -351,7 +352,7 @@ export default class AnkiUiController {
                                 message: message as CardUpdatedDialogMessage,
                                 src: context.registeredVideoSrc,
                             };
-                            void browser.runtime.sendMessage(cardUpdatedDialogCommand);
+                            send(cardUpdatedDialogCommand);
                             return;
                         }
                         case 'card-exported-dialog': {
@@ -360,7 +361,7 @@ export default class AnkiUiController {
                                 message: message as CardExportedDialogMessage,
                                 src: context.registeredVideoSrc,
                             };
-                            void browser.runtime.sendMessage(cardExportedDialogCommand);
+                            send(cardExportedDialogCommand);
                             return;
                         }
                     }

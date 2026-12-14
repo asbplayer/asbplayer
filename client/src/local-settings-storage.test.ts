@@ -1,7 +1,7 @@
 import type { AsbplayerSettings } from '@project/common/settings';
 import { activeProfileKey, defaultSettings, prefixKey, profilesKey } from '@project/common/settings';
 import { LocalSettingsStorage } from '@project/client/src/local-settings-storage';
-import { expect, it, beforeEach, jest } from '@jest/globals';
+import { expect, it, beforeEach, vi } from 'vitest';
 
 const settingsStorage = new LocalSettingsStorage();
 
@@ -43,7 +43,7 @@ it('changes separate keys for different profiles', async () => {
 });
 
 it('busts the cache without notifying settings callbacks for playback-owned storage events', async () => {
-    const onSettingsUpdated = jest.fn();
+    const onSettingsUpdated = vi.fn();
     const unsubscribe = settingsStorage.onSettingsUpdated(onSettingsUpdated);
 
     await settingsStorage.set({ lastSubtitleOffset: 100 });
@@ -63,7 +63,7 @@ it('handles active profile setting events and ignores other profile events', asy
     await settingsStorage.addProfile('Else');
     await settingsStorage.setActiveProfile('Test');
 
-    const onSettingsUpdated = jest.fn();
+    const onSettingsUpdated = vi.fn();
     const unsubscribe = settingsStorage.onSettingsUpdated(onSettingsUpdated);
     await settingsStorage.get({ ankiConnectUrl: '' });
 
@@ -91,7 +91,7 @@ it('refreshes profile metadata and active profile settings from storage events',
     await settingsStorage.set({ ankiConnectUrl: 'else-url' });
     await settingsStorage.setActiveProfile('Test');
 
-    const onSettingsUpdated = jest.fn();
+    const onSettingsUpdated = vi.fn();
     const unsubscribe = settingsStorage.onSettingsUpdated(onSettingsUpdated);
     expect(await settingsStorage.get({ ankiConnectUrl: '' })).toEqual({ ankiConnectUrl: 'test-url' });
 

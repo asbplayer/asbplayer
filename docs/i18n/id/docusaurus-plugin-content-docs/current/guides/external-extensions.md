@@ -10,13 +10,15 @@ Mulai v1.23, asbplayer menyediakan cara bagi ekstensi peramban lain untuk berkom
 
 Contoh implementasi ekstensi yang terintegrasi dengan asbplayer dengan cara ini tersedia <a href={`${project.urls.externalExtensionTemplateRepo}`}>di sini</a>.
 
+Daftar ekstensi eksternal yang terintegrasi dengan asbplayer tersedia [di sini](../compatibility.md#external-extensions).
+
 ## Menghubungkan dan meminta persetujuan pengguna
 
 Ekstensi yang ingin berkomunikasi dengan asbplayer harus terlebih dahulu terhubung menggunakan kode seperti berikut. ID ekstensi asbplayer dapat ditemukan di pengelola ekstensi peramban (di Chrome, buka `chrome://extensions`; di Firefox, buka `about:addons`).
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // Harus sama persis dengan string ini
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // Nama yang dilaporkan
+        version: '1.2.3', // Versi yang dilaporkan
     },
 });
 ```

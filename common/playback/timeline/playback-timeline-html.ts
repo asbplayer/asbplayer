@@ -1,7 +1,7 @@
 import { buildPlaybackPlan } from '@project/common/playback/plan/playback-plan';
 import type { PlaybackPlan } from '@project/common/playback/plan/playback-plan';
 import type { PlaybackTimelineBlock } from '@project/common/playback/timeline/playback-timeline';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel } from '@project/common';
 import type { AsbplayerSettings } from '@project/common/settings';
 

@@ -1,14 +1,8 @@
-import type {
-    AnkiExportMode,
-    PlayMode,
-    PostMineAction,
-    PostMinePlayback,
-    SubtitleHtml,
-} from '@project/common/src/model';
-import { AutoPausePreference } from '@project/common/src/model';
+import type { AnkiExportMode, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
+import { AutoPausePreference } from '@project/common/model';
 import { arrayEquals } from '@project/common/util/array-equals';
-import { compareField, fieldsEqual } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { Recipe } from '@project/common/settings/settings-recipes';
 import type { DictionarySettings } from '@project/common/settings/settings-dictionary';
 
@@ -172,7 +166,6 @@ export const autoPausePreferenceForCheckboxChange = (
         : AutoPausePreference.atEnd;
 };
 
-const isIncludedInBitset = (bitset: number, value: number) => ((bitset >> value) & 1) > 0;
 const newBitset = (values: number[]) => {
     let val: number = 0;
     for (const i of values) {
@@ -187,13 +180,10 @@ const updateBitset = (bitset: number, value: number, add: boolean) => {
     return bitset & ~(1 << value);
 };
 
-export const isTrackSeekable = (seekable: SeekableTracks, track: number) => isIncludedInBitset(seekable, track);
 export const calculateSeekableTracksValue = (trackIndices: number[]): SeekableTracks => newBitset(trackIndices);
 export const updateSeekableTracksValue = (seekableTracks: SeekableTracks, trackIndex: number, add: boolean) =>
     updateBitset(seekableTracks, trackIndex, add);
 
-export const isTrackAutoCopyable = (autoCopyableTracks: AutoCopyableTracks, track: number) =>
-    isIncludedInBitset(autoCopyableTracks, track);
 export const calculateAutoCopyableTracksValue = (trackIndices: number[]): AutoCopyableTracks => newBitset(trackIndices);
 export const updateAutoCopyableTracksValue = (
     autoCopyableTracks: AutoCopyableTracks,
@@ -577,10 +567,13 @@ export interface PageConfig {
     syncAllowedAtHash?: string;
     searchShadowRootsForVideoElements?: boolean;
     allowVideoElementsWithBlankSrc?: boolean;
+    videoSrcChangesIndicateNewVideo?: boolean;
+    preferredVideoElementSelector?: string;
     autoSyncEnabled?: boolean;
     autoSyncVideoSrc?: string;
     autoSyncElementId?: string;
     ignoreVideoElementsClass?: string;
+    ignoreVideoElementsSelector?: string;
 }
 
 export interface SettingsFormPageConfig extends PageConfig {
@@ -629,6 +622,10 @@ export interface PageSettings {
     okru: Page;
     vkvideo: Page;
     dreaming: Page;
+    npoStart: Page;
+    drtv: Page;
+    tv2Play: Page;
+    viaplay: Page;
 }
 
 // The extension captures animated images from the tab, which the website can't, so it has its own setting

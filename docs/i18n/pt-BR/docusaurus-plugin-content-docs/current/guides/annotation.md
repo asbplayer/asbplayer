@@ -10,6 +10,7 @@ O asbplayer pode anotar legendas para ajudar no aprendizado de idiomas. Os recur
 
 - **Estilização de palavras**: cor, sublinhado, contorno etc. com base no estado da palavra
     - O estado de conhecimento pode vir do Anki ou do WaniKani, ser sincronizado com eles e/ou ser registrado localmente no asbplayer (inclui recursos de importação e exportação para preencher a lista de palavras conhecidas).
+- **Coleta de palavras**: marque e acompanhe palavras diretamente nas legendas
 - **Anotação de leitura**: leituras exibidas acima de cada palavra ou com base no estado.
 - **Anotação de frequência**: frequência baseada na classificação, exibida abaixo de cada palavra ou de acordo com o estado (requer pelo menos um dicionário de frequência baseado em classificação).
 - **Anotação de acento tonal**: padrões de acento exibidos sobre palavras em furigana ou kana (requer pelo menos um dicionário de acento tonal).

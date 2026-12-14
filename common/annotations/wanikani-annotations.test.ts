@@ -1,5 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { DictionaryBuildWaniKaniCacheStateErrorCode, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    DictionaryBuildWaniKaniCacheStateErrorCode,
+    DictionaryBuildWaniKaniCacheStateType,
+} from '@project/common/protocol/message';
 import { makeDictionaryTrack, makeStorage } from '@project/common/annotations/annotations-test-utils';
 import { WaniKaniAnnotations } from '@project/common/annotations/wanikani-annotations';
 import { DictionaryProvider } from '@project/common/dictionary-db';
@@ -16,7 +19,7 @@ const makeSource = ({
     const storage = makeStorage();
     const tracks = dictionaryTracks.map((dt, track) => ({ track, dt }));
     const snapshots: DictionaryStatisticsWaniKaniSnapshots[] = [];
-    const tokensWereModified = jest.fn();
+    const tokensWereModified = vi.fn();
     const source = new WaniKaniAnnotations({
         dictionaryProvider: new DictionaryProvider(storage as any),
         getProfile: () => 'Profile',
@@ -29,12 +32,12 @@ const makeSource = ({
 };
 
 beforeEach(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('WaniKaniAnnotations', () => {
@@ -129,7 +132,7 @@ describe('WaniKaniAnnotations', () => {
 
     it('refreshes when requested or after the polling interval elapses', async () => {
         let now = 1_000_000;
-        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
         const { source, storage } = makeSource({ generateStatistics: false });
         const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

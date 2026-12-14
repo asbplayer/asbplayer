@@ -87,6 +87,7 @@ Annotation gilt als deaktiviert, wenn die folgenden Einstellungen diese Werte ha
 
 - Unter [`Einstellungen > Annotation`](./reference/settings.md#annotation):
   - [`Untertitel anhand bekannter Wörter einfärben`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Aus**
+  - [`Wörtererfassung aus Untertiteln aktivieren`](./reference/settings.md#enable-word-collection-from-subtitles): **Aus**
   - [`Statistiken automatisch erstellen`](./reference/settings.md#generate-statistics-automatically): **Aus**
   - [`Wortlesungen anzeigen`](./reference/settings.md#display-word-readings): _Nichts ausgewählt_ (leerer Wert)
   - [`Worthäufigkeit anzeigen`](./reference/settings.md#display-word-frequency): _Nichts ausgewählt_ (leerer Wert)
@@ -117,7 +118,7 @@ Um die Einträge der WaniKani-Wörterdatenbank für eine Spur zu löschen, leere
 
 ### Lokal gespeicherte Wörter löschen {#delete-locally-tracked-words}
 
-Um ein lokal gespeichertes Wort zu löschen, fahren Sie mit der Maus darüber und verwenden Sie die [Annotation-Tastaturkürzel](./reference/settings.md#annotation-keyboard-shortcuts), um seinen Status auf **Nicht erfasst** zu setzen und **Ignoriert** umzuschalten, falls diese Option aktiviert war.
+Wenn [**Wörtererfassung aus Untertiteln aktivieren**](./reference/settings.md#enable-word-collection-from-subtitles) aktiviert ist, können Sie ein lokal gespeichertes Wort löschen, indem Sie mit der Maus darüber fahren und die [Annotation-Tastaturkürzel](./reference/settings.md#annotation-keyboard-shortcuts) verwenden, um seinen Status auf **Nicht erfasst** zu setzen und **Ignoriert** umzuschalten, falls diese Option aktiviert war.
 
 Um mehrere lokal gespeicherte Wörter auf einmal zu löschen, markieren Sie sie im [`Wörterbrowser`](./reference/settings.md#word-browser) als **Nicht erfasst** und entfernen Sie ihre Zustände. Sie können auch die Funktion [`Wörter importieren`](./reference/settings.md#import-words) verwenden.
 
@@ -127,7 +128,7 @@ Wenn Sie Annotation versehentlich aktiviert haben, [führen Sie diese Schritte a
 
 Wenn sich Wortstatus nie von **Nicht erfasst** ändern:
 
-- Wenn Sie lokale Status verwenden, importieren Sie Wörter in die lokale Wörterdatenbank oder verwenden Sie die Maus und die [Annotation-Tastaturkürzel](./reference/settings.md#annotation-keyboard-shortcuts), um Status festzulegen.
+- Wenn Sie lokale Status verwenden, importieren Sie Wörter in die lokale Wörterdatenbank oder aktivieren Sie für die Spur [**Wörtererfassung aus Untertiteln aktivieren**](./reference/settings.md#enable-word-collection-from-subtitles) und verwenden Sie die [Annotation-Tastaturkürzel](./reference/settings.md#annotation-keyboard-shortcuts), um Status festzulegen.
 - Wenn Sie Anki für Status verwenden, stellen Sie sicher, dass Anki läuft und die **AnkiConnect-URL** korrekt ist.
     - Richten Sie [`Anki-Wortfelder`](./reference/settings.md#anki-word-fields) (empfohlen) und/oder [`Anki-Satzfelder`](./reference/settings.md#anki-sentence-fields) ein.
     - Führen Sie [`Anki-Wörterdatenbank neu erstellen`](./reference/settings.md#re-build-anki-word-database) aus.

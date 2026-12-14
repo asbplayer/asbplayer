@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 import type { AsbplayerSettings, TextSubtitleSettings } from '@project/common/settings/settings';
 import type { IgnorePathSegment } from '@project/common/settings/import-export';
 import { defaultSettings } from '@project/common/settings/settings-provider';
 import { deprecatedPaths, settingsSchema, validateSettings } from '@project/common/settings/import-export';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 type Failure = string;
 

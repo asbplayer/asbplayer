@@ -1,4 +1,5 @@
 import type { Command, Message } from '@project/common';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class MobileOverlayForwarderHandler {
     get sender() {
@@ -24,7 +25,7 @@ export default class MobileOverlayForwarderHandler {
                 }
 
                 // Non-extension page, need to send message via tabs API
-                void browser.tabs.sendMessage(tabId, command);
+                sendToTab(tabId, command);
             })
             .catch(() => {
                 // Tab may have been closed

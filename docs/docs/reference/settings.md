@@ -340,7 +340,7 @@ Imported words are considered local and take priority over the external sources 
 The import dialog supports pasting arbitrary text (asbplayer will tokenize it) and importing previously-exported files.
 
 :::tip
-You can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
+With [**Enable word collection from subtitles**](#enable-word-collection-from-subtitles) enabled, you can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
 :::
 
 ### Export Words {#export-words}
@@ -379,11 +379,25 @@ Selects which subtitle track these annotation settings apply to.
 
 Enables word-status styling (uncollected/unknown/learning/etc.). Styling uses the configured [**Word color style**](#word-color-style) and [**Word status colors**](#word-status-colors).
 
+### Enable word collection from subtitles {#enable-word-collection-from-subtitles}
+
+Enables marking word statuses and toggling **Ignored** on the selected track. Use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) on a hovered or keyboard-selected word, or tap a word and open the tag menu on [mobile](../guides/mobile.md#mobile-overlay). The track needs a working [Yomitan connection](../guides/annotation.md#setup). It is always on while [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words) is on.
+
+With coloring off, a label above the word shows the change once it is saved, such as **Unknown → Learning**.
+
+:::info
+Keyboard shortcuts need the player to have focus. If they do nothing, click the player to focus it. Shortcuts work for either the video or the subtitle list (but not both at the same time), depending on where the focus is. [**Highlight words on hover**](#highlight-words-on-hover) shows which word a shortcut applies to.
+:::
+
 ### Generate statistics automatically {#generate-statistics-automatically}
 
 Automatically generate statistics for the current media upon load. This will also enable the statistics overlay. The [Open statistics keyboard shortcut](#annotation-keyboard-shortcuts) is in the Annotation group.
 
 ### Display word readings {#display-word-readings}
+
+:::tip
+When a selection contains only asbplayer subtitle content and includes base text, copying omits the annotations. If you select only annotations, such as a reading, frequency rank, or definition, the browser copies them normally.
+:::
 
 Shows readings (e.g. furigana) above words based on the word status and states.
 
@@ -412,6 +426,10 @@ Typically only kanji would receive furigana readings but with this feature enabl
 :::
 
 ### Display word definitions {#display-word-definitions}
+
+:::tip
+When a selection contains only asbplayer subtitle content and includes base text, copying omits the annotations. If you select only annotations, such as a reading, frequency rank, or definition, the browser copies them normally.
+:::
 
 Controls whether short definitions or explanations are displayed for each word based on the word status and states.
 
@@ -564,13 +582,7 @@ Controls the thickness (in pixels) of **Underline**, **Overline**, and **Outline
 
 ### Highlight words on hover {#highlight-words-on-hover}
 
-:::info
-This highlight reflects the focus asbplayer has to register keyboard shortcuts. If the highlight does not appear, you may need to click on the player to focus it. Keyboard shortcuts only work for either the video or the subtitle list (but not both at the same time) depending on where the focus is.
-
-The highlight exists primarily to help you understand which word you're hovering over for collection. As such it requires that the hover target must be a word and that you have coloring enabled.
-:::
-
-If enabled, hovering a word will highlight it which helps you understand how yomitan has tokenized it.
+Highlights the word under your pointer while the video or subtitle list has focus. This shows how Yomitan splits the subtitle into words.
 
 ### Only display word color on hover {#only-display-word-color-on-hover}
 
@@ -578,7 +590,13 @@ If enabled, hovering a word will highlight it which helps you understand how yom
 This setting only applies if [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words) is enabled.
 :::
 
-If enabled for video or subtitle list, word colors are hidden by default and only appear when you hover over the subtitle text in the video or subtitle list respectively.
+Choose separately for video and subtitle list:
+
+- **Disabled** displays word colors normally.
+- **Enabled** reveals them throughout the cue on hover.
+- **Per word** reveals them only for the hovered or keyboard-selected word.
+
+Existing annotation eligibility rules still apply.
 
 ### Only display word reading on hover {#only-display-word-reading-on-hover}
 
@@ -586,7 +604,13 @@ If enabled for video or subtitle list, word colors are hidden by default and onl
 This setting only applies if [**Display word readings**](#display-word-readings) is enabled.
 :::
 
-If enabled for video or subtitle list, word readings are hidden by default and only appear when you hover over the subtitle text in the video or subtitle list respectively.
+Choose separately for video and subtitle list:
+
+- **Disabled** displays word readings normally.
+- **Enabled** reveals them throughout the cue on hover.
+- **Per word** reveals them only for the hovered or keyboard-selected word.
+
+Existing annotation eligibility rules still apply.
 
 ### Only display word frequency on hover {#only-display-word-frequency-on-hover}
 
@@ -594,7 +618,13 @@ If enabled for video or subtitle list, word readings are hidden by default and o
 This setting only applies if [**Display word frequency**](#display-word-frequency) is enabled.
 :::
 
-If enabled for video or subtitle list, word frequency is hidden by default and only appears when you hover over the subtitle text in the video or subtitle list respectively.
+Choose separately for video and subtitle list:
+
+- **Disabled** displays word frequency normally.
+- **Enabled** reveals it throughout the cue on hover.
+- **Per word** reveals it only for the hovered or keyboard-selected word.
+
+Existing annotation eligibility rules still apply.
 
 ### Only display word definitions on hover {#only-display-word-definitions-on-hover}
 
@@ -602,7 +632,13 @@ If enabled for video or subtitle list, word frequency is hidden by default and o
 This setting only applies if [**Display word definitions**](#display-word-definitions) is enabled.
 :::
 
-If enabled for video or subtitle list, word definitions are hidden by default and only appear when you hover over the subtitle text in the video or subtitle list respectively.
+Choose separately for video and subtitle list:
+
+- **Disabled** displays word definitions normally.
+- **Enabled** reveals them throughout the cue on hover.
+- **Per word** reveals them only for the hovered or keyboard-selected word.
+
+Existing annotation eligibility rules still apply.
 
 ### Only display pitch accent on hover {#only-display-pitch-accent-on-hover}
 
@@ -610,7 +646,13 @@ If enabled for video or subtitle list, word definitions are hidden by default an
 This setting only applies if [**Display pitch accent (Japanese)**](#display-pitch-accent-japanese) is enabled.
 :::
 
-If enabled for video or subtitle list, pitch accent is hidden by default and only appears when you hover over the subtitle text in the video or subtitle list respectively.
+Choose separately for video and subtitle list:
+
+- **Disabled** displays pitch accent normally.
+- **Enabled** reveals it throughout the cue on hover.
+- **Per word** reveals it only for the hovered or keyboard-selected word.
+
+Existing annotation eligibility rules still apply.
 
 ### Word reading size {#word-reading-size}
 
@@ -878,11 +920,15 @@ When automatic subtitle loading fails, prompt before trying to load detected sub
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming video > Pages</a> {#pages}
 
-Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified.
+Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters.
 
 ### Target language codes for machine translation (YouTube only) {#youtube-translation-languages}
 
 Specifies which target languages to use for YouTube's machine translation. When languages are specified here, additional tracks for each target language appear in the subtitle track selector.
+
+### All Other Sites {#all-other-sites}
+
+Allows configuring sites that do not have a built-in integration by host (for example, `example.com` or `localhost:8080`). For each host, you can enable generic or aggressive subtitle detection, configure subtitle sync filters (path/hash regexes and auto-loading), and control video detection options such as shadow root search, blank `src` videos, treating `src` changes as a new video, and preferred or ignored video CSS selectors. Sites with a built-in integration always take precedence and are configured in their own entry outside of this section.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Misc</a> {#misc}
 

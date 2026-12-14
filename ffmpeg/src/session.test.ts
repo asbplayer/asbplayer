@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { createFfmpegSession, ffmpegMetadata } from '@project/ffmpeg';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import type {
@@ -14,7 +14,7 @@ const preparedAssets = (): PreparedFfmpegAssets => ({
     workerURL: 'blob:verified-worker',
     coreURL: 'blob:verified-core',
     wasmURL: 'blob:verified-wasm',
-    dispose: jest.fn(),
+    dispose: vi.fn(),
 });
 
 const runtimeInfo = (overrides: Partial<FfmpegRuntimeInfo> = {}): FfmpegRuntimeInfo => ({
@@ -31,7 +31,7 @@ const runtimeInfo = (overrides: Partial<FfmpegRuntimeInfo> = {}): FfmpegRuntimeI
 class FakeWorker implements FfmpegWorker {
     readonly target = new EventTarget();
     readonly messages: WorkerRequest[] = [];
-    readonly terminate = jest.fn();
+    readonly terminate = vi.fn();
     responseInfo = runtimeInfo();
     transcodeResult = 5;
     autoReply = true;
@@ -187,7 +187,7 @@ describe('FFmpeg session', () => {
         },
     ])('rejects $name terminal diagnostics', async ({ diagnostics }) => {
         const worker = new FakeWorker();
-        const onDiagnostics = jest.fn();
+        const onDiagnostics = vi.fn();
         const session = createFfmpegSession({
             prepareAssets: async () => preparedAssets(),
             workerFactory: () => worker,
@@ -254,8 +254,8 @@ describe('FFmpeg session', () => {
     it('does not prepare or start a worker for an already cancelled owner', async () => {
         const controller = new AbortController();
         controller.abort();
-        const prepare = jest.fn(async () => preparedAssets());
-        const factory = jest.fn(() => new FakeWorker());
+        const prepare = vi.fn(async () => preparedAssets());
+        const factory = vi.fn(() => new FakeWorker());
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             signal: controller.signal,
@@ -290,7 +290,7 @@ describe('FFmpeg session', () => {
 
     it('preserves an app update error from asset preparation without starting a worker', async () => {
         const error = Object.assign(new Error('Update the app to continue.'), { code: 'update-required' });
-        const factory = jest.fn(() => new FakeWorker());
+        const factory = vi.fn(() => new FakeWorker());
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             workerFactory: factory,
@@ -309,9 +309,9 @@ describe('FFmpeg session', () => {
         const preparation = new Promise<PreparedFfmpegAssets>((resolve) => {
             finishPreparation = () => resolve(assets);
         });
-        const prepareAssets = jest.fn(() => preparation);
+        const prepareAssets = vi.fn(() => preparation);
         const worker = new FakeWorker();
-        const factory = jest.fn<CreateFfmpegSessionOptions['workerFactory']>(() => worker);
+        const factory = vi.fn<CreateFfmpegSessionOptions['workerFactory']>(() => worker);
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             workerFactory: factory,
@@ -361,7 +361,7 @@ describe('FFmpeg session', () => {
         const preparation = new Promise<PreparedFfmpegAssets>((resolve) => {
             finishPreparation = () => resolve(assets);
         });
-        const factory = jest.fn(() => new FakeWorker());
+        const factory = vi.fn(() => new FakeWorker());
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             workerFactory: factory,
@@ -382,7 +382,7 @@ describe('FFmpeg session', () => {
     });
 
     it('owner cancellation stops shared preparation even when preparation ignores its signal', async () => {
-        const factory = jest.fn(() => new FakeWorker());
+        const factory = vi.fn(() => new FakeWorker());
         const controller = new AbortController();
         const session = createFfmpegSession({
             onDiagnostics: () => {},
@@ -401,7 +401,7 @@ describe('FFmpeg session', () => {
 
     it('is lazy, loads one versioned worker, and exposes runtime inspection', async () => {
         const worker = new FakeWorker();
-        const factory = jest.fn<CreateFfmpegSessionOptions['workerFactory']>(() => worker);
+        const factory = vi.fn<CreateFfmpegSessionOptions['workerFactory']>(() => worker);
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             prepareAssets: async () => preparedAssets(),
@@ -506,7 +506,7 @@ describe('FFmpeg session', () => {
         });
         const runtime = await session.load();
         worker.autoReply = false;
-        const cancelledChunks = jest.fn();
+        const cancelledChunks = vi.fn();
         const chunks: ArrayBuffer[] = [];
         const controller = new AbortController();
         const first = runtime.transcodeAudio({
@@ -582,7 +582,7 @@ describe('FFmpeg session', () => {
     it('rejects an already-aborted load without creating a worker', async () => {
         const controller = new AbortController();
         controller.abort();
-        const factory = jest.fn<CreateFfmpegSessionOptions['workerFactory']>();
+        const factory = vi.fn<CreateFfmpegSessionOptions['workerFactory']>();
         const session = createFfmpegSession({
             onDiagnostics: () => {},
             prepareAssets: async () => preparedAssets(),
@@ -786,7 +786,7 @@ describe('FFmpeg session', () => {
     });
 
     it('allows a slow initialization to continue until the owner cancels it', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const worker = new FakeWorker();
         worker.autoReply = false;
         const controller = new AbortController();
@@ -798,13 +798,13 @@ describe('FFmpeg session', () => {
         });
         const loading = session.load();
         await workerStarted(worker);
-        jest.advanceTimersByTime(120_000);
+        vi.advanceTimersByTime(120_000);
         expect(session.state).toBe('loading');
         controller.abort();
         await expect(loading).rejects.toMatchObject({ code: 'aborted' });
         expect(session.state).toBe('disposed');
         expect(worker.terminate).toHaveBeenCalledTimes(1);
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('fails all work on malformed or stale replies', async () => {

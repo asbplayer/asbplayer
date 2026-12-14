@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { beforeAll, expect, it } from '@jest/globals';
+/** @vitest-environment node */
+import { beforeAll, expect, it } from 'vitest';
 import type { EmbeddedSubtitleTrack } from '@project/common/media-probe/subtitle-probe';
 import { TextEncoder } from 'util';
 import { box, concat, mkv, mkvTrack, element, mp4Track, utf8 } from '@project/common/media-probe/test-media';

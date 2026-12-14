@@ -1,7 +1,7 @@
-import { afterEach, expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, vi } from 'vitest';
 
-// The package ships ESM that this repository's Jest setup does not transform.
-jest.mock('@project/common/subtitle-reader/subtitles-to-srt', () => ({
+// Avoid loading ESM-only srt-parser transitively.
+vi.mock('@project/common/subtitle-reader/subtitles-to-srt', () => ({
     subtitlesToSrt: (subtitles: readonly { text: string }[]) => subtitles.map(({ text }) => text).join('\n'),
 }));
 
@@ -42,8 +42,8 @@ function mockTextTrack(video: HTMLVideoElement, initialCues: readonly object[]) 
 }
 
 afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     document.body.replaceChildren();
     history.replaceState(null, '', '/');
 });
@@ -126,7 +126,7 @@ it('discovers HLS renditions from a manifest URL observed only in a runtime JSON
             },
         ],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const resource = resources.get(url);
         if (resource === undefined) throw new Error(`Unexpected URL: ${url}`);
@@ -174,7 +174,7 @@ it('bounds manifest requests sourced from runtime JSON', async () => {
     const video = document.createElement('video');
     document.body.append(video);
     const originalFetch = window.fetch;
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         return {
             ok: true,
@@ -349,7 +349,7 @@ it('uses subtitle-service hostnames as context without matching unrelated prefix
     const video = document.createElement('video');
     document.body.append(video);
     const originalFetch = window.fetch;
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         return {
             ok: true,
@@ -391,7 +391,7 @@ it('follows a subtitle metadata reference once and applies response URL context'
     const originalFetch = window.fetch;
     const metadataUrl = 'https://example.com/api/videos/1.json';
     const subtitlesUrl = 'https://example.com/api/videos/1/subtitulos';
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
         if (url === metadataUrl) return jsonResponse(url, { video: { subtitleRef: subtitlesUrl } });
         return jsonResponse(url, { page: { items: [{ src: '/captions/es.vtt', lang: 'es' }] } });
@@ -431,7 +431,7 @@ it('bounds subtitle metadata reference requests', async () => {
     const references = Array.from({ length: 5 }, (_, index) => ({
         subtitleRef: `https://example.com/api/subtitles/${index}`,
     }));
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
         return jsonResponse(url, url === metadataUrl ? { references } : { page: { items: [] } });
     });
@@ -465,7 +465,7 @@ it('sniffs extensionless subtitle responses intercepted through fetch', async ()
         },
         text: async () => 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n',
     } as unknown as Response;
-    const fetchMock = jest.fn(async () => response);
+    const fetchMock = vi.fn(async () => response);
     Object.defineProperty(window, 'fetch', { configurable: true, writable: true, value: fetchMock });
     const discovery = new AggressiveGenericPageDiscovery();
     const uninstall = discovery.install();
@@ -506,7 +506,7 @@ it('trusts captured body structure over misleading subtitle URLs and MIME types'
             },
         ],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const resource = responses.get(url);
         if (resource === undefined) throw new Error(`Unexpected URL: ${url}`);
@@ -563,7 +563,7 @@ it('does not mistake a declared ASS subtitle with a late events section for JSON
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => {
+        value: vi.fn(async () => {
             return {
                 ok: true,
                 status: 200,
@@ -611,7 +611,7 @@ See image.jpg#xywh=0,0,100,100
 00:00:01.000 --> 00:00:02.000
 Spoken dialogue
 `;
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         return {
             ok: true,
@@ -647,7 +647,7 @@ it('captures a MIME-mislabelled body only after metadata identifies its URL as a
     document.body.append(video);
     const originalFetch = window.fetch;
     const identifiedUrl = 'https://media.example/resource?id=identified';
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         return {
             ok: true,
@@ -696,7 +696,7 @@ it('fetches and sniffs an extensionless source identified by sibling subtitle me
     const originalFetch = window.fetch;
     const metadataUrl = 'https://example.com/playback.json';
     const subtitleUrl = 'https://cdn.example/subtitles/opaque-id';
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         if (url === metadataUrl) {
             return jsonResponse(url, {
@@ -755,7 +755,7 @@ it('uses the newest body when the same intercepted resource is observed again', 
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => {
+        value: vi.fn(async () => {
             const text = texts.shift()!;
             return {
                 ok: true,
@@ -797,7 +797,7 @@ it('does not leak an unhandled rejection when an intercepted fetch fails', async
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => {
+        value: vi.fn(async () => {
             throw requestError;
         }),
     });
@@ -815,11 +815,11 @@ it('does not leak an unhandled rejection when an intercepted fetch fails', async
 });
 
 it('stops waiting for a stalled intercepted response body', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const video = document.createElement('video');
     document.body.append(video);
     const originalFetch = window.fetch;
-    const cancel = jest.fn(async () => undefined);
+    const cancel = vi.fn(async () => undefined);
     const clonedResponse = {
         ok: true,
         status: 200,
@@ -829,7 +829,7 @@ it('stops waiting for a stalled intercepted response body', async () => {
             getReader: () => ({
                 read: () => new Promise<ReadableStreamReadResult<Uint8Array>>(() => undefined),
                 cancel,
-                releaseLock: jest.fn(),
+                releaseLock: vi.fn(),
             }),
         },
     } as unknown as Response;
@@ -840,7 +840,7 @@ it('stops waiting for a stalled intercepted response body', async () => {
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => response),
+        value: vi.fn(async () => response),
     });
     const discovery = new AggressiveGenericPageDiscovery();
     const uninstall = discovery.install();
@@ -848,7 +848,7 @@ it('stops waiting for a stalled intercepted response body', async () => {
     try {
         await window.fetch(response.url);
         const dataPromise = discovery.videoData(video);
-        await jest.advanceTimersByTimeAsync(500);
+        await vi.advanceTimersByTimeAsync(500);
 
         await expect(dataPromise).resolves.toMatchObject({ subtitles: [] });
         expect(cancel).toHaveBeenCalledTimes(1);
@@ -990,7 +990,7 @@ it('discovers HLS renditions without also exposing their segments as tracks', as
         ],
         ['https://cdn.example/en-1.vtt', { contentType: 'text/vtt', text: 'WEBVTT\n' }],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const resource = resources.get(url);
         if (resource === undefined) throw new Error(`Unexpected URL: ${url}`);
@@ -1044,7 +1044,7 @@ ${renditions
     .join('\n')}
 #EXT-X-STREAM-INF:BANDWIDTH=1,SUBTITLES="subs"
 video.m3u8`;
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const match = /sub-(\d+)\.m3u8$/.exec(url);
         const text =
@@ -1112,7 +1112,7 @@ it('ranks a validated complete sidecar ahead of a segmented rendition', async ()
             },
         ],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const resource = resources.get(url);
         if (resource === undefined) throw new Error(`Unexpected URL: ${url}`);
@@ -1151,7 +1151,7 @@ it('ranks a validated complete sidecar ahead of a segmented rendition', async ()
 
 it('keeps HLS segment suppression after the parent manifest leaves the recent window', async () => {
     let now = 0;
-    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const video = document.createElement('video');
     document.body.append(video);
     const originalFetch = window.fetch;
@@ -1163,7 +1163,7 @@ it('keeps HLS segment suppression after the parent manifest leaves the recent wi
         ['https://cdn.example/en.m3u8', '#EXTM3U\n#EXTINF:10,\nen-1.vtt\n#EXT-X-ENDLIST'],
         ['https://cdn.example/en-1.vtt', 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n'],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         const text = resources.get(url);
         if (text === undefined) throw new Error(`Unexpected URL: ${url}`);
@@ -1212,7 +1212,7 @@ it('loads an HLS manifest discovered through buffered performance entries', asyn
         ],
         ['https://cdn.example/en.m3u8', '#EXTM3U\n#EXTINF:10,\nen-1.vtt\n#EXT-X-ENDLIST'],
     ]);
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const text = resources.get(input.toString());
         if (text === undefined) throw new Error(`Unexpected URL: ${input.toString()}`);
         return {
@@ -1225,7 +1225,7 @@ it('loads an HLS manifest discovered through buffered performance entries', asyn
     Object.defineProperty(window, 'fetch', { configurable: true, writable: true, value: fetchMock });
     Object.defineProperty(performance, 'getEntriesByType', {
         configurable: true,
-        value: jest.fn(() => [
+        value: vi.fn(() => [
             { name: masterUrl, entryType: 'resource', initiatorType: 'other' } as PerformanceResourceTiming,
         ]),
     });
@@ -1280,7 +1280,7 @@ it('discovers extensionless DASH subtitles using representation MIME metadata', 
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => response),
+        value: vi.fn(async () => response),
     });
     const discovery = new AggressiveGenericPageDiscovery();
     const uninstall = discovery.install();
@@ -1320,7 +1320,7 @@ it('does not expose a DASH subtitle segment as a second standalone track', async
   </Period>
 </MPD>`;
     const ttml = '<tt xmlns="http://www.w3.org/ns/ttml"><body><p begin="0s" end="1s">Hello</p></body></tt>';
-    const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
         const url = input.toString();
         return {
             ok: true,
@@ -1372,7 +1372,7 @@ it('does not expose intercepted resources or JSON metadata from a previous navig
     Object.defineProperty(window, 'fetch', {
         configurable: true,
         writable: true,
-        value: jest.fn(async () => response),
+        value: vi.fn(async () => response),
     });
     const discovery = new AggressiveGenericPageDiscovery();
     const uninstall = discovery.install();

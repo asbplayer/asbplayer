@@ -17,5 +17,5 @@ if [ -z "${glossary_id}" ] || [ "${glossary_id}" = "0" ]; then
 fi
 
 cd "$SCRIPTPATH"
-node glossary-tbx.js generate
+node --experimental-strip-types glossary-tbx.ts generate
 crowdin -v glossary upload glossary/glossary.tbx --id "$glossary_id" -T "$CROWDIN_API_TOKEN"

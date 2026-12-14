@@ -1,4 +1,5 @@
 import type { PageSettings } from '@project/common/settings';
+import { parseRegExp } from '@project/common/util/pattern';
 
 export interface PageMetadata {
     title: string;
@@ -36,4 +37,23 @@ export const pageMetadata: { [K in keyof PageSettings]: PageMetadata } = {
     okru: { title: 'OK.ru', disableCspRuleId: 28 },
     vkvideo: { title: 'VK Video', disableCspRuleId: 29 },
     dreaming: { title: 'Dreaming', disableCspRuleId: 30 },
+    npoStart: { title: 'NPO Start', disableCspRuleId: 31 },
+    drtv: { title: 'DRTV', disableCspRuleId: 32 },
+    tv2Play: { title: 'TV 2 Play', disableCspRuleId: 33 },
+    viaplay: { title: 'Viaplay', disableCspRuleId: 34 },
 };
+
+/** Returns the built-in page whose host regex or additional hosts match the given literal host. */
+export function matchingBuiltInPageKey<K extends string>(
+    host: string,
+    pageConfigs: Partial<Record<K, { hostRegex: string }>>,
+    streamingPages?: Partial<Record<K, { additionalHosts?: string[] }>>
+): K | undefined {
+    for (const key of Object.keys(pageConfigs) as K[]) {
+        const config = pageConfigs[key];
+        if (!config) continue;
+        if (parseRegExp(config.hostRegex)?.test(host) || streamingPages?.[key]?.additionalHosts?.includes(host)) {
+            return key;
+        }
+    }
+}

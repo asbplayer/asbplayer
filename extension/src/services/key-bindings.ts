@@ -12,8 +12,11 @@ import type { KeyBindSet } from '@project/common/settings';
 import { ApplyStrategy, TokenState } from '@project/common/settings';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { findAdjacentTokenJumpMatch } from '@project/common/annotations/token-navigation';
+import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import type Binding from '@project/extension/src/services/binding';
+import { send } from '@project/extension/src/services/messaging';
+import i18n from 'i18next';
 
 type Unbinder = (() => void) | false;
 
@@ -82,8 +85,10 @@ export default class KeyBindings {
             true
         );
 
+        // Reject synthetic KeyboardEvents (!event.isTrusted) so a host page cannot dispatch fake keypresses to
+        // trigger background clipboard writes through the content script.
         this._unbindCopyCurrentSubtitle = this._keyBinder.bindCopyCurrentSubtitle(
-            () => context.subtitleController.copyCurrentSubtitle(),
+            (event) => event.isTrusted && context.subtitleController.copyCurrentSubtitle(),
             () => !context.synced,
             true
         );
@@ -218,7 +223,7 @@ export default class KeyBindings {
                     src: context.registeredVideoSrc,
                 };
 
-                void browser.runtime.sendMessage(toggleSubtitlesCommand);
+                send(toggleSubtitlesCommand);
             },
             () => context.subtitleController.subtitles.length === 0,
             true
@@ -263,7 +268,7 @@ export default class KeyBindings {
                     src: context.registeredVideoSrc,
                 };
 
-                void browser.runtime.sendMessage(command);
+                send(command);
             },
             () => false,
             true
@@ -273,6 +278,7 @@ export default class KeyBindings {
             (event, tokenStatus) => {
                 const res = context.hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, tokenStatus, i18n.t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -292,6 +298,7 @@ export default class KeyBindings {
             (event) => {
                 const res = context.hoveredToken.parse();
                 if (!res) return;
+                showTokenCollectionFeedback(res, null, i18n.t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -351,7 +358,7 @@ export default class KeyBindings {
                     },
                     src: context.registeredVideoSrc,
                 };
-                void browser.runtime.sendMessage(command);
+                send(command);
             },
             () => context.subtitleController.subtitles.length === 0,
             true
@@ -420,7 +427,7 @@ export default class KeyBindings {
                             },
                             src: context.registeredVideoSrc,
                         };
-                        void browser.runtime.sendMessage(settingsUpdatedCommand);
+                        send(settingsUpdatedCommand);
                     })
                     .catch((error) => asbError('key-bindings', error));
             },
@@ -447,7 +454,7 @@ export default class KeyBindings {
                             },
                             src: context.registeredVideoSrc,
                         };
-                        void browser.runtime.sendMessage(settingsUpdatedCommand);
+                        send(settingsUpdatedCommand);
                     })
                     .catch((error) => asbError('key-bindings', error));
             },

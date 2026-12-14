@@ -1,15 +1,6 @@
-import { describe, expect, it, jest } from '@jest/globals';
-jest.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        fromSrt(value: string) {
-            const text = value.split(/\r?\n/).slice(2).join('\n');
-            return [{ startTime: 0, endTime: 1, text }];
-        }
-    },
-}));
+import { describe, expect, it, vi } from 'vitest';
 import SubtitleReader, { sanitizeSubtitleHtml } from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 
 const file = (name: string, text: string) => ({ name, text: async () => text }) as unknown as File;
 
@@ -47,6 +38,13 @@ describe('subtitle reader security', () => {
     const errorEvent = 'subtitle-html-error';
     const image = `<img src="data:image/png;base64,AA==" onerror="window.dispatchEvent(new Event('${errorEvent}'))">`;
     const escapedImage = image.replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const decimalEscapedImage = image.replaceAll('<', '&#60;').replaceAll('>', '&#62;');
+    const hexEscapedImage = image.replaceAll('<', '&#x3c;').replaceAll('>', '&#x3e;');
+    const ytxml = (text: string) =>
+        file(
+            'attack.ytxml',
+            `<transcript><text start="0" dur="1">safe${text}</text><text start="1" dur="1">safe${text}</text></transcript>`
+        );
     const vtt = (text: string) => file('attack.vtt', `WEBVTT\n\n00:00.000 --> 00:01.000\nsafe${text}\n\n`);
     const dfxp = (text: string) =>
         file('attack.dfxp', `<tt><body><div><p begin="0s" end="1s">safe${text}</p></div></body></tt>`);
@@ -66,10 +64,17 @@ describe('subtitle reader security', () => {
         },
         {
             scenario: 'YouTube XML entity decoding',
-            input: file(
-                'attack.ytxml',
-                `<transcript><text start="0" dur="1">safe${escapedImage}</text><text start="1" dur="1">safe${escapedImage}</text></transcript>`
-            ),
+            input: ytxml(escapedImage),
+            options: { subtitleHtml: SubtitleHtml.render },
+        },
+        {
+            scenario: 'YouTube XML numeric entity decoding',
+            input: ytxml(decimalEscapedImage),
+            options: { subtitleHtml: SubtitleHtml.render },
+        },
+        {
+            scenario: 'YouTube XML hex entity decoding',
+            input: ytxml(hexEscapedImage),
             options: { subtitleHtml: SubtitleHtml.render },
         },
         {
@@ -83,11 +88,11 @@ describe('subtitle reader security', () => {
             options: { subtitleHtml: SubtitleHtml.remove },
         },
     ])('prevents event-handler execution while parsing $scenario', async ({ input, options }) => {
-        const onError = jest.fn();
+        const onError = vi.fn();
         const activeImages: HTMLImageElement[] = [];
         window.addEventListener(errorEvent, onError);
         const setHtml = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML')!.set!;
-        const htmlSetter = jest.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (
+        const htmlSetter = vi.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(function (
             this: Element,
             value: string
         ) {

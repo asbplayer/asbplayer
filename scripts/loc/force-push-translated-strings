@@ -13,8 +13,10 @@ fi
 
 LANGUAGE="$1"
 
-export CROWDIN_PROJECT_ID="$(jq -r '.crowdin.projectId' "$(dirname "$0")/../../project.json")"
+SCRIPTPATH="$(cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P)"
 
-node loc-xliff.js
+export CROWDIN_PROJECT_ID="$(jq -r '.crowdin.projectId' "$SCRIPTPATH/../../project.json")"
+
+cd "$SCRIPTPATH"
+node --experimental-strip-types loc-xliff.ts
 crowdin --verbose push translations -l "$LANGUAGE" -T "$CROWDIN_API_TOKEN"
-

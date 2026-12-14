@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ La **creazione di flashcard da frasi** consiste nel creare carte a partire da fr
 3. Se crei flashcard da file video, aggiungi <code>{appOrigin}</code> a `webCorsOriginList` nelle impostazioni di AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   Le impostazioni di AnkiConnect usano il formato JSON: ogni voce di `webCorsOriginList`, tranne l’ultima, deve terminare con una virgola (`,`) e l’ultima non deve avere una virgola finale.
+   :::
 
 4. Aggiungi un **Mazzo**.
 5. Aggiungi un **Tipo di nota**.
@@ -67,8 +66,9 @@ La **creazione di flashcard da frasi** consiste nel creare carte a partire da fr
 ## Configurare asbplayer {#configure-asbplayer}
 
 1. Apri le <a href={new URL('?view=settings', project.urls.app).href}>impostazioni di asbplayer</a>.
-2. Seleziona il **Mazzo** e il **Tipo di nota** appena creati.
-3. Per ciascuno dei campi **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** e **URL**, seleziona il campo corrispondente nel tipo di nota.
+2. Imposta l’[**URL di Anki Connect**](../reference/settings.md#ankiconnect-url) in modo che corrisponda a `webBindAddress` e `webBindPort` nella configurazione di AnkiConnect (il valore predefinito è <code>{ankiConnectUrl}</code>) e imposta la [**chiave API di Anki Connect**](../reference/settings.md#ankiconnect-api-key) se `apiKey` è configurato.
+3. Seleziona il **Mazzo** e il **Tipo di nota** appena creati.
+4. Per ciascuno dei campi **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** e **URL**, seleziona il campo corrispondente nel tipo di nota.
 
 ## Installare un'app di dizionario {#install-a-dictionary-app}
 

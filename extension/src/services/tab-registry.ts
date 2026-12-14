@@ -14,6 +14,7 @@ import type {
 } from '@project/common';
 import type { SettingsProvider } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
+import { send, sendToTab } from '@project/extension/src/services/messaging';
 
 interface SlimTab {
     id: number;
@@ -234,11 +235,7 @@ export default class TabRegistry {
                 },
             };
 
-            if (tab?.id) {
-                await browser.tabs.sendMessage(tab.id, command);
-            } else {
-                await browser.runtime.sendMessage(command);
-            }
+            this._deliver(tab?.id, command);
         } catch {
             // Swallow
         }
@@ -451,7 +448,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    await this._sendCommand(asbplayers[asbplayerId], command);
+                    this._sendCommand(asbplayers[asbplayerId], command);
                 }
             }
         } else {
@@ -460,7 +457,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    await this._sendCommand(asbplayer, command);
+                    this._sendCommand(asbplayer, command);
                 }
             }
         }
@@ -508,15 +505,20 @@ export default class TabRegistry {
         });
     }
 
-    private async _sendCommand<T extends Message>(asbplayer: Asbplayer, command: Command<T>) {
-        try {
-            if (asbplayer.tab?.id !== undefined) {
-                await browser.tabs.sendMessage(asbplayer.tab.id, command);
-            } else if (asbplayer.sidePanel) {
-                await browser.runtime.sendMessage(command);
-            }
-        } catch {
-            // Swallow as this usually only indicates that the tab is not an asbplayer tab
+    private _sendCommand<T extends Message>(asbplayer: Asbplayer, command: Command<T>) {
+        if (asbplayer.tab?.id !== undefined) {
+            this._deliver(asbplayer.tab.id, command);
+        } else if (asbplayer.sidePanel) {
+            this._deliver(undefined, command);
+        }
+    }
+
+    /** A side panel has no tab, so it can only be reached by messaging every extension page */
+    private _deliver(tabId: number | undefined, command: Command<Message>) {
+        if (tabId === undefined) {
+            send(command);
+        } else {
+            sendToTab(tabId, command);
         }
     }
 
@@ -533,7 +535,7 @@ export default class TabRegistry {
                 const command = commandFactory(videoElement);
 
                 if (command !== undefined) {
-                    void browser.tabs.sendMessage(tabId, command);
+                    sendToTab(tabId, command);
                 }
             }
         }
@@ -556,7 +558,7 @@ export default class TabRegistry {
                 const command = commandFactory(tab);
 
                 if (command !== undefined) {
-                    void browser.tabs.sendMessage(tab.id, command);
+                    sendToTab(tab.id, command);
                 }
             }
         }

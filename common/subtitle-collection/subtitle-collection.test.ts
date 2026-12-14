@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { SubtitleCollection } from '@project/common/subtitle-collection';
 import type { SubtitleModel } from '@project/common';
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import type { InitToVideoMessage, Message, ReadyFromVideoMessage } from '@project/common';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
 import ChromeTabVideoProtocol from '@project/common/app/services/chrome-tab-video-protocol';
@@ -37,13 +37,13 @@ describe('video channel initialization', () => {
     it('replies only to the initiating viewer and still broadcasts binding readiness', () => {
         const extension = new Extension();
         const app = new VideoChannel(new ChromeTabVideoProtocol(1, 'video', extension));
-        const appReady = jest.fn();
+        const appReady = vi.fn();
         app.onReady(appReady);
         app.init();
         expect(appReady).toHaveBeenCalledTimes(1);
 
         const viewer = new VideoChannel(new ChromeTabVideoProtocol(1, 'video', extension));
-        const viewerReady = jest.fn();
+        const viewerReady = vi.fn();
         viewer.onReady(viewerReady);
         viewer.init();
         expect(viewerReady).toHaveBeenCalledTimes(1);

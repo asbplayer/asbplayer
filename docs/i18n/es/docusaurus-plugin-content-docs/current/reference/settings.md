@@ -340,7 +340,7 @@ Las palabras importadas se consideran locales y tienen prioridad sobre las fuent
 El cuadro de diálogo de importación permite pegar cualquier texto (asbplayer lo dividirá en palabras) e importar archivos exportados anteriormente.
 
 :::tip
-Puedes pasar el cursor sobre las palabras y usar los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) para cambiar su estado localmente.
+Con [**Activar la recopilación de palabras desde los subtítulos**](#enable-word-collection-from-subtitles) activado, puedes pasar el cursor sobre las palabras y usar los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) para cambiar su estado localmente.
 :::
 
 ### Exportar palabras {#export-words}
@@ -379,11 +379,25 @@ Selecciona la pista de subtítulos a la que se aplican estos ajustes de anotacio
 
 Activa el estilo de palabras según su estado (sin recopilar, desconocidas, en aprendizaje, etc.). El estilo usa los ajustes configurados en [**Estilo de color de palabra**](#word-color-style) y [**Colores de estado de palabra**](#word-status-colors).
 
+### Activar la recopilación de palabras desde los subtítulos {#enable-word-collection-from-subtitles}
+
+Permite marcar estados de palabras y activar o desactivar **Ignorada** en la pista seleccionada. Usa los [atajos de teclado para anotaciones](#annotation-keyboard-shortcuts) sobre una palabra señalada o seleccionada con el teclado, o toca una palabra y abre el menú de etiquetas en [dispositivos móviles](../guides/mobile.md#mobile-overlay). La pista necesita una [conexión de Yomitan](../guides/annotation.md#setup) funcional. Siempre está activado mientras lo esté [**Colorear subtítulos según las palabras conocidas**](#colorize-subtitles-based-on-known-words).
+
+Con el coloreado desactivado, una etiqueta encima de la palabra muestra el cambio una vez guardado, por ejemplo **Desconocida → En aprendizaje**.
+
+:::info
+Los atajos de teclado requieren que el reproductor tenga el foco. Si no hacen nada, haz clic en el reproductor para enfocarlo. Los atajos funcionan en el vídeo o en la lista de subtítulos (pero no en ambos a la vez), según dónde esté el foco. [**Resaltar palabras al pasar el cursor**](#highlight-words-on-hover) muestra a qué palabra se aplica un atajo.
+:::
+
 ### Generar estadísticas automáticamente {#generate-statistics-automatically}
 
 Genera automáticamente estadísticas para los elementos multimedia actuales al cargarlos. Esto también activa la superposición de estadísticas. El [atajo de teclado para abrir las estadísticas](#annotation-keyboard-shortcuts) está en el grupo Anotaciones.
 
 ### Mostrar lecturas de palabras {#display-word-readings}
+
+:::tip
+Cuando una selección contiene únicamente contenido de subtítulos de asbplayer e incluye el texto base, al copiar se omiten las anotaciones. Si seleccionas únicamente anotaciones, como una lectura, un rango de frecuencia o una definición, el navegador las copia con normalidad.
+:::
 
 Muestra las lecturas (por ejemplo, furigana) encima de las palabras según su estado y sus condiciones.
 
@@ -412,6 +426,10 @@ Normalmente, solo los kanji incluyen lecturas furigana. Sin embargo, con esta fu
 :::
 
 ### Mostrar definiciones de palabras {#display-word-definitions}
+
+:::tip
+Cuando una selección contiene únicamente contenido de subtítulos de asbplayer e incluye el texto base, al copiar se omiten las anotaciones. Si seleccionas únicamente anotaciones, como una lectura, un rango de frecuencia o una definición, el navegador las copia con normalidad.
+:::
 
 Controla si se muestran definiciones o explicaciones breves de cada palabra según su estado y sus condiciones.
 
@@ -564,13 +582,7 @@ Controla el grosor (en píxeles) de los estilos **Subrayado**, **Línea superior
 
 ### Resaltar palabras al pasar el cursor {#highlight-words-on-hover}
 
-:::info
-Este resaltado indica dónde está el foco que asbplayer necesita para registrar los atajos de teclado. Si no aparece, quizá tengas que hacer clic en el reproductor para enfocarlo. Los atajos de teclado solo funcionan en el vídeo o en la lista de subtítulos, pero no en ambos a la vez, según dónde esté el foco.
-
-El resaltado sirve principalmente para que sepas qué palabra estás señalando para recopilarla. Por eso, solo aparece si señalas una palabra y tienes activada la opción de colorear.
-:::
-
-Si está activado, al señalar una palabra esta se resalta para que puedas ver cómo la ha dividido Yomitan.
+Resalta la palabra bajo el puntero mientras el vídeo o la lista de subtítulos tiene el foco. Así se muestra cómo Yomitan divide el subtítulo en palabras.
 
 ### Mostrar el color de la palabra solo al pasar el cursor {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Si está activado, al señalar una palabra esta se resalta para que puedas ver c
 Este ajuste solo se aplica si está activada la opción [**Colorear subtítulos según las palabras conocidas**](#colorize-subtitles-based-on-known-words).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, los colores de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra los colores de las palabras con normalidad.
+- **Activado**: muestra los colores de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra los colores de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar la lectura de la palabra solo al pasar el cursor {#only-display-word-reading-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar lecturas de palabras**](#display-word-readings).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, las lecturas de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra las lecturas de las palabras con normalidad.
+- **Activado**: muestra las lecturas de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra las lecturas de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar la frecuencia de la palabra solo al pasar el cursor {#only-display-word-frequency-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar frecuencia de palabras**](#display-word-frequency).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, la frecuencia de las palabras se oculta de forma predeterminada y solo aparece al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra la frecuencia de las palabras con normalidad.
+- **Activado**: muestra la frecuencia de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra la frecuencia de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar las definiciones de palabras solo al pasar el cursor {#only-display-word-definitions-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar definiciones de palabras**](#display-word-definitions).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, las definiciones de las palabras se ocultan de forma predeterminada y solo aparecen al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra las definiciones de las palabras con normalidad.
+- **Activado**: muestra las definiciones de las palabras en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra las definiciones de las palabras solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Mostrar el acento tonal solo al pasar el cursor {#only-display-pitch-accent-on-hover}
 
 :::note
 Este ajuste solo se aplica si está activada la opción [**Mostrar acento tonal (japonés)**](#display-pitch-accent-japanese).
 :::
 
-Si se activa para el vídeo o la lista de subtítulos, el acento tonal se oculta de forma predeterminada y solo aparece al pasar el cursor sobre el texto de los subtítulos en el vídeo o en la lista, respectivamente.
+Elige un ajuste por separado para el vídeo y la lista de subtítulos:
 
+- **Desactivado**: muestra el acento tonal con normalidad.
+- **Activado**: muestra el acento tonal en toda la línea de subtítulos al pasar el cursor.
+- **Por palabra**: muestra el acento tonal solo para la palabra señalada o seleccionada con el teclado.
+
+Las reglas existentes que determinan qué anotaciones pueden mostrarse siguen aplicándose.
 ### Tamaño de lectura de palabras {#word-reading-size}
 
 Controla el tamaño de las lecturas de palabras (furigana) en unidades em (% del tamaño de fuente de los subtítulos).
@@ -878,11 +915,15 @@ Si falla la carga automática, pregunta antes de intentar cargar los subtítulos
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vídeo en streaming > Páginas</a> {#pages}
 
-Ajustes para integraciones específicas de páginas como YouTube, Netflix, etc. asbplayer incluye ajustes predeterminados para cada página. En la sección Páginas puedes modificarlos.
+Ajustes para integraciones específicas de páginas como YouTube, Netflix, etc. asbplayer incluye ajustes predeterminados para cada página. En la sección Páginas puedes modificarlos, incluidos hosts adicionales, regex de ruta y hash, selectores CSS de vídeo preferidos o ignorados, búsqueda de vídeo en shadow roots, vinculación de `src` en blanco, tratar los cambios de `src` del vídeo como un vídeo nuevo y filtros de sincronización automática.
 
 ### Códigos de idioma de destino para la traducción automática (solo YouTube) {#youtube-translation-languages}
 
 Especifica los idiomas de destino que se usarán para la traducción automática de YouTube. Si indicas idiomas aquí, aparecerán pistas adicionales para cada uno en el selector de pistas de subtítulos.
+
+### Todos los demás sitios {#all-other-sites}
+
+Permite configurar por host los sitios que no tienen una integración incorporada (por ejemplo, `example.com` o `localhost:8080`). Para cada host, puedes activar la detección genérica o agresiva de subtítulos, configurar filtros de sincronización de subtítulos (regex de ruta y hash, y carga automática) y controlar opciones de detección de vídeo como la búsqueda en shadow roots, los vídeos con `src` en blanco, tratar los cambios de `src` como un vídeo nuevo y los selectores CSS de vídeo preferidos o ignorados. Los sitios con una integración incorporada siempre tienen prioridad y se configuran en su propia entrada fuera de esta sección.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Varios</a> {#misc}
 

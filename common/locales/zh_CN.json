@@ -122,7 +122,8 @@
         "miningHistory": "词汇挖矿历史",
         "settings": "设置",
         "submitIssue": "提交问题反馈",
-        "copyLastError": "复制最新错误信息"
+        "copyLastError": "复制最新错误信息",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "调整字幕偏移量（±100 毫秒）",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "字幕位置",
         "toggleSubtitles": "显示/隐藏字幕",
         "playbackMode": "播放模式",
-        "unloadVideo": "关闭视频",
         "selectAudioTrack": "选择音轨",
         "selectVideoElement": "选择视频元素",
         "popOut": "画中画",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "允许无源的视频元素",
                 "youtube": {
                     "targetLanguages": "机器翻译的目标语言代码"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -372,6 +381,7 @@
         "cta": "拖放字幕与媒体文件至此，或点击 <1>浏览</1>。",
         "extensionNotInstalled": "需安装 <1>浏览器扩展</1> 才能同步在线视频字幕。",
         "extensionUpdateAvailable": "发现新的 <1>扩展更新</1>。",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "无字幕",
         "videoElementsDetected": "为视频加载字幕以开始使用。",
         "noVideoElementsDetected": "未检测到视频元素。",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki 词汇库",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "根据词汇掌握度着色",
         "dictionaryAutoGenerateStatistics": "自动生成数据统计",
         "dictionaryColorizeOnHoverOnly": "仅在鼠标悬停时显示颜色",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "线条粗细",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -828,9 +840,6 @@
             "projectedRewatch": "假设您在上次观看时已将所有 i+1 句子挖掘掌握的推演结果。"
         }
     },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "长按并拖动以框选多条字幕进行挖掘"
-    },
     "app": {
         "pwaUpdatePromptTitle": "应用版本更新",
         "pwaUpdatePromptBody": "点击“确定”以完成更新。"
@@ -869,7 +878,7 @@
         "empty": "No external extensions to display.",
         "help": "Learn about external extensions <docs>here</docs>.",
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
-        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it.",
-        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>."
+        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
+        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     }
 }

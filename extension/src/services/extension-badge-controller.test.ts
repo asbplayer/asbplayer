@@ -1,9 +1,9 @@
-import { describe, expect, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { ExtensionBadgeController } from '@project/extension/src/services/extension-badge-controller';
 
 describe('extension badge controller', () => {
     it('shows the global alert while any reason is active and clears it when none is', () => {
-        const action = { setBadgeText: jest.fn() };
+        const action = { setBadgeText: vi.fn() };
         const controller = new ExtensionBadgeController(action);
 
         controller.setGlobalAlert('reasonA', true);
@@ -20,7 +20,7 @@ describe('extension badge controller', () => {
     });
 
     it('does not let one reason turning off clear another active reason', () => {
-        const action = { setBadgeText: jest.fn() };
+        const action = { setBadgeText: vi.fn() };
         const controller = new ExtensionBadgeController(action);
         controller.setGlobalAlert('reasonA', true);
         controller.setGlobalAlert('reasonB', true);
@@ -31,7 +31,7 @@ describe('extension badge controller', () => {
     });
 
     it('releases tabs to the global badge instead of hiding it', () => {
-        const action = { setBadgeText: jest.fn() };
+        const action = { setBadgeText: vi.fn() };
         const controller = new ExtensionBadgeController(action);
 
         controller.setGlobalAlert('reasonA', true);
@@ -44,7 +44,7 @@ describe('extension badge controller', () => {
     });
 
     it('sets per-tab alerts and releases the tabs it badged previously', () => {
-        const action = { setBadgeText: jest.fn() };
+        const action = { setBadgeText: vi.fn() };
         const controller = new ExtensionBadgeController(action);
 
         controller.setTabAlerts([1, 2]);

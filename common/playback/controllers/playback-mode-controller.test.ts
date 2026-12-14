@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { PlayMode } from '@project/common';
+import { describe, expect, it } from 'vitest';
+import { PlayMode } from '@project/common/model';
 import PlaybackModeController, {
     formatPlaybackModeNotifications,
     playbackModesSummaryNotificationKey,

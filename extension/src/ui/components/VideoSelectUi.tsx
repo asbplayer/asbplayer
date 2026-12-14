@@ -22,7 +22,7 @@ import type {
     VideoSelectModeCancelMessage,
     VideoSelectModeConfirmMessage,
 } from '@project/common';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import type { PaletteMode } from '@mui/material/styles';
 
 interface Props {

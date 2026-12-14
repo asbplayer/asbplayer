@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/util/log';
 import type { CopySubtitleMessage, SubtitleModel } from '@project/common';
-import { PostMineAction } from '@project/common';
+import { PostMineAction } from '@project/common/model';
 import type { DefaultKeyBinder, KeyBinder, RecipeShortcut } from '@project/common/key-binder';
 import type { SeekableTracks, TokenJumpTarget, TokenStatus } from '@project/common/settings';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
@@ -79,7 +79,11 @@ export default class AppKeyBinder implements KeyBinder {
         return this.defaultKeyBinder.bindCopy(onCopy, disabledGetter, subtitleGetter, useCapture);
     }
 
-    bindCopyCurrentSubtitle(copyCurrentSubtitle: () => boolean, disabledGetter: () => boolean, useCapture?: boolean) {
+    bindCopyCurrentSubtitle(
+        copyCurrentSubtitle: (event: KeyboardEvent) => boolean,
+        disabledGetter: () => boolean,
+        useCapture?: boolean
+    ) {
         return this.defaultKeyBinder.bindCopyCurrentSubtitle(copyCurrentSubtitle, disabledGetter, useCapture);
     }
 

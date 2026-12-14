@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,15 +21,14 @@ Beim **Sentence Mining** werden aus Sätzen Lernkarten erstellt. Mit asbplayer k
 3. Wenn Sie Videos aus Dateien auswerten, fügen Sie <code>{appOrigin}</code> in den AnkiConnect-Einstellungen zur Liste `webCorsOriginList` hinzu:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
 
-4. Fügen Sie ein **Deck** hinzu.
+   :::warning
+   Die AnkiConnect-Einstellungen verwenden das JSON-Format: Jeder Eintrag in `webCorsOriginList` außer dem letzten muss mit einem Komma (`,`) enden. Der letzte Eintrag darf kein abschließendes Komma haben.
+   :::
+
+4. Fügen Sie ein **Stapel** hinzu.
 5. Fügen Sie einen **Notiztyp** hinzu.
    Wir empfehlen, einen eigenen Notiztyp zu erstellen oder einen vorgefertigten zu verwenden. Wenn Sie direkt loslegen möchten, folgen Sie diesen Schritten, um einen einfachen Notiztyp anzulegen:
    1. Klicken Sie auf Werkzeuge → Notiztypen verwalten.
@@ -67,8 +66,9 @@ Beim **Sentence Mining** werden aus Sätzen Lernkarten erstellt. Mit asbplayer k
 ## asbplayer konfigurieren {#configure-asbplayer}
 
 1. Öffnen Sie die <a href={new URL('?view=settings', project.urls.app).href}>Einstellungen von asbplayer</a>.
-2. Wählen Sie das **Deck** und den **Notiztyp**, die Sie gerade erstellt haben.
-3. Wählen Sie für jedes Feld **Satz**, **Definition**, **Wort**, **Audio**, **Bild**, **Quelle** und **URL** das entsprechende Feld im Notiztyp aus.
+2. Legen Sie die [**Anki-Connect-URL**](../reference/settings.md#ankiconnect-url) passend zu `webBindAddress` und `webBindPort` in der AnkiConnect-Konfiguration fest (Standardwert: <code>{ankiConnectUrl}</code>). Falls `apiKey` konfiguriert ist, legen Sie auch den [**Anki-Connect-API-Schlüssel**](../reference/settings.md#ankiconnect-api-key) fest.
+3. Wählen Sie das **Stapel** und den **Notiztyp**, die Sie gerade erstellt haben.
+4. Wählen Sie für jedes Feld **Satz**, **Definition**, **Wort**, **Audio**, **Bild**, **Quelle** und **URL** das entsprechende Feld im Notiztyp aus.
 
 ## Wörterbuch-App installieren {#install-a-dictionary-app}
 

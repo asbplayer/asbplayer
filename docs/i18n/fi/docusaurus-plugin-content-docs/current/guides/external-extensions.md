@@ -10,13 +10,15 @@ Versiosta v1.23 alkaen muut selainlaajennukset voivat viestiä asbplayerin kanss
 
 Tällä tavalla asbplayeriin integroituvan laajennuksen mallipohja on saatavilla <a href={`${project.urls.externalExtensionTemplateRepo}`}>täällä</a>.
 
+Luettelo asbplayeriin integroituvista ulkoisista laajennuksista löytyy [täältä](../compatibility.md#external-extensions).
+
 ## Yhteyden muodostaminen ja käyttäjän hyväksynnän saaminen
 
 asbplayerin kanssa viestiä haluavan laajennuksen on ensin muodostettava yhteys alla olevan esimerkin kaltaisella koodilla. asbplayerin laajennustunnuksen saa selaimen laajennusten hallinnasta (Chromessa `chrome://extensions`, Firefoxissa `about:addons`).
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // Tämän on vastattava täsmälleen tätä merkkijonoa
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // Ilmoitettu nimi
+        version: '1.2.3', // Ilmoitettu versio
     },
 });
 ```

@@ -19,7 +19,7 @@ import type {
     DictionaryWaniKaniSubjectRecord,
 } from '@project/common/dictionary-db/dictionary-db';
 import { LOCAL_TOKEN_TRACK } from '@project/common/dictionary-db/dictionary-db';
-import type { WaniKaniSpacedRepetitionSystem } from '@project/common/wanikani';
+import type { WaniKaniSpacedRepetitionSystem } from '@project/common/integrations/wanikani';
 
 export const profile = 'Profile';
 export const otherProfile = 'Other Profile';

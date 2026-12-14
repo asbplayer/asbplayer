@@ -11,11 +11,11 @@ import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import type { PaletteMode } from '@mui/material/styles';
 import type { Message, UpdateStateMessage } from '@project/common';
-import useSnackbar from '@project/common/hooks/use-snackbar';
-import { createTheme } from '@project/common/theme';
+import useSnackbar from '@project/common/ui/hooks/use-snackbar';
+import { createTheme } from '@project/common/ui/theme';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
-import LogoIcon from '@project/common/components/LogoIcon';
+import LogoIcon from '@project/common/ui/components/LogoIcon';
 import Link from '@mui/material/Link';
 
 interface Props {

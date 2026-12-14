@@ -10,13 +10,15 @@ v1.23以降、asbplayerは他のブラウザー拡張機能と通信する方法
 
 この方法でasbplayerと連携する拡張機能のテンプレート実装は<a href={`${project.urls.externalExtensionTemplateRepo}`}>こちら</a>で公開されています。
 
+asbplayerと連携する外部拡張機能の一覧は[こちら](../compatibility.md#external-extensions)です。
+
 ## 接続とユーザー承認の取得
 
 asbplayerと通信したい拡張機能は、まず以下のようなコードで接続する必要があります。asbplayerの拡張機能IDは、ブラウザーの拡張機能マネージャー（Chromeでは`chrome://extensions`、Firefoxでは`about:addons`）で確認できます。
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // この文字列と完全に一致する必要があります
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // 自己申告の名前
+        version: '1.2.3', // 自己申告のバージョン
     },
 });
 ```

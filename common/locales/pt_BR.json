@@ -122,7 +122,8 @@
         "miningHistory": "Histórico de mineração",
         "settings": "Configurações",
         "submitIssue": "Reportar problemas",
-        "copyLastError": "Copiar Último Erro"
+        "copyLastError": "Copiar Último Erro",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Ajuste o atraso da legenda em  ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Alinhamento da legenda",
         "toggleSubtitles": "Ativar/Desativar legendas",
         "playbackMode": "Modo de reprodução",
-        "unloadVideo": "Descarregar vídeo",
         "selectAudioTrack": "Selecionar faixa de áudio",
         "selectVideoElement": "Selecionar Elemento de Vídeo de Streaming",
         "popOut": "Destacar",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "Allow video elements with blank src",
                 "youtube": {
                     "targetLanguages": "Target language codes for machine translation"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -370,8 +379,9 @@
     },
     "landing": {
         "cta": "Arraste e solte arquivos de mídia e legenda, ou <1>procure</1>.",
-        "extensionNotInstalled": "Instale a  <1>Extensão para o chrome</1> para sincronizar as legendas com o streaming de vídeo.",
+        "extensionNotInstalled": "Instale a <1>extensão</1> para sincronizar as legendas com o streaming de vídeo.",
         "extensionUpdateAvailable": "Uma <1>atualização</1>  para a extensão está disponível.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Sem legendas",
         "videoElementsDetected": "Carregar legendas em um vídeo para começar a usar o asbplayer.",
         "noVideoElementsDetected": "Nenhum vídeo detectado.",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki word database",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "Colorize subtitles based on known words",
         "dictionaryAutoGenerateStatistics": "Generate statistics automatically",
         "dictionaryColorizeOnHoverOnly": "On Hover Only",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "Thickness",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -828,9 +840,6 @@
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
     },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Clique, segure e arraste para minerar múltiplas legendas"
-    },
     "app": {
         "pwaUpdatePromptTitle": "Atualização do aplicativo",
         "pwaUpdatePromptBody": "Clique em \"OK\" para concluir a atualização."
@@ -869,7 +878,7 @@
         "empty": "No external extensions to display.",
         "help": "Learn about external extensions <docs>here</docs>.",
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
-        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it.",
-        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>."
+        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
+        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     }
 }

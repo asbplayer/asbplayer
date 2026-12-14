@@ -340,7 +340,7 @@ Importierte Wörter gelten als lokal und haben bei der Bestimmung des Wortstatus
 Im Importdialog können Sie beliebigen Text einfügen (asbplayer zerlegt ihn in Wörter) und zuvor exportierte Dateien importieren.
 
 :::tip
-Sie können mit dem Mauszeiger auf Wörter zeigen und ihren Status mithilfe der [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) lokal ändern.
+Wenn [**Wörtererfassung aus Untertiteln aktivieren**](#enable-word-collection-from-subtitles) aktiviert ist, können Sie mit dem Mauszeiger auf Wörter zeigen und ihren Status mithilfe der [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) lokal ändern.
 :::
 
 ### Wörter exportieren {#export-words}
@@ -379,11 +379,25 @@ Wählt die Untertitelspur aus, für die diese Annotationseinstellungen gelten.
 
 Aktiviert die Gestaltung anhand des Wortstatus (nicht erfasst, unbekannt, im Lernprozess usw.). Dafür werden die konfigurierten [**Wortfarbstile**](#word-color-style) und [**Wortstatusfarben**](#word-status-colors) verwendet.
 
+### Wörtererfassung aus Untertiteln aktivieren {#enable-word-collection-from-subtitles}
+
+Ermöglicht das Markieren von Wortstatus und das Umschalten von **Ignoriert** auf der ausgewählten Spur. Verwenden Sie die [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) auf einem überfahrenen oder per Tastatur ausgewählten Wort oder tippen Sie auf einem [Mobilgerät](../guides/mobile.md#mobile-overlay) auf ein Wort und öffnen Sie das Tag-Menü. Die Spur benötigt eine funktionierende [Yomitan-Verbindung](../guides/annotation.md#setup). Sie ist immer aktiviert, solange [**Untertitel anhand bekannter Wörter einfärben**](#colorize-subtitles-based-on-known-words) aktiviert ist.
+
+Bei deaktivierter Einfärbung zeigt ein Label über dem Wort die Änderung an, sobald sie gespeichert ist, z. B. **Unbekannt → Im Lernprozess**.
+
+:::info
+Tastaturkürzel erfordern, dass der Player den Fokus hat. Wenn sie nichts bewirken, klicken Sie auf den Player, um ihn zu fokussieren. Je nach Fokus funktionieren die Kürzel entweder im Video oder in der Untertitelliste (aber nicht gleichzeitig in beiden). [**Wörter beim Darüberfahren hervorheben**](#highlight-words-on-hover) zeigt an, auf welches Wort sich ein Kürzel bezieht.
+:::
+
 ### Statistiken automatisch erstellen {#generate-statistics-automatically}
 
 Erstellt beim Laden automatisch Statistiken für das aktuelle Medium. Dadurch wird auch die Statistik-Overlay-Oberfläche aktiviert. Das [Tastaturkürzel zum Öffnen der Statistiken](#annotation-keyboard-shortcuts) befindet sich in der Gruppe „Annotation“.
 
 ### Wortlesungen anzeigen {#display-word-readings}
+
+:::tip
+Wenn eine Auswahl nur Untertitelinhalte von asbplayer enthält und den Grundtext einschließt, werden die Annotationen beim Kopieren ausgelassen. Wenn Sie nur Annotationen auswählen, etwa eine Lesung, einen Häufigkeitsrang oder eine Definition, kopiert der Browser sie wie gewohnt.
+:::
 
 Zeigt abhängig von Wortstatus und Wortzuständen Lesungen (z. B. Furigana) über Wörtern an.
 
@@ -412,6 +426,10 @@ Normalerweise erhalten nur Kanji Furigana-Lesungen. Wenn diese Funktion aktivier
 :::
 
 ### Wortdefinitionen anzeigen {#display-word-definitions}
+
+:::tip
+Wenn eine Auswahl nur Untertitelinhalte von asbplayer enthält und den Grundtext einschließt, werden die Annotationen beim Kopieren ausgelassen. Wenn Sie nur Annotationen auswählen, etwa eine Lesung, einen Häufigkeitsrang oder eine Definition, kopiert der Browser sie wie gewohnt.
+:::
 
 Legt anhand des Wortstatus und der Wortzustände fest, ob kurze Definitionen oder Erklärungen für Wörter angezeigt werden.
 
@@ -564,13 +582,7 @@ Legt die Stärke (in Pixeln) der Gestaltung **Unterstreichen**, **Überstreichen
 
 ### Wörter beim Darüberfahren hervorheben {#highlight-words-on-hover}
 
-:::info
-Diese Hervorhebung zeigt an, ob asbplayer den Fokus hat, um Tastaturkürzel zu erkennen. Wenn die Hervorhebung nicht erscheint, müssen Sie möglicherweise auf den Player klicken, um ihn zu fokussieren. Tastaturkürzel funktionieren je nach Fokus entweder im Video oder in der Untertitelliste, jedoch nicht gleichzeitig in beiden.
-
-Die Hervorhebung soll vor allem zeigen, welches Wort Sie gerade zum Erfassen anvisieren. Daher muss das Ziel des Mauszeigers ein Wort sein und die Einfärbung aktiviert sein.
-:::
-
-Wenn diese Option aktiviert ist, wird ein Wort beim Darüberfahren hervorgehoben. So können Sie erkennen, wie Yomitan es zerlegt hat.
+Hebt das Wort unter dem Mauszeiger hervor, während das Video oder die Untertitelliste den Fokus hat. So sehen Sie, wie Yomitan den Untertitel in Wörter zerlegt.
 
 ### Wortfarbe nur beim Darüberfahren anzeigen {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Wenn diese Option aktiviert ist, wird ein Wort beim Darüberfahren hervorgehoben
 Diese Einstellung gilt nur, wenn [**Untertitel anhand bekannter Wörter einfärben**](#colorize-subtitles-based-on-known-words) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortfarben standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortfarben wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortfarben für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortfarben nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Wortlesung nur beim Darüberfahren anzeigen {#only-display-word-reading-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Wortlesungen anzeigen**](#display-word-readings) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortlesungen standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortlesungen wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortlesungen für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortlesungen nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Worthäufigkeit nur beim Darüberfahren anzeigen {#only-display-word-frequency-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Worthäufigkeit anzeigen**](#display-word-frequency) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, ist die Worthäufigkeit standardmäßig ausgeblendet und erscheint erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Worthäufigkeit wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Worthäufigkeit für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Worthäufigkeit nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Wortdefinitionen nur beim Darüberfahren anzeigen {#only-display-word-definitions-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Wortdefinitionen anzeigen**](#display-word-definitions) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, sind Wortdefinitionen standardmäßig ausgeblendet und erscheinen erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt die Wortdefinitionen wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren die Wortdefinitionen für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt die Wortdefinitionen nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Tonhöhenakzent nur beim Darüberfahren anzeigen {#only-display-pitch-accent-on-hover}
 
 :::note
 Diese Einstellung gilt nur, wenn [**Tonhöhenakzent anzeigen (Japanisch)**](#display-pitch-accent-japanese) aktiviert ist.
 :::
 
-Wenn diese Option für das Video oder die Untertitelliste aktiviert ist, ist der Tonhöhenakzent standardmäßig ausgeblendet und erscheint erst, wenn Sie im Video bzw. in der Untertitelliste mit dem Mauszeiger über den Untertiteltext fahren.
+Wählen Sie für Video und Untertitelliste jeweils eine eigene Einstellung:
 
+- **Deaktiviert**: zeigt den Tonhöhenakzent wie gewohnt an.
+- **Aktiviert**: zeigt beim Darüberfahren den Tonhöhenakzent für die gesamte Untertitelzeile an.
+- **Pro Wort**: zeigt den Tonhöhenakzent nur für das Wort an, über das Sie mit der Maus fahren oder das Sie per Tastatur auswählen.
+
+Die bestehenden Regeln dafür, welche Annotationen zulässig sind, gelten weiterhin.
 ### Größe der Wortlesung {#word-reading-size}
 
 Legt die Größe der Wortlesungen (Furigana) in em-Einheiten fest (in % der Untertitelschriftgröße).
@@ -878,11 +915,15 @@ Wenn das automatische Laden von Untertiteln fehlschlägt, wird vor dem Versuch, 
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming-Video > Seiten</a> {#pages}
 
-Einstellungen für seitenspezifische Integrationen wie YouTube, Netflix usw. asbplayer enthält vorkonfigurierte Standardeinstellungen für jede Seite. Im Abschnitt „Seiten“ können Sie diese ändern.
+Einstellungen für seitenspezifische Integrationen wie YouTube, Netflix usw. asbplayer enthält vorkonfigurierte Standardeinstellungen für jede Seite. Im Abschnitt „Seiten“ können Sie diese ändern, einschließlich zusätzlicher Hosts, Pfad-/Hash-Regex, bevorzugter oder ignorierter CSS-Selektoren für Videos, Suche nach Videos in Shadow Roots, Bindung von leerem `src`, Behandlung von `src`-Änderungen als neues Video und Auto-Sync-Filter.
 
 ### Zielsprachcodes für maschinelle Übersetzung (nur YouTube) {#youtube-translation-languages}
 
 Legt die Zielsprachen für die maschinelle Übersetzung von YouTube fest. Wenn Sie hier Sprachen angeben, erscheinen zusätzliche Spuren für jede Zielsprache in der Auswahl der Untertitelspuren.
+
+### Alle anderen Websites {#all-other-sites}
+
+Ermöglicht die Konfiguration von Websites ohne eingebaute Integration nach Host (zum Beispiel `example.com` oder `localhost:8080`). Für jeden Host können Sie die allgemeine oder aggressive Untertitelerkennung aktivieren, Untertitelsynchronisierungsfilter konfigurieren (Pfad-/Hash-Regex und automatisches Laden) und Optionen für die Videoerkennung steuern, etwa die Suche in Shadow Roots, Videos mit leerem `src`, die Behandlung von `src`-Änderungen als neues Video sowie bevorzugte oder ignorierte CSS-Selektoren für Videos. Websites mit einer eingebauten Integration haben stets Vorrang und werden in ihrem eigenen Eintrag außerhalb dieses Abschnitts konfiguriert.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Sonstiges</a> {#misc}
 

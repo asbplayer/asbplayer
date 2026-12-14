@@ -16,7 +16,7 @@ import { AutoPauseResumeMode, PauseOnHoverMode, SubtitleVisibility } from '@proj
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import type { RecipeShortcut } from '@project/common/key-binder';
 
-import { AutoPausePreference, PlayMode } from '@project/common/src/model';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 
 export const maximumRecipeNameLength = 100;
 const maximumRecipeImportHashLength = 16 * 1024;
@@ -278,7 +278,7 @@ export const settingsWithRecipe = (base: AsbplayerSettings, recipe: Recipe | und
     };
 };
 
-export const effectiveSettings = (settings: AsbplayerSettings): AsbplayerSettings =>
+export const settingsWithActiveRecipe = (settings: AsbplayerSettings): AsbplayerSettings =>
     settingsWithRecipe(settings, activeRecipe(settings));
 
 const changedPartial = (before: unknown, after: unknown): unknown => {

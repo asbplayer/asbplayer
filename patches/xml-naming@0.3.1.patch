@@ -1,0 +1,24 @@
+diff --git a/src/index.js b/src/index.js
+index f687e512c2eed91410141735422e08fa341a4234..1c5b34d12e73e564fccfaaccd10529fcb969d213 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -64,6 +64,10 @@ const nameChar10 =
+ //   1.1 adds \u0487 (Combining Cyrillic Millions Sign, added in Unicode 4.0)
+ // ---------------------------------------------------------------------------
+ 
++// Built at runtime so bundlers cannot emit literal noncharacters (U+EFFFF).
++const supplementaryRange11 =
++  String.fromCodePoint(0x10000) + '-' + String.fromCodePoint(0xeffff);
++
+ const nameStartChar11 =
+   ':A-Za-z_' +
+   '\u00C0-\u02FF' +                    // merged — 1.0 had three split ranges here
+@@ -75,7 +79,7 @@ const nameStartChar11 =
+   '\u3001-\uD7FF' +
+   '\uF900-\uFDCF' +
+   '\uFDF0-\uFFFD' +
+-  '\u{10000}-\u{EFFFF}';     // supplementary planes — REQUIRES /u flag on RegExp
++  supplementaryRange11;               // supplementary planes — REQUIRES /u flag on RegExp
+ 
+ const nameChar11 =
+   nameStartChar11 +

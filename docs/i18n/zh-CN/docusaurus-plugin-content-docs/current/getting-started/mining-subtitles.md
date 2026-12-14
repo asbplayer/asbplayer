@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. 如果要从视频文件挖掘，请将 <code>{appOrigin}</code> 添加到 AnkiConnect 设置中的 `webCorsOriginList`：
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   AnkiConnect 的设置使用 JSON 格式：`webCorsOriginList` 中除最后一项外，每一项都必须以逗号 (`,`) 结尾；最后一项末尾不能有逗号。
+   :::
 
 4. 添加一个**牌组**。
 5. 添加一个**笔记类型**。
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## 配置 asbplayer {#configure-asbplayer}
 
 1. 打开 <a href={new URL('?view=settings', project.urls.app).href}>asbplayer 设置</a>。
-2. 选择刚创建的**牌组**和**笔记类型**。
-3. 对于**句子**、**释义**、**单词**、**音频**、**图像**、**来源**和 **URL** 字段，分别选择笔记类型中对应的字段。
+2. 将 [**AnkiConnect 链接**](../reference/settings.md#ankiconnect-url) 设为与 AnkiConnect 配置中的 `webBindAddress` 和 `webBindPort` 相符的值（默认为 <code>{ankiConnectUrl}</code>）；如果配置了 `apiKey`，也要设置 [**Anki Connect API 密钥**](../reference/settings.md#ankiconnect-api-key)。
+3. 选择刚创建的**牌组**和**笔记类型**。
+4. 对于**句子**、**释义**、**单词**、**音频**、**图像**、**来源**和 **URL** 字段，分别选择笔记类型中对应的字段。
 
 ## 安装词典应用 {#install-a-dictionary-app}
 

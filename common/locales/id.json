@@ -122,7 +122,8 @@
         "miningHistory": "Riwayat Penambangan",
         "settings": "Pengaturan",
         "submitIssue": "Laporkan Masalah",
-        "copyLastError": "Salin Galat Terakhir"
+        "copyLastError": "Salin Galat Terakhir",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Sesuaikan offset takarir sebesar ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Perataan Takarir",
         "toggleSubtitles": "Tampilkan/Sembunyikan Takarir",
         "playbackMode": "Mode Pemutaran",
-        "unloadVideo": "Lepaskan Video",
         "selectAudioTrack": "Pilih Trek Audio",
         "selectVideoElement": "Pilih Elemen Video Streaming",
         "popOut": "Keluarkan",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "Izinkan elemen video dengan src kosong",
                 "youtube": {
                     "targetLanguages": "Kode bahasa target untuk terjemahan mesin"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -370,8 +379,9 @@
     },
     "landing": {
         "cta": "Seret dan letakkan berkas takarir dan media, atau <1>jelajahi</1>.",
-        "extensionNotInstalled": "Pasang <1>ekstensi Chrome</1> untuk menyinkronkan takarir dengan video streaming.",
+        "extensionNotInstalled": "Pasang <1>ekstensi</1> untuk menyinkronkan takarir dengan video streaming.",
         "extensionUpdateAvailable": "Tersedia <1>pembaruan</1> untuk ekstensi.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Tidak ada takarir",
         "videoElementsDetected": "Muat takarir ke dalam video untuk mulai menggunakan asbplayer.",
         "noVideoElementsDetected": "Tidak ada video yang terdeteksi.",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki word database",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "Colorize subtitles based on known words",
         "dictionaryAutoGenerateStatistics": "Generate statistics automatically",
         "dictionaryColorizeOnHoverOnly": "On Hover Only",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "Thickness",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -828,9 +840,6 @@
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
     },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Klik, tahan, dan seret untuk menambang beberapa takarir sekaligus"
-    },
     "app": {
         "pwaUpdatePromptTitle": "Pembaruan aplikasi",
         "pwaUpdatePromptBody": "Klik \"OK\" untuk menyelesaikan pembaruan."
@@ -869,7 +878,7 @@
         "empty": "No external extensions to display.",
         "help": "Learn about external extensions <docs>here</docs>.",
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
-        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it.",
-        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>."
+        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
+        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     }
 }

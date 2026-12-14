@@ -15,13 +15,36 @@ import {
     validateSettings,
 } from '@project/common/settings/import-export';
 import { defaultSettings } from '@project/common/settings/settings-provider';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PlayMode } from '@project/common';
+import { PlayMode } from '@project/common/model';
 
 it('validates the default settings', () => {
     validateSettings(defaultSettings);
+});
+
+it('initializes collection from legacy coloring and round-trips independent collection settings', () => {
+    const [first, second, third] = defaultSettings.dictionaryTracks;
+    const saved = {
+        ...defaultSettings,
+        dictionaryTracks: [
+            { ...first, dictionaryColorizeSubtitles: true, dictionaryCollectWords: undefined },
+            { ...second, dictionaryColorizeSubtitles: true, dictionaryCollectWords: false },
+            { ...third, dictionaryCollectWords: undefined },
+        ],
+    };
+    const imported = validateSettings(JSON.parse(JSON.stringify(saved)), {
+        ...defaultSettings,
+        dictionaryTracks: [first, second, { ...third, dictionaryCollectWords: true }],
+    });
+    expect(imported.dictionaryTracks?.map((track) => track.dictionaryCollectWords)).toEqual([true, false, false]);
+    const exported = settingsForExport({ ...defaultSettings, ...imported });
+    expect(validateSettings(exported).dictionaryTracks?.map((track) => track.dictionaryCollectWords)).toEqual([
+        true,
+        false,
+        false,
+    ]);
 });
 
 it('imports a file old enough to exercise the consistency migration paths', () => {
@@ -115,7 +138,7 @@ it('imports a file old enough to exercise the consistency migration paths', () =
     const annotation = track.dictionaryTokenAnnotationConfig;
     expect(annotation.colorizeEnabled).toBe(true);
     expect(annotation.video.color.onHoverEnabled).toBe(true);
-    expect(annotation.video.gloss).toEqual({ onHoverEnabled: true, size: 0.5 });
+    expect(annotation.video.gloss).toEqual({ onHoverEnabled: true, hoverPerToken: false, size: 0.5 });
     expect(annotation.onStates[TokenState.IGNORED].reading).toBe(true);
     expect(annotation.onStatuses.every((s) => s.reading && s.frequency && !s.gloss && !s.pitchAccent)).toBe(true);
 
@@ -163,10 +186,17 @@ it('imports a real v1.22.0 export through the settings dialog path', () => {
         readFileSync(join(__dirname, '__fixtures__', 'v1.22.0-settings-export.json'), 'utf-8')
     );
 
-    const imported = validateSettings(mergeImportedSettings(legacyExport, defaultSettings), defaultSettings);
+    const currentSettings = {
+        ...defaultSettings,
+        dictionaryTracks: defaultSettings.dictionaryTracks.map((track) => structuredClone(track)),
+    };
+    currentSettings.dictionaryTracks[0].dictionaryTokenAnnotationConfig.video.gloss.hoverPerToken = true;
+    const imported = validateSettings(mergeImportedSettings(legacyExport, currentSettings), currentSettings);
 
     expect(imported.customAnkiFieldSettings).toEqual({ MyCustomField: { order: 99, display: true } });
     expect(imported.customAnkiFields).toEqual({ MyCustomField: 'カスタム' });
+    expect(imported.dictionaryTracks?.[0].dictionaryTokenAnnotationConfig.video.gloss.hoverPerToken).toBe(true);
+    expect(imported.dictionaryTracks?.[1].dictionaryTokenAnnotationConfig.video.gloss.hoverPerToken).toBe(false);
 });
 
 it('fails validation when an unknown key is encountered', () => {

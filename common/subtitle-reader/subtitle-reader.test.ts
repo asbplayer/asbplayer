@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TextDecoder, TextEncoder } from 'util';
 import { strFromU8, unzipSync } from 'fflate';
 
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
-import { SubtitleHtml } from '@project/common';
+import { SubtitleHtml } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings';
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 
@@ -1232,7 +1232,8 @@ it('loads shared subtitle readers and session restoration without FFmpeg build d
     );
     for (const key of Object.keys(definitions)) delete globals[key];
     try {
-        await jest.isolateModulesAsync(async () => {
+        vi.resetModules();
+        {
             const { SubtitleReader } = await import('@project/common/subtitle-reader');
             const { SubtitleHtml } = await import('@project/common');
             const { restoreSessionFiles } = await import('@project/common/file-system-access');
@@ -1262,8 +1263,10 @@ it('loads shared subtitle readers and session restoration without FFmpeg build d
                     new AbortController().signal
                 )
             ).toEqual({ files: [{ ...subtitle, track: 0 }], missingEmbeddedSubtitles: [] });
-        });
+        }
     } finally {
+        // Vitest has no scoped isolateModulesAsync; clear the registry after.
+        vi.resetModules();
         Object.assign(globals, definitions);
     }
 });

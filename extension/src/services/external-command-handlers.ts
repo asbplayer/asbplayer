@@ -11,6 +11,7 @@ import type {
     ExternalCommandHandlers,
     GetMiningHistoryCommand,
     GetMiningHistoryResponseBody,
+    PlaybackState,
 } from '@project/common/external-commands';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 import type {
@@ -29,6 +30,7 @@ import {
     resolveMediaTargets,
 } from '@project/extension/src/services/external-media-targets';
 import { requestSubtitlesFromVideoElement } from '@project/extension/src/services/request-video-element-subtitles';
+import { requestPlaybackStateFromVideoElement } from '@project/extension/src/services/request-video-element-playback-state';
 import { copyHistoryItemsToCards, filterByTracks, toSubtitleCues } from '@project/common/external-commands/util';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 
@@ -238,6 +240,27 @@ const getSubtitles = async (
     return (response?.body as GetSubtitlesResponseBody | undefined)?.subtitles ?? [];
 };
 
+const getPlaybackState = async (
+    tabRegistry: TabRegistry,
+    mediaId: string | undefined
+): Promise<PlaybackState | undefined> => {
+    // Only streaming video elements are queried; local media in the asbplayer app is not supported yet.
+    const target = (await resolveMediaTargets(tabRegistry, mediaId)).find(isVideoElementTarget);
+
+    if (target === undefined) {
+        return undefined;
+    }
+
+    const response = await requestPlaybackStateFromVideoElement(target.videoElement.id, target.videoElement.src);
+
+    if (response === undefined) {
+        return undefined;
+    }
+
+    const { currentTimeMs, paused, playbackRate, subtitlesRevision, sampledAt } = response;
+    return { currentTimeMs, paused, playbackRate, subtitlesRevision, sampledAt };
+};
+
 export const externalCommandHandlers = (
     settings: SettingsProvider,
     tabRegistry: TabRegistry,
@@ -249,4 +272,5 @@ export const externalCommandHandlers = (
     onSeekTimestamp: (command) => seekTimestamp(tabRegistry, command),
     onGetBoundMedia: () => getBoundMedia(tabRegistry),
     onGetSubtitles: (mediaId, trackNumbers) => getSubtitles(tabRegistry, mediaId, trackNumbers),
+    onGetPlaybackState: (mediaId) => getPlaybackState(tabRegistry, mediaId),
 });

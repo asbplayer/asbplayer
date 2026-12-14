@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import type { GlobalStateUpdatedMessage } from '@project/common';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import { AppExtensionGlobalStateProvider } from '@project/common/app/services/app-extension-global-state-provider';

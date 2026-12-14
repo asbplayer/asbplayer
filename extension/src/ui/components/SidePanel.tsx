@@ -30,19 +30,20 @@ import type { BulkExportStartedPayload } from '@project/extension/src/controller
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 import { AudioClip } from '@project/common/audio-clip';
 import type { ChromeExtension } from '@project/common/app';
-import { useCopyHistory, LocalizedError } from '@project/common/app';
-import { MediaSources } from '@project/common/app/services/media-sources';
+import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
+import { LocalizedError } from '@project/common/util/localized-error';
+import { MediaSources } from '@project/common/media-sources';
 import { ExtensionCopyHistoryRepository } from '@project/extension/src/services/copy-history-repository';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { subtitleSourceNames, subtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState, SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PlayerRef } from '@project/common/app/components/Player';
-import Player from '@project/common/app/components/Player';
+import type { PlayerRef } from '@project/common/app/ui/components/Player';
+import Player from '@project/common/app/ui/components/Player';
 import PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 import type { AlertColor } from '@mui/material/Alert';
-import Alert from '@project/common/app/components/Alert';
+import Alert from '@project/common/app/ui/components/Alert';
 import { useTranslation } from 'react-i18next';
 import SidePanelHome from '@project/extension/src/ui/components/SidePanelHome';
 import { useCurrentTabId } from '@project/extension/src/ui/hooks/use-current-tab-id';
@@ -53,19 +54,20 @@ import CircularProgress from '@mui/material/CircularProgress';
 import SidePanelBottomControls from '@project/extension/src/ui/components/SidePanelBottomControls';
 import SidePanelRecordingOverlay from '@project/extension/src/ui/components/SidePanelRecordingOverlay';
 import SidePanelTopControls from '@project/extension/src/ui/components/SidePanelTopControls';
-import CopyHistory from '@project/common/app/components/CopyHistory';
-import { useAppKeyBinder } from '@project/common/app/hooks/use-app-key-binder';
+import CopyHistory from '@project/common/app/ui/components/CopyHistory';
+import { useAppKeyBinder } from '@project/common/app/ui/hooks/use-app-key-binder';
 import { MiningContext } from '@project/common/app/services/mining-context';
-import BulkExportModal from '@project/common/app/components/BulkExportModal';
+import BulkExportModal from '@project/common/app/ui/components/BulkExportModal';
 import { mp3WorkerFactory } from '@project/extension/src/services/mp3-worker-factory';
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
-import StatisticsDrawer from '@project/common/components/StatisticsDrawer';
+import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
 import { useSidePanelRequestedLocation } from '@project/extension/src/ui/hooks/use-side-panel-requested-location';
 import { clearExtensionRequestedLocation } from '@/services/side-panel';
 import { uiTabRegistry } from '@project/extension/src/ui/hooks/use-media-id';
 import { createStatisticsPopup } from '@/services/statistics-util';
 import { docsUrl } from '@project/common/util/project';
+import { send, sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
 
 interface Props {
     dictionaryProvider: DictionaryProvider;
@@ -308,7 +310,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(message);
+        send(message);
     }, [syncedVideoTab, settings.clickToMineDefaultAction]);
 
     const handleLoadSubtitles = useCallback(() => {
@@ -321,7 +323,7 @@ export default function SidePanel({
             message: { command: 'load-subtitles' },
             tabId: currentTabId,
         };
-        void browser.runtime.sendMessage(message);
+        send(message);
     }, [currentTabId]);
 
     const handleDownloadSubtitles = useCallback(() => {
@@ -358,7 +360,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(startCommand);
+        send(startCommand);
     }, [syncedVideoTab]);
 
     const handleBulkExportCancel = useCallback(async () => {
@@ -369,7 +371,7 @@ export default function SidePanel({
             tabId: syncedVideoTab.id,
             src: syncedVideoTab.src,
         };
-        void browser.runtime.sendMessage(cancelCommand);
+        send(cancelCommand);
     }, [syncedVideoTab]);
 
     // Local bulk export UI state
@@ -485,7 +487,7 @@ export default function SidePanel({
                             ...item,
                         },
                     };
-                    void browser.tabs.sendMessage(currentTabId, downloadAudioCommand);
+                    sendToTab(currentTabId, downloadAudioCommand);
                 }
             } else {
                 const clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
@@ -513,7 +515,7 @@ export default function SidePanel({
                             ...item,
                         },
                     };
-                    void browser.tabs.sendMessage(currentTabId, downloadImageCommand);
+                    sendToTab(currentTabId, downloadImageCommand);
                 }
             } else {
                 const image = MediaFragment.fromCard(
@@ -564,7 +566,7 @@ export default function SidePanel({
                         subtitleFileName: card.subtitleFileName,
                     },
                 };
-                void browser.tabs.sendMessage(currentTabId, asbplayerCommand);
+                sendToTab(currentTabId, asbplayerCommand);
                 return;
             }
 
@@ -575,7 +577,7 @@ export default function SidePanel({
                     tabId: syncedVideoTab.id,
                     src: syncedVideoTab.src,
                 };
-                void browser.runtime.sendMessage(command);
+                send(command);
             }
         },
         [currentTabId, viewingAsbplayer, syncedVideoTab]
@@ -598,8 +600,8 @@ export default function SidePanel({
                 sender: 'asbplayer-extension-to-player',
                 message,
             };
-            void browser.tabs.sendMessage(currentTabId, videoCommand);
-            void browser.tabs.sendMessage(currentTabId, asbplayerCommand);
+            sendToTab(currentTabId, videoCommand);
+            sendToTab(currentTabId, asbplayerCommand);
         },
         [currentTabId]
     );
@@ -628,7 +630,7 @@ export default function SidePanel({
                 tabId: syncedVideoTab.id,
                 src: syncedVideoTab.src,
             };
-            void browser.runtime.sendMessage(message);
+            send(message);
         },
         [syncedVideoTab, settings.clickToMineDefaultAction, currentTabId]
     );
@@ -661,7 +663,7 @@ export default function SidePanel({
                     force: true,
                 },
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [currentTabId]
     );
@@ -688,10 +690,7 @@ export default function SidePanel({
                 },
                 src: syncedVideoTab.src,
             };
-            const response: RequestSubtitlesResponse | undefined = await browser.tabs.sendMessage(
-                syncedVideoTab.id,
-                message
-            );
+            const response = await requestFromTab<RequestSubtitlesResponse | undefined>(syncedVideoTab.id, message);
 
             if (!response) return;
             const { subtitles: updatedSubtitles } = response;
