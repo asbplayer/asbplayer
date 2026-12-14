@@ -164,7 +164,9 @@ describe('blocks', () => {
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'subtitle', 'word']);
     });
 
-    it('debounces when an untaken branch prompts', () => {
+    // `prompt` is the only function that carries a debounce and effects, and it is
+    // disabled until the LLM integration lands. Restore these with the function.
+    it.skip('debounces when an untaken branch prompts', () => {
         const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
@@ -172,7 +174,7 @@ describe('blocks', () => {
         if (compiled.ok) expect(compiled.template.debounceMs).toBeGreaterThan(0);
     });
 
-    it('marks prompt templates as effectful', () => {
+    it.skip('marks prompt templates as effectful', () => {
         const compiled = compileTemplate('{{#if word}}x{{else}}{{ prompt("y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);

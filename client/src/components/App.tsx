@@ -121,25 +121,6 @@ const extensionUrl = isFirefox
     : project.extension.chrome.storeUrl;
 const fileExtensionPattern = /\.[^.]+$/;
 
-/**
- * Records and screenshots read the current viewer, and audible recording plays
- * the clip, so both finish while the dialog is up. The results are cached and
- * reused by the export. Media with no configured field is skipped.
- */
-const materializeExportMedia = async (
-    params: ExportParams,
-    fields: { readonly audio: boolean; readonly image: boolean }
-): Promise<void> => {
-    await Promise.all([
-        fields.audio && params.audioClip !== undefined && params.audioClip.error === undefined
-            ? params.audioClip.base64()
-            : undefined,
-        fields.image && params.image !== undefined && params.image.error === undefined
-            ? params.image.base64()
-            : undefined,
-    ]);
-};
-
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
         flexGrow: 1,
@@ -579,36 +560,25 @@ function App({
             setAnkiDialogDisabled(true);
 
             try {
-                await materializeExportMedia(params, {
-                    audio: settings.audioField !== '',
-                    image: settings.imageField !== '',
-                });
-            } catch (e) {
-                setAnkiDialogDisabled(false);
-                handleError(e);
-                return;
-            }
-
-            // Media is captured; prompts and the AnkiConnect write continue in the background.
-            setAnkiDialogOpen(false);
-            setAnkiDialogDisabled(false);
-            setDisableKeyEvents(false);
-
-            if (miningContext.mining) {
-                miningContext.stopped();
-            }
-
-            try {
                 const result = await anki.export(params);
 
-                if (params.mode === 'default') {
+                if (result) {
+                    const locKey =
+                        params.mode === 'updateLast' || params.mode === 'updateSpecific'
+                            ? 'info.updatedCard'
+                            : 'info.exportedCard';
+
                     setAlertSeverity('success');
-                    setAlert(t('info.exportedCard', { result }));
+                    setAlert(t(locKey, { result }));
                     setAlertOpen(true);
-                } else if (params.mode === 'updateLast') {
-                    setAlertSeverity('success');
-                    setAlert(t('info.updatedCard', { result }));
-                    setAlertOpen(true);
+                }
+
+                if (params.mode !== 'gui') {
+                    setAnkiDialogOpen(false);
+
+                    if (miningContext.mining) {
+                        miningContext.stopped();
+                    }
                 }
 
                 if (settings.lastSelectedAnkiExportMode !== params.mode) {
@@ -618,13 +588,14 @@ function App({
                 dictionaryProvider.ankiCardWasModified();
             } catch (e) {
                 handleError(e);
+            } finally {
+                setAnkiDialogDisabled(false);
+                setDisableKeyEvents(false);
             }
         },
         [
             anki,
             miningContext,
-            settings.audioField,
-            settings.imageField,
             settings.lastSelectedAnkiExportMode,
             onSettingsChanged,
             handleError,

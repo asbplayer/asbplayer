@@ -221,11 +221,6 @@ export class TabAnkiUiController {
                             send(cardExportedDialogCommand);
                             return;
                         }
-                        case 'anki-error': {
-                            // Reopen the dialog the background export closed.
-                            this._frame.show();
-                            return;
-                        }
                     }
                 })().catch((error) => asbError('anki/ui', error));
             });

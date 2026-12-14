@@ -84,21 +84,6 @@ A block tag that is alone on its line does not add a line break to the output. T
 | `empty(value)` | Returns `true` when the value is empty. Use with `{{#if}}`. |
 | `surrounding_subtitle(offset)` | The subtitle at an offset from the mined line. `0` is the mined line, `-1` the previous line, `1` the next. Empty when out of range. |
 | `surrounding_subtitle_furigana(offset)` | Same as above, with furigana. Requires [annotations](../guides/annotation.md). |
-| `prompt(text)` | Asks the browser's built-in AI model and inserts its answer. See [Prompts](#prompts). |
-
-### Prompts {#prompts}
-
-`prompt` sends text to the browser's built-in Prompt API and inserts the answer.
-
-```
-{{ prompt("Define {{ word }} in the context of: {{ subtitle }}") }}
-```
-
-The Prompt API is a browser feature rather than part of asbplayer. It is available in desktop Chrome once the built-in model has finished downloading. Without it, the field stays empty and its helper text reports the reason.
-
-Prompts have side effects, so they run only after the values they use are filled in, with a short delay so that typing does not start a call per keystroke. Changing the sentence or definition starts another call. Mining history does not run prompts on its own; use the field's re-render button.
-
-The built-in model runs on the device, so the prompt text is not sent to a server.
 
 ## Examples {#examples}
 

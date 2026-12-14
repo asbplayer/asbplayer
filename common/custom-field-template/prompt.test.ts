@@ -95,7 +95,9 @@ describe('promptText', () => {
     });
 });
 
-describe('prompt in templates', () => {
+// Skipped while the LLM integration is disabled. Restore these with the `prompt`
+// registration and the final test below.
+describe.skip('prompt in templates', () => {
     it('interpolates the prompt text and renders the result', async () => {
         installLanguageModel({ prompt: async (input) => `answer: ${input}` });
         const compiled = compileTemplate('{{ prompt("define {{word}}") }}');
@@ -133,7 +135,7 @@ describe('prompt in templates', () => {
     });
 });
 
-describe('prompt dependencies', () => {
+describe.skip('prompt dependencies', () => {
     const compiledPrompt = (source: string) => {
         const compiled = compileTemplate(source);
 
@@ -194,4 +196,12 @@ describe('prompt dependencies', () => {
 
         expect(result.value).toBe('answer: hi');
     });
+});
+
+it('is not exposed to templates while the LLM integration is disabled', () => {
+    const compiled = compileTemplate('{{ prompt("hi") }}');
+
+    expect(compiled.ok).toBe(false);
+
+    if (!compiled.ok) expect(compiled.errors.join(' ')).toContain('Unknown function "prompt"');
 });
