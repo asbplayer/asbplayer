@@ -1022,28 +1022,28 @@ function PlayerComponent(
             (event, tokenStatus) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, tokenStatus);
+                showTokenCollectionFeedback(res, tokenStatus, t);
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 saveTokenLocal(res.track, res.token, tokenStatus, [], ApplyStrategy.ADD);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal, t]);
 
     useEffect(() => {
         return keyBinder.bindToggleHoveredTokenIgnored(
             (event) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, null);
+                showTokenCollectionFeedback(res, null, t);
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 saveTokenLocal(res.track, res.token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
             },
             () => disableKeyEvents
         );
-    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal]);
+    }, [hoveredToken, keyBinder, disableKeyEvents, saveTokenLocal, t]);
 
     useEffect(() => {
         return channel?.onSaveTokenLocal((track, token, status, states, applyStates) => {

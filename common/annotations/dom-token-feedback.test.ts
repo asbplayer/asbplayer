@@ -1,4 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { createInstance } from 'i18next';
+import type { TFunction } from 'i18next';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
     makeDictionaryTrack,
     makeDictionaryTracks,
@@ -16,8 +20,16 @@ import { showTokenCollectionFeedback } from '@project/common/annotations/dom-tok
 import { renderRichTextOntoSubtitles } from '@project/common/annotations/render-annotations';
 import { TokenState, TokenStatus } from '@project/common/settings';
 
+let t: TFunction;
 let app: HTMLDivElement;
 let scope: HTMLDivElement;
+
+beforeAll(async () => {
+    const i18n = createInstance();
+    const translations = JSON.parse(readFileSync(join(__dirname, '../locales/en.json'), 'utf8'));
+    await i18n.init({ lng: 'en', resources: { en: { translation: translations } } });
+    t = i18n.t;
+});
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -30,15 +42,14 @@ beforeEach(() => {
 
 afterEach(async () => {
     app.remove();
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     await vi.runAllTimersAsync();
     vi.useRealTimers();
-    vi.unstubAllGlobals();
 });
 
-const draw = (first: TokenStatus, second: TokenStatus, ignored = false, index = 0) => {
+const draw = (first: TokenStatus, second: TokenStatus, ignored = false) => {
     const tracks = makeDictionaryTracks(makeDictionaryTrack({ dictionaryCollectWords: true }));
     const subtitle = makeSubtitle({
-        index,
         source: { cueId: 1, loadId: 'load' },
         text: 'word word',
         tokenization: {
@@ -61,148 +72,106 @@ const draw = (first: TokenStatus, second: TokenStatus, ignored = false, index = 
     return parseTokenFromElement(words[1])!;
 };
 
-const marker = () => document.body.querySelector<HTMLElement>(':scope > span[aria-hidden="true"]');
+const label = () => document.body.querySelector<HTMLElement>(':scope > span[aria-hidden="true"]');
 
-const recordFade = (element: HTMLElement) => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+const underlineColors = () =>
+    Array.from(label()?.children ?? [], (part) => (part as HTMLElement).style.borderBottomColor);
+
+const recordFade = () => {
     const { promise: finished, resolve } = Promise.withResolvers<void>();
-    const animate = vi.fn().mockReturnValue({ finished, cancel: resolve });
-    element.animate = animate;
+    const animate = vi.fn().mockReturnValue({ finished });
+    HTMLElement.prototype.animate = animate; // jsdom doesn't implement animations
     return { animate, resolve };
 };
 
-it('holds the current color for half a second before the updated color rises', async () => {
+it('labels the previous and new status once the new status renders', async () => {
+    const fade = recordFade();
     const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN);
     app.setAttribute('aria-hidden', 'true'); // The status menu hides the app until it closes.
-    showTokenCollectionFeedback(target, TokenStatus.LEARNING);
-    const initialMarker = marker()!;
-    expect(initialMarker.style.left).toBe('110px');
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 165, 0)');
+    showTokenCollectionFeedback(target, TokenStatus.LEARNING, t);
+    expect(label()).toBeNull();
     app.removeAttribute('aria-hidden');
-    const fade = recordFade(initialMarker);
 
     draw(TokenStatus.LEARNING, TokenStatus.UNKNOWN);
     await Promise.resolve();
-    expect(marker()?.style.backgroundColor).toBe('rgb(255, 165, 0)');
+    expect(label()).toBeNull();
 
-    draw(TokenStatus.LEARNING, TokenStatus.LEARNING, false, 1);
-    await vi.advanceTimersByTimeAsync(499);
-    expect(marker()).toBe(initialMarker);
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 165, 0)');
-    expect(fade.animate).not.toHaveBeenCalled();
+    draw(TokenStatus.LEARNING, TokenStatus.LEARNING);
+    await Promise.resolve();
+    expect(label()?.textContent).toBe('Unknown → Learning');
+    expect(underlineColors()).toEqual(['rgb(255, 165, 0)', 'rgb(255, 255, 0)']);
+    expect(label()?.style.left).toBe('120px'); // Centered over the word
+    expect(label()?.style.top).toBe('96px');
+    expect(fade.animate).toHaveBeenCalledOnce();
 
-    await vi.advanceTimersByTimeAsync(1);
-    expect(initialMarker.style.left).toBe('110px');
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 255, 0)');
-    expect(fade.animate).toHaveBeenCalledWith(
-        expect.arrayContaining([{ opacity: 0, transform: 'translateY(-16px)' }]),
-        expect.anything()
-    );
     fade.resolve();
     await Promise.resolve();
-    expect(marker()).toBeNull();
+    expect(label()).toBeNull();
 });
 
-it('keeps the current marker visible while a slower ignore toggle is pending', async () => {
+it('labels an ignore toggle in both directions', async () => {
     const target = draw(TokenStatus.LEARNING, TokenStatus.LEARNING);
-    showTokenCollectionFeedback(target, null);
+    showTokenCollectionFeedback(target, null, t);
     await vi.advanceTimersByTimeAsync(800);
-    expect(marker()?.style.backgroundColor).toBe('rgb(255, 255, 0)');
+    expect(label()).toBeNull();
 
     const ignored = draw(TokenStatus.LEARNING, TokenStatus.MATURE, true);
     await Promise.resolve();
-    const icon = marker()?.querySelector('svg');
-    expect(icon?.getAttribute('width')).toBe('24');
-    expect(icon?.getAttribute('height')).toBe('24');
-    expect(marker()?.style.backgroundColor).toBe('');
-    await vi.advanceTimersByTimeAsync(650);
+    expect(label()?.textContent).toBe('Learning → Ignored');
+    expect(underlineColors()).toEqual(['rgb(255, 255, 0)', '']);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(label()).toBeNull();
 
-    showTokenCollectionFeedback(ignored, null);
-    expect(marker()?.querySelector('svg')).toBeInstanceOf(SVGElement);
-    draw(TokenStatus.LEARNING, TokenStatus.LEARNING);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(marker()?.querySelector('svg')).toBeNull();
-    expect(marker()?.style.backgroundColor).toBe('rgb(255, 255, 0)');
-});
-
-it('fades after half a second when the requested status already matches', async () => {
-    const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN);
-    showTokenCollectionFeedback(target, TokenStatus.UNKNOWN);
-    const initialMarker = marker()!;
-    const fade = recordFade(initialMarker);
-
-    await vi.advanceTimersByTimeAsync(499);
-    expect(fade.animate).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 165, 0)');
-    expect(fade.animate).toHaveBeenCalledWith(
-        expect.arrayContaining([{ opacity: 0, transform: 'none' }]),
-        expect.anything()
-    );
-    fade.resolve();
+    showTokenCollectionFeedback(ignored, null, t);
+    draw(TokenStatus.LEARNING, TokenStatus.MATURE);
     await Promise.resolve();
-    expect(marker()).toBeNull();
+    expect(label()?.textContent).toBe('Ignored → Mature');
 });
 
-it('fades the ignored icon after half a second when marking a status keeps the word ignored', async () => {
-    const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN, true);
-    showTokenCollectionFeedback(target, TokenStatus.LEARNING);
-    const initialMarker = marker()!;
-    expect(initialMarker.querySelector('svg')).toBeInstanceOf(SVGElement);
-    const fade = recordFade(initialMarker);
-
-    draw(TokenStatus.UNKNOWN, TokenStatus.LEARNING, true);
-    await vi.advanceTimersByTimeAsync(499);
-    expect(fade.animate).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(initialMarker.querySelector('svg')).toBeInstanceOf(SVGElement);
-    expect(fade.animate).toHaveBeenCalledWith(
-        expect.arrayContaining([{ opacity: 0, transform: 'none' }]),
-        expect.anything()
-    );
-    fade.resolve();
+it('labels a status revealed from another source after uncollecting a word', async () => {
+    const target = draw(TokenStatus.UNKNOWN, TokenStatus.LEARNING);
+    showTokenCollectionFeedback(target, TokenStatus.UNCOLLECTED, t);
+    draw(TokenStatus.UNKNOWN, TokenStatus.YOUNG);
     await Promise.resolve();
-    expect(marker()).toBeNull();
+    expect(label()?.textContent).toBe('Learning → Young');
 });
 
-it('fades the current color in place when the update times out', async () => {
-    const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN);
-    showTokenCollectionFeedback(target, TokenStatus.LEARNING);
-    const initialMarker = marker()!;
-    const fade = recordFade(initialMarker);
+it.each([
+    { description: 'already has the requested status', ignored: false, text: 'Unknown' },
+    { description: 'stays ignored', ignored: true, text: 'Ignored' },
+])('labels the current state at once when the word $description', ({ ignored, text }) => {
+    const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN, ignored);
+    showTokenCollectionFeedback(target, TokenStatus.UNKNOWN, t);
+    expect(label()?.textContent).toBe(text);
+});
 
-    await vi.advanceTimersByTimeAsync(4999);
-    expect(fade.animate).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 165, 0)');
-    expect(fade.animate).toHaveBeenCalledWith(
-        expect.arrayContaining([{ opacity: 0, transform: 'none' }]),
-        expect.anything()
-    );
+it('shows nothing if the new status does not render in time', async () => {
+    const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN);
+    showTokenCollectionFeedback(target, TokenStatus.LEARNING, t);
+    await vi.advanceTimersByTimeAsync(5000);
 
     draw(TokenStatus.LEARNING, TokenStatus.LEARNING);
     await Promise.resolve();
-    expect(initialMarker.style.backgroundColor).toBe('rgb(255, 165, 0)');
-    fade.resolve();
-    await Promise.resolve();
-    expect(marker()).toBeNull();
+    expect(label()).toBeNull();
 });
 
-it('replaces a pending marker for the same word and removes it when the cue disappears', async () => {
+it('replaces pending feedback for the same word and stops when the cue disappears', async () => {
     const target = draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN);
-    showTokenCollectionFeedback(target, TokenStatus.LEARNING);
-    const firstMarker = marker()!;
-    showTokenCollectionFeedback(target, TokenStatus.YOUNG);
-    expect(firstMarker.isConnected).toBe(false);
-    expect(marker()?.style.backgroundColor).toBe('rgb(255, 165, 0)');
+    showTokenCollectionFeedback(target, TokenStatus.LEARNING, t);
+    showTokenCollectionFeedback(target, TokenStatus.YOUNG, t);
+    draw(TokenStatus.UNKNOWN, TokenStatus.LEARNING);
+    await Promise.resolve();
+    expect(label()).toBeNull();
 
+    draw(TokenStatus.UNKNOWN, TokenStatus.YOUNG);
+    await Promise.resolve();
+    expect(label()?.textContent).toBe('Unknown → Young');
+    await vi.advanceTimersByTimeAsync(1500);
+
+    showTokenCollectionFeedback(draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN), TokenStatus.LEARNING, t);
     scope.replaceChildren();
     await Promise.resolve();
-    expect(marker()).toBeNull();
-
-    showTokenCollectionFeedback(draw(TokenStatus.UNKNOWN, TokenStatus.UNKNOWN), TokenStatus.LEARNING);
-    expect(marker()).toBeInstanceOf(HTMLElement);
-    app.remove();
+    draw(TokenStatus.UNKNOWN, TokenStatus.LEARNING);
     await Promise.resolve();
-    expect(marker()).toBeNull();
+    expect(label()).toBeNull();
 });

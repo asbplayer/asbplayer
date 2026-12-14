@@ -229,14 +229,19 @@ const makeFetcher = () => ({
 
 describe('SubtitleAnnotations public boundary', () => {
     it.each([
-        { color: true, collect: true, canSave: true },
-        { color: false, collect: true, canSave: true },
-        { color: true, collect: false, canSave: false },
+        { color: true, collect: true, statistics: false, canSave: true },
+        { color: false, collect: true, statistics: false, canSave: true },
+        { color: true, collect: false, statistics: false, canSave: true },
+        { color: false, collect: false, statistics: true, canSave: false },
     ])(
-        'publishes tokenization and gates saves with coloring $color and collection $collect',
-        async ({ color, collect, canSave }) => {
+        'publishes tokenization and gates saves with coloring $color, collection $collect and statistics $statistics',
+        async ({ color, collect, statistics, canSave }) => {
             const fetcher = makeFetcher();
-            const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: color, dictionaryCollectWords: collect });
+            const track = makeDictionaryTrack({
+                dictionaryColorizeSubtitles: color,
+                dictionaryCollectWords: collect,
+                dictionaryAutoGenerateStatistics: statistics,
+            });
             const { subtitleAnnotations, subtitleAnnotationsUpdated, storage } = makeSubtitleAnnotations(
                 makeSettings(makeDictionaryTracks(track)),
                 fetcher

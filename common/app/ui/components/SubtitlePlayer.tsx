@@ -1746,11 +1746,11 @@ export default function SubtitlePlayer({
                         transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                         onClose={() => setTokenMenuAnchorEl(null)}
                         onMarkStatus={(token, track, status) => {
-                            showTokenCollectionFeedback(touchSelectedToken, status);
+                            showTokenCollectionFeedback(touchSelectedToken, status, t);
                             onMarkTokenStatus(token, track, status);
                         }}
                         onToggleIgnored={(token, track) => {
-                            showTokenCollectionFeedback(touchSelectedToken, null);
+                            showTokenCollectionFeedback(touchSelectedToken, null, t);
                             onToggleTokenIgnored(token, track);
                         }}
                         onActionComplete={clearTouchSelectedToken}

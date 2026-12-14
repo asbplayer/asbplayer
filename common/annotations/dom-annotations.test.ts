@@ -49,12 +49,12 @@ describe('native selection and token shortcuts', () => {
 
 describe('rendered annotations and token shortcuts', () => {
     it.each([
-        { color: false, collect: false, highlight: true },
-        { color: false, collect: true, highlight: false },
-        { color: true, collect: false, highlight: true },
+        { color: false, collect: false, highlight: true, collectible: false },
+        { color: false, collect: true, highlight: false, collectible: true },
+        { color: true, collect: false, highlight: true, collectible: true },
     ])(
         'selects a token with coloring $color, collection $collect, and highlighting $highlight',
-        ({ color, collect, highlight }) => {
+        ({ color, collect, highlight, collectible }) => {
             const subtitle = makeSubtitle({
                 text: 'word',
                 tokenization: { tokens: [makeToken({ pos: [0, 4] })] },
@@ -83,7 +83,7 @@ describe('rendered annotations and token shortcuts', () => {
             hoveredToken.handleMouseOver({ target: token } as unknown as MouseEvent);
 
             expect(selectTokenInRoot(wrapper, { subtitleIndex: subtitle.index, tokenStart: 0 })).toBe(true);
-            expect(hoveredToken.parse()).toEqual(collect ? { token: 'word', track: 0, element: token } : null);
+            expect(hoveredToken.parse()).toEqual(collectible ? { token: 'word', track: 0, element: token } : null);
             expect(token.classList.contains(ASB_TOKEN_HIGHLIGHT_CLASS)).toBe(highlight);
             wrapper.remove();
         }

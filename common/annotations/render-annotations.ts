@@ -3,6 +3,7 @@ import { subtitleWordVisibility } from '@project/common/playback/plan/playback-d
 import type { DictionaryTrack, EnabledAnnotations, TokenAnnotationConfigTarget } from '@project/common/settings';
 import {
     areDictionaryTracksEqual,
+    dictionaryCollectWordsEnabled,
     dictionaryTrackEnabled,
     TokenState,
     TokenStyling,
@@ -355,8 +356,8 @@ const applyTokenStyle = (fullText: string, token: Token, prevPitch: PitchAccentC
     }
 
     const config = ss.dt.dictionaryTokenStatusConfig[token.status];
-    const { dictionaryCollectWords: collectible, dictionaryHighlightOnHover: highlight } = ss.dt;
-    const options = { hidden, collectible, highlight };
+    const collectible = dictionaryCollectWordsEnabled(ss.dt);
+    const options = { hidden, collectible, highlight: ss.dt.dictionaryHighlightOnHover };
     if (!ss.enabledAnnotations.color) {
         // colorizeEnabled tells us whether this plain variant belongs to a track with hover-only coloring.
         if (!collectible || ss.dt.dictionaryTokenAnnotationConfig.colorizeEnabled) {

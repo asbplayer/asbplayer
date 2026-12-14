@@ -340,7 +340,7 @@ Imported words are considered local and take priority over the external sources 
 The import dialog supports pasting arbitrary text (asbplayer will tokenize it) and importing previously-exported files.
 
 :::tip
-With [**Collect words from subtitles**](#collect-words-from-subtitles) enabled, you can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
+With [**Enable word collection from subtitles**](#enable-word-collection-from-subtitles) enabled, you can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
 :::
 
 ### Export Words {#export-words}
@@ -375,19 +375,19 @@ To clear the WaniKani word database entries for a track, [follow these steps](..
 
 Selects which subtitle track these annotation settings apply to.
 
-### Collect words from subtitles {#collect-words-from-subtitles}
+### Colorize subtitles based on known words {#colorize-subtitles-based-on-known-words}
 
-Enables marking word statuses and toggling **Ignored** on the selected track. Use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) on a hovered or keyboard-selected word, or tap a word and open the tag menu on [mobile](../guides/mobile.md#mobile-overlay). The track needs a working [Yomitan connection](../guides/annotation.md#setup).
+Enables word-status styling (uncollected/unknown/learning/etc.). Styling uses the configured [**Word color style**](#word-color-style) and [**Word status colors**](#word-status-colors).
 
-With coloring off, a marker appears above the word to indicate its new status or state.
+### Enable word collection from subtitles {#enable-word-collection-from-subtitles}
+
+Enables marking word statuses and toggling **Ignored** on the selected track. Use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) on a hovered or keyboard-selected word, or tap a word and open the tag menu on [mobile](../guides/mobile.md#mobile-overlay). The track needs a working [Yomitan connection](../guides/annotation.md#setup). It is always on while [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words) is on.
+
+With coloring off, a label above the word shows the change once it is saved, such as **Unknown → Learning**.
 
 :::info
 Keyboard shortcuts need the player to have focus. If they do nothing, click the player to focus it. Shortcuts work for either the video or the subtitle list (but not both at the same time), depending on where the focus is. [**Highlight words on hover**](#highlight-words-on-hover) shows which word a shortcut applies to.
 :::
-
-### Colorize subtitles based on known words {#colorize-subtitles-based-on-known-words}
-
-Enables word-status styling (uncollected/unknown/learning/etc.). Styling uses the configured [**Word color style**](#word-color-style) and [**Word status colors**](#word-status-colors).
 
 ### Generate statistics automatically {#generate-statistics-automatically}
 

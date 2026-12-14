@@ -2502,7 +2502,7 @@ export default function VideoPlayer({
             (event, tokenStatus) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, tokenStatus);
+                showTokenCollectionFeedback(res, tokenStatus, t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -2510,14 +2510,14 @@ export default function VideoPlayer({
             },
             () => false
         );
-    }, [hoveredToken, keyBinder, playerChannel]);
+    }, [hoveredToken, keyBinder, playerChannel, t]);
 
     useEffect(() => {
         return keyBinder.bindToggleHoveredTokenIgnored(
             (event) => {
                 const res = hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, null);
+                showTokenCollectionFeedback(res, null, t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -2525,7 +2525,7 @@ export default function VideoPlayer({
             },
             () => false
         );
-    }, [hoveredToken, keyBinder, playerChannel]);
+    }, [hoveredToken, keyBinder, playerChannel, t]);
 
     const handleVideoMouseOver = useCallback(() => {
         if (playbackSettings.pauseOnHoverMode === PauseOnHoverMode.inAndOut && isPausedDueToHoverRef.current) {
@@ -2547,20 +2547,20 @@ export default function VideoPlayer({
 
     const handleMarkTouchTokenStatus = useCallback(
         (token: string, track: number, status: TokenStatus) => {
-            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, status);
+            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, status, t);
             void ensureStoragePersisted();
             playerChannel.saveTokenLocal(track, token, status, [], ApplyStrategy.ADD);
         },
-        [playerChannel, touchSelectedToken]
+        [playerChannel, touchSelectedToken, t]
     );
 
     const handleToggleTouchTokenIgnored = useCallback(
         (token: string, track: number) => {
-            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, null);
+            if (touchSelectedToken) showTokenCollectionFeedback(touchSelectedToken, null, t);
             void ensureStoragePersisted();
             playerChannel.saveTokenLocal(track, token, null, [TokenState.IGNORED], ApplyStrategy.TOGGLE);
         },
-        [playerChannel, touchSelectedToken]
+        [playerChannel, touchSelectedToken, t]
     );
 
     const subtitleTrackItems = useMemo(() => {

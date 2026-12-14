@@ -539,6 +539,10 @@ export function dictionaryStatusCollectionEnabled(dt: DictionaryTrack, options: 
     return false;
 }
 
+export function dictionaryCollectWordsEnabled(dt: DictionaryTrack): boolean {
+    return dt.dictionaryCollectWords || dt.dictionaryTokenAnnotationConfig.colorizeEnabled;
+}
+
 export function getEnabledAnnotations(dt: DictionaryTrack): EnabledAnnotations {
     const { colorizeEnabled, onStatuses, onStates } = dt.dictionaryTokenAnnotationConfig;
     const annotationTriggerValues: { [K in keyof TokenAnnotationTriggerOptions]: boolean } = {} as any;

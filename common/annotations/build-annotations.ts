@@ -34,6 +34,7 @@ import type {
 import {
     areDictionaryTracksEqual,
     areDictionaryTracksRenderOnly,
+    dictionaryCollectWordsEnabled,
     dictionaryStatusCollectionEnabled,
     dictionaryTrackEnabled,
     getEnabledAnnotations,
@@ -476,7 +477,7 @@ export class BuildAnnotations {
         if (this.profile === null) return;
         const profile = this.profile;
         const ts = this.trackStates[track];
-        if (!ts?.dt.dictionaryCollectWords || !ts.yt) return;
+        if (!ts?.yt || !dictionaryCollectWordsEnabled(ts.dt)) return;
         const lemmas = await ts.yt.lemmatize(token);
         if (!lemmas) return;
         await this.options.dictionaryProvider.saveRecordLocalBulk(
@@ -1206,7 +1207,7 @@ export class BuildAnnotations {
                     // The dictionary can be briefly unavailable, such as while the extension rebuilds its Anki
                     // cache. Yomitan's data is still valid, so cancel this build and retry the track shortly.
                     asbError('annotations/dictionary', `Dictionary status lookup failed for track ${track}:`, e);
-                    ts.recordDictionaryLookupFailure();
+                    ts.dictionaryLookupFailedAt = Date.now();
                     this.shouldCancelBuild = true;
                 });
                 if (!resultMaps) return;

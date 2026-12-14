@@ -11,8 +11,8 @@ export class TrackState {
     readonly track: number;
     readonly dt: DictionaryTrack;
     readonly yt: Yomitan | undefined;
-    readonly ytLastResetAt: number;
-    readonly dictionaryLookupFailedAt: number;
+    ytLastResetAt: number;
+    dictionaryLookupFailedAt: number;
     readonly tokenCollectionExact: TokenCollection;
     readonly tokenCollectionLemma: TokenCollection;
     readonly tokenCollectionAny: TokenCollectionArray;
@@ -71,12 +71,8 @@ export class TrackState {
         this.tokenStates.delete(token);
     }
 
-    recordDictionaryLookupFailure() {
-        (this.dictionaryLookupFailedAt as any) = Date.now();
-    }
-
     resetYomitan() {
-        (this.ytLastResetAt as any) = Date.now();
+        this.ytLastResetAt = Date.now();
         if (!this.yt) return;
         this.yt.resetCache();
         this.updateYomitan(undefined);

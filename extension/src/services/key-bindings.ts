@@ -15,6 +15,7 @@ import { findAdjacentTokenJumpMatch } from '@project/common/annotations/token-na
 import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import type Binding from '@project/extension/src/services/binding';
+import i18n from 'i18next';
 
 type Unbinder = (() => void) | false;
 
@@ -276,7 +277,7 @@ export default class KeyBindings {
             (event, tokenStatus) => {
                 const res = context.hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, tokenStatus);
+                showTokenCollectionFeedback(res, tokenStatus, i18n.t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -296,7 +297,7 @@ export default class KeyBindings {
             (event) => {
                 const res = context.hoveredToken.parse();
                 if (!res) return;
-                showTokenCollectionFeedback(res, null);
+                showTokenCollectionFeedback(res, null, i18n.t);
                 void ensureStoragePersisted();
                 event.preventDefault();
                 event.stopImmediatePropagation();

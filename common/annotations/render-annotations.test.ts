@@ -82,7 +82,6 @@ const makeInternalToken = (overrides: Partial<InternalToken> = {}): InternalToke
 
 const makeAnnotationTrack = (toggles: AnnotationToggles, overrides: Partial<DictionaryTrack> = {}) => {
     const dt = makeDictionaryTrack({
-        dictionaryCollectWords: toggles.color ?? false,
         dictionaryHighlightOnHover: toggles.color ?? false,
         ...overrides,
     });
