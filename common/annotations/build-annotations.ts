@@ -1157,7 +1157,6 @@ export class BuildAnnotations {
                 const forExactFormQuery = new Map<string, string[]>();
                 const forLemmaFormQuery = new Map<string, string[]>();
                 const forAnyFormQuery = new Map<string, string[]>();
-                const forAnyFormTokenQuery = new Map<string, string[]>();
                 for (const tokenParts of tokenizeBulkRes) {
                     const token = tokenParts
                         .map((p) => p.text)
@@ -1172,8 +1171,9 @@ export class BuildAnnotations {
                         }
                         if (ts.tokenCollectionAny.enabled) {
                             for (const lemma of lemmas) ts.tokenCollectionAny.addQuery(forAnyFormQuery, lemma);
+                            // The lemmas this token's records were stored with can't match, so find them by token
                             if (scriptLemmas?.lemmaTokenFallback) {
-                                ts.tokenCollectionAny.addTokenQuery(forAnyFormTokenQuery, token);
+                                ts.tokenCollectionExact.addQuery(forExactFormQuery, token);
                             }
                         }
                     }
@@ -1183,18 +1183,16 @@ export class BuildAnnotations {
                     exactQueryCount: forExactFormQuery.size,
                     lemmaQueryCount: forLemmaFormQuery.size,
                     anyFormQueryCount: forAnyFormQuery.size,
-                    anyFormTokenQueryCount: forAnyFormTokenQuery.size,
                     track,
                 });
-                // Exact and any form token queries share a lookup since each one reads every record of the profile
-                const tokenQueries = [
-                    ...ts.tokenCollectionExact.getAllQueries(forExactFormQuery),
-                    ...ts.tokenCollectionAny.getAllQueries(forAnyFormTokenQuery),
-                ];
                 const emptyTokenResults: TokenResults = {};
                 const resultMaps = await Promise.all([
-                    tokenQueries.length
-                        ? this.options.dictionaryProvider.getBulk(profile, track, tokenQueries)
+                    forExactFormQuery.size
+                        ? this.options.dictionaryProvider.getBulk(
+                              profile,
+                              track,
+                              ts.tokenCollectionExact.getAllQueries(forExactFormQuery)
+                          )
                         : emptyTokenResults,
                     forLemmaFormQuery.size
                         ? this.options.dictionaryProvider.getBulk(
@@ -1218,25 +1216,19 @@ export class BuildAnnotations {
                     this.shouldCancelBuild = true;
                 });
                 if (!resultMaps) return;
-                const [tokenResultMap, lemmaFormResultMap, anyFormResultsMap] = resultMaps;
+                const [exactFormResultMap, lemmaFormResultMap, anyFormResultsMap] = resultMaps;
                 if (this.shouldCancelBuild) return;
                 asbTrace('annotations/token-map', 'Loaded dictionary token statuses', {
                     anyFormResultCount: Object.keys(anyFormResultsMap).length,
                     durationMs: Date.now() - tokenizationStartedAt,
-                    tokenResultCount: Object.keys(tokenResultMap).length,
+                    exactResultCount: Object.keys(exactFormResultMap).length,
                     lemmaResultCount: Object.keys(lemmaFormResultMap).length,
                     track,
                 });
                 for (const [token, { states, statuses, externalCandidateStatuses, source }] of Object.entries(
-                    tokenResultMap
+                    exactFormResultMap
                 )) {
-                    const normalizedToken = normalizeToken(token);
-                    if (forExactFormQuery.has(normalizedToken)) {
-                        ts.tokenCollectionExact.add(statuses, source, externalCandidateStatuses, token, states);
-                    }
-                    if (forAnyFormTokenQuery.has(normalizedToken)) {
-                        ts.tokenCollectionAny.addToken(statuses, source, externalCandidateStatuses, token, states);
-                    }
+                    ts.tokenCollectionExact.add(statuses, source, externalCandidateStatuses, token, states);
                 }
                 for (const [lemma, { states, statuses, externalCandidateStatuses, source }] of Object.entries(
                     lemmaFormResultMap

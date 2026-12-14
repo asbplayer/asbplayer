@@ -4,7 +4,7 @@ import { DictionaryTokenSource, TokenMatchStrategy } from '@project/common/setti
 import type { Yomitan } from '@project/common/integrations/yomitan';
 import { TokenCollection, TokenCollectionArray } from '@project/common/annotations/token-collection';
 
-interface ScriptLemmas {
+export interface ScriptLemmas {
     readonly lemmas: readonly string[];
     /** The token is its own lemma because its lemmas were all filtered out, so records stored with them can't match. */
     readonly lemmaTokenFallback: boolean;
@@ -19,6 +19,7 @@ export class TrackState {
     readonly yt: Yomitan | undefined;
     ytLastResetAt: number;
     dictionaryLookupFailedAt: number;
+    /** Also holds the tokens that ANY_FORM_COLLECTED finds by token, even when no strategy uses exact forms. */
     readonly tokenCollectionExact: TokenCollection;
     readonly tokenCollectionLemma: TokenCollection;
     readonly tokenCollectionAny: TokenCollectionArray;
@@ -54,7 +55,8 @@ export class TrackState {
         this.tokenCollectionAny = new TokenCollectionArray(
             TokenMatchStrategy.ANY_FORM_COLLECTED,
             dt,
-            updateTokenStates
+            updateTokenStates,
+            this.tokenCollectionExact
         );
     }
 

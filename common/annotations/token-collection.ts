@@ -13,7 +13,7 @@ import type { TokenStatusInfo } from '@project/common/dictionary-db';
 import { asbTrace } from '@project/common/util/log';
 import { isKanaOnly, normalizeToken } from '@project/common/util';
 import { getTokenStatus, dedupeTokenStatusInfos } from '@project/common/dictionary-db/token-status';
-import type { TrackState } from '@project/common/annotations/track-state';
+import type { ScriptLemmas, TrackState } from '@project/common/annotations/track-state';
 
 /**
  * The processed data from the db.
@@ -94,25 +94,17 @@ export class TokenCollectionBase<T = TokenStatusResult | TokenStatusResult[]> {
 
     /**
      * Adds a token or lemma to look up in this collection's next query, unless its results are already loaded.
-     * `queryMap` groups the spellings to send by their normalized form.
+     * `queryMap` groups the spellings to send by their normalized form. A key counts as loaded once a result is stored
+     * under it, so keys without records are queried again.
      */
     addQuery(queryMap: Map<string, string[]>, key: string): void {
-        TokenCollectionBase.addQueryUnlessLoaded(queryMap, key, this.collection);
-    }
-
-    /** A key counts as loaded once a result is stored under it, so keys without records are queried again. */
-    protected static addQueryUnlessLoaded(
-        queryMap: Map<string, string[]>,
-        key: string,
-        loaded: ReadonlyMap<string, unknown>
-    ): void {
         const normalizedKey = normalizeToken(key);
         const queries = queryMap.get(normalizedKey);
         if (queries) {
             if (!queries.includes(key)) queries.push(key); // Send all original forms for backwards compatibility with older extension db lookups
             return;
         }
-        if (!loaded.has(normalizedKey)) queryMap.set(normalizedKey, [key]);
+        if (!this.collection.has(normalizedKey)) queryMap.set(normalizedKey, [key]);
     }
 
     /** The spellings to send to the dictionary for the queries in `queryMap`. */
@@ -227,48 +219,19 @@ export class TokenCollection extends TokenCollectionBase<TokenStatusResult> {
 
 export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[]> {
     /**
-     * Records of tokens that are their own lemma because their lemmas were all filtered out (see
-     * TrackState.lemmasForScript), found by their token since the lemmas they were stored with can't match.
-     * e.g. 由 is stored with ユ and ゆ.
+     * Finds the records of a token that is its own lemma because its lemmas were all filtered out, since the lemmas
+     * they were stored with can't match (see ScriptLemmas.lemmaTokenFallback). e.g. 由 is stored with ユ and ゆ.
      */
-    private readonly statusResultByToken = new Map<string, TokenStatusResult>();
+    private readonly tokenCollectionExact: TokenCollection;
 
-    override delete(normalizedKey: string): boolean {
-        const deletedToken = this.statusResultByToken.delete(normalizedKey);
-        return super.delete(normalizedKey) || deletedToken;
-    }
-
-    /**
-     * Adds a token that is its own lemma to look up by its token in the next query, unless its results are already
-     * loaded. See addQuery for `queryMap`.
-     */
-    addTokenQuery(queryMap: Map<string, string[]>, token: string): void {
-        TokenCollectionBase.addQueryUnlessLoaded(queryMap, token, this.statusResultByToken);
-    }
-
-    /**
-     * Stores the status of the records whose token is `token`, found by addTokenQuery. They are resolved only for a
-     * subtitle token with the same text, alongside the results of its lemma. Like TokenCollection.add, results merge
-     * and an Uncollected local record only contributes its states.
-     */
-    addToken(
-        statuses: TokenStatusInfo[],
-        source: DictionaryTokenSource,
-        externalCandidateStatuses: TokenStatusInfo[] | undefined,
-        token: string,
-        states: TokenState[]
-    ): void {
-        const normalizedToken = normalizeToken(token);
-        this.updateTokenStates(normalizedToken, states);
-        if (source === DictionaryTokenSource.LOCAL && statuses.every((s) => s.status === TokenStatus.UNCOLLECTED)) {
-            return;
-        }
-        const statusResult = this.tokenStatusResult(statuses, source, externalCandidateStatuses, normalizedToken);
-        const existing = this.statusResultByToken.get(normalizedToken);
-        this.statusResultByToken.set(
-            normalizedToken,
-            existing ? super.mergeTokenStatusResults(existing, statusResult) : statusResult
-        );
+    constructor(
+        classType: TokenMatchStrategy.ANY_FORM_COLLECTED,
+        dt: DictionaryTrack,
+        updateTokenStates: (normalizedToken: string, states: TokenState[]) => void,
+        tokenCollectionExact: TokenCollection
+    ) {
+        super(classType, dt, updateTokenStates);
+        this.tokenCollectionExact = tokenCollectionExact;
     }
 
     /**
@@ -311,7 +274,7 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
      */
     private getStatusResults(
         normalizedToken: string,
-        normalizedLemmas: readonly string[],
+        { lemmas: normalizedLemmas, lemmaTokenFallback }: ScriptLemmas,
         sourceMatches: (source: DictionaryTokenSource) => boolean
     ): TokenStatusResult[] {
         const tokenIsKanaOnly = isKanaOnly(normalizedToken);
@@ -330,11 +293,12 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
             }
         }
 
-        const tokenStatusResult = this.statusResultByToken.get(normalizedToken);
+        if (!lemmaTokenFallback) return anyFormStatusResults;
+        const tokenStatusResult = this.tokenCollectionExact.get(normalizedToken);
         if (!tokenStatusResult || !sourceMatches(tokenStatusResult.source)) return anyFormStatusResults;
 
         // The token's record joins the results of its lemma, where a local status overrides external ones like in DictionaryDB.getByLemmaBulk.
-        anyFormStatusResults.push(tokenStatusResult);
+        anyFormStatusResults.push({ ...tokenStatusResult, normalizedToken });
         const isLocal = (r: TokenStatusResult) => r.source === DictionaryTokenSource.LOCAL;
         return anyFormStatusResults.some(isLocal) ? anyFormStatusResults.filter(isLocal) : anyFormStatusResults;
     }
@@ -349,11 +313,12 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
 
     private resolve(
         normalizedToken: string,
-        lemmas: readonly string[],
+        scriptLemmas: ScriptLemmas,
         sourceMatches: (source: DictionaryTokenSource) => boolean,
         exactPriority: boolean | null
     ): TokenStatusResult[] {
-        const statusResults = this.getStatusResults(normalizedToken, lemmas, sourceMatches);
+        const statusResults = this.getStatusResults(normalizedToken, scriptLemmas, sourceMatches);
+        const { lemmas } = scriptLemmas;
         if (!statusResults.length || exactPriority === null) return statusResults;
         if (exactPriority === true) {
             const exactMatches = statusResults.filter((r) => this.tokenMatchesKey(r.normalizedToken!, normalizedToken));
@@ -371,20 +336,20 @@ export class TokenCollectionArray extends TokenCollectionBase<TokenStatusResult[
 
     resolveForWord(
         normalizedToken: string,
-        lemmas: readonly string[],
+        scriptLemmas: ScriptLemmas,
         exactPriority: boolean | null
     ): TokenStatusResult[] {
         if (!this.wordEnabled) return [];
-        return this.resolve(normalizedToken, lemmas, (source) => isWordSource(source), exactPriority);
+        return this.resolve(normalizedToken, scriptLemmas, (source) => isWordSource(source), exactPriority);
     }
 
     resolveForSentence(
         normalizedToken: string,
-        lemmas: readonly string[],
+        scriptLemmas: ScriptLemmas,
         exactPriority: boolean | null
     ): TokenStatusResult[] {
         if (!this.sentenceEnabled) return [];
-        return this.resolve(normalizedToken, lemmas, (source) => !isWordSource(source), exactPriority);
+        return this.resolve(normalizedToken, scriptLemmas, (source) => !isWordSource(source), exactPriority);
     }
 }
 
@@ -394,8 +359,8 @@ export async function resolveTokenStatus(
     ts: TrackState
 ): Promise<ResolvedTokenStatusResult | null> {
     if (!ts.yt) throw new Error('Yomitan uninitialized - cannot calculate token status');
-    const lemmas = (await ts.lemmatizeForScript(trimmedToken))?.lemmas;
-    if (!lemmas) {
+    const scriptLemmas = await ts.lemmatizeForScript(trimmedToken);
+    if (!scriptLemmas) {
         asbTrace('annotations/status', 'Unable to resolve token status because lemma resolution was unavailable', {
             token: trimmedToken,
             track: ts.track,
@@ -406,18 +371,18 @@ export async function resolveTokenStatus(
     let tokenStatusResult: ResolvedTokenStatusResult | null;
     switch (ts.dt.dictionaryTokenMatchStrategyPriority) {
         case TokenMatchStrategyPriority.EXACT:
-            tokenStatusResult = await handlePriorityExact(normalizedToken, lemmas, ts);
+            tokenStatusResult = await handlePriorityExact(normalizedToken, scriptLemmas, ts);
             break;
         case TokenMatchStrategyPriority.LEMMA:
-            tokenStatusResult = await handlePriorityLemma(normalizedToken, lemmas, ts);
+            tokenStatusResult = await handlePriorityLemma(normalizedToken, scriptLemmas, ts);
             break;
         case TokenMatchStrategyPriority.BEST_KNOWN:
-            tokenStatusResult = await handlePriorityKnown(normalizedToken, lemmas, ts, (tokenStatuses) =>
+            tokenStatusResult = await handlePriorityKnown(normalizedToken, scriptLemmas, ts, (tokenStatuses) =>
                 Math.max(...tokenStatuses)
             );
             break;
         case TokenMatchStrategyPriority.LEAST_KNOWN:
-            tokenStatusResult = await handlePriorityKnown(normalizedToken, lemmas, ts, (tokenStatuses) =>
+            tokenStatusResult = await handlePriorityKnown(normalizedToken, scriptLemmas, ts, (tokenStatuses) =>
                 Math.min(...tokenStatuses)
             );
             break;
@@ -429,23 +394,24 @@ export async function resolveTokenStatus(
 
 async function handlePriorityExact(
     normalizedToken: string,
-    lemmas: readonly string[],
+    scriptLemmas: ScriptLemmas,
     ts: TrackState
 ): Promise<ResolvedTokenStatusResult | null> {
+    const { lemmas } = scriptLemmas;
     const statusResults: TokenStatusResult[] = [];
 
     statusResults.push(...ts.tokenCollectionExact.resolveForWord([normalizedToken]));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
     statusResults.push(...ts.tokenCollectionLemma.resolveForWord(lemmas));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
-    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, lemmas, true));
+    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, scriptLemmas, true));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
 
     statusResults.push(...ts.tokenCollectionExact.resolveForSentence([normalizedToken]));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
     statusResults.push(...ts.tokenCollectionLemma.resolveForSentence(lemmas));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
-    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, lemmas, true));
+    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, scriptLemmas, true));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
 
     return { status: TokenStatus.UNCOLLECTED };
@@ -453,23 +419,24 @@ async function handlePriorityExact(
 
 async function handlePriorityLemma(
     normalizedToken: string,
-    lemmas: readonly string[],
+    scriptLemmas: ScriptLemmas,
     ts: TrackState
 ): Promise<ResolvedTokenStatusResult | null> {
+    const { lemmas } = scriptLemmas;
     const statusResults: TokenStatusResult[] = [];
 
     statusResults.push(...ts.tokenCollectionLemma.resolveForWord(lemmas));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
     statusResults.push(...ts.tokenCollectionExact.resolveForWord([normalizedToken]));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
-    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, lemmas, false));
+    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, scriptLemmas, false));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
 
     statusResults.push(...ts.tokenCollectionLemma.resolveForSentence(lemmas));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
     statusResults.push(...ts.tokenCollectionExact.resolveForSentence([normalizedToken]));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
-    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, lemmas, false));
+    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, scriptLemmas, false));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults);
 
     return { status: TokenStatus.UNCOLLECTED };
@@ -477,20 +444,21 @@ async function handlePriorityLemma(
 
 async function handlePriorityKnown(
     normalizedToken: string,
-    lemmas: readonly string[],
+    scriptLemmas: ScriptLemmas,
     ts: TrackState,
     cmp: (tokenStatuses: TokenStatus[]) => TokenStatus
 ): Promise<ResolvedTokenStatusResult | null> {
+    const { lemmas } = scriptLemmas;
     const statusResults: TokenStatusResult[] = [];
 
     statusResults.push(...ts.tokenCollectionExact.resolveForWord([normalizedToken]));
     statusResults.push(...ts.tokenCollectionLemma.resolveForWord(lemmas));
-    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, lemmas, null));
+    statusResults.push(...ts.tokenCollectionAny.resolveForWord(normalizedToken, scriptLemmas, null));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults, cmp);
 
     statusResults.push(...ts.tokenCollectionExact.resolveForSentence([normalizedToken]));
     statusResults.push(...ts.tokenCollectionLemma.resolveForSentence(lemmas));
-    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, lemmas, null));
+    statusResults.push(...ts.tokenCollectionAny.resolveForSentence(normalizedToken, scriptLemmas, null));
     if (statusResults.length) return TokenCollectionBase.resolveTokenStatusResults(statusResults, cmp);
 
     return { status: TokenStatus.UNCOLLECTED };

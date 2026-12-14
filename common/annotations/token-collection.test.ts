@@ -465,7 +465,7 @@ describe('resolveTokenStatus', () => {
             };
             const anki = { statuses: [cardStatus(TokenStatus.MATURE)], source: DictionaryTokenSource.ANKI_WORD };
             const [foundByToken, foundByLemma] = localFoundBy === 'token' ? [local, anki] : [anki, local];
-            trackState.tokenCollectionAny.addToken(foundByToken.statuses, foundByToken.source, undefined, '由', []);
+            trackState.tokenCollectionExact.add(foundByToken.statuses, foundByToken.source, undefined, '由', []);
             trackState.tokenCollectionAny.add(foundByLemma.statuses, foundByLemma.source, undefined, '由', [], '由る');
 
             await expect(resolveTokenStatus('由', '由', trackState)).resolves.toMatchObject({
@@ -474,6 +474,33 @@ describe('resolveTokenStatus', () => {
             });
         }
     );
+
+    it('matches a token with usable lemmas only through them even when its exact form is loaded', async () => {
+        const trackState = makeTrackState(
+            {
+                dictionaryMatchAcrossScripts: true,
+                dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
+                dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
+            },
+            ['見る', 'みる']
+        );
+        const unknown = [{ status: TokenStatus.UNKNOWN, suspended: false }];
+        trackState.tokenCollectionExact.add(unknown, DictionaryTokenSource.LOCAL, undefined, 'みる', []); // Loaded for Anki sentences, which match exact forms by default
+        trackState.tokenCollectionAny.add(unknown, DictionaryTokenSource.LOCAL, undefined, 'みる', [], 'みる');
+        trackState.tokenCollectionAny.add(
+            [cardStatus(TokenStatus.MATURE)],
+            DictionaryTokenSource.ANKI_WORD,
+            undefined,
+            '見る',
+            [],
+            '見る'
+        );
+
+        await expect(resolveTokenStatus('みる', 'みる', trackState)).resolves.toMatchObject({
+            status: TokenStatus.MATURE,
+            source: DictionaryTokenSource.ANKI_WORD,
+        });
+    });
 
     it('can choose the best known word status across exact, lemma, and any-form matches', async () => {
         const trackState = new TrackState(
