@@ -67,6 +67,8 @@ describe('expression parsing and rendering', () => {
         ['boolean literals', '{{ true }}{{ false }}', 'truefalse'],
         ['trim', '{{ trim("  spaced  ") }}', 'spaced'],
         ['strip_html', '{{ strip_html("<b>bold</b> text") }}', 'bold text'],
+        ['strip_html keeps plain comparisons', '{{ strip_html("a < b > c") }}', 'a < b > c'],
+        ['strip_html removes comments', '{{ strip_html("a<!-- note -->b") }}', 'ab'],
         ['lower', '{{ lower("ABC猫") }}', 'abc猫'],
         ['replace', '{{ replace(word, "猫", "犬") }}', '犬'],
         ['replace with empty needle leaves the value alone', '{{ replace(word, "", "犬") }}', '猫'],
@@ -150,6 +152,24 @@ describe('expression parsing and rendering', () => {
         expect(compiled.ok).toBe(false);
 
         if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/3/);
+    });
+
+    it('rejects deeply nested calls instead of overflowing the stack', () => {
+        const nested = `{{ ${'trim('.repeat(200)}word${')'.repeat(200)} }}`;
+        const compiled = compileTemplate(nested);
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/nested deeper than 64/);
+    });
+
+    it('rejects deeply parenthesized expressions instead of overflowing the stack', () => {
+        const nested = `{{ ${'('.repeat(200)}word${')'.repeat(200)} }}`;
+        const compiled = compileTemplate(nested);
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/nested deeper than 64/);
     });
 });
 

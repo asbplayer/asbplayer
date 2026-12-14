@@ -1,19 +1,23 @@
-import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
+import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
+import { dependencyValue } from '@project/common/custom-field-template/context';
 import type { RenderResult } from '@project/common/custom-field-template/evaluator';
 
 const maxEntriesPerSource = 4;
 
-const cacheKey = (source: string, context: ExprContext, dependencies: readonly ContextValueName[]): string =>
-    JSON.stringify([source, [...dependencies].sort().map((dependency) => [dependency, context[dependency]])]);
+const cacheKey = (source: string, context: ExprContext, dependencies: readonly ContextDependency[]): string =>
+    JSON.stringify([
+        source,
+        [...dependencies].sort().map((dependency) => [dependency, dependencyValue(context, dependency)]),
+    ]);
 
 export class TemplateRenderCache {
     private readonly entries = new Map<string, Map<string, RenderResult>>();
 
-    get(source: string, context: ExprContext, dependencies: readonly ContextValueName[]): RenderResult | undefined {
+    get(source: string, context: ExprContext, dependencies: readonly ContextDependency[]): RenderResult | undefined {
         return this.entries.get(source)?.get(cacheKey(source, context, dependencies));
     }
 
-    set(source: string, context: ExprContext, dependencies: readonly ContextValueName[], result: RenderResult): void {
+    set(source: string, context: ExprContext, dependencies: readonly ContextDependency[], result: RenderResult): void {
         let entriesForSource = this.entries.get(source);
 
         if (entriesForSource === undefined) {

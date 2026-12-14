@@ -4,6 +4,7 @@ import { compileTemplateUncached } from '@project/common/custom-field-template/t
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
 
 export type {
+    ContextDependency,
     ContextValueName,
     ExprContext,
     FieldTemplateContext,
@@ -65,7 +66,7 @@ export function templatesMissingWordOrDefinition(
 
         for (const dependency of compiled.template.dependencies) {
             if (dependency === 'definition' && values.definition === '') return true;
-            if (values.word === '' && wordValueNames.has(dependency)) return true;
+            if (values.word === '' && dependency !== 'surrounding' && wordValueNames.has(dependency)) return true;
         }
     }
 

@@ -37,9 +37,15 @@ const surroundingValue = (surrounding: SurroundingSubtitles, argument: string, f
     return furigana ? furiganaHtml(cue.text, cue.tokenization) : cue.text;
 };
 
+export const surroundingFunctionNames: ReadonlySet<string> = new Set([
+    'surrounding_subtitle',
+    'surrounding_subtitle_furigana',
+]);
+
 export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     trim: { call: ([value]) => value.trim() },
-    strip_html: { call: ([value]) => value.replace(/<[^>]*>/g, '') },
+    // Require a tag-like `<letter…>` (or a comment) so plain text like `a < b > c` survives.
+    strip_html: { call: ([value]) => value.replace(/<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>/g, '') },
     replace: {
         // An empty `from` would insert the replacement between every character. The
         // function form keeps `$&` and friends in `to` literal.

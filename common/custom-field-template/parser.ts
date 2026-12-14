@@ -40,6 +40,7 @@ type ParseExpressionResult =
 
 export const MAX_INTERPOLATION_DEPTH = 3;
 export const MAX_BLOCK_DEPTH = 32;
+export const MAX_EXPRESSION_DEPTH = 64;
 
 interface ParserState {
     readonly tokens: readonly ExpressionToken[];
@@ -74,7 +75,7 @@ const parseString = (content: string, depth: number, state: ParserState): Expr |
     return { kind: 'string', parts: nested.parts };
 };
 
-const parseCall = (state: ParserState, name: string, depth: number): Expr | undefined => {
+const parseCall = (state: ParserState, name: string, depth: number, nesting: number): Expr | undefined => {
     ++state.position; // "("
 
     const args: Expr[] = [];
@@ -83,7 +84,7 @@ const parseCall = (state: ParserState, name: string, depth: number): Expr | unde
         ++state.position;
     } else {
         while (true) {
-            const arg = parseExpression(state, depth);
+            const arg = parseExpression(state, depth, nesting + 1);
 
             if (arg === undefined) return undefined;
 
@@ -125,7 +126,12 @@ const parseCall = (state: ParserState, name: string, depth: number): Expr | unde
     return { kind: 'call', name, args };
 };
 
-const parseExpression = (state: ParserState, depth: number): Expr | undefined => {
+const parseExpression = (state: ParserState, depth: number, nesting: number): Expr | undefined => {
+    if (nesting > MAX_EXPRESSION_DEPTH) {
+        state.errors.push(`Expression cannot be nested deeper than ${MAX_EXPRESSION_DEPTH} levels`);
+        return undefined;
+    }
+
     const token = state.tokens[state.position];
 
     if (token === undefined) {
@@ -151,7 +157,7 @@ const parseExpression = (state: ParserState, depth: number): Expr | undefined =>
 
         ++state.position;
 
-        const inner = parseExpression(state, depth);
+        const inner = parseExpression(state, depth, nesting + 1);
 
         if (inner === undefined) return undefined;
 
@@ -174,7 +180,7 @@ const parseExpression = (state: ParserState, depth: number): Expr | undefined =>
 
     const next = state.tokens[state.position];
 
-    if (next?.kind === 'punct' && next.value === '(') return parseCall(state, token.value, depth);
+    if (next?.kind === 'punct' && next.value === '(') return parseCall(state, token.value, depth, nesting);
 
     if (token.value === 'true' || token.value === 'false') return { kind: 'literal', value: token.value };
 
@@ -192,7 +198,7 @@ const parseExpressionSource = (source: string, depth: number): ParseExpressionRe
     if (!tokenized.ok) return { ok: false, errors: [tokenized.error] };
 
     const state: ParserState = { tokens: tokenized.tokens, position: 0, errors: [] };
-    const expr = parseExpression(state, depth);
+    const expr = parseExpression(state, depth, 0);
 
     if (state.errors.length > 0) return { ok: false, errors: state.errors };
 

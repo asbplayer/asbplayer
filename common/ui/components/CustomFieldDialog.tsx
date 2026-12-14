@@ -70,16 +70,24 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         setPrefix(context.inExpression ? context.prefix : '');
     }, []);
 
-    const handleSelect = useCallback(
-        (event: React.SyntheticEvent<HTMLInputElement>) => {
-            const target = event.currentTarget;
+    const syncSelection = useCallback(
+        (target: HTMLInputElement | HTMLTextAreaElement) => {
             const start = target.selectionStart ?? templateValue.length;
             const end = target.selectionEnd ?? templateValue.length;
 
             selection.current = { start, end };
-            prefixStart.current = caretContext(templateValue, start).prefixStart;
+
+            const context = caretContext(templateValue, start);
+            prefixStart.current = context.prefixStart;
+            // Caret moves without typing still need the prefix refreshed.
+            setPrefix(context.inExpression ? context.prefix : '');
         },
         [templateValue]
+    );
+
+    const handleSelect = useCallback(
+        (event: React.SyntheticEvent<HTMLInputElement>) => syncSelection(event.currentTarget),
+        [syncSelection]
     );
 
     const handleInsert = useCallback(
@@ -262,6 +270,11 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                         slotProps={{
                             htmlInput: {
                                 onSelect: handleSelect,
+                                // `onSelect` misses some caret moves. Click and keyup cover the rest.
+                                onClick: (event: React.MouseEvent<HTMLInputElement>) =>
+                                    syncSelection(event.currentTarget),
+                                onKeyUp: (event: React.KeyboardEvent<HTMLInputElement>) =>
+                                    syncSelection(event.currentTarget),
                                 onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
                                     if (event.key !== 'Tab' || event.shiftKey) return;
                                     if (completions.length === 0) return;

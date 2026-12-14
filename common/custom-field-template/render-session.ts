@@ -1,5 +1,6 @@
 import { TemplateRenderCache } from '@project/common/custom-field-template/cache';
-import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
+import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
+import { dependencyValue } from '@project/common/custom-field-template/context';
 import type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
@@ -50,8 +51,8 @@ interface FieldRenderState {
     generated: boolean;
 }
 
-const signatureFor = (source: string, context: ExprContext, dependencies: readonly ContextValueName[]): string =>
-    JSON.stringify([source, dependencies.map((dependency) => context[dependency])]);
+const signatureFor = (source: string, context: ExprContext, dependencies: readonly ContextDependency[]): string =>
+    JSON.stringify([source, dependencies.map((dependency) => dependencyValue(context, dependency))]);
 
 const emptySnapshot = (): CustomFieldSnapshot => ({
     values: {},

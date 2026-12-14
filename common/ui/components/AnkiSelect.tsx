@@ -46,7 +46,6 @@ interface SelectableSettingProps extends React.DetailedHTMLProps<React.HTMLAttri
     selections?: string[];
     removable?: boolean;
     display?: boolean;
-    templatizable?: boolean;
     onDisplayChange?: (displaying: boolean) => void;
     onValueChange: (value: string) => void;
     disabledDirection?: Direction;

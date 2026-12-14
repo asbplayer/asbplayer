@@ -1,14 +1,14 @@
-import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
+import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
 import type { RenderResult } from '@project/common/custom-field-template/evaluator';
 import { renderTemplateParts } from '@project/common/custom-field-template/evaluator';
-import { expressionFunctions } from '@project/common/custom-field-template/functions';
+import { expressionFunctions, surroundingFunctionNames } from '@project/common/custom-field-template/functions';
 import type { Expr, TemplatePart } from '@project/common/custom-field-template/parser';
 import { parseTemplate } from '@project/common/custom-field-template/parser';
 
 export interface CompiledTemplate {
     readonly source: string;
-    /** Sorted. Every identifier in the AST, including inside string literals. */
-    readonly dependencies: readonly ContextValueName[];
+    /** Sorted. Identifiers in the AST, including string literals, plus `'surrounding'` for `surrounding_subtitle*` calls. */
+    readonly dependencies: readonly ContextDependency[];
     /** Max debounceMs over every table function in the AST. 0 when none. */
     readonly debounceMs: number;
     /** True when any reachable function has side effects. */
@@ -21,13 +21,13 @@ export type CompileResult =
     | { readonly ok: false; readonly errors: readonly string[] };
 
 interface Analysis {
-    readonly dependencies: readonly ContextValueName[];
+    readonly dependencies: readonly ContextDependency[];
     readonly debounceMs: number;
     readonly hasEffects: boolean;
 }
 
 const analyze = (parts: readonly TemplatePart[]): Analysis => {
-    const dependencies = new Set<ContextValueName>();
+    const dependencies = new Set<ContextDependency>();
     let debounceMs = 0;
     let hasEffects = false;
 
@@ -61,6 +61,7 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
 
                 if (fn?.debounceMs !== undefined) debounceMs = Math.max(debounceMs, fn.debounceMs);
                 if (fn?.effectful === true) hasEffects = true;
+                if (surroundingFunctionNames.has(expr.name)) dependencies.add('surrounding');
 
                 for (const arg of expr.args) visitExpr(arg);
                 return;

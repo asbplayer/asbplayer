@@ -688,61 +688,67 @@ function App({
                     }
 
                     setExportingCards((cards) => [...cards, newCard]);
-                    const text = extractText(card.subtitle, card.surroundingSubtitles);
-                    const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
-                    const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
-                    const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-                    const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
-                    const templates = templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings);
-                    const needsExistingNote =
-                        postMineAction === PostMineAction.updateLastCard &&
-                        templatesMissingWordOrDefinition(templates, {
-                            word: newCard.word ?? '',
-                            definition: newCard.definition ?? '',
-                        });
-                    const existingNote = needsExistingNote ? await anki.updateTargetInfo('updateLast') : undefined;
-                    const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
-                        card: newCard,
-                        text,
-                        track1,
-                        track2,
-                        track3,
-                        word: newCard.word || existingNote?.fields?.[settingsRef.current.wordField]?.value || '',
-                        definition:
-                            newCard.definition ||
-                            existingNote?.fields?.[settingsRef.current.definitionField]?.value ||
-                            '',
-                        source,
-                        url: '',
-                        tags: settingsRef.current.tags,
-                        deck: settingsRef.current.deck,
-                        noteType: settingsRef.current.noteType,
-                    });
 
-                    void handleAnkiDialogProceed({
-                        text,
-                        track1,
-                        track2,
-                        track3,
-                        definition: newCard.definition ?? '',
-                        audioClip: audioClip,
-                        image: MediaFragment.fromCard(
-                            newCard,
-                            settingsRef.current.maxImageWidth,
-                            settingsRef.current.maxImageHeight,
-                            settingsRef.current.mediaFragmentFormat,
-                            settingsRef.current.mediaFragmentTrimStart,
-                            settingsRef.current.mediaFragmentTrimEnd,
-                            settingsRef.current.mediaFragmentMaxClipLength,
-                            settingsRef.current.trimBlackBars
-                        ),
-                        word: newCard.word ?? '',
-                        source,
-                        url: '',
-                        customFieldValues: { ...newCard.customFieldValues, ...templatedCustomFieldValues },
-                        tags: settingsRef.current.tags,
-                        mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
-                    }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                    try {
+                        const text = extractText(card.subtitle, card.surroundingSubtitles);
+                        const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
+                        const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
+                        const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
+                        const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
+                        const templates = templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings);
+                        const needsExistingNote =
+                            postMineAction === PostMineAction.updateLastCard &&
+                            templatesMissingWordOrDefinition(templates, {
+                                word: newCard.word ?? '',
+                                definition: newCard.definition ?? '',
+                            });
+                        const existingNote = needsExistingNote ? await anki.updateTargetInfo('updateLast') : undefined;
+                        const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
+                            card: newCard,
+                            text,
+                            track1,
+                            track2,
+                            track3,
+                            word: newCard.word || existingNote?.fields?.[settingsRef.current.wordField]?.value || '',
+                            definition:
+                                newCard.definition ||
+                                existingNote?.fields?.[settingsRef.current.definitionField]?.value ||
+                                '',
+                            source,
+                            url: '',
+                            tags: settingsRef.current.tags,
+                            deck: settingsRef.current.deck,
+                            noteType: settingsRef.current.noteType,
+                        });
+
+                        void handleAnkiDialogProceed({
+                            text,
+                            track1,
+                            track2,
+                            track3,
+                            definition: newCard.definition ?? '',
+                            audioClip: audioClip,
+                            image: MediaFragment.fromCard(
+                                newCard,
+                                settingsRef.current.maxImageWidth,
+                                settingsRef.current.maxImageHeight,
+                                settingsRef.current.mediaFragmentFormat,
+                                settingsRef.current.mediaFragmentTrimStart,
+                                settingsRef.current.mediaFragmentTrimEnd,
+                                settingsRef.current.mediaFragmentMaxClipLength,
+                                settingsRef.current.trimBlackBars
+                            ),
+                            word: newCard.word ?? '',
+                            source,
+                            url: '',
+                            customFieldValues: { ...newCard.customFieldValues, ...templatedCustomFieldValues },
+                            tags: settingsRef.current.tags,
+                            mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
+                        }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                    } catch (e) {
+                        setExportingCards((cards) => cards.filter((card) => card !== newCard));
+                        handleError(e);
+                    }
                     break;
                 }
                 default:
