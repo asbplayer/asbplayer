@@ -36,8 +36,8 @@ export interface CaretContext {
     /** True when the caret sits between an opening `{{` and its closing `}}`. */
     readonly inExpression: boolean;
     /**
-     * True when the caret sits inside a double-quoted string literal. Such a
-     * string is itself a template, so an inserted value needs its own braces.
+     * True inside a double-quoted string literal. Such a string is itself a
+     * template, so an inserted value needs its own braces.
      */
     readonly inString: boolean;
     /** Identifier characters immediately before the caret, when they form one. */
@@ -145,8 +145,7 @@ export function insertCompletion(
 ): Insertion {
     const inserted = completion.kind === 'function' ? `${completion.name}()` : completion.name;
     const insideCaret = completion.kind === 'function' ? completion.name.length + 1 : inserted.length;
-    // A string literal inside an expression is itself a template, so braces are
-    // needed there even though the caret is between `{{` and `}}`.
+    // A string literal inside an expression is itself a template, so it needs braces.
     const inExpressionCode = context.inExpression && !context.inString;
     const result = inExpressionCode
         ? { text: inserted, caret: insideCaret }

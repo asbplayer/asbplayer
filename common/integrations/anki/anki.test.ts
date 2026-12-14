@@ -247,6 +247,28 @@ it('preserves target markup instead of replacing it with shallower source markup
     ).toEqual('a <d><b><c class="term">foo</c></b></d> <b>bar</b>');
 });
 
+it('resolves lazy custom field values during export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
+    const anki = new Anki(settings, fetcher);
+    const resolve = vi.fn(async () => 'resolved note');
+
+    await anki.export(makeExportArguments({ customFieldValues: { Extra: { resolve } } }));
+
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(fetcher.fetch).toHaveBeenCalledWith(
+        testAnkiSettings.ankiConnectUrl,
+        expect.objectContaining({
+            params: expect.objectContaining({
+                note: expect.objectContaining({
+                    fields: expect.objectContaining({ Hint: 'resolved note' }),
+                }),
+            }),
+        })
+    );
+});
+
 it('maps CardModel data into export params in exportCard', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));

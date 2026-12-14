@@ -1,7 +1,6 @@
-import { compileTemplateUncached } from '@project/common/custom-field-template/template';
-import type { CompileResult } from '@project/common/custom-field-template/template';
 import { buildExprContext, wordValueNames } from '@project/common/custom-field-template/context';
 import type { FieldTemplateContext } from '@project/common/custom-field-template/context';
+import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
 
 export type {
@@ -25,9 +24,15 @@ export {
 } from '@project/common/custom-field-template/completions';
 export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
+export { compileTemplateUncached as compileTemplate } from '@project/common/custom-field-template/template';
 export type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
-
-const compiledTemplates = new Map<string, CompileResult>();
+export { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
+export type {
+    CustomFieldRenderInputs,
+    CustomFieldRenderSessionOptions,
+    CustomFieldSnapshot,
+    CustomFieldValue,
+} from '@project/common/custom-field-template/render-session';
 
 /**
  * Non-empty template sources by custom field name. A field with no template, or
@@ -43,20 +48,9 @@ export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): 
     return templated;
 }
 
-export function compileTemplate(source: string): CompileResult {
-    const cached = compiledTemplates.get(source);
-
-    if (cached !== undefined) return cached;
-
-    const result = compileTemplateUncached(source);
-    compiledTemplates.set(source, result);
-    return result;
-}
-
 /**
- * True when a template reads `word` or `definition`, or a value derived from
- * `word`, that `values` leaves empty. Callers use it to skip fetching an
- * existing note whose values could not change the render.
+ * True when a template reads `word` or `definition` (or a value derived from
+ * `word`) that `values` leaves empty. Callers skip a lookup that cannot help.
  */
 export function templatesMissingWordOrDefinition(
     templates: Readonly<Record<string, string | undefined>>,
@@ -65,7 +59,7 @@ export function templatesMissingWordOrDefinition(
     for (const source of Object.values(templates)) {
         if (source === undefined || source.trim() === '') continue;
 
-        const compiled = compileTemplate(source);
+        const compiled = compileTemplateUncached(source);
 
         if (!compiled.ok) continue;
 
@@ -94,7 +88,7 @@ export async function renderCustomFieldTemplates(
         Object.entries(templates).map(async ([name, source]) => {
             if (source === undefined || source.trim() === '') return;
 
-            const compiled = compileTemplate(source);
+            const compiled = compileTemplateUncached(source);
             rendered[name] = compiled.ok ? (await compiled.template.render(context)).value : '';
         })
     );

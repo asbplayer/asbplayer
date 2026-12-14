@@ -119,16 +119,6 @@ describe('compilation', () => {
 
         if (compiled.ok) expect(compiled.template.source).toBe('hello {{ word }}');
     });
-
-    it('caches compiled templates by source', () => {
-        const first = compileTemplate('{{ word }}');
-        const second = compileTemplate('{{ word }}');
-
-        expect(first.ok).toBe(true);
-        expect(second.ok).toBe(true);
-
-        if (first.ok && second.ok) expect(first.template).toBe(second.template);
-    });
 });
 
 describe('blocks', () => {

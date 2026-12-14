@@ -21,6 +21,7 @@ import type {
     ActiveProfileMessage,
     AnkiDialogSettings,
     AnkiUiBridgeExportedMessage,
+    AnkiUiBridgeErrorMessage,
     AnkiDialogDismissedQuickSelectFtueMessage,
 } from '@project/common';
 import { createTheme } from '@project/common/ui/theme';
@@ -34,6 +35,7 @@ import Snackbar from '@mui/material/Snackbar';
 import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
+import { CustomFieldRenderSession } from '@project/common/custom-field-template';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
 import type { ExportParams } from '@project/common/integrations/anki';
 import { Anki } from '@project/common/integrations/anki';
@@ -76,6 +78,7 @@ export default function AnkiUi({ bridge }: Props) {
     const [activeProfile, setActiveProfile] = useState<string>();
     const [ftueHasSeenAnkiDialogQuickSelect, setFtueHasSeenAnkiDialogQuickSelect] = useState<boolean>();
     const [inTutorial, setInTutorial] = useState<boolean>(false);
+    const [customFieldSession, setCustomFieldSession] = useState<CustomFieldRenderSession>();
 
     const theme = useMemo(() => createTheme((settings?.themeType ?? 'dark') as PaletteMode), [settings?.themeType]);
     const anki = useMemo(
@@ -119,6 +122,11 @@ export default function AnkiUi({ bridge }: Props) {
             const s = (message as UpdateStateMessage).state as AnkiUiState;
 
             if (s.type === 'initial') {
+                setCustomFieldSession(
+                    new CustomFieldRenderSession({
+                        deferEffectful: (s as AnkiUiInitialState).origin === 'history',
+                    })
+                );
                 setTimestampInterval((s.audio?.start && s.audio?.end && [s.audio.start, s.audio.end]) || undefined);
                 setTimestampBoundaryInterval(undefined);
                 setInitialTimestampInterval(undefined);
@@ -129,6 +137,7 @@ export default function AnkiUi({ bridge }: Props) {
                     setInitialCardSelectDialogOpen(true);
                 }
             } else if (s.type === 'resume') {
+                setCustomFieldSession((previous) => previous ?? new CustomFieldRenderSession());
                 const state = s as AnkiUiResumeState;
                 setInitialTimestampInterval(state.initialTimestampInterval);
                 setTimestampInterval(state.timestampInterval);
@@ -162,9 +171,19 @@ export default function AnkiUi({ bridge }: Props) {
 
     useEffect(() => bridge.serverIsReady(), [bridge]);
 
+    useEffect(() => {
+        return () => customFieldSession?.dispose();
+    }, [customFieldSession]);
+
     const handleProceed = useCallback(
         async (params: ExportParams) => {
-            setDisabled(true);
+            const uiState = savedState();
+
+            // Audio and images arrive serialized here, so nothing depends on the
+            // dialog staying open.
+            setOpen(false);
+            const resumeMessage: AnkiUiBridgeResumeMessage = { command: 'resume', uiState, cardExported: true };
+            bridge.sendMessageFromServer(resumeMessage);
 
             try {
                 await anki!.export(params);
@@ -175,16 +194,6 @@ export default function AnkiUi({ bridge }: Props) {
                 };
                 bridge.sendMessageFromServer(message);
 
-                if (params.mode !== 'gui') {
-                    setOpen(false);
-                    const message: AnkiUiBridgeResumeMessage = {
-                        command: 'resume',
-                        uiState: savedState(),
-                        cardExported: true,
-                    };
-                    bridge.sendMessageFromServer(message);
-                }
-
                 if (params.mode === 'updateLast' || params.mode === 'updateSpecific') {
                     bridge.sendMessageFromServer({ command: 'card-updated-dialog' });
                 } else if (params.mode === 'default') {
@@ -192,17 +201,17 @@ export default function AnkiUi({ bridge }: Props) {
                 }
             } catch (e) {
                 asbError('anki/ui', e);
+
+                const message = e instanceof Error ? e.message : String(e);
+
+                // Reopen so the user can retry; the host re-shows the frame.
+                setOpen(true);
                 setAlertSeverity('error');
-
-                if (e instanceof Error) {
-                    setAlert(e.message);
-                } else {
-                    setAlert(String(e));
-                }
-
+                setAlert(message);
                 setAlertOpen(true);
-            } finally {
-                setDisabled(false);
+
+                const errorMessage: AnkiUiBridgeErrorMessage = { command: 'anki-error', message };
+                bridge.sendMessageFromServer(errorMessage);
             }
         },
         [anki, bridge, savedState]
@@ -368,11 +377,12 @@ export default function AnkiUi({ bridge }: Props) {
                         {alert}
                     </Alert>
                 </Snackbar>
-                {settings && card && anki && (
+                {settings && card && anki && customFieldSession && (
                     <AnkiDialog
                         open={open}
                         disabled={disabled}
                         card={card}
+                        customFieldSession={customFieldSession}
                         settings={settings}
                         profiles={profiles}
                         activeProfile={activeProfile}

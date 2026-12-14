@@ -92,7 +92,11 @@ export default function CustomField({
                             {pending && <CircularProgress size={16} color="inherit" />}
                             {canGenerate ? (
                                 <Tooltip title={t('customField.rerender')}>
-                                    <IconButton aria-label={t('customField.rerender')} onClick={() => onGenerate?.()}>
+                                    <IconButton
+                                        aria-label={t('customField.rerender')}
+                                        disabled={pending}
+                                        onClick={() => onGenerate?.()}
+                                    >
                                         <RefreshIcon fontSize="small" />
                                     </IconButton>
                                 </Tooltip>

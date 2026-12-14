@@ -105,7 +105,17 @@ export default class AnkiUiController {
 
     async show(
         context: Binding,
-        { subtitle, surroundingSubtitles, image, audio, text, definition, word, customFieldValues }: ShowAnkiUiMessage
+        {
+            subtitle,
+            surroundingSubtitles,
+            image,
+            audio,
+            text,
+            definition,
+            word,
+            customFieldValues,
+            origin,
+        }: ShowAnkiUiMessage
     ) {
         if (!this._settings) {
             throw new Error('Unable to show Anki UI because settings are missing.');
@@ -119,6 +129,7 @@ export default class AnkiUiController {
             type: 'initial',
             open: true,
             canRerecord: true,
+            origin,
             settings: this._settings,
             source: sourceString(context.subtitleFileName(), subtitle.start),
             url: url,
@@ -362,6 +373,12 @@ export default class AnkiUiController {
                                 src: context.registeredVideoSrc,
                             };
                             send(cardExportedDialogCommand);
+                            return;
+                        }
+                        case 'anki-error': {
+                            // Reopen the dialog the background export closed.
+                            this._prepareShow(context);
+                            this.frame?.show();
                             return;
                         }
                     }

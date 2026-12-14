@@ -27,6 +27,7 @@ import type {
     Fetcher,
     CardModel,
     ShowAnkiUiMessage,
+    AnkiUiOrigin,
     JumpToSubtitleMessage,
     DownloadImageMessage,
     DownloadAudioMessage,
@@ -46,6 +47,7 @@ import {
     renderCustomFieldTemplates,
     templatedCustomFieldSources,
     templatesMissingWordOrDefinition,
+    CustomFieldRenderSession,
 } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
@@ -118,6 +120,25 @@ const extensionUrl = isFirefox
         : project.extension.firefox.storeUrl
     : project.extension.chrome.storeUrl;
 const fileExtensionPattern = /\.[^.]+$/;
+
+/**
+ * Records and screenshots read the current viewer, and audible recording plays
+ * the clip, so both finish while the dialog is up. The results are cached and
+ * reused by the export. Media with no configured field is skipped.
+ */
+const materializeExportMedia = async (
+    params: ExportParams,
+    fields: { readonly audio: boolean; readonly image: boolean }
+): Promise<void> => {
+    await Promise.all([
+        fields.audio && params.audioClip !== undefined && params.audioClip.error === undefined
+            ? params.audioClip.base64()
+            : undefined,
+        fields.image && params.image !== undefined && params.image.error === undefined
+            ? params.image.base64()
+            : undefined,
+    ]);
+};
 
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
@@ -458,7 +479,11 @@ function App({
     const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
     const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
     const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
-    const [ankiDialogDeferEffectful, setAnkiDialogDeferEffectful] = useState(false);
+    const [ankiDialogCustomFieldSession, setAnkiDialogCustomFieldSession] = useState<CustomFieldRenderSession>();
+
+    useEffect(() => {
+        return () => ankiDialogCustomFieldSession?.dispose();
+    }, [ankiDialogCustomFieldSession]);
     const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
     const retainCardAudioSource = useCardAudioSources([
         ...copyHistoryItems,
@@ -504,7 +529,9 @@ function App({
             }
 
             const item = ankiDialogItem ?? copyHistoryItemsRef.current[copyHistoryItemsRef.current.length - 1];
-            setAnkiDialogDeferEffectful(ankiDialogItem === undefined);
+            setAnkiDialogCustomFieldSession(
+                new CustomFieldRenderSession({ deferEffectful: ankiDialogItem === undefined })
+            );
             setAnkiDialogCard(item);
             setAnkiDialogOpen(true);
             setAnkiDialogDisabled(false);
@@ -552,24 +579,36 @@ function App({
             setAnkiDialogDisabled(true);
 
             try {
+                await materializeExportMedia(params, {
+                    audio: settings.audioField !== '',
+                    image: settings.imageField !== '',
+                });
+            } catch (e) {
+                setAnkiDialogDisabled(false);
+                handleError(e);
+                return;
+            }
+
+            // Media is captured; prompts and the AnkiConnect write continue in the background.
+            setAnkiDialogOpen(false);
+            setAnkiDialogDisabled(false);
+            setDisableKeyEvents(false);
+
+            if (miningContext.mining) {
+                miningContext.stopped();
+            }
+
+            try {
                 const result = await anki.export(params);
 
-                if (params.mode !== 'gui') {
-                    if (params.mode === 'default') {
-                        setAlertSeverity('success');
-                        setAlert(t('info.exportedCard', { result }));
-                        setAlertOpen(true);
-                    } else if (params.mode === 'updateLast') {
-                        setAlertSeverity('success');
-                        setAlert(t('info.updatedCard', { result }));
-                        setAlertOpen(true);
-                    }
-
-                    setAnkiDialogOpen(false);
-
-                    if (miningContext.mining) {
-                        miningContext.stopped();
-                    }
+                if (params.mode === 'default') {
+                    setAlertSeverity('success');
+                    setAlert(t('info.exportedCard', { result }));
+                    setAlertOpen(true);
+                } else if (params.mode === 'updateLast') {
+                    setAlertSeverity('success');
+                    setAlert(t('info.updatedCard', { result }));
+                    setAlertOpen(true);
                 }
 
                 if (settings.lastSelectedAnkiExportMode !== params.mode) {
@@ -579,14 +618,13 @@ function App({
                 dictionaryProvider.ankiCardWasModified();
             } catch (e) {
                 handleError(e);
-            } finally {
-                setAnkiDialogDisabled(false);
-                setDisableKeyEvents(false);
             }
         },
         [
             anki,
             miningContext,
+            settings.audioField,
+            settings.imageField,
             settings.lastSelectedAnkiExportMode,
             onSettingsChanged,
             handleError,
@@ -1011,8 +1049,10 @@ function App({
         setJumpToSubtitle(undefined);
     }, []);
 
-    const handleAnki = useCallback((card: CardModel, options?: { fromHistory?: boolean }) => {
-        setAnkiDialogDeferEffectful(options?.fromHistory === true);
+    const handleAnki = useCallback((card: CardModel, options?: { origin?: AnkiUiOrigin }) => {
+        setAnkiDialogCustomFieldSession(
+            new CustomFieldRenderSession({ deferEffectful: options?.origin === 'history' })
+        );
         setAnkiDialogCard(card);
         setAnkiDialogOpen(true);
         setAnkiDialogDisabled(false);
@@ -1244,7 +1284,8 @@ function App({
             } else if (message.data.command === 'open-asbplayer-settings') {
                 setSettingsDialogOpen(true);
             } else if (message.data.command === 'show-anki-ui') {
-                handleAnki(message.data as ShowAnkiUiMessage);
+                const showAnkiUiMessage = message.data as ShowAnkiUiMessage;
+                handleAnki(showAnkiUiMessage, { origin: showAnkiUiMessage.origin });
             } else if (message.data.command === 'open-statistics-overlay') {
                 const openMessage = message.data as OpenStatisticsOverlayMessage;
 
@@ -1757,7 +1798,7 @@ function App({
                                 onAnkiDialogRewind={handleAnkiDialogRewindFromVideoPlayer}
                                 onError={handleError}
                             />
-                            {ankiDialogCard && (
+                            {ankiDialogCard && ankiDialogCustomFieldSession && (
                                 <AnkiDialog
                                     open={ankiDialogOpen}
                                     disabled={ankiDialogDisabled}
@@ -1765,7 +1806,7 @@ function App({
                                     anki={anki}
                                     settings={settings}
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
-                                    deferEffectful={ankiDialogDeferEffectful}
+                                    customFieldSession={ankiDialogCustomFieldSession}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onCopyImageToClipboard={handleCopyImageToClipboard}
@@ -1791,7 +1832,7 @@ function App({
                                 onDownloadImage={handleDownloadImage}
                                 onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
                                 onSelect={handleSelectCopyHistoryItem}
-                                onAnki={(item) => handleAnki(item, { fromHistory: true })}
+                                onAnki={(item) => handleAnki(item, { origin: 'history' })}
                             />
                             <StatisticsDrawer
                                 asDialog={isMobile}
@@ -1809,7 +1850,7 @@ function App({
                                 mediaInfoFetcher={fetchStatisticsMediaInfo}
                                 sx={isMobile ? undefined : { p: 2 }}
                             />
-                            {ankiDialogCard && (
+                            {ankiDialogCard && ankiDialogCustomFieldSession && (
                                 <AnkiDialog
                                     open={ankiDialogOpen}
                                     disabled={ankiDialogDisabled}
@@ -1817,7 +1858,7 @@ function App({
                                     anki={anki}
                                     settings={settings}
                                     lastSelectedExportMode={lastSelectedAnkiExportMode}
-                                    deferEffectful={ankiDialogDeferEffectful}
+                                    customFieldSession={ankiDialogCustomFieldSession}
                                     onCancel={handleAnkiDialogCancel}
                                     onProceed={handleAnkiDialogProceed}
                                     onOpenSettings={handleOpenSettings}

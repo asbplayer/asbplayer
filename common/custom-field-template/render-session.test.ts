@@ -1,0 +1,526 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template';
+import { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
+import { exprContext } from '@project/common/custom-field-template/test-context';
+
+interface Outcome {
+    value: string;
+    diagnostics: { message: string }[];
+    unresolved: readonly string[];
+}
+
+interface Behavior {
+    dependencies: readonly ContextValueName[];
+    debounceMs: number;
+    hasEffects?: boolean;
+    render: (context: ExprContext) => Promise<Outcome>;
+}
+
+const behaviors = new Map<string, Behavior>();
+
+const compile = (source: string) => {
+    const behavior = behaviors.get(source);
+
+    if (behavior === undefined) throw new Error(`No behavior for ${source}`);
+
+    return { ok: true as const, template: { source, hasEffects: false, ...behavior } };
+};
+
+const sessionFor = (options: { deferEffectful?: boolean } = {}) =>
+    new CustomFieldRenderSession({ ...options, compile });
+
+const show = (
+    session: CustomFieldRenderSession,
+    templates: Record<string, string | undefined>,
+    values: Partial<ExprContext>
+) => session.update({ templates, context: exprContext(values) });
+
+const flush = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+};
+
+const deferred = () => {
+    let resolve!: (outcome: Outcome) => void;
+    const promise = new Promise<Outcome>((resolvePromise) => {
+        resolve = resolvePromise;
+    });
+
+    return { promise, resolve };
+};
+
+const recordingBehavior = (
+    calls: string[],
+    dependencies: readonly ContextValueName[],
+    value = (word: string) => `value:${word}`
+): Behavior => ({
+    dependencies,
+    debounceMs: 0,
+    render: async (context) => {
+        const word = context.word;
+        calls.push(word);
+        return { value: value(word), diagnostics: [], unresolved: [] };
+    },
+});
+
+beforeEach(() => {
+    behaviors.clear();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+it('renders templated fields and ignores manual fields', async () => {
+    behaviors.set('{{ word }}', recordingBehavior([], ['word']));
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}', manual: undefined }, { word: 'cat' });
+    await flush();
+
+    expect(session.getSnapshot()).toMatchObject({
+        values: { templated: 'value:cat' },
+        diagnostics: { templated: [] },
+        unresolved: { templated: [] },
+        pending: {},
+        deferred: {},
+    });
+});
+
+it('exposes unresolved values per field', async () => {
+    behaviors.set('{{ prompt("x") }}', {
+        dependencies: [],
+        debounceMs: 0,
+        render: async () => ({ value: '', diagnostics: [], unresolved: ['word'] }),
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ prompt("x") }}' }, { word: '' });
+    await flush();
+
+    expect(session.getSnapshot().unresolved).toEqual({ templated: ['word'] });
+});
+
+it('drops the previous unresolved list when a new render starts', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: '' });
+    requests[0].resolve({ value: '', diagnostics: [], unresolved: ['word'] });
+    await flush();
+    expect(session.getSnapshot().unresolved).toEqual({ templated: ['word'] });
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    expect(session.getSnapshot().unresolved).toEqual({});
+
+    requests[1].resolve({ value: 'cat', diagnostics: [], unresolved: [] });
+    await flush();
+    expect(session.getSnapshot().unresolved).toEqual({ templated: [] });
+});
+
+it('defers effectful templates until asked', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    const session = sessionFor({ deferEffectful: true });
+
+    show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+
+    expect(calls).toEqual([]);
+    expect(session.getSnapshot().deferred).toEqual({ templated: true });
+
+    session.regenerate('templated');
+    await flush();
+
+    expect(calls).toEqual(['cat']);
+    expect(session.getSnapshot().deferred).toEqual({});
+});
+
+it('renders a generated effectful template automatically on later changes', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    const session = sessionFor({ deferEffectful: true });
+
+    show(session, { templated: '{{ prompt("x") }}' }, { word: 'a' });
+    session.regenerate('templated');
+    await flush();
+
+    show(session, { templated: '{{ prompt("x") }}' }, { word: 'b' });
+    await flush();
+
+    expect(calls).toEqual(['a', 'b']);
+});
+
+it('renders non-effectful templates normally when deferring', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    const session = sessionFor({ deferEffectful: true });
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    await flush();
+
+    expect(calls).toEqual(['cat']);
+    expect(session.getSnapshot().deferred).toEqual({});
+});
+
+it('re-renders only when a declared dependency changes', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat', definition: 'one' });
+    await flush();
+    show(session, { templated: '{{ word }}' }, { word: 'cat', definition: 'two' });
+    await flush();
+
+    expect(calls).toEqual(['cat']);
+
+    show(session, { templated: '{{ word }}' }, { word: 'dog', definition: 'two' });
+    await flush();
+
+    expect(calls).toEqual(['cat', 'dog']);
+    expect(session.getSnapshot().values).toEqual({ templated: 'value:dog' });
+});
+
+it('waits for the template debounce, restarting it on each change', async () => {
+    vi.useFakeTimers();
+    const calls: string[] = [];
+    behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+    expect(calls).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(900);
+    expect(calls).toEqual([]);
+
+    show(session, { templated: '{{ prompt(word) }}' }, { word: 'b' });
+    await vi.advanceTimersByTimeAsync(900);
+    expect(calls).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(calls).toEqual(['b']);
+});
+
+it('retains the previous value while a render is in flight and discards superseded results', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] });
+    await flush();
+    expect(session.getSnapshot().values).toEqual({ templated: 'a' });
+
+    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+
+    show(session, { templated: '{{ word }}' }, { word: 'c' });
+    requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] });
+    await flush();
+
+    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+
+    requests[2].resolve({ value: 'c', diagnostics: [], unresolved: [] });
+    await flush();
+
+    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'c' }, pending: {} });
+});
+
+it('does not commit a render after the values return to the value already shown', async () => {
+    const requests: ReturnType<typeof deferred>[] = [];
+    behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: () => {
+            const request = deferred();
+            requests.push(request);
+            return request.promise;
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] });
+    await flush();
+    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+
+    expect(requests).toHaveLength(2);
+
+    requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] });
+    await flush();
+
+    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: {} });
+});
+
+it('reuses a cached result, including a diagnostic-only one, instead of rendering again', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ word }}', {
+        dependencies: ['word'],
+        debounceMs: 0,
+        render: async (context) => {
+            calls.push(context.word);
+            return { value: '', diagnostics: [{ message: 'failed' }], unresolved: [] };
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    await flush();
+    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    await flush();
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    await flush();
+
+    expect(calls).toEqual(['a', 'b']);
+    expect(session.getSnapshot()).toMatchObject({
+        values: { templated: '' },
+        diagnostics: { templated: [{ message: 'failed' }] },
+    });
+});
+
+it('clears deferred state when a template is removed', () => {
+    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior([], []), hasEffects: true });
+    const session = sessionFor({ deferEffectful: true });
+
+    show(session, { templated: '{{ prompt("x") }}' }, {});
+    expect(session.getSnapshot().deferred).toEqual({ templated: true });
+
+    show(session, {}, {});
+    expect(session.getSnapshot().deferred).toEqual({});
+});
+
+it('renders again on regenerate even when nothing changed', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    await flush();
+    session.regenerate('templated');
+    await flush();
+
+    expect(calls).toEqual(['cat', 'cat']);
+});
+
+it('reports compile errors as an empty value with diagnostics', () => {
+    const session = new CustomFieldRenderSession({ compile: () => ({ ok: false, errors: ['bad template'] }) });
+
+    show(session, { templated: 'whatever' }, {});
+
+    expect(session.getSnapshot()).toMatchObject({
+        values: { templated: '' },
+        diagnostics: { templated: [{ message: 'bad template' }] },
+    });
+});
+
+it('keeps the snapshot identity when an update changes nothing', async () => {
+    const calls: string[] = [];
+    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    await flush();
+
+    const snapshot = session.getSnapshot();
+
+    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+
+    expect(session.getSnapshot()).toBe(snapshot);
+    expect(calls).toEqual(['cat']);
+});
+
+it('compiles each source once per session', async () => {
+    const compiles: string[] = [];
+    behaviors.set('{{ word }}', recordingBehavior([], ['word']));
+    const session = new CustomFieldRenderSession({
+        compile: (source) => {
+            compiles.push(source);
+            return compile(source);
+        },
+    });
+
+    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    await flush();
+    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    await flush();
+
+    expect(compiles).toEqual(['{{ word }}']);
+});
+
+describe('value for export', () => {
+    it('returns the shown value without rendering when it is current', async () => {
+        const calls: string[] = [];
+        behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+        const session = sessionFor();
+
+        show(session, { templated: '{{ word }}' }, { word: 'cat' });
+        await flush();
+
+        await expect(session.value('templated').resolve()).resolves.toBe('value:cat');
+        expect(calls).toEqual(['cat']);
+    });
+
+    it('joins a render that is already in flight', async () => {
+        const requests: ReturnType<typeof deferred>[] = [];
+        behaviors.set('{{ word }}', {
+            dependencies: ['word'],
+            debounceMs: 0,
+            render: () => {
+                const request = deferred();
+                requests.push(request);
+                return request.promise;
+            },
+        });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ word }}' }, { word: 'a' });
+
+        const resolved = session.value('templated').resolve();
+        requests[0].resolve({ value: 'joined', diagnostics: [], unresolved: [] });
+
+        await expect(resolved).resolves.toBe('joined');
+        expect(requests).toHaveLength(1);
+    });
+
+    it('starts a debounced render immediately', async () => {
+        vi.useFakeTimers();
+        const calls: string[] = [];
+        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+
+        await expect(session.value('templated').resolve()).resolves.toBe('value:a');
+        expect(calls).toEqual(['a']);
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(calls).toEqual(['a']);
+    });
+
+    it('does not render a deferred template', async () => {
+        const calls: string[] = [];
+        behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+        const session = sessionFor({ deferEffectful: true });
+
+        show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+
+        await expect(session.value('templated').resolve()).resolves.toBe('');
+        expect(calls).toEqual([]);
+    });
+
+    it('resolves a deferred field once a re-render is running', async () => {
+        const requests: ReturnType<typeof deferred>[] = [];
+        behaviors.set('{{ prompt("x") }}', {
+            dependencies: ['word'],
+            debounceMs: 0,
+            hasEffects: true,
+            render: () => {
+                const request = deferred();
+                requests.push(request);
+                return request.promise;
+            },
+        });
+        const session = sessionFor({ deferEffectful: true });
+
+        show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+        session.regenerate('templated');
+
+        const resolved = session.value('templated').resolve();
+        requests[0].resolve({ value: 'regenerated', diagnostics: [], unresolved: [] });
+
+        await expect(resolved).resolves.toBe('regenerated');
+    });
+
+    it('starts one render when several exports resolve the same field', async () => {
+        vi.useFakeTimers();
+        const requests: ReturnType<typeof deferred>[] = [];
+        behaviors.set('{{ prompt(word) }}', {
+            dependencies: ['word'],
+            debounceMs: 1_000,
+            render: () => {
+                const request = deferred();
+                requests.push(request);
+                return request.promise;
+            },
+        });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+
+        const first = session.value('templated').resolve();
+        const second = session.value('templated').resolve();
+
+        expect(requests).toHaveLength(1);
+
+        requests[0].resolve({ value: 'once', diagnostics: [], unresolved: [] });
+
+        await expect(first).resolves.toBe('once');
+        await expect(second).resolves.toBe('once');
+    });
+});
+
+describe('dispose', () => {
+    it('cancels a scheduled render', async () => {
+        vi.useFakeTimers();
+        const calls: string[] = [];
+        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        session.dispose();
+
+        await vi.advanceTimersByTimeAsync(2_000);
+
+        expect(calls).toEqual([]);
+    });
+
+    it('renders again after disposal', async () => {
+        vi.useFakeTimers();
+        const calls: string[] = [];
+        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        session.dispose();
+        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        expect(calls).toEqual(['a']);
+    });
+
+    it('ignores a result that arrives after disposal', async () => {
+        const request = deferred();
+        behaviors.set('{{ word }}', {
+            dependencies: ['word'],
+            debounceMs: 0,
+            render: () => request.promise,
+        });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ word }}' }, { word: 'a' });
+        session.dispose();
+        request.resolve({ value: 'late', diagnostics: [], unresolved: [] });
+        await flush();
+
+        expect(session.getSnapshot().values).toEqual({});
+    });
+});
