@@ -1984,7 +1984,7 @@ export default class Binding {
                 src: this._registeredVideoSrc,
             };
             signal?.throwIfAborted();
-            await request(syncMessage);
+            send(syncMessage);
         };
 
         switch (streamingSubtitleListPreference) {
@@ -2055,7 +2055,7 @@ export default class Binding {
             tracks.map(({ fileParts }) => fileParts[0]?.name ?? '')
         );
         for (const track of pending) source.update({ type: 'start', ...track });
-        await request({
+        send({
             sender: 'asbplayer-video',
             src: this._registeredVideoSrc,
             message: {
@@ -2068,7 +2068,6 @@ export default class Binding {
                 withAsbplayerId: syncWithAsbplayerId,
             } satisfies ExtensionSyncMessage,
         });
-        signal.throwIfAborted();
         this.updateSubtitleSource({ type: 'snapshot', ...source.sourceSnapshot() }, { isNewSource });
     }
 
