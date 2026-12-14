@@ -57,13 +57,13 @@ Pasek nakładki mobilnej pojawia się u góry wideo, gdy odtwarzanie jest wstrzy
     - **Wykop / Nagraj**: dotknij, aby wykopać bieżący napis (lub rozpocząć/zatrzymać ręczne nagrywanie, gdy nie wczytano napisów albo trwa nagrywanie). **Naciśnij i przytrzymaj**, aby otworzyć menu przechwytywania: **Rozpocznij nagrywanie** (także przy wczytanych napisach), **Kopiuj** bieżący napis lub użyj opcji **Zrzut ekranu**, aby zastąpić obraz ostatniej wykopanej karty bieżącą klatką.
     - **Napisy**: dotknij, aby włączyć lub wyłączyć wszystkie napisy. Jeśli wczytano wiele ścieżek, **naciśnij i przytrzymaj**, aby osobno przełączać ścieżki napisów wideo.
     - **Tryby odtwarzania i receptury**: dotknij, aby przełączać tryby odtwarzania i receptury.
-    - **Status słowa** (pojawia się po dotknięciu słowa z adnotacją): dotknij ikony tagu, aby ustawić status słowa lub przełączyć **Ignorowane**.
+    - **Status słowa** (pojawia się po dotknięciu słowa na ścieżce z włączoną opcją [**Włącz zbieranie słów z napisów**](../reference/settings.md#enable-word-collection-from-subtitles)): dotknij ikony tagu, aby ustawić status słowa lub przełączyć **Zignorowane**.
 
 ### Lista napisów {#subtitle-list}
 
 W orientacji pionowej lista napisów znajduje się pod wideo, a w poziomej – obok niego. W obu orientacjach można ją włączać i wyłączać za pomocą elementów sterujących wideo.
 
-- **Dotknij napisu**, aby do niego przejść. Dotknięcie słowa z adnotacją wyświetla adnotacje po najechaniu i przycisk tagu w rogu, który pozwala ustawić status lub przełączyć **Ignorowane**. Długie naciśnięcie jednym palcem nadal uruchamia natywne zaznaczanie tekstu (do kopiowania lub wyszukiwania).
+- **Dotknij napisu**, aby do niego przejść. Dotknięcie słowa wyświetla adnotacje po najechaniu. Po włączeniu opcji [**Włącz zbieranie słów z napisów**](../reference/settings.md#enable-word-collection-from-subtitles) w rogu pojawia się też przycisk tagu, który pozwala ustawić status lub przełączyć **Zignorowane**. Długie naciśnięcie jednym palcem nadal uruchamia natywne zaznaczanie tekstu (do kopiowania lub wyszukiwania).
 - **Przytrzymaj dwa palce** na wierszu napisów, aby włączyć tryb wielokrotnego wyboru, a następnie **dotykaj kolejnych wierszy**, aby je zaznaczyć lub odznaczyć. Możesz normalnie przewijać jednym palcem. Dotknij **Wykop** na górnym pasku, aby wykopać zaznaczony zakres razem, albo **Anuluj** (lub odznacz ostatni wiersz), aby wyjść.
 - **Przeciągnij trzema palcami** w dowolnym miejscu listy napisów (lub przeciągnij jej krawędź), aby zmienić jej rozmiar (w górę lub w dół w pionie, w lewo lub w prawo w poziomie). W pionie lista zatrzaskuje się na wysokości odpowiadającej proporcjom wideo, ale nadal można ją regulować w obu kierunkach. W poziomie zmniejszanie kończy się, gdy wideo wyrówna się z ekranem.
 - **Przytrzymaj trzy palce** na liście napisów, aby otworzyć pasek wyszukiwania **Znajdź** (dotykowy odpowiednik `Ctrl+F` / `Cmd+F`).

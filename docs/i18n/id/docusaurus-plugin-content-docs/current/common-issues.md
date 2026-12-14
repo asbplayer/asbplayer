@@ -87,6 +87,7 @@ Anotasi dianggap nonaktif jika pengaturan berikut memiliki nilai ini:
 
 - Di [`Pengaturan > Anotasi`](./reference/settings.md#annotation):
   - [`Warnai takarir berdasarkan kata yang diketahui`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Mati**
+  - [`Aktifkan pengumpulan kata dari takarir`](./reference/settings.md#enable-word-collection-from-subtitles): **Mati**
   - [`Buat statistik secara otomatis`](./reference/settings.md#generate-statistics-automatically): **Mati**
   - [`Tampilkan bacaan kata`](./reference/settings.md#display-word-readings): _Tidak ada yang dipilih_ (nilai kosong)
   - [`Tampilkan frekuensi kata`](./reference/settings.md#display-word-frequency): _Tidak ada yang dipilih_ (nilai kosong)
@@ -117,7 +118,7 @@ Untuk menghapus entri basis data kata WaniKani pada sebuah trek, kosongkan [toke
 
 ### Menghapus kata yang dilacak secara lokal {#delete-locally-tracked-words}
 
-Untuk menghapus kata yang dilacak secara lokal, arahkan kursor ke kata tersebut dan gunakan [pintasan keyboard anotasi](./reference/settings.md#annotation-keyboard-shortcuts) untuk mengubah statusnya menjadi **Belum dikumpulkan**. Jika status **Abaikan** aktif, nonaktifkan juga.
+Dengan [**Aktifkan pengumpulan kata dari takarir**](./reference/settings.md#enable-word-collection-from-subtitles) diaktifkan, Anda dapat menghapus kata yang dilacak secara lokal dengan mengarahkan kursor ke kata tersebut dan menggunakan [pintasan keyboard anotasi](./reference/settings.md#annotation-keyboard-shortcuts) untuk mengubah statusnya menjadi **Belum dikumpulkan**. Jika status **Abaikan** aktif, nonaktifkan juga.
 
 Untuk menghapus banyak kata yang dilacak secara lokal sekaligus, gunakan [`Penjelajah kata`](./reference/settings.md#word-browser) untuk menandai kata sebagai **Belum dikumpulkan** dan menghapus statusnya. Anda juga dapat menggunakan fitur [`Impor kata`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ Jika anotasi tidak sengaja diaktifkan, [ikuti langkah-langkah ini](#enable-or-di
 
 Jika status kata tidak pernah berubah dari **Belum dikumpulkan**:
 
-- Jika mengandalkan status lokal, impor kata ke basis data kata lokal atau gunakan hover dan [pintasan keyboard anotasi](./reference/settings.md#annotation-keyboard-shortcuts) untuk mengatur status.
+- Jika mengandalkan status lokal, impor kata ke basis data kata lokal atau aktifkan [**Aktifkan pengumpulan kata dari takarir**](./reference/settings.md#enable-word-collection-from-subtitles) untuk trek tersebut lalu gunakan [pintasan keyboard anotasi](./reference/settings.md#annotation-keyboard-shortcuts) untuk mengatur status.
 - Jika mengandalkan Anki untuk status, pastikan Anki berjalan dan **URL AnkiConnect** sudah benar.
     - Atur [`kolom kata Anki`](./reference/settings.md#anki-word-fields) (disarankan) dan/atau [`kolom kalimat Anki`](./reference/settings.md#anki-sentence-fields).
     - Jalankan [`Bangun ulang basis data kata Anki`](./reference/settings.md#re-build-anki-word-database).

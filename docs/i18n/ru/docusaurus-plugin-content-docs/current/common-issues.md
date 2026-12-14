@@ -87,6 +87,7 @@ import project from '@site/src/project';
 
 - В разделе [`Настройки > Аннотации`](./reference/settings.md#annotation):
   - [`Окрашивать субтитры по известным словам`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Выкл.**
+  - [`Включить сбор слов из субтитров`](./reference/settings.md#enable-word-collection-from-subtitles): **Выкл.**
   - [`Автоматически создавать статистику`](./reference/settings.md#generate-statistics-automatically): **Выкл.**
   - [`Показывать чтение слов`](./reference/settings.md#display-word-readings): _Ничего не выбрано_ (пустое значение)
   - [`Показывать частотность слов`](./reference/settings.md#display-word-frequency): _Ничего не выбрано_ (пустое значение)
@@ -117,7 +118,7 @@ import project from '@site/src/project';
 
 ### Удаление слов, отслеживаемых локально {#delete-locally-tracked-words}
 
-Чтобы удалить слово, отслеживаемое локально, наведите на него указатель и с помощью [сочетаний клавиш для аннотаций](./reference/settings.md#annotation-keyboard-shortcuts) задайте ему состояние **Не собрано**. Если для него включено состояние **Игнорировать**, отключите его.
+С включённым параметром [**Включить сбор слов из субтитров**](./reference/settings.md#enable-word-collection-from-subtitles) можно удалить слово, отслеживаемое локально: наведите на него указатель и с помощью [сочетаний клавиш для аннотаций](./reference/settings.md#annotation-keyboard-shortcuts) задайте ему состояние **Не собрано**. Если для него включено состояние **Игнорировать**, отключите его.
 
 Чтобы удалить сразу несколько локально отслеживаемых слов, откройте [`Обозреватель слов`](./reference/settings.md#word-browser), задайте словам состояние **Не собрано** и удалите их состояния. Также можно воспользоваться функцией [`Импорт слов`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ import project from '@site/src/project';
 
 Если состояние слов не меняется с **Не собрано**:
 
-- Если вы используете локальные состояния, импортируйте слова в локальную базу или задайте состояние при наведении с помощью [сочетаний клавиш для аннотаций](./reference/settings.md#annotation-keyboard-shortcuts).
+- Если вы используете локальные состояния, импортируйте слова в локальную базу или включите для дорожки параметр [**Включить сбор слов из субтитров**](./reference/settings.md#enable-word-collection-from-subtitles) и задайте состояния с помощью [сочетаний клавиш для аннотаций](./reference/settings.md#annotation-keyboard-shortcuts).
 - Если состояние берётся из Anki, убедитесь, что Anki запущен и указан правильный **URL AnkiConnect**.
     - Настройте [`Поля слов Anki`](./reference/settings.md#anki-word-fields) (рекомендуется) и/или [`Поля предложений Anki`](./reference/settings.md#anki-sentence-fields).
     - Нажмите [`Перестроить базу слов Anki`](./reference/settings.md#re-build-anki-word-database).

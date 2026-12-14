@@ -87,6 +87,7 @@ L’annotation est considérée comme désactivée lorsque les paramètres suiva
 
 - Dans [`Paramètres > Annotation`](./reference/settings.md#annotation):
   - [`Colorer les sous-titres selon les mots connus`](./reference/settings.md#colorize-subtitles-based-on-known-words) : **Désactivé**
+  - [`Activer la collecte de mots depuis les sous-titres`](./reference/settings.md#enable-word-collection-from-subtitles): **Désactivé**
   - [`Générer automatiquement les statistiques`](./reference/settings.md#generate-statistics-automatically) : **Désactivé**
   - [`Afficher la lecture des mots`](./reference/settings.md#display-word-readings) : _Aucune sélection_ (valeur vide)
   - [`Afficher la fréquence des mots`](./reference/settings.md#display-word-frequency) : _Aucune sélection_ (valeur vide)
@@ -117,7 +118,7 @@ Pour effacer les entrées de la base de données de mots WaniKani d’une piste,
 
 ### Supprimer les mots suivis localement {#delete-locally-tracked-words}
 
-Pour supprimer un mot suivi localement, survolez-le et utilisez les [raccourcis clavier d’annotation](./reference/settings.md#annotation-keyboard-shortcuts) pour définir son statut sur **Non collecté** et désactiver **Ignoré** si cette option était activée.
+Avec [**Activer la collecte de mots depuis les sous-titres**](./reference/settings.md#enable-word-collection-from-subtitles) activé, vous pouvez supprimer un mot suivi localement en le survolant et en utilisant les [raccourcis clavier d’annotation](./reference/settings.md#annotation-keyboard-shortcuts) pour définir son statut sur **Non collecté** et désactiver **Ignoré** si cette option était activée.
 
 Pour supprimer plusieurs mots suivis localement à la fois, utilisez le [`Navigateur de mots`](./reference/settings.md#word-browser) pour les marquer comme **Non collectés** et effacer leur statut. Vous pouvez aussi utiliser la fonction [`Importer des mots`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ Si vous avez activé l’annotation par erreur, [suivez ces étapes](#enable-or-
 
 Si le statut des mots reste toujours **Non collecté** :
 
-- Si vous utilisez les statuts locaux, importez des mots dans la base de données locale ou survolez-les et utilisez les [raccourcis clavier d’annotation](./reference/settings.md#annotation-keyboard-shortcuts) pour définir leur statut.
+- Si vous utilisez les statuts locaux, importez des mots dans la base de données locale ou activez [**Activer la collecte de mots depuis les sous-titres**](./reference/settings.md#enable-word-collection-from-subtitles) pour la piste et utilisez les [raccourcis clavier d’annotation](./reference/settings.md#annotation-keyboard-shortcuts) pour définir leur statut.
 - Si vous utilisez Anki pour déterminer les statuts, vérifiez qu’Anki est ouvert et que l’**URL AnkiConnect** est correcte.
     - Configurez [`Champs de mots Anki`](./reference/settings.md#anki-word-fields) (recommandé) et/ou [`Champs de phrases Anki`](./reference/settings.md#anki-sentence-fields).
     - Lancez [`Reconstruire la base de données de mots Anki`](./reference/settings.md#re-build-anki-word-database).

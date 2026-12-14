@@ -340,7 +340,7 @@ Zaimportowane słowa są traktowane jako lokalne i podczas określania statusu m
 Okno importowania umożliwia wklejenie dowolnego tekstu (asbplayer podzieli go na słowa) oraz zaimportowanie wcześniej wyeksportowanych plików.
 
 :::tip
-Możesz najechać kursorem na słowa i zmienić ich lokalny status za pomocą [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts).
+Po włączeniu opcji [**Włącz zbieranie słów z napisów**](#enable-word-collection-from-subtitles) możesz najechać kursorem na słowa i zmienić ich lokalny status za pomocą [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts).
 :::
 
 ### Eksportowanie słów {#export-words}
@@ -378,6 +378,16 @@ Wybiera ścieżkę napisów, do której odnoszą się te ustawienia adnotacji.
 ### Koloruj napisy na podstawie znanych słów {#colorize-subtitles-based-on-known-words}
 
 Włącza stylizację zależną od statusu słów (niezebrane, nieznane, w trakcie nauki itp.). Stylizacja korzysta z ustawień [**Styl koloru słów**](#word-color-style) i [**Kolory statusów słów**](#word-status-colors).
+
+### Włącz zbieranie słów z napisów {#enable-word-collection-from-subtitles}
+
+Włącza oznaczanie statusów słów i przełączanie **Zignorowane** na wybranej ścieżce. Użyj [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts) na wskazanym kursorem lub wybranym z klawiatury słowie albo dotknij słowa i otwórz menu tagu na [urządzeniach mobilnych](../guides/mobile.md#mobile-overlay). Ścieżka wymaga działającego [połączenia z Yomitan](../guides/annotation.md#setup). Jest zawsze włączona, gdy włączona jest opcja [**Koloruj napisy na podstawie znanych słów**](#colorize-subtitles-based-on-known-words).
+
+Przy wyłączonym kolorowaniu po zapisaniu zmiany nad słowem pojawia się etykieta, np. **Nieznane → W trakcie nauki**.
+
+:::info
+Skróty klawiszowe wymagają, aby odtwarzacz miał fokus. Jeśli nic nie robią, kliknij odtwarzacz, aby ustawić na nim fokus. Skróty działają dla wideo albo listy napisów (ale nie dla obu naraz), zależnie od położenia fokusu. [**Podświetlaj słowa po najechaniu kursorem**](#highlight-words-on-hover) pokazuje, którego słowa dotyczy skrót.
+:::
 
 ### Automatycznie generuj statystyki {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Określa grubość (w pikselach) stylów **Podkreślenie**, **Nadkreślenie** i 
 
 ### Podświetlaj słowa po najechaniu kursorem {#highlight-words-on-hover}
 
-:::info
-Podświetlenie wskazuje, czy asbplayer ma fokus potrzebny do obsługi skrótów klawiszowych. Jeśli się nie pojawia, kliknij odtwarzacz, aby ustawić na nim fokus. Skróty klawiszowe działają w danej chwili dla wideo albo listy napisów, zależnie od tego, który element ma fokus.
-
-Podświetlenie pomaga rozpoznać słowo wskazane kursorem w celu oznaczenia go jako znane. Wymaga, aby kursor wskazywał słowo i aby kolorowanie było włączone.
-:::
-
-Po włączeniu tej opcji wskazanie słowa kursorem podświetli je, pomagając zrozumieć, jak Yomitan podzielił je na tokeny.
+Podświetla słowo pod kursorem, gdy wideo lub lista napisów ma fokus. Pokazuje to, jak Yomitan dzieli napis na słowa.
 
 ### Pokazuj kolor słowa tylko po najechaniu kursorem {#only-display-word-color-on-hover}
 

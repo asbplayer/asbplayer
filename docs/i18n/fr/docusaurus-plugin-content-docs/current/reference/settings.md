@@ -340,7 +340,7 @@ Les mots importés sont considérés comme locaux et prioritaires sur les source
 La boîte de dialogue d’importation permet de coller du texte quelconque (asbplayer le découpera en mots) et d’importer des fichiers précédemment exportés.
 
 :::tip
-Vous pouvez survoler les mots et utiliser les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) pour modifier leur statut localement.
+Avec [**Activer la collecte de mots depuis les sous-titres**](#enable-word-collection-from-subtitles) activé, vous pouvez survoler les mots et utiliser les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) pour modifier leur statut localement.
 :::
 
 ### Exporter des mots {#export-words}
@@ -378,6 +378,16 @@ Sélectionne la piste de sous-titres à laquelle s’appliquent ces paramètres 
 ### Colorer les sous-titres selon les mots connus {#colorize-subtitles-based-on-known-words}
 
 Active la mise en forme des mots selon leur statut (non collecté, inconnu, en cours d’apprentissage, etc.). Elle utilise le [**style de couleur des mots**](#word-color-style) et les [**couleurs des statuts de mots**](#word-status-colors) configurés.
+
+### Activer la collecte de mots depuis les sous-titres {#enable-word-collection-from-subtitles}
+
+Permet de marquer les statuts des mots et d’activer/désactiver **Ignoré** sur la piste sélectionnée. Utilisez les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) sur un mot survolé ou sélectionné au clavier, ou touchez un mot et ouvrez le menu d’étiquettes sur [appareil mobile](../guides/mobile.md#mobile-overlay). La piste nécessite une [connexion à Yomitan](../guides/annotation.md#setup) fonctionnelle. Il est toujours activé tant que [**Colorer les sous-titres selon les mots connus**](#colorize-subtitles-based-on-known-words) est activé.
+
+Lorsque la coloration est désactivée, une étiquette au-dessus du mot affiche la modification une fois celle-ci enregistrée, par exemple **Inconnu → En cours d’apprentissage**.
+
+:::info
+Les raccourcis clavier nécessitent que le lecteur ait le focus. S’ils ne font rien, cliquez sur le lecteur pour lui donner le focus. Selon l’emplacement du focus, les raccourcis fonctionnent soit sur la vidéo, soit sur la liste des sous-titres (mais pas sur les deux à la fois). [**Mettre les mots en évidence au survol**](#highlight-words-on-hover) indique à quel mot un raccourci s’applique.
+:::
 
 ### Générer automatiquement les statistiques {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Définit l’épaisseur (en pixels) des styles **Soulignement**, **Surlignement 
 
 ### Mettre les mots en évidence au survol {#highlight-words-on-hover}
 
-:::info
-Cette mise en évidence indique quel élément est actif pour recevoir les raccourcis clavier d’asbplayer. Si elle n’apparaît pas, cliquez sur le lecteur pour lui donner le focus. Selon l’élément actif, les raccourcis clavier ne fonctionnent que sur la vidéo ou sur la liste des sous-titres, mais pas sur les deux à la fois.
-
-Cette mise en évidence sert principalement à vous indiquer quel mot vous survolez afin de le collecter. La cible du survol doit donc être un mot et la coloration doit être activée.
-:::
-
-Lorsque cette option est activée, le survol d’un mot le met en évidence et vous permet de voir comment Yomitan l’a segmenté.
+Met en évidence le mot sous votre pointeur lorsque la vidéo ou la liste des sous-titres a le focus. Cela montre comment Yomitan découpe le sous-titre en mots.
 
 ### Afficher la couleur des mots uniquement au survol {#only-display-word-color-on-hover}
 

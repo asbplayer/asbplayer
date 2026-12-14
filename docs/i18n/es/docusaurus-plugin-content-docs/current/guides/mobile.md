@@ -57,13 +57,13 @@ La píldora de la interfaz móvil aparece en la parte superior del vídeo cuando
     - **Minar / Grabar**: toca para minar el subtítulo actual (o iniciar/detener la grabación manual cuando no haya subtítulos cargados o mientras se graba). **Mantén pulsado** para abrir el menú de captura (**Iniciar grabación**, incluso si hay subtítulos cargados; **Copiar** el subtítulo actual; y **Captura de pantalla** para sustituir la captura de la última tarjeta minada por el fotograma actual).
     - **Subtítulos**: toca para activar o desactivar todos los subtítulos. Si hay varias pistas cargadas, **mantén pulsado** para activar o desactivar pistas de subtítulos de vídeo individuales.
     - **Modos de reproducción y recetas**: toca para cambiar de modo de reproducción y receta.
-    - **Estado de palabra** (aparece después de tocar una palabra anotada): toca el icono de etiqueta para marcar el estado de la palabra o activar o desactivar **Ignorada**.
+    - **Estado de palabra** (aparece después de tocar una palabra en una pista con [**Activar la recopilación de palabras desde los subtítulos**](../reference/settings.md#enable-word-collection-from-subtitles) activado): toca el icono de etiqueta para marcar el estado de la palabra o activar o desactivar **Ignorada**.
 
 ### Lista de subtítulos {#subtitle-list}
 
 En orientación vertical, la lista de subtítulos aparece debajo del vídeo; en orientación horizontal, aparece junto al vídeo. En ambas orientaciones se puede activar o desactivar desde los controles de vídeo.
 
-- **Toca un subtítulo** para buscarlo. Al tocar una palabra anotada se muestran sus anotaciones y aparece un botón de etiqueta en la esquina para marcar su estado o activar o desactivar **Ignorada**. Mantén pulsado con un dedo para usar la selección de texto nativa (para Copiar o Buscar).
+- **Toca un subtítulo** para buscarlo. Al tocar una palabra se muestran sus anotaciones. Con [**Activar la recopilación de palabras desde los subtítulos**](../reference/settings.md#enable-word-collection-from-subtitles) activado, también aparece un botón de etiqueta en la esquina para marcar su estado o activar o desactivar **Ignorada**. Mantén pulsado con un dedo para usar la selección de texto nativa (para Copiar o Buscar).
 - **Mantén dos dedos** sobre una fila de subtítulos para activar el modo de selección múltiple; después, **toca otras filas** para seleccionarlas o quitar su selección mientras te desplazas con normalidad con un dedo. Toca **Minar** en la barra superior para minar el rango seleccionado, o toca **Cancelar** (o quita la selección de la última fila) para salir.
 - **Arrastra con tres dedos** en cualquier parte de la lista de subtítulos (o arrastra su borde) para cambiar su tamaño (hacia arriba o abajo en orientación vertical, a la izquierda o derecha en horizontal). En vertical, al arrastrar se ajusta a la altura de la relación de aspecto, pero puedes continuar en ambos sentidos; en horizontal, la reducción se detiene cuando el vídeo queda alineado con la pantalla.
 - **Mantén tres dedos** sobre la lista de subtítulos para abrir la barra de búsqueda **Buscar** (el equivalente táctil de `Ctrl+F` / `Cmd+F`).

@@ -340,7 +340,7 @@ Le parole importate sono considerate locali e hanno la precedenza sulle fonti es
 La finestra di importazione permette di incollare testo qualsiasi (asbplayer lo suddivide in parole) e di importare file esportati in precedenza.
 
 :::tip
-Puoi passare il puntatore sulle parole e usare le [scorciatoie da tastiera per le annotazioni](#annotation-keyboard-shortcuts) per modificarne localmente lo stato.
+Con [**Attivare la raccolta di parole dai sottotitoli**](#enable-word-collection-from-subtitles) attivo, puoi passare il puntatore sulle parole e usare le [scorciatoie da tastiera per le annotazioni](#annotation-keyboard-shortcuts) per modificarne localmente lo stato.
 :::
 
 ### Esportare parole {#export-words}
@@ -378,6 +378,16 @@ Seleziona la traccia di sottotitoli a cui si applicano queste impostazioni di an
 ### Colorare i sottotitoli in base alle parole conosciute {#colorize-subtitles-based-on-known-words}
 
 Attiva lo stile basato sullo stato delle parole (non raccolte, sconosciute, in apprendimento e così via). Lo stile usa [**Stile del colore delle parole**](#word-color-style) e [**Colori dello stato delle parole**](#word-status-colors).
+
+### Attivare la raccolta di parole dai sottotitoli {#enable-word-collection-from-subtitles}
+
+Permette di contrassegnare lo stato delle parole e di attivare/disattivare **Ignorato** sulla traccia selezionata. Usa le [scorciatoie da tastiera per le annotazioni](#annotation-keyboard-shortcuts) su una parola sotto il puntatore o selezionata con la tastiera, oppure tocca una parola e apri il menu dei tag su [dispositivi mobili](../guides/mobile.md#mobile-overlay). La traccia richiede una [connessione a Yomitan](../guides/annotation.md#setup) funzionante. È sempre attivo finché è attiva [**Colorare i sottotitoli in base alle parole conosciute**](#colorize-subtitles-based-on-known-words).
+
+Con la colorazione disattivata, un'etichetta sopra la parola mostra la modifica una volta salvata, come **Sconosciuto → In apprendimento**.
+
+:::info
+Le scorciatoie da tastiera richiedono che il lettore abbia il focus. Se non funzionano, fai clic sul lettore per assegnargli il focus. A seconda di dove si trova il focus, le scorciatoie funzionano sul video o sull'elenco dei sottotitoli (ma non su entrambi contemporaneamente). [**Evidenziare le parole al passaggio del puntatore**](#highlight-words-on-hover) mostra a quale parola si applica una scorciatoia.
+:::
 
 ### Generare automaticamente le statistiche {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Determina lo spessore in pixel dello stile **Sottolineato**, **Soprallineato** e
 
 ### Evidenziare le parole al passaggio del puntatore {#highlight-words-on-hover}
 
-:::info
-L’evidenziazione indica quale elemento ha il focus di asbplayer per ricevere le scorciatoie da tastiera. Se non appare, potrebbe essere necessario fare clic sul lettore per assegnargli il focus. Le scorciatoie funzionano sul video o sull’elenco dei sottotitoli, ma non su entrambi contemporaneamente, a seconda di quale elemento ha il focus.
-
-L’evidenziazione serve soprattutto a mostrare quale parola stai indicando per raccoglierla. Perciò, il puntatore deve trovarsi su una parola e la colorazione deve essere attiva.
-:::
-
-Se attiva, la parola viene evidenziata quando ci passi sopra con il puntatore; così puoi vedere come Yomitan l’ha suddivisa.
+Evidenzia la parola sotto il puntatore mentre il video o l'elenco dei sottotitoli ha il focus. Questo mostra come Yomitan suddivide il sottotitolo in parole.
 
 ### Mostrare il colore delle parole solo al passaggio del puntatore {#only-display-word-color-on-hover}
 

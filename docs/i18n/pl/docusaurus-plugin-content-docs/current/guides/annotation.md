@@ -10,6 +10,7 @@ asbplayer może dodawać adnotacje do napisów, aby ułatwić naukę języka. Fu
 
 - **Stylizacja słów**: zmiana koloru, podkreślenie, obramowanie i inne efekty zależne od statusu słowa
     - status znajomości słów można pobierać i synchronizować z Anki lub WaniKani, a także śledzić lokalnie w asbplayerze (dostępne są funkcje importowania i eksportowania, które ułatwiają uzupełnianie znanych słów)
+- **Zbieranie słów**: oznaczaj i śledź słowa bezpośrednio w napisach
 - **Adnotacje odczytu**: odczyty wyświetlane nad każdym słowem lub zależnie od jego statusu
 - **Adnotacje częstotliwości**: częstotliwość oparta na rankingu wyświetlana pod każdym słowem lub zależnie od jego statusu (wymaga co najmniej jednego słownika częstotliwości opartego na rankingu)
 - **Adnotacje akcentu wyrazowego**: wzorce akcentu wyświetlane nad furiganą lub słowami zapisanymi kana (wymaga co najmniej jednego słownika akcentu wyrazowego)

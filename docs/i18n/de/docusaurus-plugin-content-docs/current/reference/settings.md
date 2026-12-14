@@ -340,7 +340,7 @@ Importierte Wörter gelten als lokal und haben bei der Bestimmung des Wortstatus
 Im Importdialog können Sie beliebigen Text einfügen (asbplayer zerlegt ihn in Wörter) und zuvor exportierte Dateien importieren.
 
 :::tip
-Sie können mit dem Mauszeiger auf Wörter zeigen und ihren Status mithilfe der [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) lokal ändern.
+Wenn [**Wörtererfassung aus Untertiteln aktivieren**](#enable-word-collection-from-subtitles) aktiviert ist, können Sie mit dem Mauszeiger auf Wörter zeigen und ihren Status mithilfe der [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) lokal ändern.
 :::
 
 ### Wörter exportieren {#export-words}
@@ -378,6 +378,16 @@ Wählt die Untertitelspur aus, für die diese Annotationseinstellungen gelten.
 ### Untertitel anhand bekannter Wörter einfärben {#colorize-subtitles-based-on-known-words}
 
 Aktiviert die Gestaltung anhand des Wortstatus (nicht erfasst, unbekannt, im Lernprozess usw.). Dafür werden die konfigurierten [**Wortfarbstile**](#word-color-style) und [**Wortstatusfarben**](#word-status-colors) verwendet.
+
+### Wörtererfassung aus Untertiteln aktivieren {#enable-word-collection-from-subtitles}
+
+Ermöglicht das Markieren von Wortstatus und das Umschalten von **Ignoriert** auf der ausgewählten Spur. Verwenden Sie die [Annotation-Tastaturkürzel](#annotation-keyboard-shortcuts) auf einem überfahrenen oder per Tastatur ausgewählten Wort oder tippen Sie auf einem [Mobilgerät](../guides/mobile.md#mobile-overlay) auf ein Wort und öffnen Sie das Tag-Menü. Die Spur benötigt eine funktionierende [Yomitan-Verbindung](../guides/annotation.md#setup). Sie ist immer aktiviert, solange [**Untertitel anhand bekannter Wörter einfärben**](#colorize-subtitles-based-on-known-words) aktiviert ist.
+
+Bei deaktivierter Einfärbung zeigt ein Label über dem Wort die Änderung an, sobald sie gespeichert ist, z. B. **Unbekannt → Im Lernprozess**.
+
+:::info
+Tastaturkürzel erfordern, dass der Player den Fokus hat. Wenn sie nichts bewirken, klicken Sie auf den Player, um ihn zu fokussieren. Je nach Fokus funktionieren die Kürzel entweder im Video oder in der Untertitelliste (aber nicht gleichzeitig in beiden). [**Wörter beim Darüberfahren hervorheben**](#highlight-words-on-hover) zeigt an, auf welches Wort sich ein Kürzel bezieht.
+:::
 
 ### Statistiken automatisch erstellen {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Legt die Stärke (in Pixeln) der Gestaltung **Unterstreichen**, **Überstreichen
 
 ### Wörter beim Darüberfahren hervorheben {#highlight-words-on-hover}
 
-:::info
-Diese Hervorhebung zeigt an, ob asbplayer den Fokus hat, um Tastaturkürzel zu erkennen. Wenn die Hervorhebung nicht erscheint, müssen Sie möglicherweise auf den Player klicken, um ihn zu fokussieren. Tastaturkürzel funktionieren je nach Fokus entweder im Video oder in der Untertitelliste, jedoch nicht gleichzeitig in beiden.
-
-Die Hervorhebung soll vor allem zeigen, welches Wort Sie gerade zum Erfassen anvisieren. Daher muss das Ziel des Mauszeigers ein Wort sein und die Einfärbung aktiviert sein.
-:::
-
-Wenn diese Option aktiviert ist, wird ein Wort beim Darüberfahren hervorgehoben. So können Sie erkennen, wie Yomitan es zerlegt hat.
+Hebt das Wort unter dem Mauszeiger hervor, während das Video oder die Untertitelliste den Fokus hat. So sehen Sie, wie Yomitan den Untertitel in Wörter zerlegt.
 
 ### Wortfarbe nur beim Darüberfahren anzeigen {#only-display-word-color-on-hover}
 

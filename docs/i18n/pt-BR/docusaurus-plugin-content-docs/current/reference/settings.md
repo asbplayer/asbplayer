@@ -340,7 +340,7 @@ As palavras importadas são consideradas locais e têm prioridade sobre fontes e
 A caixa de diálogo de importação permite colar qualquer texto (o asbplayer fará a tokenização) e importar arquivos exportados anteriormente.
 
 :::tip
-Você pode passar o cursor sobre as palavras e usar os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) para alterar localmente o estado delas.
+Com [**Ativar a coleta de palavras das legendas**](#enable-word-collection-from-subtitles) ativado, você pode passar o cursor sobre as palavras e usar os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) para alterar localmente o estado delas.
 :::
 
 ### Exportar palavras {#export-words}
@@ -378,6 +378,16 @@ Seleciona a faixa de legendas à qual as configurações de anotação se aplica
 ### Colorir legendas com base nas palavras conhecidas {#colorize-subtitles-based-on-known-words}
 
 Ativa o estilo das palavras de acordo com o estado (não coletada, desconhecida, em aprendizado etc.). O estilo usa o [**estilo de cor das palavras**](#word-color-style) e as [**cores dos estados das palavras**](#word-status-colors) configurados.
+
+### Ativar a coleta de palavras das legendas {#enable-word-collection-from-subtitles}
+
+Permite marcar estados das palavras e ativar/desativar **Ignorada** na faixa selecionada. Use os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) em uma palavra sob o cursor ou selecionada pelo teclado, ou toque em uma palavra e abra o menu de etiquetas em [dispositivos móveis](../guides/mobile.md#mobile-overlay). A faixa precisa de uma [conexão com o Yomitan](../guides/annotation.md#setup) funcional. Ela fica sempre ativada enquanto [**Colorir legendas com base nas palavras conhecidas**](#colorize-subtitles-based-on-known-words) estiver ativada.
+
+Com a coloração desativada, uma etiqueta acima da palavra mostra a mudança assim que ela é salva, como **Desconhecida → Em aprendizado**.
+
+:::info
+Os atalhos de teclado exigem que o player esteja em foco. Se não fizerem nada, clique no player para colocá-lo em foco. Os atalhos funcionam no vídeo ou na lista de legendas (mas não nos dois ao mesmo tempo), dependendo de onde está o foco. [**Realçar palavras ao passar o cursor**](#highlight-words-on-hover) mostra a qual palavra um atalho se aplica.
+:::
 
 ### Gerar estatísticas automaticamente {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Controla a espessura (em pixels) dos estilos **Sublinhado**, **Sublinhar acima**
 
 ### Realçar palavras ao passar o cursor {#highlight-words-on-hover}
 
-:::info
-Esse realce indica qual elemento está em foco para que o asbplayer registre os atalhos de teclado. Se o realce não aparecer, talvez seja necessário clicar no player para colocá-lo em foco. Os atalhos de teclado funcionam no vídeo ou na lista de legendas, mas não nos dois ao mesmo tempo, dependendo de onde está o foco.
-
-O realce serve principalmente para mostrar qual palavra está sob o cursor para ser coletada. Portanto, o item sob o cursor deve ser uma palavra e a opção de colorização precisa estar ativada.
-:::
-
-Quando ativada, essa opção realça a palavra sob o cursor para ajudar a entender como o Yomitan a tokenizou.
+Realça a palavra sob o cursor enquanto o vídeo ou a lista de legendas está em foco. Isso mostra como o Yomitan divide a legenda em palavras.
 
 ### Exibir a cor da palavra somente ao passar o cursor {#only-display-word-color-on-hover}
 

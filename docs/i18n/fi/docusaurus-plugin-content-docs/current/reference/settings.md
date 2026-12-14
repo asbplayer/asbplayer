@@ -340,7 +340,7 @@ Tuotuja sanoja käsitellään paikallisina, ja niiden tietoja käytetään ulkoi
 Tuontivalintaikkunassa voi liittää mitä tahansa tekstiä (asbplayer jakaa sen sanoiksi) tai tuoda aiemmin vietyjä tiedostoja.
 
 :::tip
-Voit viedä osoittimen sanojen päälle ja muuttaa niiden paikallista tilaa [annotoinnin pikanäppäimillä](#annotation-keyboard-shortcuts).
+Kun [**Ota sanojen kerääminen tekstityksistä käyttöön**](#enable-word-collection-from-subtitles) on käytössä, voit viedä osoittimen sanojen päälle ja muuttaa niiden paikallista tilaa [annotoinnin pikanäppäimillä](#annotation-keyboard-shortcuts).
 :::
 
 ### Vie sanoja {#export-words}
@@ -378,6 +378,16 @@ Valitsee tekstitysraidan, johon näitä annotointiasetuksia sovelletaan.
 ### Väritä tekstitykset tunnettujen sanojen mukaan {#colorize-subtitles-based-on-known-words}
 
 Ottaa käyttöön sanojen tilaan perustuvan tyylin (ei kerätty, tuntematon, opettelussa jne.). Tyyli käyttää määritettyjä [**sanan väritapoja**](#word-color-style) ja [**sanojen tilavärejä**](#word-status-colors).
+
+### Ota sanojen kerääminen tekstityksistä käyttöön {#enable-word-collection-from-subtitles}
+
+Mahdollistaa sanatilojen merkitsemisen ja **Ohitettu**-tilan vaihtamisen valitulla raidalla. Käytä [annotoinnin pikanäppäimiä](#annotation-keyboard-shortcuts) osoittimen alla olevaan tai näppäimistöllä valittuun sanaan, tai napauta sanaa ja avaa tunnistevalikko [mobiililaitteella](../guides/mobile.md#mobile-overlay). Raita tarvitsee toimivan [Yomitan-yhteyden](../guides/annotation.md#setup). Se on aina käytössä, kun [**Väritä tekstitykset tunnettujen sanojen mukaan**](#colorize-subtitles-based-on-known-words) on käytössä.
+
+Kun väritys on pois päältä, tallennuksen jälkeen sanan yläpuolella oleva tunniste näyttää muutoksen, esimerkiksi **Tuntematon → Opettelussa**.
+
+:::info
+Pikanäppäimet vaativat, että soittimella on kohdistus. Jos ne eivät tee mitään, napsauta soitinta kohdistaaksesi sen. Pikanäppäimet toimivat joko videossa tai tekstityslistassa (mutta eivät molemmissa yhtä aikaa) kohdistuksen sijainnin mukaan. [**Korosta sanoja osoittimen alla**](#highlight-words-on-hover) näyttää, mihin sanaan pikanäppäin vaikuttaa.
+:::
 
 ### Luo tilastot automaattisesti {#generate-statistics-automatically}
 
@@ -572,13 +582,7 @@ Määrittää **Alleviivaus**-, **Yliviivaus yläpuolelta-** ja **Ääriviiva**-
 
 ### Korosta sanoja osoittimen alla {#highlight-words-on-hover}
 
-:::info
-Korostus osoittaa, missä asbplayerin kohdistuksen on oltava pikanäppäinten tunnistamista varten. Jos korostus ei näy, napsauta soitinta kohdistaaksesi sen. Pikanäppäimet toimivat joko videossa tai tekstityslistassa sen mukaan, kumpaan kohdistus on asetettu, mutta eivät molemmissa yhtä aikaa.
-
-Korostuksen tarkoitus on auttaa näkemään, minkä sanan olet valinnut kerättäväksi osoittamalla sitä. Siksi osoittimen alla täytyy olla sana ja väritys on otettava käyttöön.
-:::
-
-Kun tämä on käytössä, osoittimen alla oleva sana korostetaan, mikä auttaa hahmottamaan, miten Yomitan on sanastanut sen.
+Korostaa osoittimen alla olevan sanan, kun videolla tai tekstityslistalla on kohdistus. Tämä näyttää, miten Yomitan jakaa tekstityksen sanoiksi.
 
 ### Näytä sanan väri vain osoittimen alla {#only-display-word-color-on-hover}
 
