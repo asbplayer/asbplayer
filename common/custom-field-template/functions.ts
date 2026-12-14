@@ -1,5 +1,6 @@
 import { furiganaHtml } from '@project/common/custom-field-template/context';
 import type { ExprContext, SurroundingSubtitles } from '@project/common/custom-field-template/context';
+import { promptText } from '@project/common/custom-field-template/prompt';
 
 export interface ExprFunction {
     readonly call: (args: string[], context: ExprContext) => string | Promise<string>;
@@ -47,14 +48,19 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     lower: { call: ([value]) => value.toLowerCase() },
     empty: { call: ([value]) => String(!isTruthy(value)) },
+    // Debounced so typing in the dialog does not start a model call per keystroke.
+    // Skipped when a value it interpolates is empty: there is nothing to ask
+    // about. Effectful, so history views must not run it automatically.
+    prompt: {
+        call: ([text]) => promptText(text),
+        debounceMs: 600,
+        requiresResolvedArguments: true,
+        effectful: true,
+    },
     surrounding_subtitle: { call: ([index], context) => surroundingValue(context.surrounding, index, false) },
     surrounding_subtitle_furigana: {
         call: ([index], context) => surroundingValue(context.surrounding, index, true),
     },
-    // `prompt` is intentionally absent while the built-in Prompt API integration
-    // is paused. Restoring the entry here and in `functionSignatures` is all the
-    // language needs. Mark it `effectful: true` so history views defer it. `prompt.ts`
-    // and its tests are unchanged.
 };
 
 export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
@@ -63,6 +69,7 @@ export const functionSignatures: Readonly<Record<string, FunctionSignature>> = {
     replace: { minArgs: 3, maxArgs: 3, params: ['value', 'from', 'to'] },
     lower: exactlyOne('value'),
     empty: exactlyOne('value'),
+    prompt: exactlyOne('text'),
     surrounding_subtitle: exactlyOne('offset'),
     surrounding_subtitle_furigana: exactlyOne('offset'),
 };
