@@ -12,6 +12,7 @@ import { adjacentSubtitle } from '@project/common/util';
 import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/services/frame-color-scheme';
 import { v4 as uuidv4 } from 'uuid';
 import { PlayMode } from '@project/common';
+import { send, errorReply } from '@project/extension/src/services/messaging';
 
 const smallScreenVideoHeightThreshold = 300;
 
@@ -149,9 +150,10 @@ export class MobileVideoOverlayController {
                 if (this._overlayInstanceId !== message.message.overlayInstanceId) {
                     return;
                 }
-                void this._model()
-                    .then(sendResponse)
-                    .catch((error) => asbError('mobile-overlay', 'Failed to load the overlay model:', error));
+                this._model().then(sendResponse, (error) => {
+                    asbError('mobile-overlay', 'Failed to load the overlay model:', error);
+                    sendResponse(errorReply(error));
+                });
                 this._uiInitialized = true;
                 return true;
             }
@@ -190,7 +192,7 @@ export class MobileVideoOverlayController {
             },
             src: this._context.registeredVideoSrc,
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }
 
     setPlaybackModes(modes: ReadonlySet<PlayMode>): void {

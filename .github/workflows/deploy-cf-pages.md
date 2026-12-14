@@ -10,13 +10,16 @@ concurrency:
   group: deploy-cf-pages
   cancel-in-progress: false
 
-model: gpt-6-luna
-max-ai-credits: 10000 # AWF's per-run hard cap; -1 fails AWF config validation
+model: go/deepseek-v4.1-flash
+max-ai-credits: 10000 # Applies to AWF-proxied inference only; this engine calls OpenCode Go directly
 engine:
-  id: codex
+  id: opencode-go
   env:
-    OPENAI_BASE_URL: https://opencode.ai/zen/go/v1
-    OPENAI_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+    OPENCODE_ALLOW_BASH: "1"
+
+imports:
+  - shared/opencode-go.md
+  - shared/opencode-go-ripgrep.md
 
 network:
   allowed:

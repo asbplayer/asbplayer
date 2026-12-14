@@ -1,31 +1,4 @@
-import { afterEach, expect, it, jest } from '@jest/globals';
-
-// The package ships ESM that this repository's Jest setup does not transform.
-jest.mock('@qgustavor/srt-parser', () => ({
-    __esModule: true,
-    default: class {
-        toSrt(nodes: readonly { id: string; startTime: number; endTime: number; text: string }[]): string {
-            const timestamp = (milliseconds: number) => {
-                const hours = Math.floor(milliseconds / 3_600_000);
-                const minutes = Math.floor(milliseconds / 60_000) % 60;
-                const seconds = Math.floor(milliseconds / 1000) % 60;
-                const remainder = milliseconds % 1000;
-                return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
-                    .toString()
-                    .padStart(2, '0')},${remainder.toString().padStart(3, '0')}`;
-            };
-            return nodes
-                .map(
-                    (node) =>
-                        `${node.id}\r\n${timestamp(node.startTime)} --> ${timestamp(node.endTime)}\r\n${node.text.replace(
-                            '\n',
-                            '\r\n'
-                        )}\r\n\r\n`
-                )
-                .join('');
-        }
-    },
-}));
+import { afterEach, expect, it, vi } from 'vitest';
 
 import {
     BaseGenericPageDiscovery,
@@ -55,16 +28,15 @@ function appendScript(text: string) {
 }
 
 function appendFlightChunk(chunk: string) {
-    appendScript(`self.__next_f.push([1,${JSON.stringify(chunk)}])`);
+    // Initialize the queue so script order does not matter.
+    appendScript(`self.__next_f = self.__next_f || []; self.__next_f.push([1,${JSON.stringify(chunk)}])`);
 }
 
 function mockPerformanceEntries(entries: readonly PerformanceEntry[], navigationUrl?: string) {
-    const performanceWithEntries = performance as Performance & {
-        getEntriesByType?: (entryType: string) => PerformanceEntryList;
-    };
-    const original = performanceWithEntries.getEntriesByType;
-    Object.defineProperty(performanceWithEntries, 'getEntriesByType', {
+    const original = Object.getOwnPropertyDescriptor(performance, 'getEntriesByType');
+    Object.defineProperty(performance, 'getEntriesByType', {
         configurable: true,
+        writable: true,
         value: (entryType: string) => {
             if (entryType === 'resource') return entries;
             if (entryType === 'navigation' && navigationUrl !== undefined) return [{ name: navigationUrl }];
@@ -72,8 +44,8 @@ function mockPerformanceEntries(entries: readonly PerformanceEntry[], navigation
         },
     });
     return () => {
-        if (original === undefined) Reflect.deleteProperty(performanceWithEntries, 'getEntriesByType');
-        else performanceWithEntries.getEntriesByType = original;
+        if (original === undefined) Reflect.deleteProperty(performance, 'getEntriesByType');
+        else Object.defineProperty(performance, 'getEntriesByType', original);
     };
 }
 
@@ -105,7 +77,7 @@ function mockTextTrack(video: HTMLVideoElement, initialCues: readonly object[]) 
 }
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     document.body.replaceChildren();
     document.head.querySelectorAll('meta[property="og:title"]').forEach((element) => element.remove());
     document.title = '';
@@ -419,7 +391,7 @@ it('returns existing results if reading an inline script throws', async () => {
             throw new Error('Unable to read script');
         },
     });
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     expect((await new BaseGenericPageDiscovery().videoData(video)).subtitles).toMatchObject([
         { url: 'http://localhost/native.vtt' },
@@ -483,7 +455,7 @@ ${segments.map((segment) => `#EXTINF:10,\n${segment}`).join('\n')}
             ],
         ]);
         const originalFetch = globalThis.fetch;
-        const fetchSpy = jest.fn(async (input: RequestInfo | URL) => {
+        const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
             const url = typeof Request !== 'undefined' && input instanceof Request ? input.url : input.toString();
             const text = manifests.get(url);
             if (text === undefined) {

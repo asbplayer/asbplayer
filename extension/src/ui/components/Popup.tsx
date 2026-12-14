@@ -1,8 +1,8 @@
 import type { Command, HttpPostMessage, OpenStatisticsOverlayMessage, PopupToExtensionCommand } from '@project/common';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import { chromeCommandBindsToKeyBinds, dictionaryTrackEnabled } from '@project/common/settings';
-import SettingsForm from '@project/common/components/SettingsForm';
-import PanelIcon from '@project/common/components/PanelIcon';
+import SettingsForm from '@project/common/ui/components/SettingsForm';
+import PanelIcon from '@project/common/ui/components/PanelIcon';
 import LaunchIcon from '@mui/icons-material/Launch';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { useCallback, useMemo } from 'react';
@@ -10,29 +10,29 @@ import Button from '@mui/material/Button';
 import type { ButtonProps } from '@mui/material/Button';
 import ButtonGroup from '@mui/material/ButtonGroup';
 import { useTranslation } from 'react-i18next';
-import type { Fetcher } from '@project/common/src/fetcher';
-import { useLocalFontFamilies } from '@project/common/hooks';
-import { Anki } from '@project/common/anki';
+import type { Fetcher } from '@project/common/fetcher';
+import { useLocalFontFamilies } from '@project/common/ui/hooks';
+import { Anki } from '@project/common/integrations/anki';
 import { useSupportedLanguages } from '@project/extension/src/ui/hooks/use-supported-languages';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { isFirefoxBuild } from '@/services/build-flags';
 import { isMobile } from 'react-device-detect';
-import SettingsProfileSelectMenu from '@project/common/components/SettingsProfileSelectMenu';
+import SettingsProfileSelectMenu from '@project/common/ui/components/SettingsProfileSelectMenu';
 import { settingsPageConfigs } from '@/services/pages';
 import Stack from '@mui/material/Stack';
-import TutorialIcon from '@project/common/components/TutorialIcon';
+import TutorialIcon from '@project/common/ui/components/TutorialIcon';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import Paper from '@mui/material/Paper';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
-import { useAnnotationTutorial } from '@project/common/hooks/use-annotation-tutorial';
+import { useAnnotationTutorial } from '@project/common/ui/hooks/use-annotation-tutorial';
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { uiTabRegistry, useMediaId } from '@project/extension/src/ui/hooks/use-media-id';
 import { useExternalConnections } from '@project/extension/src/ui/hooks/use-external-connections';
-import Statistics from '@project/common/components/Statistics';
+import Statistics from '@project/common/ui/components/Statistics';
 import Box from '@mui/material/Box';
 import { createStatisticsPopup } from '@/services/statistics-util';
-import Tooltip from '@project/common/components/Tooltip';
+import Tooltip from '@project/common/ui/components/Tooltip';
 import { useCurrentTabId } from '@project/extension/src/ui/hooks/use-current-tab-id';
 import ExternalConnections from '@/ui/components/ExternalConnections';
 import { activePendingExternalConnections } from '@project/common/global-state';
@@ -41,6 +41,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { ToggleButtonProps } from '@mui/material/ToggleButton';
 import ExtensionIcon from '@mui/icons-material/Extension';
 import Badge from '@mui/material/Badge';
+import { send, request } from '@project/extension/src/services/messaging';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -74,7 +75,7 @@ class ExtensionFetcher implements Fetcher {
                 messageId: '',
             },
         };
-        return browser.runtime.sendMessage(httpPostCommand);
+        return request(httpPostCommand, { timeoutMs: null }); // AnkiConnect can wait for the user
     }
 }
 
@@ -164,7 +165,7 @@ const Popup = ({
                 force: true,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const settingsRef = useRef<AsbplayerSettings>(settings);
     settingsRef.current = settings;
@@ -302,6 +303,7 @@ const Popup = ({
                             extensionSupportsAutoPauseResume
                             extensionSupportsExportCardBind
                             extensionSupportsPageSettings
+                            extensionSupportsExtendedPageSettings
                             extensionSupportsDictionary
                             extensionSupportsDictionaryBrowser
                             extensionSupportsDictionaryWaniKani
@@ -325,6 +327,7 @@ const Popup = ({
                             profiles={profilesContext.profiles}
                             activeProfile={profilesContext.activeProfile}
                             pageConfigs={settingsPageConfigs}
+                            globalStateProvider={globalStateProvider}
                             localFontsAvailable={localFontsAvailable}
                             localFontsPermission={localFontsPermission}
                             localFontFamilies={localFontFamilies}

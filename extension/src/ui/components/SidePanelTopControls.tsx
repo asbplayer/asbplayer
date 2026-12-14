@@ -1,6 +1,6 @@
 import IconButton from '@mui/material/IconButton';
 import HistoryIcon from '@mui/icons-material/History';
-import LoadSubtitlesIcon from '@project/common/components/LoadSubtitlesIcon';
+import LoadSubtitlesIcon from '@project/common/ui/components/LoadSubtitlesIcon';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import ImportExportIcon from '@mui/icons-material/ImportExport';
 import BarChartIcon from '@mui/icons-material/BarChart';
@@ -17,7 +17,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Popover from '@mui/material/Popover';
 import type { ForwardedRef } from 'react';
 import React, { useEffect, useState } from 'react';
-import Tooltip from '@project/common/components/Tooltip';
+import Tooltip from '@project/common/ui/components/Tooltip';
 import { useTranslation } from 'react-i18next';
 
 interface Props {

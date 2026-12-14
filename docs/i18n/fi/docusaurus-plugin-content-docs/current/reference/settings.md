@@ -340,7 +340,7 @@ Tuotuja sanoja käsitellään paikallisina, ja niiden tietoja käytetään ulkoi
 Tuontivalintaikkunassa voi liittää mitä tahansa tekstiä (asbplayer jakaa sen sanoiksi) tai tuoda aiemmin vietyjä tiedostoja.
 
 :::tip
-Voit viedä osoittimen sanojen päälle ja muuttaa niiden paikallista tilaa [annotoinnin pikanäppäimillä](#annotation-keyboard-shortcuts).
+Kun [**Ota sanojen kerääminen tekstityksistä käyttöön**](#enable-word-collection-from-subtitles) on käytössä, voit viedä osoittimen sanojen päälle ja muuttaa niiden paikallista tilaa [annotoinnin pikanäppäimillä](#annotation-keyboard-shortcuts).
 :::
 
 ### Vie sanoja {#export-words}
@@ -379,11 +379,25 @@ Valitsee tekstitysraidan, johon näitä annotointiasetuksia sovelletaan.
 
 Ottaa käyttöön sanojen tilaan perustuvan tyylin (ei kerätty, tuntematon, opettelussa jne.). Tyyli käyttää määritettyjä [**sanan väritapoja**](#word-color-style) ja [**sanojen tilavärejä**](#word-status-colors).
 
+### Ota sanojen kerääminen tekstityksistä käyttöön {#enable-word-collection-from-subtitles}
+
+Mahdollistaa sanatilojen merkitsemisen ja **Ohitettu**-tilan vaihtamisen valitulla raidalla. Käytä [annotoinnin pikanäppäimiä](#annotation-keyboard-shortcuts) osoittimen alla olevaan tai näppäimistöllä valittuun sanaan, tai napauta sanaa ja avaa tunnistevalikko [mobiililaitteella](../guides/mobile.md#mobile-overlay). Raita tarvitsee toimivan [Yomitan-yhteyden](../guides/annotation.md#setup). Se on aina käytössä, kun [**Väritä tekstitykset tunnettujen sanojen mukaan**](#colorize-subtitles-based-on-known-words) on käytössä.
+
+Kun väritys on pois päältä, tallennuksen jälkeen sanan yläpuolella oleva tunniste näyttää muutoksen, esimerkiksi **Tuntematon → Opettelussa**.
+
+:::info
+Pikanäppäimet vaativat, että soittimella on kohdistus. Jos ne eivät tee mitään, napsauta soitinta kohdistaaksesi sen. Pikanäppäimet toimivat joko videossa tai tekstityslistassa (mutta eivät molemmissa yhtä aikaa) kohdistuksen sijainnin mukaan. [**Korosta sanoja osoittimen alla**](#highlight-words-on-hover) näyttää, mihin sanaan pikanäppäin vaikuttaa.
+:::
+
 ### Luo tilastot automaattisesti {#generate-statistics-automatically}
 
 Luo nykyisestä mediasta tilastot automaattisesti latauksen yhteydessä. Tämä ottaa käyttöön myös tilastojen peittokuvan. [Tilastojen avaamisen pikanäppäin](#annotation-keyboard-shortcuts) löytyy Annotointi-ryhmästä.
 
 ### Näytä sanojen lukutavat {#display-word-readings}
+
+:::tip
+Jos valinta sisältää vain asbplayerin tekstityssisältöä ja mukana on perustekstiä, kopioitaessa annotaatiot jätetään pois. Jos valitset vain annotaatioita, kuten lukutavan, yleisyysjärjestyksen tai määritelmän, selain kopioi ne tavalliseen tapaan.
+:::
 
 Näyttää sanojen yläpuolella lukutavat (esimerkiksi furiganan) sanan tilan ja tilamerkintöjen perusteella.
 
@@ -412,6 +426,10 @@ Tavallisesti furigana lisätään vain kanjeihin, mutta tämän ominaisuuden oll
 :::
 
 ### Näytä sanojen määritelmät {#display-word-definitions}
+
+:::tip
+Jos valinta sisältää vain asbplayerin tekstityssisältöä ja mukana on perustekstiä, kopioitaessa annotaatiot jätetään pois. Jos valitset vain annotaatioita, kuten lukutavan, yleisyysjärjestyksen tai määritelmän, selain kopioi ne tavalliseen tapaan.
+:::
 
 Määrittää, näytetäänkö kunkin sanan lyhyt määritelmä tai selitys sanan tilan ja tilamerkintöjen perusteella.
 
@@ -564,13 +582,7 @@ Määrittää **Alleviivaus**-, **Yliviivaus yläpuolelta-** ja **Ääriviiva**-
 
 ### Korosta sanoja osoittimen alla {#highlight-words-on-hover}
 
-:::info
-Korostus osoittaa, missä asbplayerin kohdistuksen on oltava pikanäppäinten tunnistamista varten. Jos korostus ei näy, napsauta soitinta kohdistaaksesi sen. Pikanäppäimet toimivat joko videossa tai tekstityslistassa sen mukaan, kumpaan kohdistus on asetettu, mutta eivät molemmissa yhtä aikaa.
-
-Korostuksen tarkoitus on auttaa näkemään, minkä sanan olet valinnut kerättäväksi osoittamalla sitä. Siksi osoittimen alla täytyy olla sana ja väritys on otettava käyttöön.
-:::
-
-Kun tämä on käytössä, osoittimen alla oleva sana korostetaan, mikä auttaa hahmottamaan, miten Yomitan on sanastanut sen.
+Korostaa osoittimen alla olevan sanan, kun videolla tai tekstityslistalla on kohdistus. Tämä näyttää, miten Yomitan jakaa tekstityksen sanoiksi.
 
 ### Näytä sanan väri vain osoittimen alla {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Kun tämä on käytössä, osoittimen alla oleva sana korostetaan, mikä auttaa 
 Tämä asetus koskee vain tilannetta, jossa [**Väritä tekstitykset tunnettujen sanojen mukaan**](#colorize-subtitles-based-on-known-words) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen värit ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen värejä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen värejä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen värejä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan lukutapa vain osoittimen alla {#only-display-word-reading-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen lukutavat**](#display-word-readings) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen lukutavat ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen lukutapoja tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen lukutapoja koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen lukutapoja vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan yleisyys vain osoittimen alla {#only-display-word-frequency-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen yleisyys**](#display-word-frequency) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen yleisyys on oletuksena piilossa ja näkyy vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen yleisyyttä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen yleisyyttä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen yleisyyttä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä sanan määritelmä vain osoittimen alla {#only-display-word-definitions-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä sanojen määritelmät**](#display-word-definitions) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, sanojen määritelmät ovat oletuksena piilossa ja näkyvät vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää sanojen määritelmiä tavalliseen tapaan.
+- **Käytössä**: Näyttää sanojen määritelmiä koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää sanojen määritelmiä vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Näytä korkoaksentti vain osoittimen alla {#only-display-pitch-accent-on-hover}
 
 :::note
 Tämä asetus koskee vain tilannetta, jossa [**Näytä korkoaksentti (japani)**](#display-pitch-accent-japanese) on käytössä.
 :::
 
-Kun asetus on käytössä videolle tai tekstityslistalle, korkoaksentti on oletuksena piilossa ja näkyy vain, kun osoitin viedään vastaavasti videon tai tekstityslistan tekstitystekstin päälle.
+Valitse asetus erikseen videolle ja tekstityslistalle:
 
+- **Pois käytöstä**: Näyttää korkoaksenttia tavalliseen tapaan.
+- **Käytössä**: Näyttää korkoaksenttia koko tekstitysjakson ajan, kun kohdistin on tekstityksen päällä.
+- **Sana kerrallaan**: Näyttää korkoaksenttia vain silloin, kun kohdistin on sanan päällä tai sana on valittu näppäimistöllä.
+
+Annotoinnin nykyiset kelpoisuussäännöt pätevät edelleen.
 ### Sanan lukutavan koko {#word-reading-size}
 
 Määrittää sanojen lukutapojen (furiganan) koon em-yksikköinä (prosentteina tekstityksen fonttikoosta).
@@ -878,11 +915,15 @@ Jos tekstitysten automaattinen lataus epäonnistuu, pyydä vahvistus ennen tunni
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Suoratoistovideo > Sivut</a> {#pages}
 
-Sivukohtaisten integraatioiden asetukset esimerkiksi YouTubea ja Netflixiä varten. asbplayerissa on kullekin sivulle valmiit oletusasetukset, joita voi muokata Sivut-osiossa.
+Sivukohtaisten integraatioiden asetukset esimerkiksi YouTubea ja Netflixiä varten. asbplayerissa on kullekin sivulle valmiit oletusasetukset, joita voi muokata Sivut-osiossa. Muokattaviin asetuksiin kuuluvat muun muassa lisähostit, polun ja hajautteen regex-lausekkeet, ensisijaiset tai ohitettavat videoiden CSS-valitsimet, videoiden haku shadow root -rakenteista, tyhjän `src`:n sitominen, videon `src`-muutosten käsitteleminen uutena videona sekä automaattisen synkronoinnin suodattimet.
 
 ### Konekäännöksen kohdekielten koodit (vain YouTube) {#youtube-translation-languages}
 
 Määrittää YouTuben konekäännöksessä käytettävät kohdekielet. Kun kielet määritetään tässä, kukin niistä näkyy lisäraitana tekstitysraitojen valitsimessa.
+
+### Kaikki muut sivustot {#all-other-sites}
+
+Voit määrittää isäntäkohtaisesti sivustot, joilla ei ole sisäänrakennettua integraatiota (esimerkiksi `example.com` tai `localhost:8080`). Kullekin isännälle voit ottaa käyttöön yleisen tai aggressiivisen tekstitystunnistuksen, määrittää tekstityksen synkronointisuodattimet (polun ja hajautteen regex-lausekkeet sekä automaattisen latauksen) ja hallita videon tunnistusasetuksia, kuten haku shadow root -rakenteista, videot, joiden `src` on tyhjä, `src`-muutosten käsitteleminen uutena videona sekä ensisijaiset tai ohitettavat videoiden CSS-valitsimet. Sivustot, joilla on sisäänrakennettu integraatio, ovat aina ensisijaisia, ja ne määritetään omassa merkinnässään tämän osion ulkopuolella.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Muut</a> {#misc}
 

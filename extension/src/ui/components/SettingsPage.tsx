@@ -5,18 +5,18 @@ import { useCallback, useMemo } from 'react';
 import { makeStyles } from '@mui/styles';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
-import SettingsForm from '@project/common/components/SettingsForm';
+import SettingsForm from '@project/common/ui/components/SettingsForm';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import { useCommandKeyBinds } from '@project/extension/src/ui/hooks/use-command-key-binds';
-import { useLocalFontFamilies } from '@project/common/hooks';
+import { useLocalFontFamilies } from '@project/common/ui/hooks';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import Paper from '@mui/material/Paper';
-import { Anki } from '@project/common/anki';
+import { Anki } from '@project/common/integrations/anki';
 import { useSupportedLanguages } from '@project/extension/src/ui/hooks/use-supported-languages';
-import SettingsProfileSelectMenu from '@project/common/components/SettingsProfileSelectMenu';
+import SettingsProfileSelectMenu from '@project/common/ui/components/SettingsProfileSelectMenu';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
 import { testCard } from '@project/common/settings';
 import { useTheme } from '@mui/material/styles';
@@ -25,7 +25,9 @@ import { settingsPageConfigs } from '@/services/pages';
 import { openExtensionShortcuts } from '@/services/extension-shortcuts';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
-import { useLocationHash } from '@project/common/hooks/use-location-hash';
+import type { GlobalStateProvider } from '@project/common/global-state';
+import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
 const useStyles = makeStyles<Theme>((theme) => ({
     root: {
@@ -42,9 +44,12 @@ const useStyles = makeStyles<Theme>((theme) => ({
     },
 }));
 
+const noOp = () => {};
+
 interface Props {
     dictionaryProvider: DictionaryProvider;
     logProvider: LogProvider;
+    globalStateProvider: GlobalStateProvider;
     settings: AsbplayerSettings;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     profiles: Profile[];
@@ -67,6 +72,7 @@ const extensionTestCard: () => Promise<CardModel> = () => {
 const SettingsPage = ({
     dictionaryProvider,
     logProvider,
+    globalStateProvider,
     settings,
     inTutorial,
     inAnnotationTutorial,
@@ -100,6 +106,7 @@ const SettingsPage = ({
     const { supportedLanguages } = useSupportedLanguages();
 
     const { hash: scrollToId } = useLocationHash();
+    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
     if (!settings || !anki || !commands || !i18nInitialized) {
         return null;
@@ -107,7 +114,7 @@ const SettingsPage = ({
 
     return (
         <Paper square style={{ height: '100dvh' }}>
-            <Dialog open={true} maxWidth="md" fullWidth className={classes.root} onClose={() => {}}>
+            <Dialog open fullScreen={fullScreen} maxWidth="md" fullWidth className={classes.root} onClose={noOp}>
                 <DialogTitle>{t('settings.title')}</DialogTitle>
                 <DialogContent className={classes.content}>
                     <SettingsForm
@@ -126,6 +133,7 @@ const SettingsPage = ({
                         extensionSupportsAutoPauseResume
                         extensionSupportsExportCardBind
                         extensionSupportsPageSettings
+                        extensionSupportsExtendedPageSettings
                         extensionSupportsAnimatedImageCapture={!isFirefoxBuild}
                         extensionSupportsDictionary
                         extensionSupportsDictionaryBrowser
@@ -149,6 +157,7 @@ const SettingsPage = ({
                         profiles={profileContext.profiles}
                         activeProfile={profileContext.activeProfile}
                         pageConfigs={settingsPageConfigs}
+                        globalStateProvider={globalStateProvider}
                         localFontsAvailable={localFontsAvailable}
                         localFontsPermission={localFontsPermission}
                         localFontFamilies={localFontFamilies}

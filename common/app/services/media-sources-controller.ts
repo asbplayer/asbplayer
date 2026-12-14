@@ -9,11 +9,11 @@ import { embeddedSubtitleProducer } from '@project/common/embedded-subtitles/emb
 import type { EmbeddedSubtitleTrack } from '@project/common/media-probe/subtitle-probe';
 import { probeAudioTracks } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
-import { createBlobUrl, revokeBlobUrl } from '@project/common/blob-url';
+import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { FileSession } from '@project/common/app/services/file-session';
 import type { FileSessionStore } from '@project/common/app/services/file-session';
-import { MediaSources, getExtension } from '@project/common/app/services/media-sources';
-import type { MediaSourceFile, SubtitleSourceFile } from '@project/common/app/services/media-sources';
+import { MediaSources, getExtension } from '@project/common/media-sources';
+import type { MediaSourceFile, SubtitleSourceFile } from '@project/common/media-sources';
 import type { FileSystemFileHandleWithId } from '@project/common/file-system-access';
 import { emptySubtitleSlotId, isEmptySubtitleSlot } from '@project/common/util';
 import { asbError, asbWarn } from '@project/common/util/log';
@@ -361,6 +361,33 @@ export class MediaSourcesController {
             },
         });
         return true;
+    }
+
+    /** Clear all loaded video and subtitle sources while keeping saved session handles available to restore. */
+    unloadAll(): void {
+        this.sourceLifetime.abort();
+        this.sourceLifetime = new AbortController();
+        this.resetPickerDraft();
+        this.cancelDiscovery();
+        this.cancelPendingRequest();
+        this.session.clearDraftHandles();
+        if (this.state.sources.videoFileUrl) revokeBlobUrl(this.state.sources.videoFileUrl);
+        this.embeddedSubtitles.retain([]);
+        this.standaloneSubtitlesNeedSaving = false;
+        this.subtitleLoadFailed = false;
+        const nextSources = new MediaSources();
+        this.setState({
+            ...this.state,
+            sources: nextSources,
+            picker: initialPickerState,
+            embeddedSelection: undefined,
+        });
+        this.onSourcesApplied?.({
+            sources: nextSources,
+            newVideo: false,
+            loadingSources: [],
+            resetJumpToSubtitle: true,
+        });
     }
 
     updateSubtitleSources(owner: SubtitleSourceOwner, sourceStates: readonly SubtitleSourceState[]): void {

@@ -2,12 +2,12 @@ import project from '@project/common/project';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import type { ExtensionMessage } from '@project/common/app';
-import { useChromeExtension } from '@project/common/app/hooks/use-chrome-extension';
-import Statistics from '@project/common/components/Statistics';
+import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
+import Statistics from '@project/common/ui/components/Statistics';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { asbError } from '@project/common/util/log';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import Paper from '@mui/material/Paper';
@@ -17,6 +17,7 @@ import { useEffect, useCallback, useMemo } from 'react';
 import { uiTabRegistry, useLastMediaId, useMediaId } from '@project/extension/src/ui/hooks/use-media-id';
 import type { Command, OpenStatisticsOverlayMessage } from '@project/common';
 import { useCurrentTabId } from '@project/extension/src/ui/hooks/use-current-tab-id';
+import { send } from '@project/extension/src/services/messaging';
 
 const dictionaryProvider = new DictionaryProvider(new ExtensionDictionaryStorage());
 const settingsProvider = new SettingsProvider(new ExtensionSettingsStorage());
@@ -60,7 +61,7 @@ const StatisticsUi = () => {
                 force: true,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const currentTabId = useCurrentTabId();
     const currentMediaIdWithSubtitles = useMediaId({

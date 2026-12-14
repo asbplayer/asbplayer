@@ -340,7 +340,7 @@ Zaimportowane słowa są traktowane jako lokalne i podczas określania statusu m
 Okno importowania umożliwia wklejenie dowolnego tekstu (asbplayer podzieli go na słowa) oraz zaimportowanie wcześniej wyeksportowanych plików.
 
 :::tip
-Możesz najechać kursorem na słowa i zmienić ich lokalny status za pomocą [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts).
+Po włączeniu opcji [**Włącz zbieranie słów z napisów**](#enable-word-collection-from-subtitles) możesz najechać kursorem na słowa i zmienić ich lokalny status za pomocą [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts).
 :::
 
 ### Eksportowanie słów {#export-words}
@@ -379,11 +379,25 @@ Wybiera ścieżkę napisów, do której odnoszą się te ustawienia adnotacji.
 
 Włącza stylizację zależną od statusu słów (niezebrane, nieznane, w trakcie nauki itp.). Stylizacja korzysta z ustawień [**Styl koloru słów**](#word-color-style) i [**Kolory statusów słów**](#word-status-colors).
 
+### Włącz zbieranie słów z napisów {#enable-word-collection-from-subtitles}
+
+Włącza oznaczanie statusów słów i przełączanie **Zignorowane** na wybranej ścieżce. Użyj [skrótów klawiszowych adnotacji](#annotation-keyboard-shortcuts) na wskazanym kursorem lub wybranym z klawiatury słowie albo dotknij słowa i otwórz menu tagu na [urządzeniach mobilnych](../guides/mobile.md#mobile-overlay). Ścieżka wymaga działającego [połączenia z Yomitan](../guides/annotation.md#setup). Jest zawsze włączona, gdy włączona jest opcja [**Koloruj napisy na podstawie znanych słów**](#colorize-subtitles-based-on-known-words).
+
+Przy wyłączonym kolorowaniu po zapisaniu zmiany nad słowem pojawia się etykieta, np. **Nieznane → W trakcie nauki**.
+
+:::info
+Skróty klawiszowe wymagają, aby odtwarzacz miał fokus. Jeśli nic nie robią, kliknij odtwarzacz, aby ustawić na nim fokus. Skróty działają dla wideo albo listy napisów (ale nie dla obu naraz), zależnie od położenia fokusu. [**Podświetlaj słowa po najechaniu kursorem**](#highlight-words-on-hover) pokazuje, którego słowa dotyczy skrót.
+:::
+
 ### Automatycznie generuj statystyki {#generate-statistics-automatically}
 
 Automatycznie generuje statystyki bieżących multimediów po ich wczytaniu. Włącza też nakładkę statystyk. Skrót klawiszowy [Otwórz statystyki](#annotation-keyboard-shortcuts) znajduje się w grupie Adnotacje.
 
 ### Wyświetlaj odczyty słów {#display-word-readings}
+
+:::tip
+Jeśli zaznaczenie obejmuje wyłącznie treść napisów asbplayer i zawiera tekst bazowy, kopiowanie pomija adnotacje. Jeśli zaznaczysz tylko adnotacje, takie jak odczyt, ranking częstotliwości lub definicja, przeglądarka skopiuje je jak zwykle.
+:::
 
 Wyświetla nad słowami odczyty (np. furiganę) zależnie od ich statusów i stanów.
 
@@ -412,6 +426,10 @@ Zazwyczaj furiganę otrzymują tylko znaki kanji, ale po włączeniu tej funkcji
 :::
 
 ### Wyświetlaj definicje słów {#display-word-definitions}
+
+:::tip
+Jeśli zaznaczenie obejmuje wyłącznie treść napisów asbplayer i zawiera tekst bazowy, kopiowanie pomija adnotacje. Jeśli zaznaczysz tylko adnotacje, takie jak odczyt, ranking częstotliwości lub definicja, przeglądarka skopiuje je jak zwykle.
+:::
 
 Określa, czy przy każdym słowie wyświetlać krótką definicję lub objaśnienie zależnie od jego statusu i stanów.
 
@@ -564,13 +582,7 @@ Określa grubość (w pikselach) stylów **Podkreślenie**, **Nadkreślenie** i 
 
 ### Podświetlaj słowa po najechaniu kursorem {#highlight-words-on-hover}
 
-:::info
-Podświetlenie wskazuje, czy asbplayer ma fokus potrzebny do obsługi skrótów klawiszowych. Jeśli się nie pojawia, kliknij odtwarzacz, aby ustawić na nim fokus. Skróty klawiszowe działają w danej chwili dla wideo albo listy napisów, zależnie od tego, który element ma fokus.
-
-Podświetlenie pomaga rozpoznać słowo wskazane kursorem w celu oznaczenia go jako znane. Wymaga, aby kursor wskazywał słowo i aby kolorowanie było włączone.
-:::
-
-Po włączeniu tej opcji wskazanie słowa kursorem podświetli je, pomagając zrozumieć, jak Yomitan podzielił je na tokeny.
+Podświetla słowo pod kursorem, gdy wideo lub lista napisów ma fokus. Pokazuje to, jak Yomitan dzieli napis na słowa.
 
 ### Pokazuj kolor słowa tylko po najechaniu kursorem {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Po włączeniu tej opcji wskazanie słowa kursorem podświetli je, pomagając zr
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Koloruj napisy na podstawie znanych słów**](#colorize-subtitles-based-on-known-words).
 :::
 
-Po włączeniu tej opcji kolory słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla kolory słów normalnie.
+- **Włączone**: wyświetla kolory słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla kolory słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj odczyt słowa tylko po najechaniu kursorem {#only-display-word-reading-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj odczyty słów**](#display-word-readings).
 :::
 
-Po włączeniu tej opcji odczyty słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla odczyty słów normalnie.
+- **Włączone**: wyświetla odczyty słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla odczyty słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj częstotliwość słowa tylko po najechaniu kursorem {#only-display-word-frequency-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj częstotliwość słów**](#display-word-frequency).
 :::
 
-Po włączeniu tej opcji częstotliwość słów jest domyślnie ukryta i pojawia się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla częstotliwość słów normalnie.
+- **Włączone**: wyświetla częstotliwość słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla częstotliwość słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj definicje słów tylko po najechaniu kursorem {#only-display-word-definitions-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj definicje słów**](#display-word-definitions).
 :::
 
-Po włączeniu tej opcji definicje słów są domyślnie ukryte i pojawiają się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla definicje słów normalnie.
+- **Włączone**: wyświetla definicje słów w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla definicje słów tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Pokazuj akcent wyrazowy tylko po najechaniu kursorem {#only-display-pitch-accent-on-hover}
 
 :::note
 To ustawienie działa tylko wtedy, gdy włączono opcję [**Wyświetlaj akcent wyrazowy (japoński)**](#display-pitch-accent-japanese).
 :::
 
-Po włączeniu tej opcji akcent wyrazowy jest domyślnie ukryty i pojawia się po najechaniu kursorem na tekst napisów w wideo lub na liście napisów.
+Wybierz osobne ustawienie dla wideo i listy napisów:
 
+- **Wyłączone**: wyświetla akcent wyrazowy normalnie.
+- **Włączone**: wyświetla akcent wyrazowy w całym wierszu napisów po najechaniu kursorem.
+- **Dla każdego słowa**: wyświetla akcent wyrazowy tylko dla słowa wskazanego kursorem lub wybranego za pomocą klawiatury.
+
+Nadal obowiązują dotychczasowe zasady określające, kiedy adnotacje mogą być wyświetlane.
 ### Rozmiar odczytu słów {#word-reading-size}
 
 Określa rozmiar odczytów słów (furigany) w jednostkach em (procent rozmiaru czcionki napisów).
@@ -878,11 +915,15 @@ Jeśli automatyczne wczytanie napisów się nie powiedzie, przed próbą wczytan
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Wideo strumieniowe > Strony</a> {#pages}
 
-Ustawienia integracji z konkretnymi stronami, takimi jak YouTube czy Netflix. asbplayer ma wstępnie skonfigurowane ustawienia domyślne dla każdej strony. W sekcji Strony można je zmienić.
+Ustawienia integracji z konkretnymi stronami, takimi jak YouTube czy Netflix. asbplayer ma wstępnie skonfigurowane ustawienia domyślne dla każdej strony. W sekcji Strony można je zmienić, w tym dodatkowe hosty, wyrażenia regularne ścieżki i hasha, preferowane lub ignorowane selektory CSS wideo, wyszukiwanie wideo w shadow rootach, powiązanie z pustym `src`, traktowanie zmian `src` wideo jako nowego wideo oraz filtry automatycznej synchronizacji.
 
 ### Kody języków docelowych tłumaczenia maszynowego (tylko YouTube) {#youtube-translation-languages}
 
 Określa języki docelowe tłumaczenia maszynowego YouTube. Po wskazaniu języków w selektorze ścieżek napisów pojawią się dodatkowe ścieżki dla każdego z nich.
+
+### Wszystkie inne strony {#all-other-sites}
+
+Pozwala skonfigurować strony bez wbudowanej integracji według hosta (na przykład `example.com` lub `localhost:8080`). Dla każdego hosta można włączyć ogólne lub agresywne wykrywanie napisów, skonfigurować filtry synchronizacji napisów (wyrażenia regularne ścieżki i hasha oraz automatyczne wczytywanie) i kontrolować opcje wykrywania wideo, takie jak wyszukiwanie w shadow rootach, wideo z pustym `src`, traktowanie zmian `src` jako nowego wideo oraz preferowane lub ignorowane selektory CSS wideo. Strony z wbudowaną integracją zawsze mają pierwszeństwo i są konfigurowane we własnym wpisie poza tą sekcją.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Różne</a> {#misc}
 

@@ -7,11 +7,12 @@ import { HttpFetcher } from '@project/common';
 import WebsiteApp from './components/WebsiteApp';
 
 const fetcher = new HttpFetcher();
+const appBase = new URL(import.meta.env.BASE_URL.replace(/\/?$/, '/'), location.origin);
 
 createRoot(document.querySelector('#root')!).render(
     <WebsiteApp
         origin={location.pathname}
-        logoUrl={`${location.pathname === '/' ? '' : location.pathname}/background-colored.png`}
+        logoUrl={new URL('background-colored.png', appBase).href}
         fetcher={fetcher}
     />
 );

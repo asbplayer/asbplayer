@@ -340,7 +340,7 @@ Les mots importés sont considérés comme locaux et prioritaires sur les source
 La boîte de dialogue d’importation permet de coller du texte quelconque (asbplayer le découpera en mots) et d’importer des fichiers précédemment exportés.
 
 :::tip
-Vous pouvez survoler les mots et utiliser les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) pour modifier leur statut localement.
+Avec [**Activer la collecte de mots depuis les sous-titres**](#enable-word-collection-from-subtitles) activé, vous pouvez survoler les mots et utiliser les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) pour modifier leur statut localement.
 :::
 
 ### Exporter des mots {#export-words}
@@ -379,11 +379,25 @@ Sélectionne la piste de sous-titres à laquelle s’appliquent ces paramètres 
 
 Active la mise en forme des mots selon leur statut (non collecté, inconnu, en cours d’apprentissage, etc.). Elle utilise le [**style de couleur des mots**](#word-color-style) et les [**couleurs des statuts de mots**](#word-status-colors) configurés.
 
+### Activer la collecte de mots depuis les sous-titres {#enable-word-collection-from-subtitles}
+
+Permet de marquer les statuts des mots et d’activer/désactiver **Ignoré** sur la piste sélectionnée. Utilisez les [raccourcis clavier d’annotation](#annotation-keyboard-shortcuts) sur un mot survolé ou sélectionné au clavier, ou touchez un mot et ouvrez le menu d’étiquettes sur [appareil mobile](../guides/mobile.md#mobile-overlay). La piste nécessite une [connexion à Yomitan](../guides/annotation.md#setup) fonctionnelle. Il est toujours activé tant que [**Colorer les sous-titres selon les mots connus**](#colorize-subtitles-based-on-known-words) est activé.
+
+Lorsque la coloration est désactivée, une étiquette au-dessus du mot affiche la modification une fois celle-ci enregistrée, par exemple **Inconnu → En cours d’apprentissage**.
+
+:::info
+Les raccourcis clavier nécessitent que le lecteur ait le focus. S’ils ne font rien, cliquez sur le lecteur pour lui donner le focus. Selon l’emplacement du focus, les raccourcis fonctionnent soit sur la vidéo, soit sur la liste des sous-titres (mais pas sur les deux à la fois). [**Mettre les mots en évidence au survol**](#highlight-words-on-hover) indique à quel mot un raccourci s’applique.
+:::
+
 ### Générer automatiquement les statistiques {#generate-statistics-automatically}
 
 Génère automatiquement les statistiques du média actuel lors de son chargement. Cela active également la superposition des statistiques. Le [raccourci clavier Ouvrir les statistiques](#annotation-keyboard-shortcuts) figure dans le groupe Annotation.
 
 ### Afficher la lecture des mots {#display-word-readings}
+
+:::tip
+Lorsqu’une sélection contient uniquement du contenu de sous-titres asbplayer et inclut le texte de base, la copie omet les annotations. Si vous sélectionnez uniquement des annotations, comme une lecture, un rang de fréquence ou une définition, le navigateur les copie comme d’habitude.
+:::
 
 Affiche au-dessus des mots leur lecture (par exemple, les furigana) selon leur statut et leur état.
 
@@ -412,6 +426,10 @@ En règle générale, seuls les kanji reçoivent des furigana. Avec cette option
 :::
 
 ### Afficher les définitions des mots {#display-word-definitions}
+
+:::tip
+Lorsqu’une sélection contient uniquement du contenu de sous-titres asbplayer et inclut le texte de base, la copie omet les annotations. Si vous sélectionnez uniquement des annotations, comme une lecture, un rang de fréquence ou une définition, le navigateur les copie comme d’habitude.
+:::
 
 Détermine si de courtes définitions ou explications sont affichées pour chaque mot selon son statut et son état.
 
@@ -564,13 +582,7 @@ Définit l’épaisseur (en pixels) des styles **Soulignement**, **Surlignement 
 
 ### Mettre les mots en évidence au survol {#highlight-words-on-hover}
 
-:::info
-Cette mise en évidence indique quel élément est actif pour recevoir les raccourcis clavier d’asbplayer. Si elle n’apparaît pas, cliquez sur le lecteur pour lui donner le focus. Selon l’élément actif, les raccourcis clavier ne fonctionnent que sur la vidéo ou sur la liste des sous-titres, mais pas sur les deux à la fois.
-
-Cette mise en évidence sert principalement à vous indiquer quel mot vous survolez afin de le collecter. La cible du survol doit donc être un mot et la coloration doit être activée.
-:::
-
-Lorsque cette option est activée, le survol d’un mot le met en évidence et vous permet de voir comment Yomitan l’a segmenté.
+Met en évidence le mot sous votre pointeur lorsque la vidéo ou la liste des sous-titres a le focus. Cela montre comment Yomitan découpe le sous-titre en mots.
 
 ### Afficher la couleur des mots uniquement au survol {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Lorsque cette option est activée, le survol d’un mot le met en évidence et v
 Ce paramètre s’applique uniquement si [**Colorer les sous-titres selon les mots connus**](#colorize-subtitles-based-on-known-words) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les couleurs des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche les couleurs des mots normalement.
+- **Activé** : affiche les couleurs des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche les couleurs des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher la lecture des mots uniquement au survol {#only-display-word-reading-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher la lecture des mots**](#display-word-readings) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les lectures des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche la lecture des mots normalement.
+- **Activé** : affiche la lecture des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche la lecture des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher la fréquence des mots uniquement au survol {#only-display-word-frequency-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher la fréquence des mots**](#display-word-frequency) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les fréquences des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche la fréquence des mots normalement.
+- **Activé** : affiche la fréquence des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche la fréquence des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher les définitions des mots uniquement au survol {#only-display-word-definitions-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher les définitions des mots**](#display-word-definitions) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, les définitions des mots sont masquées par défaut et ne s’affichent que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche les définitions des mots normalement.
+- **Activé** : affiche les définitions des mots sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche les définitions des mots uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Afficher l’accent tonal uniquement au survol {#only-display-pitch-accent-on-hover}
 
 :::note
 Ce paramètre s’applique uniquement si [**Afficher l’accent tonal (japonais)**](#display-pitch-accent-japanese) est activé.
 :::
 
-Si cette option est activée pour la vidéo ou la liste des sous-titres, l’accent tonal est masqué par défaut et ne s’affiche que lorsque vous survolez le texte correspondant.
+Choisissez un réglage distinct pour la vidéo et la liste des sous-titres :
 
+- **Désactivé** : affiche l’accent tonal normalement.
+- **Activé** : affiche l’accent tonal sur toute la ligne de sous-titres au survol.
+- **Par mot** : affiche l’accent tonal uniquement pour le mot survolé ou sélectionné au clavier.
+
+Les règles d’éligibilité actuelles des annotations restent applicables.
 ### Taille de la lecture des mots {#word-reading-size}
 
 Définit la taille des lectures (furigana) en unités em (% de la taille de la police des sous-titres).
@@ -878,11 +915,15 @@ Lorsque le chargement automatique des sous-titres échoue, demande confirmation 
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vidéo en streaming > Pages</a> {#pages}
 
-Paramètres des intégrations propres à certaines pages, comme YouTube ou Netflix. asbplayer utilise des paramètres par défaut préconfigurés pour chaque page ; la section Pages permet de les modifier.
+Paramètres des intégrations propres à certaines pages, comme YouTube ou Netflix. asbplayer utilise des paramètres par défaut préconfigurés pour chaque page ; la section Pages permet de les modifier, notamment les hôtes supplémentaires, les regex de chemin et de hash, les sélecteurs CSS de vidéo préférés ou ignorés, la recherche de vidéos dans les shadow roots, la liaison d’un `src` vide, le traitement des changements de `src` comme une nouvelle vidéo et les filtres de synchronisation automatique.
 
 ### Codes des langues cibles pour la traduction automatique (YouTube uniquement) {#youtube-translation-languages}
 
 Définit les langues cibles utilisées pour la traduction automatique de YouTube. Les langues indiquées ici apparaissent sous forme de pistes supplémentaires dans le sélecteur de pistes de sous-titres.
+
+### Tous les autres sites {#all-other-sites}
+
+Permet de configurer par hôte les sites qui ne disposent pas d’une intégration native (par exemple `example.com` ou `localhost:8080`). Pour chaque hôte, vous pouvez activer la détection générique ou agressive des sous-titres, configurer les filtres de synchronisation des sous-titres (regex de chemin et de hash, chargement automatique) et contrôler les options de détection vidéo telles que la recherche dans les shadow roots, les vidéos dont le `src` est vide, le traitement des changements de `src` comme une nouvelle vidéo, ainsi que les sélecteurs CSS de vidéo préférés ou ignorés. Les sites disposant d’une intégration native ont toujours la priorité et se configurent dans leur propre entrée, en dehors de cette section.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Divers</a> {#misc}
 

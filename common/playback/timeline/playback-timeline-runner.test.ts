@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import { makeSubtitle, makeTimeline as compileTimeline } from '@project/common/playback/playback-test-utils';
 import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
 import PlaybackTimelineRunner from '@project/common/playback/timeline/playback-timeline-runner';
@@ -69,9 +69,9 @@ describe('PlaybackTimelineRunner', () => {
                 endAction: { pause: true },
             })),
         });
-        const start = jest.fn(async () => ({ autoPaused: true }));
-        const end = jest.fn(async () => ({ autoPaused: true, seeked: false }));
-        const correct = jest.fn((timestampMs: number) => void timestampMs);
+        const start = vi.fn(async () => ({ autoPaused: true }));
+        const end = vi.fn(async () => ({ autoPaused: true, seeked: false }));
+        const correct = vi.fn((timestampMs: number) => void timestampMs);
         const runner = new PlaybackTimelineRunner(actionTimeline, 1000, {
             onStart: start,
             onEnd: end,
@@ -112,8 +112,8 @@ describe('PlaybackTimelineRunner', () => {
     it('reconciles persistent state but does not run edge actions when crossing backward', async () => {
         const timeline = makeTimeline();
         const states: number[] = [];
-        const starts = jest.fn(async () => ({ autoPaused: false }));
-        const ends = jest.fn(async () => ({ autoPaused: false, seeked: false }));
+        const starts = vi.fn(async () => ({ autoPaused: false }));
+        const ends = vi.fn(async () => ({ autoPaused: false, seeked: false }));
         const runner = new PlaybackTimelineRunner(timeline, 1500, {
             onStart: starts,
             onEnd: ends,

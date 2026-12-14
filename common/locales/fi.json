@@ -122,7 +122,8 @@
         "miningHistory": "Kortin poimintahistoria",
         "settings": "Asetukset",
         "submitIssue": "Lähetä ongelma",
-        "copyLastError": "Kopioi Viimeisin Virhe"
+        "copyLastError": "Kopioi Viimeisin Virhe",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "Säädä tekstityksen nopeutta ±100 ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "Tekstityksen kohdistus",
         "toggleSubtitles": "Tekstitykset päälle/pois",
         "playbackMode": "Toistotila",
-        "unloadVideo": "Poista Video",
         "selectAudioTrack": "Valitse ääniraita",
         "selectVideoElement": "Valitse Videon Lähetyselementti",
         "popOut": "Irrota ikkuna",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "Allow video elements with blank src",
                 "youtube": {
                     "targetLanguages": "Target language codes for machine translation"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -370,8 +379,9 @@
     },
     "landing": {
         "cta": "Vedä ja pudota tekstitys ja media tiedostot, tai <1>browse</1>.",
-        "extensionNotInstalled": "Asenna <1>Chrome-laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
+        "extensionNotInstalled": "Asenna <1>laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
         "extensionUpdateAvailable": "Laajennus <1>päivitys</1> on saatavilla.",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Ei tekstityksiä",
         "videoElementsDetected": "Lataa tekstitys videon päälle aloittaaksesi asbplayerin käytön.",
         "noVideoElementsDetected": "Ei havaittuja videoita.",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Anki word database",
         "dictionaryWaniKaniWordDatabase": "WaniKani word database",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "Colorize subtitles based on known words",
         "dictionaryAutoGenerateStatistics": "Generate statistics automatically",
         "dictionaryColorizeOnHoverOnly": "On Hover Only",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "Thickness",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -828,9 +840,6 @@
             "projectedRewatch": "Assumes all i+1 uncollected sentences were mined from the previous watch."
         }
     },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "Napsauta, pidä ja vedä useiden tekstitysten louhintaan"
-    },
     "app": {
         "pwaUpdatePromptTitle": "Sovelluspäivitys",
         "pwaUpdatePromptBody": "Napsauta \"OK\" suorittaaksesi päivityksen."
@@ -869,7 +878,7 @@
         "empty": "No external extensions to display.",
         "help": "Learn about external extensions <docs>here</docs>.",
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
-        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it.",
-        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>."
+        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
+        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     }
 }

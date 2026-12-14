@@ -1,6 +1,6 @@
 import type { IndexedSubtitleModel } from '@project/common';
 import { subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
-import { advanceTimestampIndex, firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline';
+import { advanceTimestampIndex, firstTimestampIndex } from '@project/common/playback/timeline/playback-timeline-index';
 import type {
     PlaybackTimelineBlock,
     PlaybackTimelineEdge,

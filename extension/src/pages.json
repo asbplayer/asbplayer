@@ -147,6 +147,9 @@
         {
             "key": "twitch",
             "host": "www\\.twitch\\.tv",
+            "pageScript": "twitch-page.js",
+            "subtitleDiscoveryRequestTarget": "video",
+            "refreshSubtitleDataOnPickerOpen": true,
             "allowVideoElementsWithBlankSrc": true
         },
         {
@@ -243,6 +246,9 @@
         {
             "key": "archive",
             "host": "archive\\.org",
+            "pageScript": "archive-page.js",
+            "subtitleDiscoveryRequestTarget": "video",
+            "refreshSubtitleDataOnPickerOpen": true,
             "searchShadowRootsForVideoElements": true
         },
         {
@@ -284,6 +290,47 @@
             "pageScript": "dreaming-page.js",
             "subtitleDiscoveryRequestTarget": "video",
             "syncAllowedAtPath": "watch",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true
+            }
+        },
+        {
+            "key": "npoStart",
+            "host": "(www\\.)?npo\\.nl",
+            "pageScript": "npo-start-page.js",
+            "syncAllowedAtPath": "^/start/afspelen/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true
+            }
+        },
+        {
+            "key": "drtv",
+            "host": "www\\.dr\\.dk",
+            "pageScript": "drtv-page.js",
+            "syncAllowedAtPath": "^/drtv/se/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true
+            }
+        },
+        {
+            "key": "tv2Play",
+            "host": "play\\.tv2\\.dk",
+            "pageScript": "tv2-play-page.js",
+            "syncAllowedAtPath": "^/afspil/",
+            "refreshSubtitleDataOnPickerOpen": true,
+            "autoSync": {
+                "enabled": true,
+                "videoSrc": "^blob:.+"
+            }
+        },
+        {
+            "key": "viaplay",
+            "host": "viaplay\\.(dk|se|no|fi)",
+            "pageScript": "viaplay-page.js",
+            "syncAllowedAtPath": "^/player/",
             "refreshSubtitleDataOnPickerOpen": true,
             "autoSync": {
                 "enabled": true

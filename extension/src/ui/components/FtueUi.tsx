@@ -5,7 +5,7 @@ import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import Paper from '@mui/material/Paper';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { asbError } from '@project/common/util/log';
 import { makeStyles } from '@mui/styles';
 import CenteredGridContainer from '@project/extension/src/ui/components/CenteredGridContainer';

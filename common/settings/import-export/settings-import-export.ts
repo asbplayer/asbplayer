@@ -24,7 +24,7 @@ import {
     themeTypes,
     VideoSubtitleSplitBehavior,
 } from '@project/common/settings/settings';
-import { ankiExportModes, SubtitleHtml } from '@project/common/src/model';
+import { ankiExportModes, SubtitleHtml } from '@project/common/model';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import { defaultSettings, ensureConsistencyOnRead } from '@project/common/settings/settings-provider';
 import { asbTrace } from '@project/common/util/log';
@@ -50,6 +50,7 @@ const ankiFieldSchema = z.strictObject({
 
 const tokenAnnotationDisplaySchema = z.strictObject({
     onHoverEnabled: z.boolean(),
+    hoverPerToken: z.boolean(),
     size: z.number(),
 });
 
@@ -121,6 +122,7 @@ const tokenAnnotationStatusSchema = z.strictObject({
 });
 
 const dictionaryTrackSchema = z.strictObject({
+    dictionaryCollectWords: z.boolean(),
     dictionaryColorizeSubtitles: z.boolean(),
     dictionaryAutoGenerateStatistics: z.boolean(),
     dictionaryColorizeOnHoverOnly: z.boolean(),

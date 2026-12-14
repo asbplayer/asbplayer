@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it, vi } from 'vitest';
 import { canMineWithAudio, snapshotMiningAudio, snapshotWebmAudio } from '@project/common/audio-transcode/mining-audio';
 import type { TranscodedAudioPayload } from '@project/common';
 import { webmHeader } from '@project/common/audio-transcode/test-host';
@@ -59,7 +59,7 @@ it('accounts for the timestamp scale and Opus codec delay', async () => {
 it('walks large payloads with bounded reads and keeps the encoded payload unchanged', async () => {
     const padding = element([0xec], new Uint8Array(150_000));
     const audio = prefix(cluster(0), padding, cluster(1000));
-    const slices = jest.spyOn(audio, 'slice');
+    const slices = vi.spyOn(audio, 'slice');
     const snapshot = await snapshotWebmAudio(audio);
     expect(snapshot!.durationMs).toBe(1040);
     expect(new Uint8Array(await snapshot!.blob.slice(webmHeader.length).arrayBuffer())).toEqual(

@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { describe, expect, it } from 'vitest';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel } from '@project/common';
 
 import { makePlaybackPlanInput, makeSubtitle } from '@project/common/playback/playback-test-utils';

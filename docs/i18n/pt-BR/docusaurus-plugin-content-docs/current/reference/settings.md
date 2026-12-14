@@ -313,7 +313,7 @@ Incremento usado pelos [atalhos de teclado](#playback-rate-keyboard-shortcuts) p
 Quando a extensão para navegador está instalada, alguns atalhos de mineração (por exemplo, minerar a legenda atual ou minerar a legenda atual e abrir a caixa de diálogo do Anki) são implementados como comandos do navegador, em vez de ouvintes comuns de eventos de teclado, e só podem ser editados no editor de atalhos de extensão do navegador.
 
 - Chrome: `chrome://extensions/shortcuts`
-- Firefox: `about:addons` → `Manage Extension Shortcuts`
+- Firefox: `about:addons` → `Gerenciar atalhos de extensões`
 
 ## <a href={new URL('?view=settings#annotation', project.urls.app).href}>Anotação</a> {#annotation}
 
@@ -340,7 +340,7 @@ As palavras importadas são consideradas locais e têm prioridade sobre fontes e
 A caixa de diálogo de importação permite colar qualquer texto (o asbplayer fará a tokenização) e importar arquivos exportados anteriormente.
 
 :::tip
-Você pode passar o cursor sobre as palavras e usar os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) para alterar localmente o estado delas.
+Com [**Ativar a coleta de palavras das legendas**](#enable-word-collection-from-subtitles) ativado, você pode passar o cursor sobre as palavras e usar os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) para alterar localmente o estado delas.
 :::
 
 ### Exportar palavras {#export-words}
@@ -379,11 +379,25 @@ Seleciona a faixa de legendas à qual as configurações de anotação se aplica
 
 Ativa o estilo das palavras de acordo com o estado (não coletada, desconhecida, em aprendizado etc.). O estilo usa o [**estilo de cor das palavras**](#word-color-style) e as [**cores dos estados das palavras**](#word-status-colors) configurados.
 
+### Ativar a coleta de palavras das legendas {#enable-word-collection-from-subtitles}
+
+Permite marcar estados das palavras e ativar/desativar **Ignorada** na faixa selecionada. Use os [atalhos de teclado da anotação](#annotation-keyboard-shortcuts) em uma palavra sob o cursor ou selecionada pelo teclado, ou toque em uma palavra e abra o menu de etiquetas em [dispositivos móveis](../guides/mobile.md#mobile-overlay). A faixa precisa de uma [conexão com o Yomitan](../guides/annotation.md#setup) funcional. Ela fica sempre ativada enquanto [**Colorir legendas com base nas palavras conhecidas**](#colorize-subtitles-based-on-known-words) estiver ativada.
+
+Com a coloração desativada, uma etiqueta acima da palavra mostra a mudança assim que ela é salva, como **Desconhecida → Em aprendizado**.
+
+:::info
+Os atalhos de teclado exigem que o player esteja em foco. Se não fizerem nada, clique no player para colocá-lo em foco. Os atalhos funcionam no vídeo ou na lista de legendas (mas não nos dois ao mesmo tempo), dependendo de onde está o foco. [**Realçar palavras ao passar o cursor**](#highlight-words-on-hover) mostra a qual palavra um atalho se aplica.
+:::
+
 ### Gerar estatísticas automaticamente {#generate-statistics-automatically}
 
 Gera automaticamente estatísticas da mídia atual ao carregá-la. Isso também ativa a sobreposição de estatísticas. O [atalho de teclado para abrir estatísticas](#annotation-keyboard-shortcuts) está no grupo Anotação.
 
 ### Exibir leituras das palavras {#display-word-readings}
+
+:::tip
+Quando uma seleção contém apenas conteúdo de legendas do asbplayer e inclui o texto base, a cópia omite as anotações. Se você selecionar apenas anotações, como uma leitura, uma classificação de frequência ou uma definição, o navegador as copia normalmente.
+:::
 
 Exibe leituras (por exemplo, furigana) acima das palavras com base no estado e nas condições da palavra.
 
@@ -412,6 +426,10 @@ Normalmente, somente os kanji recebem leituras em furigana, mas com esse recurso
 :::
 
 ### Exibir definições das palavras {#display-word-definitions}
+
+:::tip
+Quando uma seleção contém apenas conteúdo de legendas do asbplayer e inclui o texto base, a cópia omite as anotações. Se você selecionar apenas anotações, como uma leitura, uma classificação de frequência ou uma definição, o navegador as copia normalmente.
+:::
 
 Controla se definições ou explicações breves serão exibidas para cada palavra, de acordo com seu estado e condições.
 
@@ -463,7 +481,7 @@ if false:
 URL do endpoint da API do Yomitan. Se o URL estiver inacessível ou for inválido, o asbplayer exibirá um erro.
 
 :::tip
-You will need a configured [Yomitan](https://yomitan.wiki/) instance and the [yomitan-api](https://github.com/yomidevs/yomitan-api).
+Você precisará de uma instância do [Yomitan](https://yomitan.wiki/) configurada e da [yomitan-api](https://github.com/yomidevs/yomitan-api).
 :::
 
 ### Analisador do Yomitan {#yomitan-parser}
@@ -564,13 +582,7 @@ Controla a espessura (em pixels) dos estilos **Sublinhado**, **Sublinhar acima**
 
 ### Realçar palavras ao passar o cursor {#highlight-words-on-hover}
 
-:::info
-Esse realce indica qual elemento está em foco para que o asbplayer registre os atalhos de teclado. Se o realce não aparecer, talvez seja necessário clicar no player para colocá-lo em foco. Os atalhos de teclado funcionam no vídeo ou na lista de legendas, mas não nos dois ao mesmo tempo, dependendo de onde está o foco.
-
-O realce serve principalmente para mostrar qual palavra está sob o cursor para ser coletada. Portanto, o item sob o cursor deve ser uma palavra e a opção de colorização precisa estar ativada.
-:::
-
-Quando ativada, essa opção realça a palavra sob o cursor para ajudar a entender como o Yomitan a tokenizou.
+Realça a palavra sob o cursor enquanto o vídeo ou a lista de legendas está em foco. Isso mostra como o Yomitan divide a legenda em palavras.
 
 ### Exibir a cor da palavra somente ao passar o cursor {#only-display-word-color-on-hover}
 
@@ -578,40 +590,65 @@ Quando ativada, essa opção realça a palavra sob o cursor para ajudar a entend
 Essa configuração se aplica somente se [**Colorir legendas com base nas palavras conhecidas**](#colorize-subtitles-based-on-known-words) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as cores das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as cores das palavras normalmente.
+- **Habilitado**: exibe as cores das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as cores das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir a leitura da palavra somente ao passar o cursor {#only-display-word-reading-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir leituras das palavras**](#display-word-readings) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as leituras das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as leituras das palavras normalmente.
+- **Habilitado**: exibe as leituras das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as leituras das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir a frequência da palavra somente ao passar o cursor {#only-display-word-frequency-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir frequência das palavras**](#display-word-frequency) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, a frequência das palavras fica oculta por padrão e aparece somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe a frequência das palavras normalmente.
+- **Habilitado**: exibe a frequência das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe a frequência das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir as definições das palavras somente ao passar o cursor {#only-display-word-definitions-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir definições das palavras**](#display-word-definitions) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, as definições das palavras ficam ocultas por padrão e aparecem somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe as definições das palavras normalmente.
+- **Habilitado**: exibe as definições das palavras em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe as definições das palavras somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Exibir o acento tonal somente ao passar o cursor {#only-display-pitch-accent-on-hover}
 
 :::note
 Essa configuração se aplica somente se [**Exibir acento tonal (japonês)**](#display-pitch-accent-japanese) estiver ativado.
 :::
 
-Quando ativada para o vídeo ou para a lista de legendas, o acento tonal fica oculto por padrão e aparece somente quando você passa o cursor sobre o texto das legendas no vídeo ou na lista, respectivamente.
+Escolha uma opção separada para o vídeo e para a lista de legendas:
 
+- **Desabilitado**: exibe o acento tonal normalmente.
+- **Habilitado**: exibe o acento tonal em toda a linha da legenda ao passar o cursor.
+- **Por palavra**: exibe o acento tonal somente para a palavra sob o cursor ou selecionada pelo teclado.
+
+As regras atuais de elegibilidade das anotações continuam valendo.
 ### Tamanho da leitura da palavra {#word-reading-size}
 
 Controla o tamanho das leituras das palavras (furigana) em unidades em (% do tamanho da fonte das legendas).
@@ -878,11 +915,15 @@ Quando o carregamento automático de legendas falha, pergunta antes de tentar ca
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Vídeo em streaming > Páginas</a> {#pages}
 
-Configurações para integrações específicas de páginas, como YouTube e Netflix. O asbplayer tem configurações padrão predefinidas para cada página; nesta seção, você pode alterá-las.
+Configurações para integrações específicas de páginas, como YouTube e Netflix. O asbplayer tem configurações padrão predefinidas para cada página; nesta seção, você pode alterá-las, incluindo hosts adicionais, expressões regulares de caminho e hash, seletores CSS de vídeo preferidos ou ignorados, busca de vídeo em shadow roots, vinculação de `src` em branco, tratamento de alterações no `src` do vídeo como um novo vídeo e filtros de sincronização automática.
 
 ### Códigos dos idiomas de destino para tradução automática (somente YouTube) {#youtube-translation-languages}
 
 Especifica quais idiomas de destino usar na tradução automática do YouTube. Quando há idiomas especificados, faixas adicionais para cada idioma de destino aparecem no seletor de faixas de legenda.
+
+### Todos os outros sites {#all-other-sites}
+
+Permite configurar, por host, sites que não têm uma integração incorporada (por exemplo, `example.com` ou `localhost:8080`). Para cada host, você pode ativar a detecção genérica ou agressiva de legendas, configurar filtros de sincronização de legendas (expressões regulares de caminho e hash e carregamento automático) e controlar opções de detecção de vídeo, como busca em shadow roots, vídeos com `src` em branco, tratamento de alterações no `src` como um novo vídeo e seletores CSS de vídeo preferidos ou ignorados. Sites com uma integração incorporada sempre têm prioridade e são configurados em sua própria entrada fora desta seção.
 
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Diversas</a> {#misc}
 

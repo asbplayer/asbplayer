@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     asbError,
     asbInfo,
@@ -24,7 +24,7 @@ const createLogProvider = () => new LogProvider(createLogStorage());
 const logTimestamp = '2026-09-21 18:00:00.000';
 
 afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 describe('log provider configuration', () => {
@@ -51,9 +51,10 @@ describe('log provider configuration', () => {
     });
 
     it('bounds startup logs independently for trace and non-trace logs, keeping the newest of each', async () => {
-        await jest.isolateModulesAsync(async () => {
+        vi.resetModules();
+        try {
             const log = await import('@project/common/util/log');
-            jest.spyOn(console, 'info').mockImplementation(() => undefined);
+            vi.spyOn(console, 'info').mockImplementation(() => undefined);
             for (let i = 0; i <= MAX_TRACE_LOG_COUNT; ++i) log.asbTrace('test', `trace-${i}`);
             for (let i = 0; i <= MAX_NON_TRACE_LOG_COUNT; ++i) log.asbInfo('test', `info-${i}`);
 
@@ -72,7 +73,10 @@ describe('log provider configuration', () => {
             expect(messages[0]).toBe('trace-1');
             expect(messages[MAX_TRACE_LOG_COUNT]).toBe('info-1');
             expect(messages.at(-1)).toBe(`info-${MAX_NON_TRACE_LOG_COUNT}`);
-        });
+        } finally {
+            // Vitest has no scoped isolateModulesAsync; clear the registry after.
+            vi.resetModules();
+        }
     });
 });
 
@@ -85,10 +89,10 @@ describe('asb logging', () => {
     });
 
     it('prepends the label while preserving all message arguments', () => {
-        const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const details = { durationMs: 10 };
         const timestamp = new Date(2026, 8, 21, 18, 0, 0, 0).getTime();
-        jest.spyOn(Date, 'now').mockReturnValue(timestamp);
+        vi.spyOn(Date, 'now').mockReturnValue(timestamp);
 
         asbLog('playback', 'message', details);
 
@@ -96,10 +100,10 @@ describe('asb logging', () => {
     });
 
     it('supports warning logging', () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const error = new Error('failed');
         const timestamp = new Date(2026, 8, 21, 18, 0, 0, 0).getTime();
-        jest.spyOn(Date, 'now').mockReturnValue(timestamp);
+        vi.spyOn(Date, 'now').mockReturnValue(timestamp);
 
         asbWarn('playback/timing', 'message', error);
 
@@ -107,9 +111,9 @@ describe('asb logging', () => {
     });
 
     it('preserves informational logging', () => {
-        const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
         const timestamp = new Date(2026, 8, 21, 18, 0, 0, 0).getTime();
-        jest.spyOn(Date, 'now').mockReturnValue(timestamp);
+        vi.spyOn(Date, 'now').mockReturnValue(timestamp);
 
         asbInfo('media-fragment', 'message');
 
@@ -117,10 +121,10 @@ describe('asb logging', () => {
     });
 
     it('supports error logging', () => {
-        const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const error = new Error('failed');
         const timestamp = new Date(2026, 8, 21, 18, 0, 0, 0).getTime();
-        jest.spyOn(Date, 'now').mockReturnValue(timestamp);
+        vi.spyOn(Date, 'now').mockReturnValue(timestamp);
 
         asbError('yomitan/mecab', error);
 
@@ -134,7 +138,7 @@ describe('asb logging', () => {
     });
 
     it('limits stored messages while preserving console arguments', async () => {
-        const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const exactLength = 'x'.repeat(MAX_LOG_MESSAGE_LENGTH);
         const overLimit = exactLength + 'y';
 
@@ -154,7 +158,7 @@ describe('asb logging', () => {
     });
 
     it('preserves console logging and later arguments when a value cannot be serialized', async () => {
-        const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const value = {
             toJSON: () => {
                 throw new Error('cannot serialize');
@@ -176,11 +180,11 @@ describe('asb logging', () => {
 
     it('records severity and timestamp for each log level', async () => {
         const timestamp = new Date(2026, 8, 21, 18, 0, 0, 0).getTime();
-        jest.spyOn(Date, 'now').mockReturnValue(timestamp);
-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        jest.spyOn(console, 'info').mockImplementation(() => undefined);
-        jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.spyOn(Date, 'now').mockReturnValue(timestamp);
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        vi.spyOn(console, 'log').mockImplementation(() => undefined);
 
         asbTrace('trace', 'message');
         asbError('error', 'message');
@@ -198,8 +202,8 @@ describe('asb logging', () => {
     });
 
     it('records trace logs without writing them to the console', async () => {
-        const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-        const trace = jest.spyOn(console, 'trace').mockImplementation(() => undefined);
+        const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const trace = vi.spyOn(console, 'trace').mockImplementation(() => undefined);
         asbTrace('trace', 'details');
 
         expect(log).not.toHaveBeenCalled();

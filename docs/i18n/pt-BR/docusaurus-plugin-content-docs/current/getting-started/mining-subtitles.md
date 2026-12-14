@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 3. Se for minerar a partir de arquivos de vídeo, adicione <code>{appOrigin}</code> a `webCorsOriginList` nas configurações do AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   As configurações do AnkiConnect usam o formato JSON: cada entrada em `webCorsOriginList`, exceto a última, deve terminar com uma vírgula (`,`), e a última não deve ter vírgula no final.
+   :::
 
 4. Adicione um **baralho**.
 5. Adicione um **tipo de nota**.
@@ -67,8 +66,9 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
 ## Configurar o asbplayer {#configure-asbplayer}
 
 1. Abra as <a href={new URL('?view=settings', project.urls.app).href}>configurações do asbplayer</a>.
-2. Selecione o **baralho** e o **tipo de nota** que acabou de criar.
-3. Para cada campo — **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** e **URL** — selecione o campo correspondente no tipo de nota.
+2. Defina a [**URL do Anki Connect**](../reference/settings.md#ankiconnect-url) para corresponder a `webBindAddress` e `webBindPort` na configuração do AnkiConnect (o padrão é <code>{ankiConnectUrl}</code>) e defina a [**chave de API do Anki Connect**](../reference/settings.md#ankiconnect-api-key) se `apiKey` estiver configurada.
+3. Selecione o **baralho** e o **tipo de nota** que acabou de criar.
+4. Para cada campo — **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source** e **URL** — selecione o campo correspondente no tipo de nota.
 
 ## Instalar um aplicativo de dicionário {#install-a-dictionary-app}
 

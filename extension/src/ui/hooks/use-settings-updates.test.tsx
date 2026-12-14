@@ -1,11 +1,11 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PlayMode } from '@project/common';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { defaultSettings, SettingsProvider } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';
-import { useRecipeKeyBindings } from '@project/common/hooks/use-recipe-key-bindings';
+import { useRecipeKeyBindings } from '@project/common/ui/hooks/use-recipe-key-bindings';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { useSettingsUpdates } from '@project/extension/src/ui/hooks/use-settings-updates';

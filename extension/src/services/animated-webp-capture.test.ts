@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { cropDimensions } from '@project/extension/src/services/animated-webp-capture';
 
 const viewport = { width: 1000, height: 500, devicePixelRatio: 2 };

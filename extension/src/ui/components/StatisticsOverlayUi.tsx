@@ -2,19 +2,20 @@ import project from '@project/common/project';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import type { ExtensionMessage } from '@project/common/app';
-import { useChromeExtension } from '@project/common/app/hooks/use-chrome-extension';
+import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { asbError } from '@project/common/util/log';
-import { createTheme } from '@project/common/theme';
+import { createTheme } from '@project/common/ui/theme';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import StatisticsOverlay from '@project/common/components/StatisticsOverlay';
+import StatisticsOverlay from '@project/common/ui/components/StatisticsOverlay';
 import type {
     CloseStatisticsOverlayMessage,
+    ElementExistsStatisticsOverlayMessage,
     Message,
     MoveStatisticsOverlayMessage,
     OpenStatisticsMessage,
@@ -25,6 +26,7 @@ import type {
 } from '@project/common';
 import Box from '@mui/material/Box';
 import type { DictionaryStatisticsSentenceBucketEntry } from '@project/common/dictionary-statistics';
+import { send, request } from '@project/extension/src/services/messaging';
 
 export interface OpenStatisticsOverlayOneUncollectedDialogMessage extends Message {
     readonly command: 'open-statistics-overlay-one-uncollected-dialog';
@@ -70,7 +72,7 @@ const StatisticsOverlayUi = () => {
                 command: 'open-statistics',
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
 
     const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -86,7 +88,7 @@ const StatisticsOverlayUi = () => {
                 height: overlayRef.current.getBoundingClientRect().height,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const resizeObserver = useMemo(() => {
         return new ResizeObserver(() => publishOverlaySize());
@@ -113,7 +115,10 @@ const StatisticsOverlayUi = () => {
             if (settings === undefined) {
                 return;
             }
-            const videoElementExists = await browser.runtime.sendMessage({
+            const videoElementExists = await request<
+                boolean,
+                StatisticsOverlayToTabCommand<ElementExistsStatisticsOverlayMessage>
+            >({
                 sender: 'asbplayer-statistics-overlay-to-tab',
                 message: {
                     command: 'element-exists',
@@ -135,7 +140,7 @@ const StatisticsOverlayUi = () => {
                         force: false,
                     },
                 };
-                void browser.runtime.sendMessage(command);
+                send(command);
             }
         },
         [settings]
@@ -153,7 +158,7 @@ const StatisticsOverlayUi = () => {
                 mediaId: nextMediaId,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
     const handleStatisticsSnapshotCleared = useCallback(() => {
         handleCloseStatisticsOverlay(mediaIdRef.current);
@@ -173,7 +178,7 @@ const StatisticsOverlayUi = () => {
                     totalSentences,
                 },
             };
-            void browser.runtime.sendMessage(command);
+            send(command);
         },
         [mediaId]
     );
@@ -186,7 +191,7 @@ const StatisticsOverlayUi = () => {
                 deltaY,
             },
         };
-        void browser.runtime.sendMessage(command);
+        send(command);
     }, []);
 
     const { initialized: i18nInitialized } = useI18n({ language: settings?.language ?? project.defaultLanguage });

@@ -1,10 +1,12 @@
 import project from '@project/common/project';
-import { asbError, asbInfo, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/util/log';
+import { clipboardWrite, decodeClipboardPng, isClipboardText } from '@project/common/util/clipboard';
 import Binding from '@/services/binding';
+import { createPageBindingBehavior } from '@/services/binding-behaviors';
 import { currentPageDelegate } from '@/services/pages';
 import VideoSelectController from '@/controllers/video-select-controller';
 import type {
-    CopyToClipboardMessage,
+    ClipboardWriteForegroundMessage,
     CropAndResizeMessage,
     ResolveCaptureAreaMessage,
     TabToExtensionCommand,
@@ -13,15 +15,15 @@ import type {
 import { SettingsProvider } from '@project/common/settings';
 import { captureArea } from '@/services/animated-webp-capture';
 import { FrameInfoBroadcaster, FrameInfoListener } from '@/services/frame-info';
-import { cropAndResize } from '@project/common/src/image-transformer';
+import { cropAndResize } from '@project/common/image-processing/image-transformer';
 import { TabAnkiUiController } from '@/controllers/tab-anki-ui-controller';
 import { StatisticsOverlayController } from '@/controllers/statistics-overlay-controller';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import { DefaultKeyBinder } from '@project/common/key-binder';
 import { incrementallyFindShadowRoots, shadowRootHosts } from '@/services/shadow-roots';
-import { isFirefoxBuild } from '@/services/build-flags';
 import { mediaSourceIdentity } from '@/pages/util';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
+import { send, errorReply } from '@project/extension/src/services/messaging';
 
 import './video.css';
 
@@ -40,6 +42,7 @@ export default defineContentScript({
 
     main() {
         configureExtensionLogProvider();
+        const rootsWithVideoStyles = new WeakSet<ShadowRoot>();
 
         const extensionSettingsStorage = new ExtensionSettingsStorage();
         const settingsProvider = new SettingsProvider(extensionSettingsStorage);
@@ -62,9 +65,7 @@ export default defineContentScript({
                                     command: 'toggle-side-panel',
                                 },
                             };
-                            void browser.runtime
-                                .sendMessage(command)
-                                .catch((error) => asbError('video', 'Failed to toggle the side panel:', error));
+                            send(command);
                         },
                         () => false,
                         true
@@ -73,7 +74,6 @@ export default defineContentScript({
                 .catch((error) => asbError('video', 'Failed to load key bindings:', error));
         };
 
-        const shadowRootsWithBindings: ShadowRoot[] = [];
         const candidateIds = new WeakMap<HTMLMediaElement, number>();
         let nextCandidateId = 0;
         const candidateIdFor = (video: HTMLMediaElement) => {
@@ -86,16 +86,16 @@ export default defineContentScript({
         };
 
         const injectStylesIntoShadowRoot = async (shadowRoot: ShadowRoot, cssPath: string) => {
-            for (const s of shadowRootsWithBindings) {
-                if (s.isSameNode(shadowRoot)) {
-                    return;
-                }
+            if (rootsWithVideoStyles.has(shadowRoot)) return;
+            rootsWithVideoStyles.add(shadowRoot);
+            try {
+                const sheet = new CSSStyleSheet();
+                await sheet.replace(await (await fetch(cssPath)).text());
+                shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, sheet];
+            } catch (error) {
+                rootsWithVideoStyles.delete(shadowRoot);
+                asbError('video', 'Failed to inject video styles into shadow root:', error);
             }
-
-            shadowRootsWithBindings.push(shadowRoot);
-            const sheet = new CSSStyleSheet();
-            await sheet.replace(await (await fetch(cssPath)).text());
-            shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, sheet];
         };
 
         const bind = async () => {
@@ -147,6 +147,7 @@ export default defineContentScript({
                             hasPageScript,
                             frameId: frameInfoBroadcaster?.frameId,
                             videoSrcChangesIndicateNewVideo: page.config.videoSrcChangesIndicateNewVideo ?? false,
+                            pageBehavior: createPageBindingBehavior(page.config.key),
                         });
                         binding.bind();
                         bindings.push(binding);
@@ -193,7 +194,7 @@ export default defineContentScript({
                 : undefined;
 
             const videoSelectController = new VideoSelectController(bindings, {
-                isBindingsSorted: page.config.preferredVideoElementSelector !== undefined,
+                isBindingsSorted: Boolean(page.config.preferredVideoElementSelector),
             });
             videoSelectController.bind();
 
@@ -216,35 +217,42 @@ export default defineContentScript({
                     return;
                 }
 
+                if (request.sender === 'asbplayer-background-clipboard') {
+                    if (request.message.command === 'clipboard-write-background') {
+                        const { data } = request.message;
+                        if (!isClipboardText(data)) {
+                            asbError('video/clipboard', 'Rejected invalid clipboard payload');
+                            sendResponse(false);
+                            return false;
+                        }
+                        void clipboardWrite(data).then(
+                            () => sendResponse(true),
+                            (error) => {
+                                asbTrace('video/clipboard', 'Could not write clipboard data in the video tab', error);
+                                sendResponse(false);
+                            }
+                        );
+                        return true;
+                    }
+
+                    if (request.message.command === 'clipboard-write-foreground') {
+                        // The Anki about:blank iframe shares the host site's origin, so host scripts could spoof its
+                        // bridge messages. Reject unfocused or non-user-activated writes to prevent silent hijacking.
+                        if (!document.hasFocus() || !navigator.userActivation.isActive) return;
+
+                        const { data } = request.message as ClipboardWriteForegroundMessage;
+                        void Promise.resolve()
+                            .then(() => clipboardWrite(decodeClipboardPng(data)))
+                            .catch((error) => asbError('video/clipboard', error));
+                    }
+                    return;
+                }
+
                 if (request.sender !== 'asbplayer-extension-to-video') {
                     return;
                 }
 
                 switch (request.message.command) {
-                    case 'copy-to-clipboard': {
-                        const copyToClipboardMessage = request.message as CopyToClipboardMessage;
-                        void fetch(copyToClipboardMessage.dataUrl)
-                            .then((response) => response.blob())
-                            .then((blob) => {
-                                if (isFirefoxBuild) {
-                                    if (blob.type.startsWith('text/plain')) {
-                                        blob.text()
-                                            .then((text) => navigator.clipboard.writeText(text))
-                                            .catch((error) => asbInfo('video/clipboard', error));
-                                    } else {
-                                        asbError(
-                                            'video/clipboard',
-                                            `Cannot write blob type ${blob.type} to clipboard on Firefox`
-                                        );
-                                    }
-                                } else {
-                                    navigator.clipboard
-                                        .write([new ClipboardItem({ [blob.type]: blob })])
-                                        .catch((error) => asbError('video/clipboard', error));
-                                }
-                            });
-                        break;
-                    }
                     case 'crop-and-resize': {
                         const cropAndResizeMessage = request.message as CropAndResizeMessage;
                         let rect = cropAndResizeMessage.rect;
@@ -269,7 +277,10 @@ export default defineContentScript({
                             rect,
                             cropAndResizeMessage.dataUrl,
                             cropAndResizeMessage.trimBlackBars
-                        ).then((dataUrl) => sendResponse({ dataUrl }));
+                        ).then(
+                            (dataUrl) => sendResponse({ dataUrl }),
+                            (error) => sendResponse(errorReply(error))
+                        );
                         return true;
                     }
                     case 'resolve-capture-area': {

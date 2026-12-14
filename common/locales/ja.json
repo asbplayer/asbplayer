@@ -122,7 +122,8 @@
         "miningHistory": "マイニング履歴",
         "settings": "設定",
         "submitIssue": "不具合の報告",
-        "copyLastError": "最後のエラーをコピー"
+        "copyLastError": "最後のエラーをコピー",
+        "confirmClose": "Press again to close"
     },
     "binds": {
         "adjustOffset": "字幕の表示タイミング ±100ms",
@@ -201,7 +202,6 @@
         "subtitleAlignment": "字幕の表示位置",
         "toggleSubtitles": "字幕オン/オフ",
         "playbackMode": "プレイバックモード",
-        "unloadVideo": "動画をアンロード",
         "selectAudioTrack": "オーディオトラックを選択",
         "selectVideoElement": "動画埋め込み要素を選択",
         "popOut": "動画をポップアウト",
@@ -272,7 +272,16 @@
                 "allowVideoElementsWithBlankSrc": "ソースが空の動画埋め込む要素との同期を許可",
                 "youtube": {
                     "targetLanguages": "機械翻訳の対象言語コード"
-                }
+                },
+                "allOtherSites": "All Other Sites",
+                "siteHost": "Host",
+                "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",
+                "handledByBuiltInIntegration": "Handled by built-in integration: {{site}}",
+                "preferredVideoElementSelector": "Preferred video element CSS selector",
+                "videoSrcChangesIndicateNewVideo": "Treat video src change as a new video",
+                "autoSyncVideoSrc": "Video src regex for auto-loading subtitles",
+                "autoSyncElementId": "Video element ID for auto-loading subtitles",
+                "ignoreVideoElementsSelector": "Ignore video elements matching CSS selector"
             }
         },
         "videoDataSync": {
@@ -370,8 +379,9 @@
     },
     "landing": {
         "cta": "字幕やメディアファイルをドラッグ＆ドロップ、または<1>ファイルを選択</1>してください。",
-        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>Chrome 拡張機能</1>をインストールしてください。",
+        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>拡張機能</1>をインストールしてください。",
         "extensionUpdateAvailable": "拡張機能の<1>アップデート</1>を公開しました。",
+        "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "字幕はありません",
         "videoElementsDetected": "asbplayer を使用するには字幕をロードしてください。",
         "noVideoElementsDetected": "動画を探知できませんでした。",
@@ -580,6 +590,7 @@
         "dictionaryAnkiWordDatabase": "Ankiの単語データベース",
         "dictionaryWaniKaniWordDatabase": "WaniKaniの単語データベース",
         "dictionaryEnableAnnotations": "Annotations are enabled",
+        "dictionaryCollectWords": "Enable word collection from subtitles",
         "dictionaryColorizeSubtitles": "単語の成熟度をもとに字幕を色づけます",
         "dictionaryAutoGenerateStatistics": "統計を自動的に生成",
         "dictionaryColorizeOnHoverOnly": "マウスカーソルを字幕に重ねるときにのみアノテーションを表示",
@@ -640,6 +651,7 @@
         "dictionaryTokenStylingThickness": "線の太さ",
         "dictionaryTokenAnnotationTargetVideo": "Video",
         "dictionaryTokenAnnotationTargetSubtitlePlayer": "Subtitle list",
+        "dictionaryTokenAnnotationHoverPerWord": "Per word",
         "dictionaryTokenAnnotationHoverColor": "Only display word color on hover",
         "dictionaryTokenAnnotationHoverReading": "Only display word reading on hover",
         "dictionaryTokenAnnotationHoverFrequency": "Only display word frequency on hover",
@@ -828,9 +840,6 @@
             "projectedRewatch": "前回のi+1文章がすべてマイニングされたと仮定した統計。"
         }
     },
-    "subtitlePlayer": {
-        "multiSubtitleSelectHelp": "複数の字幕をマイニングするには、クリックし、押し続け、ドラッグしてください"
-    },
     "app": {
         "pwaUpdatePromptTitle": "アプリ更新",
         "pwaUpdatePromptBody": "「OK」をクリックすると更新が完了します。"
@@ -869,7 +878,7 @@
         "empty": "No external extensions to display.",
         "help": "Learn about external extensions <docs>here</docs>.",
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
-        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it.",
-        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>."
+        "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
+        "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     }
 }

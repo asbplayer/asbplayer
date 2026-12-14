@@ -3,12 +3,12 @@ import {
     areTokenizationsEqual,
     adjacentSubtitle,
     arrayEquals,
+    setsEqual,
     AsyncSemaphore,
+    autoCopySubtitleText,
     buildSubtitleTracks,
     clamp,
     compareSubtitlesForDisplay,
-    compareField,
-    fieldsEqual,
     computeStyles,
     computeStyleString,
     download,
@@ -18,6 +18,7 @@ import {
     filterAsync,
     formatAsSigned,
     formatAsSignedMs,
+    formatSubtitlesForClipboard,
     fromBatches,
     getContiguousReading,
     getCurrentTimeString,
@@ -56,11 +57,12 @@ import {
     timeDurationDisplay,
     clampMediaTimestamp,
 } from '@project/common/util';
-import type { FieldComparators } from '@project/common/util';
+import { compareField, fieldsEqual } from '@project/common/util/field-comparison';
+import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { TextSubtitleSettings } from '@project/common/settings';
-import { calculateSeekableTracksValue } from '@project/common/settings';
+import { calculateAutoCopyableTracksValue, calculateSeekableTracksValue } from '@project/common/settings';
 import type { Progress } from '@project/common';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function subtitle(text: string, start: number, end: number, track = 0, index = 0) {
     return { text, start, end, originalStart: start, originalEnd: end, track, index };
@@ -122,6 +124,67 @@ describe('imageSubtitleHtml', () => {
     });
 });
 
+describe('formatSubtitlesForClipboard', () => {
+    it('returns an empty string for 0 cues or only whitespace cues', () => {
+        expect(formatSubtitlesForClipboard([])).toBe('');
+        expect(formatSubtitlesForClipboard([subtitle('  ', 0, 1000, 0, 0), subtitle('<br>', 0, 1000, 1, 1)])).toBe('');
+    });
+
+    it('groups cues in track slot order with single newlines within a track and blank lines between tracks', () => {
+        expect(formatSubtitlesForClipboard([subtitle('  Only cue \n', 0, 1000, 0, 0)])).toBe('Only cue');
+
+        const cues = [
+            subtitle(' \nTrack 3  ', 0, 1000, 2, 0),
+            subtitle('  Track 1 second\t', 0, 1000, 0, 2),
+            subtitle('   ', 0, 1000, 1, 0),
+            {
+                ...subtitle('<span>Annotated</span>', 0, 1000, 0, 1),
+                originalText: ' <ruby>字幕<rt>じまく</rt></ruby> ',
+            },
+        ];
+        expect(formatSubtitlesForClipboard(cues)).toBe('字幕\nTrack 1 second\n\nTrack 3');
+    });
+});
+
+describe('autoCopySubtitleText', () => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
+    afterEach(() => {
+        if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+        else Reflect.deleteProperty(navigator, 'clipboard');
+    });
+
+    it('filters to auto-copyable tracks and prefers the background clipboard writer', async () => {
+        const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText },
+        });
+        const backgroundWrite = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+        const cues = [
+            subtitle('Track 1', 0, 1000, 0, 0),
+            subtitle('Track 2 skipped', 0, 1000, 1, 0),
+            subtitle('Track 3', 0, 1000, 2, 0),
+        ];
+        const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([1]), backgroundWrite)).toBe(true);
+        await flush();
+        expect(backgroundWrite).toHaveBeenLastCalledWith('Track 2 skipped');
+        expect(writeText).not.toHaveBeenCalled();
+
+        backgroundWrite.mockClear();
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([0, 2]), backgroundWrite)).toBe(true);
+        await flush();
+        expect(backgroundWrite).toHaveBeenLastCalledWith('Track 1\n\nTrack 3');
+
+        backgroundWrite.mockClear();
+        expect(autoCopySubtitleText(cues, calculateAutoCopyableTracksValue([3]), backgroundWrite)).toBe(false);
+        await flush();
+        expect(backgroundWrite).not.toHaveBeenCalled();
+    });
+});
+
 describe('readableCharacterCount', () => {
     it('excludes whitespace and invisible formatting controls', () => {
         expect(readableCharacterCount('')).toBe(0);
@@ -163,6 +226,20 @@ describe('numeric normalization', () => {
         expect(clamp(-1, 0, 10)).toBe(0);
         expect(clamp(5, 0, 10)).toBe(5);
         expect(clamp(11, 0, 10)).toBe(10);
+    });
+});
+
+describe('setsEqual', () => {
+    it('handles undefined, same-reference, empty, equal, and unequal sets', () => {
+        const set = new Set([1, 2]);
+        expect(setsEqual(undefined, undefined)).toBe(true);
+        expect(setsEqual(set, set)).toBe(true);
+        expect(setsEqual(set, undefined)).toBe(false);
+        expect(setsEqual(undefined, set)).toBe(false);
+        expect(setsEqual(new Set(), new Set())).toBe(true);
+        expect(setsEqual(new Set([1, 2]), new Set([2, 1]))).toBe(true);
+        expect(setsEqual(new Set([1, 2]), new Set([1, 3]))).toBe(false);
+        expect(setsEqual(new Set([1]), new Set([1, 2]))).toBe(false);
     });
 });
 
@@ -253,7 +330,7 @@ describe('lookup and pitch helpers', () => {
 
 describe('humanReadableTime', () => {
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('formats localized dates with hour, minute, and second fields', () => {
@@ -314,7 +391,7 @@ describe('humanReadableTime', () => {
     });
 
     it('formats the current timestamp with date and clock components', () => {
-        jest.useFakeTimers().setSystemTime(new Date(2026, 4, 1, 2, 3, 4));
+        vi.useFakeTimers().setSystemTime(new Date(2026, 4, 1, 2, 3, 4));
 
         expect(getCurrentTimeString()).toBe('2026-5-1-2-3-4');
     });
@@ -922,7 +999,7 @@ describe('ensureStoragePersisted', () => {
     const originalStorage = navigator.storage;
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         Object.defineProperty(navigator, 'storage', {
             configurable: true,
             value: originalStorage,
@@ -951,7 +1028,7 @@ describe('ensureStoragePersisted', () => {
     });
 
     it('warns when requesting persistence fails', async () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         Object.defineProperty(navigator, 'storage', {
             configurable: true,
             value: {
@@ -1223,11 +1300,11 @@ describe('areTokenizationsEqual', () => {
 
 describe('AsyncSemaphore', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('validates constructor options', () => {
@@ -1300,10 +1377,10 @@ describe('AsyncSemaphore', () => {
         void queued.then(() => {
             queuedAcquired = true;
         });
-        await jest.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(999);
         expect(queuedAcquired).toBe(false);
 
-        await jest.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1);
         await expect(queued).resolves.toBe(2);
     });
 });

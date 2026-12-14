@@ -1,6 +1,6 @@
 import type { Interval, NumericTuple } from '@flatten-js/interval-tree';
 import IntervalTree from '@flatten-js/interval-tree';
-import type { SubtitleModel } from '@project/common/src/model';
+import type { SubtitleModel } from '@project/common/model';
 
 export interface SubtitleSlice<T> {
     showing: T[];

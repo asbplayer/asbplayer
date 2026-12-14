@@ -45,14 +45,17 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | BiliBili           | ✓ | Untertitel aus Festlandchina erfordern möglicherweise eine Anmeldung. Warten Sie, bis die Untertitel im Player angezeigt werden, bevor Sie den Untertitelauswahldialog von asbplayer öffnen. Ein VPN kann das Laden verzögern; wird der Dialog zu früh geöffnet, werden möglicherweise keine Spuren angezeigt. |
 | Crunchyroll        | ✓ | |
 | Disney Plus        | ✓ | |
+| DRTVStart          | ✓ | |
 | Dreaming           | ✓ | |
 | Emby/Jellyfin      | ✓ | Konfigurieren Sie benutzerdefinierte Domains in den seitenspezifischen Einstellungen. |
 | HBO Max            | ✓ | |
 | Hulu               | ✓ | |
 | Hulu JP            | ✓ | |
+| Internet Archive   | ✓ | |
 | iWantTFC           | ✓ | |
 | Natural Japanese   | ✓ | |
 | Netflix            | ✓ | |
+| NPO Start          |                                                                                            ✓                                                                                             |                                                                                                                                                                                                                |
 | NRK TV             | ✓ | |
 | OK Ru              | ✓ | |
 | osnplus            | Die Kompatibilität mit osnplus ist derzeit unbekannt. Wenn Sie dazu Informationen haben, melden Sie sich bitte. | |
@@ -61,9 +64,18 @@ Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allge
 | Rutube             | ✓ | |
 | Stremio            | ✓ | |
 | SVT Play           | ✓ | |
+| TV 2 Play          | ✓ | |
 | TVer               | ✓ | |
 | UR Play            | ✓ | |
+| Viaplay            | ✓ | |
 | VK Video           | ✓ | |
 | Yle Areena         | ✓ | |
 | YouTube            | ✓ | |
-| Alle anderen Websites | Allgemeine Untertitelerkennung mit bestmöglichem Ergebnis und einer Erfolgsquote von etwa 85 %. | |
+| Alle anderen Websites | Allgemeine Untertitelerkennung mit bestmöglichem Ergebnis und einer Erfolgsquote von etwa 85 %. | Konfigurieren Sie die allgemeine Untertitelerkennung und die Video-/Auto-Sync-Optionen pro Website unter [Streaming-Video > Seiten > Alle anderen Websites](./reference/settings.md#all-other-sites). |
+
+### Externe Erweiterungen {#external-extensions}
+
+Die folgenden Browsererweiterungen sind über die [Erweiterung-zu-Erweiterung-API](guides/external-extensions.md) in die asbplayer-Erweiterung integriert.
+
+- [Jiten Reader](https://jiten.moe/reader)
+    - (Jiten+, nur Firefox) Lädt transkribierte YouTube-Untertitel in asbplayer.

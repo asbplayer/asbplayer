@@ -87,6 +87,7 @@ import project from '@site/src/project';
 
 - [`設定 > アノテーション`](./reference/settings.md#annotation)で:
   - [`既知単語に応じて字幕を色分け`](./reference/settings.md#colorize-subtitles-based-on-known-words): **オフ**
+  - [`字幕から単語の収集を有効にする`](./reference/settings.md#enable-word-collection-from-subtitles): **オフ**
   - [`統計を自動生成`](./reference/settings.md#generate-statistics-automatically): **オフ**
   - [`単語の読みを表示`](./reference/settings.md#display-word-readings): _未選択_（空の値）
   - [`単語の頻度を表示`](./reference/settings.md#display-word-frequency): _未選択_（空の値）
@@ -117,7 +118,7 @@ import project from '@site/src/project';
 
 ### ローカルで記録した単語を削除する {#delete-locally-tracked-words}
 
-ローカルで記録した単語を削除するには、その単語にカーソルを合わせ、[アノテーションのキーボードショートカット](./reference/settings.md#annotation-keyboard-shortcuts)で状態を**未収集**にし、**無視**が設定されている場合は切り替えます。
+[**字幕から単語の収集を有効にする**](./reference/settings.md#enable-word-collection-from-subtitles)を有効にすると、ローカルで記録した単語を削除できます。その単語にカーソルを合わせ、[アノテーションのキーボードショートカット](./reference/settings.md#annotation-keyboard-shortcuts)で状態を**未収集**にし、**無視**が設定されている場合は切り替えてください。
 
 ローカルで記録した単語をまとめて削除するには、[`単語ブラウザー`](./reference/settings.md#word-browser)で単語を**未収集**にして状態を削除します。または、[`単語をインポート`](./reference/settings.md#import-words)機能を使います。
 
@@ -127,7 +128,7 @@ import project from '@site/src/project';
 
 単語の状態が**未収集**から変わらない場合:
 
-- ローカルの状態を使う場合は、単語をローカル単語データベースにインポートするか、単語にカーソルを合わせて[アノテーションのキーボードショートカット](./reference/settings.md#annotation-keyboard-shortcuts)で状態を設定します。
+- ローカルの状態を使う場合は、単語をローカル単語データベースにインポートするか、トラックで[**字幕から単語の収集を有効にする**](./reference/settings.md#enable-word-collection-from-subtitles)を有効にして[アノテーションのキーボードショートカット](./reference/settings.md#annotation-keyboard-shortcuts)で状態を設定します。
 - Ankiの状態を使う場合は、Ankiが起動しており、**AnkiConnect URL**が正しいことを確認してください。
     - [`Anki単語フィールド`](./reference/settings.md#anki-word-fields)（推奨）や[`Anki文フィールド`](./reference/settings.md#anki-sentence-fields)を設定します。
     - [`Anki単語データベースを再構築`](./reference/settings.md#re-build-anki-word-database)を実行します。

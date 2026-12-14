@@ -12,6 +12,7 @@ import type { CardPublisher } from '@project/extension/src/services/card-publish
 import type { SettingsProvider } from '@project/common/settings';
 import type AudioRecorderService from '@project/extension/src/services/audio-recorder-service';
 import { DrmProtectedStreamError } from '@project/extension/src/services/audio-recorder-service';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class RerecordMediaHandler {
     private readonly _settingsProvider: SettingsProvider;
@@ -102,6 +103,6 @@ export default class RerecordMediaHandler {
             src: rerecordCommand.src,
         };
 
-        void browser.tabs.sendMessage(tabId, showAnkiUiAfterRerecordCommand);
+        sendToTab(tabId, showAnkiUiAfterRerecordCommand);
     }
 }

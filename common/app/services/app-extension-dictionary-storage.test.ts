@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ChromeExtension from '@project/common/app/services/chrome-extension';
 import { AppExtensionDictionaryStorage } from '@project/common/app/services/app-extension-dictionary-storage';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
@@ -11,7 +11,7 @@ let unsubscribe = () => {};
 afterEach(() => {
     unsubscribe();
     extension.unbind();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
 });
 
 const connect = (version: string) => {
@@ -42,7 +42,7 @@ const snapshot = (tracks: { track: number; sourceStatus?: SubtitleSourceStatus }
 describe('older extension statistics boundary', () => {
     it('adds completed source status to older snapshots before delivering them to consumers', () => {
         const storage = connect('1.23.0');
-        const callback = jest.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
+        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
         unsubscribe = storage.onStatisticsSnapshot(callback);
         const original = snapshot([{ track: 0 }, { track: 2 }]);
         receive({ command: 'dictionary-statistics', mediaId: 'video', snapshot: original });
@@ -58,7 +58,7 @@ describe('older extension statistics boundary', () => {
 
     it('preserves loading, completed, and failed status from a current extension', () => {
         const storage = connect('1.24.0');
-        const callback = jest.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
+        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
         unsubscribe = storage.onStatisticsSnapshot(callback);
         const current = snapshot([
             { track: 0, sourceStatus: 'loading' },
@@ -71,7 +71,7 @@ describe('older extension statistics boundary', () => {
 
     it.each(['1.23.0', '1.24.0'])('receives mining requests from extension %s', (version) => {
         const storage = connect(version);
-        const callback = jest.fn<(mediaId: string, subtitles: readonly SubtitleReference[]) => void>();
+        const callback = vi.fn<(mediaId: string, subtitles: readonly SubtitleReference[]) => void>();
         unsubscribe = storage.onRequestStatisticsMineSentences(callback);
         const references = [{ index: 1, track: 0, source: { loadId: 'source', cueId: 0 } }];
         const payload = version === '1.23.0' ? { indexes: [1] } : { indexes: [1], subtitles: references };
@@ -81,7 +81,7 @@ describe('older extension statistics boundary', () => {
 
     it.each(['1.23.0', '1.24.0'])('sends the mining payload understood by extension %s', (version) => {
         connect(version);
-        const post = jest.spyOn(window, 'postMessage').mockImplementation(() => {});
+        const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
         const references = [{ index: 1, track: 0, source: { loadId: 'source', cueId: 0 } }];
         extension.requestStatisticsMineSentences('video', references);
         expect(post).toHaveBeenCalledWith({

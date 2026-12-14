@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@jest/globals';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { describe, expect, it } from 'vitest';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { Message } from '@project/common';
 import { defaultSettings } from '@project/common/settings';
 import VideoChannel from '@project/common/app/services/video-channel';
@@ -46,9 +46,16 @@ describe('VideoChannel playback intents', () => {
         const protocol = new TestVideoProtocol();
         const channel = new VideoChannel(protocol);
         const audio = new Blob(['prefix']);
-        channel.transcodedAudio({ audio, state: 'transcoding', required: true, codecName: 'E-AC-3' });
+        channel.transcodedAudio({ audio, state: 'transcoding', conversionId: 1, required: true, codecName: 'E-AC-3' });
         expect(protocol.sent).toEqual([
-            { command: 'transcodedAudio', required: true, audio, state: 'transcoding', codecName: 'E-AC-3' },
+            {
+                command: 'transcodedAudio',
+                required: true,
+                audio,
+                state: 'transcoding',
+                conversionId: 1,
+                codecName: 'E-AC-3',
+            },
         ]);
         protocol.receive({ command: 'audioBuffered', range: { start: 0, end: 12_000 } });
         expect(channel.audioSeekableRange).toEqual({ start: 0, end: 12_000 });
@@ -145,6 +152,23 @@ describe('VideoChannel playback intents', () => {
         channel.onReady((paused) => received.push(paused));
 
         expect(received).toEqual([true]);
+    });
+
+    it('tracks first-frame readiness separately from the metadata handshake and later buffering', () => {
+        const protocol = new TestVideoProtocol();
+        const channel = new VideoChannel(protocol);
+        protocol.receive({ command: 'ready', duration: 100, currentTime: 0, paused: true, playbackRate: 1 });
+        expect(channel.isReady).toBe(true);
+        expect(channel.firstFrameLoaded).toBe(false);
+
+        protocol.receive({ command: 'readyState', value: HTMLMediaElement.HAVE_CURRENT_DATA });
+        expect(channel.firstFrameLoaded).toBe(true);
+
+        protocol.receive({ command: 'readyState', value: HTMLMediaElement.HAVE_METADATA });
+        expect(channel.firstFrameLoaded).toBe(true);
+
+        channel.close();
+        expect(channel.firstFrameLoaded).toBe(false);
     });
 
     it('updates duration and notifies duration subscribers', () => {

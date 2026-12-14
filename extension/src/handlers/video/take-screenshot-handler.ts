@@ -12,6 +12,7 @@ import type {
 } from '@project/common';
 import { ImageErrorCode } from '@project/common';
 import type { CardPublisher } from '@project/extension/src/services/card-publisher';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class TakeScreenshotHandler {
     private readonly _imageCapturer: ImageCapturer;
@@ -90,6 +91,6 @@ export default class TakeScreenshotHandler {
             src: takeScreenshotCommand.src,
         };
 
-        void browser.tabs.sendMessage(tabId, screenshotTakenCommand);
+        sendToTab(tabId, screenshotTakenCommand);
     }
 }

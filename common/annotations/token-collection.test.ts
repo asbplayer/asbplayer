@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, vi } from 'vitest';
 import {
     DictionaryTokenSource,
     TokenMatchStrategy,
@@ -6,7 +6,7 @@ import {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
-import { getTokenStatus } from '@project/common/util';
+import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import { TrackState } from '@project/common/annotations/track-state';
 import { resolveTokenStatus } from '@project/common/annotations/token-collection';
 import { makeDictionaryTrack } from '@project/common/annotations/annotations-test-utils';
@@ -18,7 +18,7 @@ const makeTrackState = (
     lemmas: string[] = ['lemma']
 ): TrackState => {
     const trackState = new TrackState(0, makeDictionaryTrack(overrides));
-    trackState.updateYomitan({ lemmatize: jest.fn(async () => lemmas) } as any);
+    trackState.updateYomitan({ lemmatize: vi.fn(async () => lemmas) } as any);
     return trackState;
 };
 
@@ -195,7 +195,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['word']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['word']) } as any);
         trackState.tokenCollectionExact.add(
             [{ cardId: 1, status: TokenStatus.MATURE, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,
@@ -208,6 +208,25 @@ describe('resolveTokenStatus', () => {
             status: TokenStatus.MATURE,
             source: DictionaryTokenSource.ANKI_WORD,
             externalCandidateStatuses: [{ cardId: 1, status: TokenStatus.MATURE, suspended: false }],
+        });
+    });
+
+    it('ignores capitalization of the stored lemmas of any-form matches', async () => {
+        const trackState = makeTrackState({ dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED }, [
+            'Run',
+        ]);
+        trackState.tokenCollectionAny.add(
+            [cardStatus(TokenStatus.MATURE)],
+            DictionaryTokenSource.ANKI_WORD,
+            undefined,
+            'Run',
+            [],
+            'Ran'
+        );
+
+        await expect(resolveTokenStatus('running', 'running', trackState)).resolves.toMatchObject({
+            status: TokenStatus.MATURE,
+            source: DictionaryTokenSource.ANKI_WORD,
         });
     });
 
@@ -226,7 +245,7 @@ describe('resolveTokenStatus', () => {
                     dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
                 })
             );
-            trackState.updateYomitan({ lemmatize: jest.fn(async () => ['見る']) } as any);
+            trackState.updateYomitan({ lemmatize: vi.fn(async () => ['見る']) } as any);
             trackState.tokenCollectionAny.add([status], DictionaryTokenSource.ANKI_WORD, undefined, '見る', [], '見る');
             return trackState;
         };
@@ -371,7 +390,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.EXACT,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['lemma']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['lemma']) } as any);
         trackState.tokenCollectionAny.add(
             [{ cardId: 1, status: TokenStatus.UNKNOWN, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,
@@ -429,6 +448,60 @@ describe('resolveTokenStatus', () => {
         });
     });
 
+    it.each(['token', 'lemma'] as const)(
+        'lets a local status found by its %s override an external one for a token that is its own lemma',
+        async (localFoundBy) => {
+            // MeCab lemmatizes 由 to only ユ and ゆ, so 由 is its own lemma and its record is also found by its token.
+            const trackState = makeTrackState(
+                {
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
+                    dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
+                },
+                ['ユ', 'ゆ']
+            );
+            const local = {
+                statuses: [{ status: TokenStatus.UNKNOWN, suspended: false }],
+                source: DictionaryTokenSource.LOCAL,
+            };
+            const anki = { statuses: [cardStatus(TokenStatus.MATURE)], source: DictionaryTokenSource.ANKI_WORD };
+            const [foundByToken, foundByLemma] = localFoundBy === 'token' ? [local, anki] : [anki, local];
+            trackState.tokenCollectionExact.add(foundByToken.statuses, foundByToken.source, undefined, '由', []);
+            trackState.tokenCollectionAny.add(foundByLemma.statuses, foundByLemma.source, undefined, '由', [], '由る');
+
+            await expect(resolveTokenStatus('由', '由', trackState)).resolves.toMatchObject({
+                status: TokenStatus.UNKNOWN,
+                source: DictionaryTokenSource.LOCAL,
+            });
+        }
+    );
+
+    it('matches a token with usable lemmas only through them even when its exact form is loaded', async () => {
+        const trackState = makeTrackState(
+            {
+                dictionaryMatchAcrossScripts: true,
+                dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
+                dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
+            },
+            ['見る', 'みる']
+        );
+        const unknown = [{ status: TokenStatus.UNKNOWN, suspended: false }];
+        trackState.tokenCollectionExact.add(unknown, DictionaryTokenSource.LOCAL, undefined, 'みる', []); // Loaded for Anki sentences, which match exact forms by default
+        trackState.tokenCollectionAny.add(unknown, DictionaryTokenSource.LOCAL, undefined, 'みる', [], 'みる');
+        trackState.tokenCollectionAny.add(
+            [cardStatus(TokenStatus.MATURE)],
+            DictionaryTokenSource.ANKI_WORD,
+            undefined,
+            '見る',
+            [],
+            '見る'
+        );
+
+        await expect(resolveTokenStatus('みる', 'みる', trackState)).resolves.toMatchObject({
+            status: TokenStatus.MATURE,
+            source: DictionaryTokenSource.ANKI_WORD,
+        });
+    });
+
     it('can choose the best known word status across exact, lemma, and any-form matches', async () => {
         const trackState = new TrackState(
             0,
@@ -437,7 +510,7 @@ describe('resolveTokenStatus', () => {
                 dictionaryTokenMatchStrategyPriority: TokenMatchStrategyPriority.BEST_KNOWN,
             })
         );
-        trackState.updateYomitan({ lemmatize: jest.fn(async () => ['lemma']) } as any);
+        trackState.updateYomitan({ lemmatize: vi.fn(async () => ['lemma']) } as any);
         trackState.tokenCollectionAny.add(
             [{ cardId: 1, status: TokenStatus.UNKNOWN, suspended: false }],
             DictionaryTokenSource.ANKI_WORD,

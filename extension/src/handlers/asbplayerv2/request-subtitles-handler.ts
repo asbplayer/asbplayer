@@ -6,6 +6,7 @@ import type {
     Message,
     RequestSubtitlesMessage,
 } from '@project/common';
+import { requestFromTab, errorReply } from '@project/extension/src/services/messaging';
 
 export default class RequestSubtitlesHandler {
     get sender() {
@@ -25,10 +26,10 @@ export default class RequestSubtitlesHandler {
                 command: 'request-subtitles',
             },
         };
-        void browser.tabs
-            .sendMessage(tabId, requestSubtitlesFromTabCommand)
-            .then(sendResponse)
-            .catch((error) => asbError('video/request', 'Failed to request subtitles from the video tab:', error));
+        requestFromTab(tabId, requestSubtitlesFromTabCommand).then(sendResponse, (error) => {
+            asbError('video/request', 'Failed to request subtitles from the video tab:', error);
+            sendResponse(errorReply(error));
+        });
         return true;
     }
 }

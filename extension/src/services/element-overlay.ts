@@ -1,5 +1,6 @@
 import { OffscreenDomCache } from '@project/common';
 import { ASB_OVERLAY_DOCUMENT_FOCUSED_CLASS } from '@project/common/annotations/dom-annotations';
+import { clearTouchHoverInRoot } from '@project/common/annotations/dom-native-selection';
 import type { SubtitlesWidthUnit } from '@project/common/settings';
 
 export enum OffsetAnchor {
@@ -381,7 +382,10 @@ export class CachingElementOverlay implements ElementOverlay {
     private _setChildren(containerElement: HTMLElement, contentElements: HTMLElement[]) {
         const next = new Set(contentElements);
         for (const child of [...containerElement.children]) {
-            if (!next.has(child as HTMLElement)) this.domCache.return(child as HTMLElement);
+            if (!next.has(child as HTMLElement)) {
+                clearTouchHoverInRoot(child);
+                this.domCache.return(child as HTMLElement);
+            }
         }
         for (const [index, element] of contentElements.entries()) {
             const current = containerElement.children[index];
@@ -465,12 +469,21 @@ export class CachingElementOverlay implements ElementOverlay {
             this.layoutAnimationFrame = undefined;
         }
 
-        this.defaultContentElement?.remove();
-        this.defaultContentElement = undefined;
-        this.nonFullscreenContainerElement?.remove();
-        this.nonFullscreenContainerElement = undefined;
-        this.fullscreenContainerElement?.remove();
-        this.fullscreenContainerElement = undefined;
+        if (this.defaultContentElement) {
+            clearTouchHoverInRoot(this.defaultContentElement);
+            this.defaultContentElement.remove();
+            this.defaultContentElement = undefined;
+        }
+        if (this.nonFullscreenContainerElement) {
+            clearTouchHoverInRoot(this.nonFullscreenContainerElement);
+            this.nonFullscreenContainerElement.remove();
+            this.nonFullscreenContainerElement = undefined;
+        }
+        if (this.fullscreenContainerElement) {
+            clearTouchHoverInRoot(this.fullscreenContainerElement);
+            this.fullscreenContainerElement.remove();
+            this.fullscreenContainerElement = undefined;
+        }
     }
 
     private _refreshContainerStylesAfterLayout(container: HTMLElement, options: ApplyContainerStylesOptions) {

@@ -1,6 +1,24 @@
+/*
+ * Messaging overview. Read before adding a message or a handler.
+ *
+ * - Every runtime message the background receives goes through createCommandDispatcher
+ *   (handlers/command-dispatcher.ts). It allows one handler per sender and command, and replies for
+ *   handlers that return without replying.
+ * - Every context sends through the helpers in services/messaging.ts, which lint enforces. Its header
+ *   explains how the browser settles a message and when a sender should wait for a reply.
+ *
+ * Nothing enforces these, so keep them when changing a handler or a listener:
+ * - A handler that returns `true` replies on every path and reports failures with `errorReply`.
+ * - A request has exactly one receiver that replies. Listeners in extension pages and content scripts
+ *   return `true` only when they will reply, and ignore messages that are not theirs.
+ * - When an extension page answers a message itself, the background must not answer first: the
+ *   handler returns `true` without replying (see RequestModelHandler).
+ */
 import { asbError, configureLogProvider, LogProvider } from '@project/common/util/log';
 import { SessionLogStorage } from '@/services/session-log-storage';
-import { handleLogMessage } from '@/services/log-message-handler';
+import AppendLogsHandler from '@/handlers/asbplayerv2/append-logs-handler';
+import GetLogsHandler from '@/handlers/asbplayerv2/get-logs-handler';
+import { createCommandDispatcher } from '@/handlers/command-dispatcher';
 import type { Asbplayer } from '@/services/tab-registry';
 import TabRegistry from '@/services/tab-registry';
 import ImageCapturer from '@/services/image-capturer';
@@ -27,10 +45,12 @@ import OpenExtensionShortcutsHandler from '@/handlers/asbplayerv2/open-extension
 import ExtensionCommandsHandler from '@/handlers/asbplayerv2/extension-commands-handler';
 import OpenAsbplayerSettingsHandler from '@/handlers/video/open-asbplayer-settings-handler';
 import CaptureVisibleTabHandler from '@/handlers/foreground/capture-visible-tab-handler';
-import CopyToClipboardHandler from '@/handlers/video/copy-to-clipboard-handler';
+import {
+    ClipboardWriteBackgroundHandler,
+    ClipboardWriteForegroundHandler,
+} from '@/handlers/video/clipboard-write-handler';
 import SettingsUpdatedHandler from '@/handlers/asbplayerv2/settings-updated-handler';
 import type {
-    Command,
     CopySubtitleMessage,
     ExtensionToAsbPlayerCommand,
     ExtensionToVideoCommand,
@@ -40,7 +60,7 @@ import type {
     ToggleVideoSelectMessage,
 } from '@project/common';
 import { PostMineAction } from '@project/common';
-import { SettingsProvider } from '@project/common/settings';
+import { mobileSubtitleSettings, SettingsProvider } from '@project/common/settings';
 import { toAppLanguage } from '@project/common/util/project';
 import { fetchSupportedLanguages, primeLocalization } from '@/services/localization-fetcher';
 import VideoDisappearedHandler from '@/handlers/video/video-disappeared-handler';
@@ -64,7 +84,7 @@ import { CaptureStreamAudioRecorder, OffscreenAudioRecorder } from '@/services/a
 import RequestModelHandler from '@/handlers/mobile-overlay/request-model-handler';
 import CurrentTabHandler from '@/handlers/current-tab-handler';
 import UpdateMobileOverlayModelHandler from '@/handlers/video/update-mobile-overlay-model-handler';
-import { isMobile } from '@project/common/device-detection/mobile';
+import { isMobile } from '@project/common/environment';
 import { enqueueUpdateAlert } from '@/services/update-alert';
 import RequestSubtitlesHandler from '@/handlers/asbplayerv2/request-subtitles-handler';
 import RequestCurrentSubtitleHandler from '@/handlers/asbplayerv2/request-current-subtitle-handler';
@@ -75,6 +95,7 @@ import ClearCopyHistoryHandler from '@/handlers/asbplayerv2/clear-copy-history-h
 import SaveCopyHistoryHandler from '@/handlers/asbplayerv2/save-copy-history-handler';
 import PageConfigHandler from '@/handlers/asbplayerv2/page-config-handler';
 import EncodeMp3Handler from '@/handlers/video/encode-mp3-handler';
+import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
 import DictionaryHandler from '@/handlers/dictionary/dictionary-handler';
 import SaveTokenLocalHandler from '@/handlers/asbplayerv2/save-token-local-handler';
@@ -87,15 +108,12 @@ import StatisticsOverlayForwarderHandler from '@/handlers/statistics-overlay/sta
 import OpenStatisticsOverlayHandler from '@/handlers/open-statistics-overlay-handler';
 import { ExtensionCopyHistoryRepository } from '@/services/copy-history-repository';
 import { recreateContextMenuItems } from '@/services/context-menus';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default defineBackground(() => {
     const logStore = new SessionLogStorage();
     const logProvider = new LogProvider(logStore);
     void configureLogProvider(logProvider);
-
-    browser.runtime.onMessage.addListener((request, _sender, sendResponse) =>
-        handleLogMessage(request, sendResponse, logStore, logProvider)
-    );
 
     if (!isFirefoxBuild) {
         void browser.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
@@ -140,11 +158,10 @@ export default defineBackground(() => {
             if (isMobile) {
                 // Set reasonable defaults for mobile
                 await settings.set({
+                    ...mobileSubtitleSettings,
                     streamingTakeScreenshot: false, // Kiwi Browser does not support captureVisibleTab
-                    subtitleSize: 18,
                     subtitlePositionOffset: 25,
                     topSubtitlePositionOffset: 25,
-                    subtitlesWidth: 100,
                 });
             }
 
@@ -172,7 +189,7 @@ export default defineBackground(() => {
     const imageCapturer = new ImageCapturer(settings);
     const copyHistoryRepository = new ExtensionCopyHistoryRepository(settings, tabRegistry);
     const cardPublisher = new CardPublisher(settings, copyHistoryRepository);
-    const dictionaryDB = new DictionaryDB(settings);
+    const dictionaryDB = new DictionaryDB(settings, defaultDictionaryCachePipelines);
     const externalConnectionCoordinator = new ExternalConnectionCoordinator({
         globalStateProvider,
         settings,
@@ -193,6 +210,8 @@ export default defineBackground(() => {
         .catch((error) => asbError('background', 'Failed to update the extension badge:', error));
 
     const handlers: CommandHandler[] = [
+        new AppendLogsHandler(logStore),
+        new GetLogsHandler(logStore, logProvider),
         new VideoHeartbeatHandler(tabRegistry),
         new RecordMediaHandler(audioRecorder, imageCapturer, cardPublisher, settings),
         new PrepareAnimatedWebpRecordingHandler(settings),
@@ -207,7 +226,8 @@ export default defineBackground(() => {
         new OpenStatisticsHandler(tabRegistry),
         new OpenStatisticsOverlayHandler(tabRegistry),
         new OpenAsbplayerSettingsHandler(),
-        new CopyToClipboardHandler(),
+        new ClipboardWriteBackgroundHandler({ allowDevOrigin: import.meta.env.DEV }),
+        new ClipboardWriteForegroundHandler(),
         new EncodeMp3Handler(),
         new DictionaryHandler(dictionaryDB, tabRegistry),
         new VideoDisappearedHandler(tabRegistry),
@@ -247,22 +267,7 @@ export default defineBackground(() => {
         new StatisticsOverlayForwarderHandler(),
     ];
 
-    browser.runtime.onMessage.addListener((request: Command<Message>, sender, sendResponse) => {
-        for (const handler of handlers) {
-            if (
-                (typeof handler.sender === 'string' && handler.sender === request.sender) ||
-                (typeof handler.sender === 'object' && handler.sender.includes(request.sender))
-            ) {
-                if (handler.command === null || handler.command === request.message.command) {
-                    if (handler.handle(request, sender, sendResponse) === true) {
-                        return true;
-                    }
-
-                    break;
-                }
-            }
-        }
-    });
+    browser.runtime.onMessage.addListener(createCommandDispatcher(handlers));
 
     if (isFirefoxBuild) {
         // MV2 Firefox builds with persistent background page don't persist context menu items across
@@ -301,7 +306,7 @@ export default defineBackground(() => {
                 const targetVideoElement =
                     videoElementsInTab.find((v) => !info.srcUrl || info.srcUrl === v.realSrc) ?? videoElementsInTab[0];
 
-                void browser.tabs.sendMessage(targetVideoElement.tab.id, {
+                sendToTab(targetVideoElement.tab.id, {
                     sender: 'asbplayer-extension-to-video',
                     message: {
                         command: 'copy-subtitle',
@@ -380,7 +385,7 @@ export default defineBackground(() => {
                                     command: 'toggle-video-select',
                                 },
                             };
-                            void browser.tabs.sendMessage(tab.id, extensionToVideoCommand);
+                            sendToTab(tab.id, extensionToVideoCommand);
                         }
                     }
                     void tabRegistry.publishCommandToAsbplayers({
@@ -522,7 +527,7 @@ export default defineBackground(() => {
                         command: 'toggle-video-select',
                     },
                 };
-                void browser.tabs.sendMessage(tab.id, extensionToVideoCommand);
+                sendToTab(tab.id, extensionToVideoCommand);
             }
         } else {
             void action.openPopup();

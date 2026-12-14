@@ -1,5 +1,5 @@
 {
-    "version": "1.24.0",
+    "version": "1.25.0",
     "names": {
         "short": "asbplayer",
         "long": "a subtitle player"
@@ -16,7 +16,7 @@
             "releaseTag": "app-v{{version}}"
         },
         "extension": {
-            "publishedVersion": "1.23.0",
+            "publishedVersion": "1.24.0",
             "releaseTitle": "asbplayer-extension-v{{version}}",
             "releaseTag": "v{{version}}",
             "sources": "asbplayer-{{version}}-sources"
@@ -91,55 +91,55 @@
     "languages": [
         {
             "code": "en",
-            "version": 31
+            "version": 32
         },
         {
             "code": "es",
-            "version": 28
+            "version": 29
         },
         {
             "code": "ja",
-            "version": 36
+            "version": 37
         },
         {
             "code": "de",
-            "version": 29
+            "version": 30
         },
         {
             "code": "pl",
-            "version": 29
+            "version": 30
         },
         {
             "code": "pt_BR",
-            "version": 28
+            "version": 29
         },
         {
             "code": "zh_CN",
-            "version": 28
+            "version": 29
         },
         {
             "code": "ru",
-            "version": 27
+            "version": 28
         },
         {
             "code": "fi",
-            "version": 20
+            "version": 21
         },
         {
             "code": "fr",
-            "version": 20
+            "version": 21
         },
         {
             "code": "ko",
-            "version": 20
+            "version": 21
         },
         {
             "code": "id",
-            "version": 19
+            "version": 20
         },
         {
             "code": "it",
-            "version": 10
+            "version": 11
         }
     ]
 }

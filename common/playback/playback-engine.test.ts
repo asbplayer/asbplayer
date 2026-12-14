@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { clearAutoPauseTokenSelectionInRoot, selectTokenInRoot } from '@project/common/annotations';
-import { AutoPausePreference, PlayMode } from '@project/common';
+import { clearAutoPauseTokenSelectionInRoot, selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
+import { AutoPausePreference, PlayMode } from '@project/common/model';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 import { AutoPauseResumeMode, defaultSettings, isSaveOnlySettings, SubtitleVisibility } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
@@ -62,9 +63,11 @@ class FakeTimingDriver implements TimingDriver {
         this.callbacks = callbacks;
     }
 
-    bindMedia(): void {}
+    frameTimingEnabled = false;
 
-    unbindMedia(): void {}
+    setFrameTimingEnabled(enabled: boolean): void {
+        this.frameTimingEnabled = enabled;
+    }
 
     mediaState() {
         return {
@@ -187,6 +190,7 @@ async function makePlaybackEngine(
         durationMs?: number;
         settings: Partial<AsbplayerSettings>;
         settingsReady: boolean;
+        bind: boolean;
         emitInitialDiscontinuity?: boolean;
         appIntegration?: boolean;
         autoPauseCorrectionDisabled?: boolean;
@@ -254,6 +258,7 @@ async function makePlaybackEngine(
         settingsProvider,
         appIntegration: overrides.appIntegration ?? true,
         autoPauseCorrectionDisabled: overrides.autoPauseCorrectionDisabled ?? false,
+        guardBackgroundPlayback: false,
         subtitles,
         sources: [],
         playbackModesDisabled: overrides.playbackModesDisabled ?? false,
@@ -312,7 +317,8 @@ async function makePlaybackEngine(
             onError: (error) => errors.push(error),
         },
     });
-    if (overrides.settingsReady ?? true) await Promise.resolve();
+    if (overrides.bind ?? overrides.settingsReady !== false) playbackEngine.bind();
+    if (overrides.settingsReady ?? true) await flushPlaybackInitialization();
     return {
         playbackEngine,
         driver,
@@ -530,7 +536,7 @@ describe('pause token selection', () => {
     ])(
         'preserves manual token navigation across delayed pause selection: %j',
         async ({ event, navigateDuringRetry }) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const root = document.createElement('div');
             const html =
                 '<div data-asb-subtitle-index="0">' +
@@ -571,10 +577,10 @@ describe('pause token selection', () => {
                     harness.driver.discontinuity(1500);
                 }
                 if (navigateDuringRetry) {
-                    jest.advanceTimersByTime(32);
+                    vi.advanceTimersByTime(32);
                     navigate();
                 }
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(root.querySelector('.asb-token-selected')?.textContent).toBe('two');
                 await harness.driver.start();
                 expect(root.querySelector('.asb-token-selected')?.textContent).toBe('two');
@@ -582,7 +588,7 @@ describe('pause token selection', () => {
                 harness.playbackEngine.unbind();
                 root.remove();
                 document.getSelection()?.removeAllRanges();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -590,7 +596,7 @@ describe('pause token selection', () => {
     it.each([false, true])(
         'selects late annotations without another playback event (automatic pause: %s)',
         async (automatic) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[1].enabled = true;
             const selected: number[] = [];
@@ -610,18 +616,18 @@ describe('pause token selection', () => {
                     harness.driver.isPaused = true;
                     harness.driver.callbacks.onPlaybackPaused();
                 }
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual([]);
 
                 harness.playbackEngine.subtitlesChanged(
                     [{ ...subtitle, tokenization: { tokens: [{ pos: [0, 8], states: [], status: 1, readings: [] }] } }],
                     { sources: [], timingChanged: false }
                 );
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual([0]);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -629,7 +635,7 @@ describe('pause token selection', () => {
     it.each(['none', 'manual-before-update', 'manual-during-retry', 'resume', 'seek', 'timing-change'])(
         'respects subsequent actions when annotations arrive after a pause: %s',
         async (action) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const root = document.createElement('div');
             document.body.append(root);
             const html =
@@ -647,7 +653,7 @@ describe('pause token selection', () => {
             try {
                 harness.driver.isPaused = true;
                 harness.driver.callbacks.onPlaybackPaused();
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 if (action === 'manual-before-update') {
                     root.innerHTML = html;
                     selectTokenInRoot(root, { subtitleIndex: 0, tokenStart: 4 });
@@ -658,10 +664,10 @@ describe('pause token selection', () => {
                     [{ ...subtitle, tokenization: { tokens: [{ pos: [0, 3], states: [], status: 1, readings: [] }] } }],
                     { sources: [], timingChanged: action === 'timing-change' }
                 );
-                jest.advanceTimersByTime(32); // Annotations can precede their rendered tokens.
+                vi.advanceTimersByTime(32); // Annotations can precede their rendered tokens.
                 if (action !== 'manual-before-update') root.innerHTML = html;
                 if (action === 'manual-during-retry') selectTokenInRoot(root, { subtitleIndex: 0, tokenStart: 4 });
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 const manual = action.startsWith('manual-');
                 expect(root.querySelector('.asb-token-selected')?.textContent).toBe(
                     manual ? 'two' : action === 'none' ? 'one' : undefined
@@ -672,7 +678,7 @@ describe('pause token selection', () => {
                 harness.playbackEngine.unbind();
                 root.remove();
                 document.getSelection()?.removeAllRanges();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -683,7 +689,7 @@ describe('pause token selection', () => {
         { adapter: 'external', paused: false },
         { adapter: 'external', paused: true },
     ])('selects at the seek destination only when paused: %j', async ({ adapter, paused }) => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
         dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[1].enabled = true;
         const selected: { subtitleIndex: number; tokenStart: number }[] = [];
@@ -704,12 +710,12 @@ describe('pause token selection', () => {
             for (const timestampMs of [4500, 1500]) {
                 if (adapter === 'external') harness.playbackEngine.seekStarted();
                 else harness.driver.callbacks.onSeekStarted('user-seek');
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 const selectionsBeforeSeekCompleted = selected.length;
                 harness.driver.timestampMs = timestampMs;
                 if (adapter === 'external') harness.playbackEngine.seeked(timestampMs);
                 else harness.driver.discontinuity(timestampMs);
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected.length).toBe(selectionsBeforeSeekCompleted + (paused ? 1 : 0));
             }
             expect(selected).toEqual(
@@ -722,12 +728,12 @@ describe('pause token selection', () => {
             );
         } finally {
             harness.playbackEngine.unbind();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('uses manual selection rules after seeking away from an automatic pause', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
         dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.onStatuses[1].enabled = true;
         dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[5].enabled = true;
@@ -752,24 +758,24 @@ describe('pause token selection', () => {
         });
         try {
             await harness.driver.time(1000);
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
             harness.driver.callbacks.onSeekStarted('user-seek');
             harness.driver.discontinuity(4500);
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
             expect(selected).toEqual([
                 { subtitleIndex: 0, tokenStart: 4 },
                 { subtitleIndex: 1, tokenStart: 0 },
             ]);
         } finally {
             harness.playbackEngine.unbind();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it.each([false, true])(
         'gives adaptive auto-pause selection precedence while keeping manual pause selection (adaptive: %s)',
         async (adaptive) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.onStatuses[1].enabled = adaptive;
             dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[5].enabled = true;
@@ -797,18 +803,18 @@ describe('pause token selection', () => {
             });
             try {
                 await harness.driver.time(1000);
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(harness.pauses).toEqual([1000]);
                 expect(selected).toEqual([adaptive ? 4 : 0]);
                 await harness.driver.start();
                 harness.driver.timestampMs = 1500;
                 harness.driver.isPaused = true;
                 harness.driver.callbacks.onPlaybackPaused();
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual([adaptive ? 4 : 0, 0]);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -830,7 +836,7 @@ describe('pause token selection', () => {
     ])(
         'selects the first word matching $statuses / $states on a manual pause',
         async ({ statuses, states, expected, firstStates = [] }) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             const selection = dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause;
             for (const status of statuses) selection.onStatuses[status].enabled = true;
@@ -860,12 +866,12 @@ describe('pause token selection', () => {
             try {
                 harness.driver.isPaused = true;
                 harness.driver.callbacks.onPlaybackPaused();
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual(expected === undefined ? [] : [expected]);
                 expect(harness.pauses).toEqual([]);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -873,7 +879,7 @@ describe('pause token selection', () => {
     it.each(['none', 'resume', 'seek', 'unbind'])(
         'retries manual pause selection until rendering, cancelled by %s',
         async (cancellation) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[1].enabled = true;
             let rendered = false;
@@ -893,16 +899,16 @@ describe('pause token selection', () => {
             try {
                 harness.driver.isPaused = true;
                 harness.driver.callbacks.onPlaybackPaused();
-                jest.advanceTimersByTime(0);
+                vi.advanceTimersByTime(0);
                 if (cancellation === 'resume') await harness.driver.start();
                 if (cancellation === 'seek') harness.driver.callbacks.onSeekStarted('user-seek');
                 if (cancellation === 'unbind') harness.playbackEngine.unbind();
                 rendered = true;
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual(cancellation === 'none' ? [0] : []);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -910,7 +916,7 @@ describe('pause token selection', () => {
     it.each(['none', 'seek-start', 'seek-completion', 'disable-auto-pause', 'visibility-change', 'subtitles-change'])(
         'retries token selection only while its automatic pause is active: %s',
         async (cancellation) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.onStatuses[1].enabled = true;
             const annotated: IndexedSubtitleModel = {
@@ -931,7 +937,7 @@ describe('pause token selection', () => {
             });
             try {
                 await harness.driver.time(1000);
-                jest.advanceTimersByTime(0);
+                vi.advanceTimersByTime(0);
                 switch (cancellation) {
                     case 'seek-start':
                         harness.driver.callbacks.onSeekStarted('user-seek');
@@ -950,11 +956,11 @@ describe('pause token selection', () => {
                         break;
                 }
                 rendered = true;
-                jest.advanceTimersByTime(200);
+                vi.advanceTimersByTime(200);
                 expect(selected).toEqual(cancellation === 'none' ? [0] : []);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -962,7 +968,7 @@ describe('pause token selection', () => {
     it.each([AutoPausePreference.atEnd, AutoPausePreference.atStartAndEnd])(
         'selects a visible matching subtitle at each overlapping pause boundary: %s',
         async (preference) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
             dictionaryTracks[0].dictionaryPlaybackConfig.autoPause.onStatuses[1].enabled = true;
             const selected: number[] = [];
@@ -986,17 +992,17 @@ describe('pause token selection', () => {
             try {
                 if (preference === AutoPausePreference.atStartAndEnd) {
                     await harness.driver.time(1000);
-                    jest.advanceTimersByTime(0);
+                    vi.advanceTimersByTime(0);
                     expect(selected).toEqual([0]);
                     await harness.driver.start();
                 }
                 await harness.driver.time(3999);
-                jest.advanceTimersByTime(0);
+                vi.advanceTimersByTime(0);
                 expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([1]);
                 expect(selected).toEqual(preference === AutoPausePreference.atStartAndEnd ? [0, 1] : [1]);
             } finally {
                 harness.playbackEngine.unbind();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -1004,9 +1010,9 @@ describe('pause token selection', () => {
     it.each([undefined, 0, 4])(
         'hides adaptive words again on resume while preserving user selection at %s',
         async (userTokenStart) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const style = document.createElement('style');
-            style.textContent = readFileSync(join(__dirname, '../app/components/subtitles.css'), 'utf8');
+            style.textContent = readFileSync(join(__dirname, '../ui/components/subtitles.css'), 'utf8');
             const root = document.createElement('div');
             root.className = 'asb-token-container';
             root.innerHTML =
@@ -1051,7 +1057,7 @@ describe('pause token selection', () => {
                 expect(getComputedStyle(hiddenWord).visibility).toBe('hidden');
 
                 await harness.driver.time(1000, 1000);
-                jest.advanceTimersByTime(0);
+                vi.advanceTimersByTime(0);
                 expect(root.querySelector('.asb-token-selected')?.textContent).toBe('two');
                 expect(getComputedStyle(hiddenWord).visibility).toBe('visible');
                 if (userTokenStart !== undefined) {
@@ -1072,7 +1078,7 @@ describe('pause token selection', () => {
                 style.remove();
                 root.remove();
                 document.getSelection()?.removeAllRanges();
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -1088,7 +1094,7 @@ describe('pause token selection', () => {
     ])(
         'selects a matching token only during a visible automatic pause: $visibility, resumed: $resumeBeforeSelection',
         async ({ visibility, expectedSelection, resumeBeforeSelection }) => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             try {
                 const config = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks[0].dictionaryPlaybackConfig));
                 config.autoPause.onStatuses[1].enabled = true;
@@ -1127,11 +1133,11 @@ describe('pause token selection', () => {
                     harness.driver.isPaused = false;
                     await harness.driver.callbacks.onPlaybackStarted();
                 }
-                jest.advanceTimersByTime(0);
+                vi.advanceTimersByTime(0);
                 expect(harness.pauses).toEqual([1000]);
                 expect(selected).toEqual(expectedSelection);
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         }
     );
@@ -1152,6 +1158,43 @@ describe('PlaybackEngine', () => {
 
         expect(harness.playbackEngine.lastSubtitleOffset).toBe(375);
         expect(harness.playbackEngine.currentSubtitleOffset).toBe(0);
+    });
+
+    it('returns the confirmed timestamp from seek and undefined when a seek does not complete', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], {
+            timestampMs: 10_000,
+            durationMs: 30_000,
+            subtitles: [subtitle],
+        });
+        try {
+            let resolveFirst!: (completion: InternalSeekCompletion) => void;
+            harness.driver.internalSeekCompletionPromise = new Promise((resolve) => {
+                resolveFirst = resolve;
+            });
+            const firstSeek = harness.playbackEngine.seek(13_000);
+
+            harness.driver.internalSeekCompletionPromise = undefined;
+            harness.driver.internalSeekCompletion = 'completed';
+            const secondSeek = harness.playbackEngine.seek(16_000);
+            resolveFirst('cancelled');
+
+            expect(await firstSeek).toBeUndefined();
+            expect(await secondSeek).toBe(16_000);
+        } finally {
+            harness.playbackEngine.unbind();
+        }
+    });
+
+    it('returns the clamped timestamp from seek when unbound', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], {
+            timestampMs: 1_000,
+            durationMs: 20_000,
+            subtitles: [],
+            bind: false,
+        });
+        expect(harness.driver.bound).toBe(false);
+        expect(await harness.playbackEngine.seek(-2_000)).toBe(0);
+        expect(await harness.playbackEngine.seek(25_000)).toBe(20_000);
     });
 
     it.each([true, false])(
@@ -1335,7 +1378,7 @@ describe('PlaybackEngine', () => {
         ]);
     });
 
-    it('does not reset remembered playback state for an initial empty subtitle update', async () => {
+    it('applies and announces remembered fast-forward when subtitles arrive', async () => {
         const harness = await makePlaybackEngine([PlayMode.fastForward], {
             timestampMs: 0,
             subtitles: [],
@@ -1350,14 +1393,26 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.subtitlesChanged([], { sources: [] });
 
         expect(harness.playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
-        expect(harness.playbackRates).toEqual([]);
+        expect(harness.playbackRates).toEqual([1.4]);
 
         harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
-
-        expect(harness.playbackRates).not.toContain(1.4);
         expect(harness.playbackRates.at(-1)).toBe(2.7);
         expect(harness.playbackEngine.playbackModes).toEqual(new Set([PlayMode.fastForward]));
-        expect(harness.initialPlaybackSettings.at(-1)?.subtitleOffset).toBe(375);
+        expect(harness.initialPlaybackSettings.at(-1)).toMatchObject({
+            subtitleOffset: 375,
+            notifications: {
+                offsetAndRate: [
+                    { type: 'message', message: '+375 ms' },
+                    {
+                        type: 'translation',
+                        notification: {
+                            locKey: 'info.fastForwardPlaybackRate',
+                            replacements: { rate: '2.7' },
+                        },
+                    },
+                ],
+            },
+        });
     });
 
     it('publishes the active fast-forward rate when binding', async () => {
@@ -1432,9 +1487,10 @@ describe('PlaybackEngine', () => {
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(harness.driver.bindCalls).toBe(0);
+        expect(harness.driver.bindCalls).toBe(1);
         expect(harness.driver.bound).toBe(false);
         expect(harness.initialPlaybackSettings).toEqual([]);
+        expect(harness.savedSettings).toEqual([]);
     });
 
     it('reinitializes settings when binding again after an invalidated settings load', async () => {
@@ -1453,7 +1509,7 @@ describe('PlaybackEngine', () => {
         await flushPlaybackInitialization();
 
         expect(harness.driver.bound).toBe(true);
-        expect(harness.driver.bindCalls).toBe(1);
+        expect(harness.driver.bindCalls).toBe(2);
     });
 
     it('starts from the current time when binding after time has elapsed', async () => {
@@ -1480,6 +1536,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             durationMs: 70_000,
             settingsReady: false,
+            bind: true,
             settings: { rememberPlaybackModes: false, lastPlaybackPositions: [] },
             playbackPositionKeys: ['video.mp4'],
         });
@@ -1577,61 +1634,50 @@ describe('PlaybackEngine', () => {
         expect(harness.modeChanges).toEqual([]);
     });
 
-    it('does not bind timing without subtitles', async () => {
-        const driver = new FakeTimingDriver();
-        const settings = playbackSettings();
-        const playbackEngine = new PlaybackEngine<IndexedSubtitleModel>({
-            settingsProvider: {
-                getAll: async () => settings,
-                getSingle: async () => settings.lastPlaybackPositions,
-                activeProfile: async () => undefined,
-            } as unknown as SettingsProvider,
-            appIntegration: true,
-            autoPauseCorrectionDisabled: false,
+    it('keeps the session inactive until its owner binds it', async () => {
+        const harness = await makePlaybackEngine([PlayMode.repeat], {
             subtitles: [],
-            sources: [],
-            playbackModesDisabled: false,
-            playbackModesSuppressed: false,
-            playbackPositionKeys: [],
-            timingDriver: driver,
-            callbacks: {
-                selectToken: () => false,
-                clearAutoPauseTokenSelection: () => {},
-                pause: () => {},
-                play: async () => {},
-                seek: async () => {},
-                setMuted: () => {},
-                setPlaybackRate: () => {},
-                setSubtitleOffset: () => {},
-                playbackStateChanged: () => {},
-                playbackPositionChanged: () => {},
-                saveSettings: () => {},
-                recipeChanged: () => {},
-                settingChangeBlocked: () => {},
-                playbackModesChanged: () => {},
-                initialPlaybackSettingsChanged: () => {},
-                onError: () => {},
-            },
+            bind: false,
+            settings: { playbackRate: 1.25 },
         });
+        harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
+        harness.playbackEngine.settingsChanged({ ...harness.settings, playbackRate: 1.4 });
 
-        playbackEngine.bind();
-        playbackEngine.bind();
-        expect(driver.bound).toBe(false);
-        expect(driver.bindCalls).toBe(0);
-        expect(playbackEngine.playbackRateChanged(1.5)).toBeUndefined();
-        expect(playbackEngine.adjustPlaybackRate(0.1)).toBeUndefined();
-        playbackEngine.subtitleOffsetChanged(250, { notifyPlayer: false });
+        expect(harness.driver.bound).toBe(false);
+        expect(harness.playbackRates).toEqual([]);
+        expect(harness.playbackEngine.adjustPlaybackRate(0.1)).toBeUndefined();
+
+        harness.playbackEngine.bind();
+        expect(harness.driver.frameTimingEnabled).toBe(true);
+        expect(harness.playbackRates.at(-1)).toBe(1.4);
+        harness.playbackEngine.unbind();
+        harness.playbackEngine.settingsChanged(harness.settings);
+        expect(harness.driver.bound).toBe(false);
+    });
+
+    it('keeps rate and seek completion available while subtitles come and go', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], { subtitles: [] });
+        const { playbackEngine, driver } = harness;
+        expect(driver.frameTimingEnabled).toBe(false);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.25);
+        await playbackEngine.seek(2_000);
+        expect(harness.seeks).toEqual([2_000]);
+        expect(driver.expectedInternalSeekCalls).toBe(1);
         playbackEngine.togglePlaybackMode(PlayMode.repeat);
         expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
 
-        await flushPlaybackInitialization();
-        playbackEngine.durationChanged(6000);
         playbackEngine.subtitlesChanged([subtitle], { sources: [] });
-        expect(driver.bound).toBe(true);
+        expect(driver.frameTimingEnabled).toBe(true);
+        expect(driver.playbackRate()).toBe(1.25);
+        expect(harness.initialPlaybackSettings.at(-1)?.notifications.offsetAndRate).toEqual([]);
+        playbackEngine.togglePlaybackMode(PlayMode.repeat);
+        playbackEngine.subtitlesChanged([], { sources: [] });
+        expect(driver.frameTimingEnabled).toBe(false);
+        expect(driver.unbindCalls).toBe(0);
         expect(driver.bindCalls).toBe(1);
-
-        playbackEngine.bind();
-        expect(driver.bindCalls).toBe(1);
+        expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.5);
+        playbackEngine.unbind();
     });
 
     it('does not report a playback-mode reset when subtitles were already empty', async () => {
@@ -1673,7 +1719,7 @@ describe('PlaybackEngine', () => {
         expect(plan.playbackRate).toBe(harness.settings.playbackRate);
     });
 
-    it('does not bind until settings are ready', async () => {
+    it('binds media immediately and enables subtitle timing once settings are ready', async () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [subtitle],
@@ -1682,15 +1728,17 @@ describe('PlaybackEngine', () => {
 
         harness.playbackEngine.bind();
 
-        expect(harness.driver.bound).toBe(false);
-        expect(harness.driver.bindCalls).toBe(0);
+        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(false);
+        expect(harness.playbackRates).toEqual([]);
 
         harness.playbackEngine.settingsChanged(harness.settings);
         harness.resolveSettings(harness.settings);
         await flushPlaybackInitialization();
 
-        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(true);
         expect(harness.driver.bindCalls).toBe(1);
+        harness.playbackEngine.unbind();
     });
 
     it('retries the settings read when an update arrives during initialization', async () => {
@@ -1698,6 +1746,7 @@ describe('PlaybackEngine', () => {
             timestampMs: 0,
             subtitles: [subtitle],
             settingsReady: false,
+            bind: true,
         });
 
         harness.playbackEngine.settingsChanged({ ...harness.settings, playbackRate: 1.5 });
@@ -1712,6 +1761,7 @@ describe('PlaybackEngine', () => {
             timestampMs: 0,
             subtitles: [subtitle],
             settingsReady: false,
+            bind: true,
             profile: 'old-profile',
         });
 
@@ -1730,6 +1780,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             durationMs: 70_000,
             settingsReady: false,
+            bind: true,
             playbackPositionKeys: ['video.mp4'],
             settings: { lastPlaybackPositions: [] },
         });
@@ -1770,13 +1821,15 @@ describe('PlaybackEngine', () => {
         harness.driver.discontinuity(62_000);
         harness.setProfile('new-profile');
         harness.playbackEngine.profileChanged('new-profile');
+        expect(harness.driver.bound).toBe(true);
+        expect(harness.driver.frameTimingEnabled).toBe(false);
         await flushPlaybackSaves();
 
         expect(harness.savedSettings).toEqual([]);
         expect(harness.playbackPositionChanges).toEqual([61_000, undefined, 61_000]);
         expect(harness.driver.bound).toBe(true);
-        expect(harness.driver.bindCalls).toBe(2);
-        expect(harness.driver.unbindCalls).toBe(1);
+        expect(harness.driver.bindCalls).toBe(1);
+        expect(harness.driver.unbindCalls).toBe(0);
     });
 
     it('applies a zero subtitle offset when rebinding', async () => {
@@ -1799,6 +1852,31 @@ describe('PlaybackEngine', () => {
         await flushPlaybackInitialization();
 
         expect(harness.subtitleOffsets.at(-1)).toBe(0);
+    });
+
+    it('clears a pending repeat across a profile change when the new profile also repeats', async () => {
+        const harness = await makePlaybackEngine([PlayMode.autoPause, PlayMode.repeat], {
+            timestampMs: 0,
+            subtitles: [subtitle],
+            profile: 'old-profile',
+            settings: {
+                autoPausePreference: AutoPausePreference.atEnd,
+                rememberPlaybackModes: true,
+                lastPlaybackModes: [PlayMode.autoPause, PlayMode.repeat],
+                repeatCountPreference: 2,
+            },
+        });
+
+        await harness.driver.time(subtitle.end);
+        expect(harness.pauses).toEqual([subtitle.end]);
+        const seeksBeforeProfileChange = [...harness.seeks];
+
+        harness.setProfile('new-profile');
+        harness.playbackEngine.profileChanged('new-profile');
+        await flushPlaybackInitialization();
+
+        await harness.driver.start();
+        expect(harness.seeks).toEqual(seeksBeforeProfileChange);
     });
 
     it('publishes the current playback settings when unbinding', async () => {
@@ -2538,14 +2616,14 @@ describe('PlaybackEngine', () => {
     });
 
     it('cancels an internal seek that never reports completion', async () => {
-        jest.useFakeTimers();
-        const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.useFakeTimers();
+        const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
             const harness = await makePlaybackEngine([PlayMode.repeat], { timestampMs: 1500 });
             harness.driver.internalSeekCompletionPromise = new Promise(() => {});
 
             const update = harness.driver.time(2100);
-            await jest.advanceTimersByTimeAsync(10_000);
+            await vi.advanceTimersByTimeAsync(10_000);
             await update;
 
             expect(harness.driver.cancelExpectedInternalSeekCalls).toBe(1);
@@ -2556,7 +2634,7 @@ describe('PlaybackEngine', () => {
             );
         } finally {
             warning.mockRestore();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -2639,7 +2717,9 @@ describe('PlaybackEngine', () => {
         });
 
         expect(harness.modeChanges).toEqual([]);
-        expect(harness.initialPlaybackSettings).toEqual([]);
+        expect(harness.initialPlaybackSettings.at(-1)?.playbackModeTransition.modes).toEqual(
+            new Set([PlayMode.normal])
+        );
 
         harness.playbackEngine.subtitlesChanged([subtitle], { sources: [] });
 
@@ -2655,7 +2735,7 @@ describe('PlaybackEngine', () => {
         resetHarness.playbackEngine.settingsChanged({ ...resetHarness.settings, rememberPlaybackModes: false });
         resetHarness.playbackEngine.subtitlesChanged([], { sources: [] });
 
-        expect(resetHarness.savedSettings.at(-1)?.lastPlaybackModes).toEqual([PlayMode.repeat]);
+        expect(resetHarness.savedSettings).toEqual([]);
 
         const unloadingHarness = await makePlaybackEngine([PlayMode.normal]);
         unloadingHarness.playbackEngine.togglePlaybackMode(PlayMode.repeat);
@@ -2686,7 +2766,7 @@ describe('PlaybackEngine', () => {
 
     it('initializes the media rate as part of binding', async () => {
         const harness = await makePlaybackEngine([PlayMode.normal]);
-        const setPlaybackRate = jest.fn();
+        const setPlaybackRate = vi.fn();
         const rebound = new PlaybackEngine({
             settingsProvider: {
                 getAll: async () => harness.settings,
@@ -2695,6 +2775,7 @@ describe('PlaybackEngine', () => {
             } as unknown as SettingsProvider,
             appIntegration: true,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: false,
             subtitles: [subtitle],
             sources: [],
             playbackModesDisabled: false,
@@ -2724,7 +2805,7 @@ describe('PlaybackEngine', () => {
         expect(setPlaybackRate).not.toHaveBeenCalled();
         setPlaybackRate.mockClear();
         await flushPlaybackInitialization();
-        rebound.settingsChanged(harness.settings);
+        rebound.bind();
         expect(setPlaybackRate).toHaveBeenCalledWith(harness.settings.playbackRate);
     });
 
@@ -2880,7 +2961,7 @@ describe('PlaybackEngine', () => {
     });
 
     it('always saves the current position, even when remembering is disabled', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 1_000,
             subtitles: [subtitleWithLongEnd],
@@ -2889,7 +2970,7 @@ describe('PlaybackEngine', () => {
 
         harness.playbackEngine.bind();
         await harness.driver.time(61_000);
-        jest.advanceTimersByTime(10_000);
+        vi.advanceTimersByTime(10_000);
         await flushPlaybackSaves();
 
         expect(harness.savedSettings).toContainEqual({
@@ -2898,11 +2979,11 @@ describe('PlaybackEngine', () => {
                 { fileName: 'second.srt', position: 61_000 },
             ],
         });
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('saves on the ten-second interval when the current time changed', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [subtitleWithLongEnd],
@@ -2911,16 +2992,16 @@ describe('PlaybackEngine', () => {
 
         harness.playbackEngine.bind();
         await harness.driver.time(61_000);
-        jest.advanceTimersByTime(9_999);
+        vi.advanceTimersByTime(9_999);
         expect(harness.savedSettings).toHaveLength(0);
 
         await harness.driver.time(69_000);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         await flushPlaybackSaves();
         expect(harness.savedSettings.at(-1)).toEqual({
             lastPlaybackPositions: [{ fileName: 'video.mp4', position: 69_000 }],
         });
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('offers a remembered position for explicit resumption', async () => {
@@ -3022,6 +3103,7 @@ describe('PlaybackEngine', () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [],
+            bind: false,
             durationMs: 70_000,
             playbackPositionKeys: ['video.mp4'],
             settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
@@ -3029,6 +3111,7 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.subtitlesChanged([subtitle], {
             sources: [{ track: 0, loadId: 'stream', name: 'stream.ass', status: 'loading' }],
         });
+        harness.playbackEngine.bind();
         await flushPlaybackSaves();
         expect(harness.savedSettings).toEqual([]);
         expect(harness.playbackPositionChanges).toEqual([63_000]);
@@ -3089,6 +3172,7 @@ describe('PlaybackEngine', () => {
                 timestampMs: 0,
                 paused: true,
                 subtitles: [],
+                bind: false,
                 durationMs: 90_000,
                 playbackPositionKeys: ['video.mp4'],
                 settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
@@ -3097,6 +3181,7 @@ describe('PlaybackEngine', () => {
             const failing = { track: 1, loadId: 'external', name: 'external.srt', status: 'loading' as const };
             const failedCue = { ...subtitle, track: 1, start: 61_000, end: 68_000, index: 1 };
             harness.playbackEngine.subtitlesChanged([subtitle, failedCue], { sources: [surviving, failing] });
+            harness.playbackEngine.bind();
             await harness.playbackEngine.resumePlaybackPosition();
             expect(harness.seeks).toEqual([]);
 
@@ -3148,8 +3233,9 @@ describe('PlaybackEngine', () => {
                 sources: [{ ...source, loadId: 'reparsed' }],
             });
             await flushPlaybackSaves();
-            expect(harness.seeks).toEqual(event === 'coverage' ? [63_000] : []);
-            expect(harness.plays).toHaveLength(event === 'coverage' ? 1 : 0);
+            const shouldResume = event === 'coverage' || event === 'clear';
+            expect(harness.seeks).toEqual(shouldResume ? [63_000] : []);
+            expect(harness.plays).toHaveLength(shouldResume ? 1 : 0);
             harness.playbackEngine.unbind();
         }
     );
@@ -3200,11 +3286,35 @@ describe('PlaybackEngine', () => {
         harness.playbackEngine.unbind();
     });
 
-    it('removes a remembered position at or beyond the last subtitle end', async () => {
+    it.each(['no subtitle source', 'empty track', 'removed track'] as const)(
+        'restores a local video at the saved media time with %s',
+        async (source) => {
+            const harness = await makePlaybackEngine([PlayMode.normal], {
+                subtitles: [],
+                durationMs: 120_000,
+                playbackPositionKeys: ['video.mp4'],
+                settings: { lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }] },
+            });
+            const track = { track: 0, loadId: 'file', name: 'subtitle.srt', status: 'complete' as const };
+            if (source === 'removed track') {
+                harness.playbackEngine.subtitlesChanged([subtitle], { sources: [track] });
+            }
+            harness.playbackEngine.subtitlesChanged([], { sources: source === 'empty track' ? [track] : [] });
+            expect(harness.playbackPositionChanges).toEqual([63_000]);
+
+            await harness.playbackEngine.resumePlaybackPosition();
+
+            expect(harness.seeks).toEqual([63_000]);
+            expect(harness.plays).toEqual([63_000]);
+            harness.playbackEngine.unbind();
+        }
+    );
+
+    it('removes a remembered position past 95% and the last subtitle end', async () => {
         const harness = await makePlaybackEngine([PlayMode.normal], {
             timestampMs: 0,
             subtitles: [subtitle],
-            durationMs: 70_000,
+            durationMs: 65_000,
             playbackPositionKeys: ['video.mp4'],
             settings: {
                 lastPlaybackPositions: [{ fileName: 'video.mp4', position: 63_000 }],
@@ -3247,6 +3357,7 @@ describe('PlaybackEngine', () => {
             subtitles: [subtitleWithLongEnd],
             playbackPositionKeys: ['video.mp4'],
             settingsReady: false,
+            bind: true,
             emitInitialDiscontinuity: true,
         });
 
@@ -3289,6 +3400,7 @@ describe('PlaybackEngine', () => {
             durationMs: 70_000,
             playbackPositionKeys: ['video.mp4'],
             settingsReady: false,
+            bind: true,
             emitInitialDiscontinuity: true,
         });
         harness.resolveSettings(harness.settings);
@@ -3458,7 +3570,7 @@ describe('PlaybackEngine', () => {
     };
 
     it('reads, hides, then resumes when auto-pause resumes by subtitle length', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3472,7 +3584,7 @@ describe('PlaybackEngine', () => {
             expect(harness.pauses).toEqual([1000]);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([0]);
 
-            jest.advanceTimersByTime(subtitle.text.length * 100);
+            vi.advanceTimersByTime(subtitle.text.length * 100);
 
             expect(harness.playbackStates.at(-1)).toMatchObject({
                 showingSubtitleIndexes: [0],
@@ -3480,16 +3592,16 @@ describe('PlaybackEngine', () => {
             });
             expect(harness.plays).toEqual([]);
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
 
             expect(harness.plays).toEqual([1000]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('keeps the automatic reading phase when the media reports its pause synchronously', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3502,21 +3614,21 @@ describe('PlaybackEngine', () => {
             await harness.driver.time(1000, 1000);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([0]);
 
-            jest.advanceTimersByTime(subtitle.text.length * 100);
+            vi.advanceTimersByTime(subtitle.text.length * 100);
             expect(harness.playbackStates.at(-1)).toMatchObject({
                 showingSubtitleIndexes: [0],
                 hiddenSubtitleIndexes: [0],
             });
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(harness.plays).toHaveLength(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('keeps a resuming pause alive through an auto-pause correction seek', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3533,16 +3645,16 @@ describe('PlaybackEngine', () => {
             expect(harness.pauses).toHaveLength(1);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([0]);
 
-            jest.advanceTimersByTime(subtitle.text.length * 100 + 300);
+            vi.advanceTimersByTime(subtitle.text.length * 100 + 300);
 
             expect(harness.plays).toHaveLength(1);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('cancels automatic resume when an auto-pause correction misses by more than three seconds', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const lateSubtitle = {
@@ -3561,13 +3673,13 @@ describe('PlaybackEngine', () => {
 
             await harness.driver.time(60_200);
             harness.driver.discontinuity(0);
-            jest.advanceTimersByTime(10_000);
+            vi.advanceTimersByTime(10_000);
 
             expect(harness.plays).toEqual([]);
             expect(harness.driver.paused()).toBe(true);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -3575,7 +3687,7 @@ describe('PlaybackEngine', () => {
         ['reading phase', 400],
         ['resume-delay phase', subtitle.text.length * 100],
     ])('cancels automatic resume when a user seek starts during the %s', async (_phase, seekAfterMs) => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3586,20 +3698,20 @@ describe('PlaybackEngine', () => {
             harness.playbackEngine.bind();
 
             await harness.driver.time(1000, 1000);
-            jest.advanceTimersByTime(seekAfterMs);
+            vi.advanceTimersByTime(seekAfterMs);
             harness.playbackEngine.seekStarted();
-            jest.advanceTimersByTime(10_000);
+            vi.advanceTimersByTime(10_000);
 
             expect(harness.plays).toEqual([]);
             expect(harness.driver.paused()).toBe(true);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([0]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('restores paused subtitle visibility and releases the snapshot when automatic resume fails', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const error = new Error('play failed');
@@ -3616,24 +3728,24 @@ describe('PlaybackEngine', () => {
             harness.playbackEngine.bind();
 
             await harness.driver.time(2100);
-            jest.advanceTimersByTime(subtitle.text.length * 100);
+            vi.advanceTimersByTime(subtitle.text.length * 100);
             expect(harness.playbackStates.at(-1)).toMatchObject({
                 showingSubtitleIndexes: [0],
                 hiddenSubtitleIndexes: [0],
             });
 
-            await jest.advanceTimersByTimeAsync(300);
+            await vi.advanceTimersByTimeAsync(300);
 
             expect(harness.driver.paused()).toBe(true);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([]);
             expect(harness.errors).toEqual([error]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('restores paused subtitle visibility and releases the snapshot when auto-pause is disabled', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3647,7 +3759,7 @@ describe('PlaybackEngine', () => {
             });
 
             await harness.driver.time(2100);
-            jest.advanceTimersByTime(subtitle.text.length * 100);
+            vi.advanceTimersByTime(subtitle.text.length * 100);
             expect(harness.playbackStates.at(-1)).toMatchObject({
                 showingSubtitleIndexes: [0],
                 hiddenSubtitleIndexes: [0],
@@ -3657,15 +3769,15 @@ describe('PlaybackEngine', () => {
 
             expect(harness.driver.paused()).toBe(true);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([]);
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(harness.plays).toEqual([]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('leaves auto-pause waiting for the user by default', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
 
         try {
             const harness = await makePlaybackEngine([PlayMode.autoPause], {
@@ -3675,13 +3787,13 @@ describe('PlaybackEngine', () => {
             });
 
             await harness.driver.time(1000, 1000);
-            jest.advanceTimersByTime(60_000);
+            vi.advanceTimersByTime(60_000);
 
             expect(harness.pauses).toEqual([1000]);
             expect(harness.plays).toEqual([]);
             expect(harness.playbackStates.at(-1)?.showingSubtitleIndexes).toEqual([0]);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });
@@ -3771,8 +3883,30 @@ describe('progressive gap actions', () => {
 describe('recipe playback', () => {
     const recipe = { name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } };
 
+    it('applies a selected recipe only while the session has cues', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], {
+            subtitles: [],
+            settings: { recipes: [recipe], activeRecipeId: 0, playbackRate: 1.25 },
+        });
+        const { playbackEngine, driver } = harness;
+
+        expect(harness.initialPlaybackSettings.at(-1)?.recipeName).toBeNull();
+        expect(driver.playbackRate()).toBe(1.25);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.5);
+
+        playbackEngine.subtitlesChanged([subtitle], { sources: [] });
+        expect(harness.initialPlaybackSettings.at(-1)?.recipeName).toBe(recipe.name);
+        expect(driver.playbackRate()).toBe(0.8);
+
+        playbackEngine.subtitlesChanged([], { sources: [] });
+        expect(playbackEngine.playbackModes).toEqual(new Set([PlayMode.normal]));
+        expect(driver.playbackRate()).toBe(1.5);
+        expect(playbackEngine.adjustPlaybackRate(0.25)?.playbackRate).toBe(1.75);
+        playbackEngine.unbind();
+    });
+
     it('uses recipe pause selection and restores the underlying selection when disabled', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const dictionaryTracks = JSON.parse(JSON.stringify(defaultSettings.dictionaryTracks));
         dictionaryTracks[0].dictionaryPlaybackConfig.selectOnPause.onStatuses[5].enabled = true;
         const selected: number[] = [];
@@ -3810,18 +3944,18 @@ describe('recipe playback', () => {
             harness.playbackEngine.settingsChanged(settings);
             harness.driver.isPaused = true;
             harness.driver.callbacks.onPlaybackPaused();
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
             expect(selected).toEqual([4]);
 
             await harness.driver.start();
             harness.playbackEngine.settingsChanged({ ...settings, activeRecipeId: null });
             harness.driver.isPaused = true;
             harness.driver.callbacks.onPlaybackPaused();
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
             expect(selected).toEqual([4, 0]);
         } finally {
             harness.playbackEngine.unbind();
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
@@ -4038,25 +4172,30 @@ describe('external audio playback', () => {
     let engine: PlaybackEngine<IndexedSubtitleModel>;
     let initialSubtitles: IndexedSubtitleModel[];
     let initialized: boolean;
-    let onPlaybackError: jest.Mock<(error: unknown) => void>;
+    let onPlaybackError: Mock<(error: unknown) => void>;
     let requestPlayback: ((paused: boolean) => void) | undefined;
-    const createEngine = () =>
+    let videoVisible: boolean;
+    const createEngine = (
+        getAll: SettingsProvider['getAll'] = async () => ({
+            ...defaultSettings,
+            lastPlaybackPositions: [{ fileName: 'video.mp4', position: 61_000 }],
+        })
+    ) =>
         new PlaybackEngine<IndexedSubtitleModel>({
             settingsProvider: {
-                getAll: async () => ({
-                    ...defaultSettings,
-                    lastPlaybackPositions: [{ fileName: 'video.mp4', position: 61_000 }],
-                }),
+                getAll,
                 getSingle: async () => [],
                 activeProfile: async () => undefined,
             } as unknown as SettingsProvider,
             appIntegration: true,
             autoPauseCorrectionDisabled: false,
+            guardBackgroundPlayback: true,
             subtitles: initialSubtitles,
             sources: [],
             playbackModesDisabled: false,
             playbackModesSuppressed: false,
             playbackPositionKeys: ['video.mp4'],
+            videoIsVisible: () => videoVisible,
             timingDriver: new VideoFrameTimingDriver(
                 {
                     paused: () => video.paused,
@@ -4084,6 +4223,7 @@ describe('external audio playback', () => {
                 {
                     onPlay: () => {},
                     onPause: () => {},
+                    onEnded: () => {},
                     onSeeked: () => {},
                     onPlaybackRateChanged: () => {},
                     onDurationChanged: () => {},
@@ -4128,13 +4268,14 @@ describe('external audio playback', () => {
     };
     beforeEach(() => {
         initialized = false;
-        onPlaybackError = jest.fn((error) => {
+        onPlaybackError = vi.fn((error) => {
             throw error;
         });
         video = document.createElement('video');
         audio = document.createElement('audio');
         videoPaused = false;
         audioPaused = true;
+        videoVisible = true;
         ready = HTMLMediaElement.HAVE_NOTHING;
         end = 0;
         duration = NaN;
@@ -4150,26 +4291,26 @@ describe('external audio playback', () => {
             duration: { get: () => duration },
             buffered: { get: () => ({ length: end > 0 ? 1 : 0, start: () => 0, end: () => end }) },
         });
-        jest.spyOn(video, 'play').mockImplementation(async () => {
+        vi.spyOn(video, 'play').mockImplementation(async () => {
             videoPaused = false;
             video.dispatchEvent(new Event('play'));
         });
-        jest.spyOn(video, 'pause').mockImplementation(() => {
+        vi.spyOn(video, 'pause').mockImplementation(() => {
             if (videoPaused) return;
             videoPaused = true;
             queueMicrotask(() => video.dispatchEvent(new Event('pause')));
         });
-        jest.spyOn(audio, 'play').mockImplementation(async () => {
+        vi.spyOn(audio, 'play').mockImplementation(async () => {
             audioPaused = false;
         });
-        jest.spyOn(audio, 'pause').mockImplementation(() => {
+        vi.spyOn(audio, 'pause').mockImplementation(() => {
             audioPaused = true;
         });
     });
     afterEach(async () => {
         if (initialized) await settle(() => engine.unbind());
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
     });
     const render = async ({ source = 'blob:stream', active = true, streaming = true, onError = () => {} } = {}) => {
         await settle(() => {
@@ -4186,6 +4327,44 @@ describe('external audio playback', () => {
         ready = HTMLMediaElement.HAVE_FUTURE_DATA;
         await settle(async () => audio.dispatchEvent(new Event('canplay')));
     };
+
+    it('accepts playback requests and cleans up converted audio while settings load', async () => {
+        let resolveSettings!: (settings: AsbplayerSettings) => void;
+        const settings = new Promise<AsbplayerSettings>((resolve) => {
+            resolveSettings = resolve;
+        });
+        engine = createEngine(() => settings);
+        initialized = true;
+        videoPaused = true;
+        ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
+        duration = 120;
+        engine.externalAudioChanged({
+            element: audio,
+            source: 'blob:audio',
+            active: true,
+            streaming: false,
+            onError: onPlaybackError,
+        });
+        expect(video.muted).toBe(false);
+
+        engine.bind();
+        expect(video.muted).toBe(true);
+        expect(audio.getAttribute('src')).toBe('blob:audio');
+        expect(requestPlayback).toBeDefined();
+        await settle(() => requestPlayback?.(false));
+        expect(videoPaused).toBe(false);
+        await settle(() => requestPlayback?.(true));
+        expect(videoPaused).toBe(true);
+
+        engine.unbind();
+        expect(video.muted).toBe(false);
+        expect(audio.getAttribute('src')).toBeNull();
+        expect(requestPlayback).toBeUndefined();
+
+        await settle(() => resolveSettings(defaultSettings));
+        expect(requestPlayback).toBeUndefined();
+        expect(video.muted).toBe(false);
+    });
 
     it('holds video during startup, resumes with audio, and holds both during an audio stall', async () => {
         await render();
@@ -4211,10 +4390,43 @@ describe('external audio playback', () => {
         expect(audioPaused).toBe(true);
     });
 
+    it('lets the browser resume video held for converted audio but not video paused on request', async () => {
+        vi.useFakeTimers();
+        const setVideoVisible = (visible: boolean) => {
+            videoVisible = visible;
+            engine.visibilityChanged();
+        };
+        const browserPlay = async () => {
+            videoPaused = false;
+            await settle(() => video.dispatchEvent(new Event('play')));
+        };
+        await render({ streaming: false });
+        await available(10);
+        expect(videoPaused).toBe(false);
+        expect(audioPaused).toBe(false);
+
+        // The converted audio's clock stands still, as when iOS leaves its play pending.
+        await settle(() => vi.advanceTimersByTime(1_250));
+        expect(videoPaused).toBe(true);
+        expect(audioPaused).toBe(false);
+
+        setVideoVisible(false);
+        await browserPlay();
+        setVideoVisible(true);
+        expect(videoPaused).toBe(false);
+
+        await settle(() => requestPlayback?.(true));
+        expect(videoPaused).toBe(true);
+        setVideoVisible(false);
+        await browserPlay();
+        setVideoVisible(true);
+        expect(videoPaused).toBe(true);
+    });
+
     it('allows retrying converted audio when the browser blocks autoplay', async () => {
-        const onError = jest.fn();
+        const onError = vi.fn();
         await render({ onError });
-        jest.mocked(audio.play).mockRejectedValueOnce(new DOMException('Gesture required', 'NotAllowedError'));
+        vi.mocked(audio.play).mockRejectedValueOnce(new DOMException('Gesture required', 'NotAllowedError'));
         await available(10);
         expect(videoPaused).toBe(true);
         expect(audioPaused).toBe(true);
@@ -4231,7 +4443,7 @@ describe('external audio playback', () => {
         await render();
         onPlaybackError.mockImplementation(() => {});
         let rejectPlay!: (error: unknown) => void;
-        jest.mocked(video.play).mockImplementationOnce(() => {
+        vi.mocked(video.play).mockImplementationOnce(() => {
             const pending = new Promise<void>((_resolve, reject) => {
                 rejectPlay = reject;
             });
@@ -4256,7 +4468,7 @@ describe('external audio playback', () => {
             await render({ active: false });
             onPlaybackError.mockImplementation(() => {});
             const error = new DOMException('Playback failed', name);
-            jest.mocked(video.play).mockRejectedValueOnce(error);
+            vi.mocked(video.play).mockRejectedValueOnce(error);
             await settle(() => requestPlayback!(false));
             expect(onPlaybackError).toHaveBeenCalledWith(error);
         }
@@ -4278,12 +4490,12 @@ describe('external audio playback', () => {
     });
 
     it('restores video muting and stops buffering recovery when the engine is unbound', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         await render();
         await settle(async () => engine.unbind());
         expect(video.muted).toBe(false);
         await available(10);
-        await settle(async () => jest.advanceTimersByTime(1_000));
+        await settle(async () => vi.advanceTimersByTime(1_000));
         expect(videoPaused).toBe(true);
         expect(audioPaused).toBe(true);
     });

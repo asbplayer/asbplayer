@@ -24,8 +24,9 @@ import {
     takeArmedAnimatedWebpCapture,
 } from '@/services/animated-webp-capture';
 import { Mp3Encoder } from '@project/common/audio-clip';
-import { base64ToBlob, bufferToBase64 } from '@project/common/base64';
+import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
 import { mp3WorkerFactory } from '@/services/mp3-worker-factory';
+import { send, errorReply } from '@project/extension/src/services/messaging';
 
 configureExtensionLogProvider();
 
@@ -51,7 +52,7 @@ const _sendAudioBase64 = async (base64: string, requestId: string, encodeAsMp3: 
         },
     };
 
-    void browser.runtime.sendMessage(command);
+    send(command);
 };
 
 const _stream: (streamId: string) => Promise<MediaStream> = async (streamId: string) => {
@@ -143,7 +144,7 @@ const _sendAnimatedWebp = async (recording: Promise<AnimatedWebpResult>, request
         },
     };
 
-    void browser.runtime.sendMessage(command);
+    send(command);
 };
 
 const errorResponseForError = (e: any) => {
@@ -369,7 +370,10 @@ window.onload = async () => {
                     Mp3Encoder.encode(base64ToBlob(base64, `audio/${extension}`), mp3WorkerFactory)
                         .then((blob) => blob.arrayBuffer())
                         .then((buffer) => sendResponse(bufferToBase64(buffer)))
-                        .catch((error) => asbError('recording/encoding', error));
+                        .catch((error) => {
+                            asbError('recording/encoding', error);
+                            sendResponse(errorReply(error));
+                        });
                     return true;
                 }
             }

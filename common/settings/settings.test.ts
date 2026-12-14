@@ -10,16 +10,16 @@ import {
     autoPausePreferenceForCheckboxChange,
     calculateSeekableTracksValue,
     effectiveSubtitleListCustomization,
-    isTrackSeekable,
     maxSubtitlesWidth,
     subtitlesWidthCssValue,
     SubtitleListTimestampDisplay,
     updateSeekableTracksValue,
 } from '.';
 import type { AutoPausePreferenceEdge } from '.';
-import { describe, expect, it } from '@jest/globals';
-import { AutoPausePreference } from '@project/common/src/model';
+import { describe, expect, it } from 'vitest';
+import { AutoPausePreference } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings/settings-provider';
+import { isTrackSeekable } from '@project/common/util/bitset';
 
 it('compares dictionary playback fields by value regardless of object key order', () => {
     const config = defaultSettings.dictionaryTracks[0].dictionaryPlaybackConfig;
@@ -255,10 +255,10 @@ it.each([
         const visualAnnotations = { color: false, reading: false, frequency: false, gloss: false, pitchAccent: false };
         expect(getEnabledAnnotations(track)).toEqual(visualAnnotations);
         for (const target of ['video', 'subtitlePlayer'] as const) {
-            expect(getEnabledAnnotationsForHover(getEnabledAnnotations(track), track, target, false)).toEqual(
+            expect(getEnabledAnnotationsForHover(getEnabledAnnotations(track), track, target, 'none')).toEqual(
                 visualAnnotations
             );
-            expect(getEnabledAnnotationsForHover(getEnabledAnnotations(track), track, target, true)).toEqual(
+            expect(getEnabledAnnotationsForHover(getEnabledAnnotations(track), track, target, 'token')).toEqual(
                 visualAnnotations
             );
         }

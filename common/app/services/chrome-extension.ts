@@ -61,8 +61,10 @@ import type {
     SidePanelLocation,
     AckTabsMessage,
     BrowserFeatures,
+    ClipboardWriteBackgroundMessage,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
+import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 import { buildSubtitleTracks } from '@project/common/util';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type {
@@ -96,7 +98,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
 import gte from 'semver/functions/gte';
 import gt from 'semver/functions/gt';
-import { isFirefox } from '@project/common/browser-detection';
+import { isFirefox } from '@project/common/environment';
 import { isMobile } from 'react-device-detect';
 
 export interface ExtensionMessage {
@@ -204,6 +206,14 @@ export default class ChromeExtension {
         };
 
         window.addEventListener('message', this.windowEventListener);
+    }
+
+    get supportsExtendedPageSettings() {
+        return this.installed && gte(this.version, '1.25.0');
+    }
+
+    get supportsBackgroundClipboardWrite() {
+        return this.installed && gte(this.version, '1.25.0');
     }
 
     get supportsUpdateLastSentenceWithSameSubtitleText() {
@@ -373,6 +383,21 @@ export default class ChromeExtension {
 
     get id() {
         return id;
+    }
+
+    private readonly _backgroundClipboardWrite: ClipboardBackgroundWriter = async (data) => {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<ClipboardWriteBackgroundMessage & MessageWithId> = {
+            sender: 'asbplayerv2',
+            message: { command: 'clipboard-write-background', messageId, data },
+        };
+        const response = this._createResponsePromise<boolean>(messageId);
+        window.postMessage(command, window.origin);
+        if ((await response) !== true) throw new Error('Extension could not write to the clipboard');
+    };
+
+    get backgroundClipboardWrite(): ClipboardBackgroundWriter | undefined {
+        return this.supportsBackgroundClipboardWrite ? this._backgroundClipboardWrite : undefined;
     }
 
     setSubtitleTracks(subtitles: { track: number }[], subtitleFileNames: string[]) {

@@ -1,4 +1,5 @@
 import type { Command, Message } from '@project/common';
+import { sendToTab, requestFromTab, errorReply } from '@project/extension/src/services/messaging';
 
 export default class StatisticsOverlayForwarderHandler {
     get sender() {
@@ -16,11 +17,13 @@ export default class StatisticsOverlayForwarderHandler {
 
         // For now only element-exists requires a response
         if (command.message.command === 'element-exists') {
-            void browser.tabs.sendMessage(sender.tab.id, command).then(sendResponse);
+            requestFromTab<boolean>(sender.tab.id, command).then(sendResponse, (error) =>
+                sendResponse(errorReply(error))
+            );
             return true;
         }
 
-        void browser.tabs.sendMessage(sender.tab.id, command);
+        sendToTab(sender.tab.id, command);
         return false;
     }
 }

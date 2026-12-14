@@ -13,16 +13,11 @@ import type {
     DictionaryStatisticsSentences,
     DictionaryStatisticsSnapshot,
     DictionaryStatisticsWaniKaniSnapshot,
-} from '@project/common/dictionary-statistics';
-import { REVIEW_DUES } from '@project/common/dictionary-statistics';
+} from '@project/common/dictionary-statistics/dictionary-statistics';
+import { REVIEW_DUES } from '@project/common/dictionary-statistics/dictionary-statistics';
 import type { TokenStatusInfo, WaniKaniTokenStatusInfo } from '@project/common/dictionary-db';
-import {
-    dedupeTokenStatusInfos,
-    getTokenStatus,
-    HAS_LETTER_REGEX,
-    MS_PER_DAY,
-    utcStartOfToday,
-} from '@project/common/util';
+import { HAS_LETTER_REGEX, MS_PER_DAY, utcStartOfToday } from '@project/common/util';
+import { dedupeTokenStatusInfos, getTokenStatus } from '@project/common/dictionary-db/token-status';
 
 /**
  * This file along with its consumers can be freely modified without concern to version

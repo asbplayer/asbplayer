@@ -1,7 +1,7 @@
 import { asbError } from '@project/common/util/log';
 import { HAS_LETTER_REGEX, inBatches, mapAsync } from '@project/common/util';
-import type { NoteInfo } from '@project/common/anki';
-import { Anki, escapeAnkiDeckQuery, escapeAnkiQuery } from '@project/common/anki';
+import type { NoteInfo } from '@project/common/integrations/anki';
+import { Anki, escapeAnkiDeckQuery, escapeAnkiQuery } from '@project/common/integrations/anki';
 import type {
     DictionaryBuildAnkiCacheStart,
     DictionaryBuildAnkiCacheState,
@@ -10,7 +10,10 @@ import type {
     DictionaryBuildAnkiCacheProgress,
     Progress,
 } from '@project/common';
-import { DictionaryBuildAnkiCacheStateErrorCode, DictionaryBuildAnkiCacheStateType } from '@project/common';
+import {
+    DictionaryBuildAnkiCacheStateErrorCode,
+    DictionaryBuildAnkiCacheStateType,
+} from '@project/common/protocol/message';
 import type { AsbplayerSettings, DictionaryTrack } from '@project/common/settings';
 import {
     dictionaryStatusCollectionEnabled,
@@ -18,7 +21,7 @@ import {
     isAnkiSource,
     TokenStatus,
 } from '@project/common/settings';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import { v4 as uuidv4 } from 'uuid';
 import type {
     _DictionaryDatabase,
@@ -28,7 +31,7 @@ import type {
     DictionaryTokenRecord,
     TrackStateForDB,
     CardInfoForDB,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 import {
     BUILD_MIN_EXPIRATION_MS,
     _buildIdHealthCheck,
@@ -37,7 +40,7 @@ import {
     _gatherModifiedTokens,
     _getFromSourceBulk,
     _saveRecordBulk,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 
 /**
  * If adding/removing fields here, add/remove the UI helperText in the settings tab

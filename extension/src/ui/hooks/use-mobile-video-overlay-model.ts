@@ -7,6 +7,7 @@ import type {
     UpdateMobileOverlayModelMessage,
 } from '@project/common';
 import { useEffect, useRef, useState } from 'react';
+import { request } from '@project/extension/src/services/messaging';
 
 interface Params {
     location?: {
@@ -42,7 +43,7 @@ export const useMobileVideoOverlayModel = ({ location }: Params) => {
                 },
                 src: location.src,
             };
-            const initialModel = await browser.runtime.sendMessage(command);
+            const initialModel = await request<MobileOverlayModel | undefined>(command);
             if (cancelled || !isActiveRef.current) {
                 return;
             }

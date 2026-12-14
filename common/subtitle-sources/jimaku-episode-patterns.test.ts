@@ -1,5 +1,5 @@
 import { prepareHint } from '@project/common/subtitle-sources/jimaku-episode-patterns';
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 
 describe('prepareHint', () => {
     it('returns undefined episode and empty cleaned for empty or whitespace input', () => {

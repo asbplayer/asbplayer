@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
     generatedProjectFiles,
     syncProjectConfig,
@@ -56,17 +56,18 @@ test('generates the add-on config, manifest, and docs from project.json', () => 
 });
 
 test('computes min_point_version for YY.MM, YY.MM.patch, and rejects other formats', () => {
+    const project = structuredClone(ankiProject);
     for (const [minPointVersion, expected] of [
         ['25.02', 250200],
         ['26.08', 260800],
         ['25.02.5', 250205],
     ] as const) {
-        ankiProject.releases.ankiAddon.minPointVersion = minPointVersion;
-        const manifest = JSON.parse(ankiAddonFiles(ankiProject)['plugins/anki/asbplayer-addon/manifest.json']!);
+        project.releases.ankiAddon.minPointVersion = minPointVersion;
+        const manifest = JSON.parse(ankiAddonFiles(project)['plugins/anki/asbplayer-addon/manifest.json']!);
         assert.equal(manifest.min_point_version, expected);
     }
-    ankiProject.releases.ankiAddon.minPointVersion = '2.3';
-    assert.throws(() => ankiAddonFiles(ankiProject), /YY\.MM/);
+    project.releases.ankiAddon.minPointVersion = '2.3';
+    assert.throws(() => ankiAddonFiles(project), /YY\.MM/);
 });
 
 test('rewrites the [project] name and version in pyproject.toml, leaving other sections intact', () => {
@@ -115,7 +116,7 @@ test('rejects pyproject.toml that does not declare [project] name and version ex
 for (const codes of [[], ['zz'], ['zz', 'xy']]) {
     test(`initializes ${codes.length} configured languages from English without overwriting translations`, (t) => {
         const root = mkdtempSync(join(tmpdir(), 'asbplayer-language-'));
-        t.after(() => rmSync(root, { recursive: true, force: true }));
+        t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
         const write = (path: string, value: unknown) => {
             mkdirSync(join(root, path, '..'), { recursive: true });
             writeFileSync(join(root, path), JSON.stringify(value));
@@ -124,11 +125,6 @@ for (const codes of [[], ['zz'], ['zz', 'xy']]) {
         const common = { settings: { language: 'Language', label_one: 'One', label_other: 'Many' } };
         const extension = { extensionDescription: { message: 'Description' } };
         const external = { listingDescription: 'Listing' };
-        const tracking = {
-            common: { 'settings.language': 'Language', 'settings.label_one': 'One', 'settings.label_other': 'Many' },
-            extension: { 'extensionDescription.message': 'Description' },
-            external: { listingDescription: 'Listing' },
-        };
         const config = {
             ...project,
             defaultLanguage: 'ja',
@@ -155,45 +151,68 @@ for (const codes of [[], ['zz'], ['zz', 'xy']]) {
             read('common/extension.json').languages.map(({ code }: { code: string }) => code),
             codes
         );
-        assert.equal(existsSync(join(root, 'loc/untranslated/unconfigured.json')), false);
+        assert.equal(existsSync(join(root, 'loc/untranslated')), false);
         for (const code of codes) {
             assert.deepEqual(read(`common/locales/${code}.json`), common);
             assert.deepEqual(read(`extension/public/_locales/${code}/messages.json`), extension);
             assert.deepEqual(read(`loc/external/${code}.json`), external);
-            assert.deepEqual(read(`loc/untranslated/${code}.json`), tracking);
             write(`common/locales/${code}.json`, { translated: code });
-            write(`loc/untranslated/${code}.json`, { common: {}, extension: {}, external: {} });
         }
         assert.deepEqual(syncProjectConfig(root, true), []);
         assert.deepEqual(syncProjectConfig(root), []);
         for (const code of codes) {
             assert.deepEqual(read(`common/locales/${code}.json`), { translated: code });
-            assert.deepEqual(read(`loc/untranslated/${code}.json`), { common: {}, extension: {}, external: {} });
         }
         if (codes.length > 0) {
             const code = codes[0];
             rmSync(join(root, `loc/external/${code}.json`));
-            assert.deepEqual(syncProjectConfig(root, true), [
-                `loc/external/${code}.json`,
-                `loc/untranslated/${code}.json`,
-            ]);
+            assert.deepEqual(syncProjectConfig(root, true), [`loc/external/${code}.json`]);
             syncProjectConfig(root);
-            assert.deepEqual(read(`loc/untranslated/${code}.json`), {
-                common: {},
-                extension: {},
-                external: tracking.external,
-            });
-            rmSync(join(root, `loc/untranslated/${code}.json`));
-            syncProjectConfig(root);
-            assert.deepEqual(read(`loc/untranslated/${code}.json`), {
-                common: {},
-                extension: tracking.extension,
-                external: tracking.external,
-            });
+            assert.deepEqual(read(`loc/external/${code}.json`), external);
             assert.deepEqual(read(`common/locales/${code}.json`), { translated: code });
         }
     });
 }
+
+test('seeds docs locale trees only for languages without one and leaves new pages to docs translation', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'asbplayer-docs-'));
+    t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const write = (path: string, contents: string) => {
+        mkdirSync(join(root, path, '..'), { recursive: true });
+        writeFileSync(join(root, path), contents);
+    };
+    const config = {
+        ...project,
+        languages: [
+            { code: 'en', version: 1 },
+            { code: 'ja', version: 1 },
+        ],
+    };
+    write('project.json', JSON.stringify(config));
+    writeFileSync(join(root, 'package.json'), packageManifest);
+    write('plugins/anki/pyproject.toml', ankiPyproject);
+    write('common/locales/en.json', JSON.stringify({ hello: 'Hello' }));
+    write('extension/public/_locales/en/messages.json', JSON.stringify({ hello: { message: 'Hello' } }));
+    write('loc/external/en.json', JSON.stringify({ hello: 'Hello' }));
+    write('docs/docs/intro.md', '# Intro\n');
+    write('docs/docs/guides/_category_.json', '{"label": "Guides"}\n');
+    write('docs/docs/guides/page.md', '# Page\n');
+
+    syncProjectConfig(root);
+    const tree = 'docs/i18n/ja/docusaurus-plugin-content-docs/current';
+    assert.equal(readFileSync(join(root, `${tree}/intro.md`), 'utf8'), '# Intro\n');
+    assert.equal(readFileSync(join(root, `${tree}/guides/page.md`), 'utf8'), '# Page\n');
+    assert.equal(readFileSync(join(root, `${tree}/guides/_category_.json`), 'utf8'), '{"label": "Guides"}\n');
+
+    // A new English page: the translation workflow owns the locale copy.
+    write('docs/docs/guides/new-page.md', '# New\n');
+    assert.deepEqual(syncProjectConfig(root, true), []);
+    assert.equal(existsSync(join(root, `${tree}/guides/new-page.md`)), false);
+
+    // Category metadata is not prose, so existing trees still mirror the source.
+    write('docs/docs/guides/_category_.json', '{"label": "Guides", "position": 1}\n');
+    assert.deepEqual(syncProjectConfig(root, true), [`${tree}/guides/_category_.json`]);
+});
 
 test('publishes the released version without changing localization revisions or build version', () => {
     const config = { ...project, version: '4.0.0' };
@@ -387,7 +406,7 @@ test('syncs the Python project name and version and checks drift without changin
 
 test('syncs development versions and detects drift without changing unrelated package settings', (t) => {
     const root = mkdtempSync(join(tmpdir(), 'asbplayer-tool-versions-'));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     mkdirSync(join(root, 'plugins/anki'), { recursive: true });
     writeFileSync(join(root, 'plugins/anki/pyproject.toml'), ankiPyproject);
     const config = structuredClone(project);

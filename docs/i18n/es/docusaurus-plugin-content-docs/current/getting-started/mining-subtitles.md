@@ -2,7 +2,7 @@
 sidebar_position: 2
 ---
 
-import project, { appOrigin } from '@site/src/project';
+import project, { ankiConnectUrl, appOrigin } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
@@ -21,13 +21,12 @@ El **minado de oraciones** consiste en crear tarjetas de memoria a partir de ora
 3. Si creas tarjetas a partir de archivos de vídeo, añade <code>{appOrigin}</code> a `webCorsOriginList` en los ajustes de AnkiConnect:
 
    <CodeBlock language="json">{JSON.stringify({
-     apiKey: null,
-     apiLogPath: null,
-     ignoreOriginList: [],
-     webBindAddress: project.services.ankiConnect.host,
-     webBindPort: project.services.ankiConnect.port,
-     webCorsOriginList: [appOrigin],
+     webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
+
+   :::warning
+   La configuración de AnkiConnect usa el formato JSON: cada elemento de `webCorsOriginList`, excepto el último, debe terminar con una coma (`,`), y el último no debe llevar una coma final.
+   :::
 
 4. Añade un **mazo**.
 5. Añade un **tipo de nota**.
@@ -67,8 +66,9 @@ El **minado de oraciones** consiste en crear tarjetas de memoria a partir de ora
 ## Configurar asbplayer {#configure-asbplayer}
 
 1. Abre los <a href={new URL('?view=settings', project.urls.app).href}>ajustes de asbplayer</a>.
-2. Selecciona el **mazo** y el **tipo de nota** que acabas de crear.
-3. Para cada campo (**oración**, **definición**, **palabra**, **audio**, **imagen**, **fuente** y **URL**), selecciona el campo correspondiente del tipo de nota.
+2. Configura [**URL de Anki Connect**](../reference/settings.md#ankiconnect-url) para que coincida con `webBindAddress` y `webBindPort` en la configuración de AnkiConnect (el valor predeterminado es <code>{ankiConnectUrl}</code>) y configura [**Clave de API de Anki Connect**](../reference/settings.md#ankiconnect-api-key) si `apiKey` está configurado.
+3. Selecciona el **mazo** y el **tipo de nota** que acabas de crear.
+4. Para cada campo (**oración**, **definición**, **palabra**, **audio**, **imagen**, **fuente** y **URL**), selecciona el campo correspondiente del tipo de nota.
 
 ## Instalar una aplicación de diccionario {#install-a-dictionary-app}
 

@@ -1,6 +1,7 @@
 import type { Command, Message } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
+import { errorReply } from '@project/extension/src/services/messaging';
 
 export default class ClearCopyHistoryHandler {
     private readonly _copyHistoryRepository: CopyHistoryRepository;
@@ -21,7 +22,10 @@ export default class ClearCopyHistoryHandler {
         void this._copyHistoryRepository
             .clear()
             .then(() => sendResponse({}))
-            .catch((error) => asbError('copy-history', 'Failed to clear copy history:', error));
+            .catch((error) => {
+                asbError('copy-history', 'Failed to clear copy history:', error);
+                sendResponse(errorReply(error));
+            });
 
         return true;
     }

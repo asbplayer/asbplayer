@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    answerSyncedDataRequests,
+    BoundedMap,
     extractExtension,
     inferTracks,
     mediaSourceIdentity,
     mediaSourceUrl,
+    observeJsonResponses,
     poll,
     subtitleFileExtensionForUrl,
     trackFromDef,
@@ -106,11 +109,11 @@ describe('mediaSourceIdentity', () => {
 
 describe('poll', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('resolves immediately and stops polling after the condition passes', async () => {
@@ -121,7 +124,7 @@ describe('poll', () => {
             return true;
         }, 5000);
         await expect(promise).resolves.toBe(true);
-        await jest.advanceTimersByTimeAsync(10000);
+        await vi.advanceTimersByTimeAsync(10000);
 
         expect(calls).toBe(1);
     });
@@ -130,7 +133,7 @@ describe('poll', () => {
         let calls = 0;
         const promise = poll(() => ++calls >= 2, 2500);
 
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         await expect(promise).resolves.toBe(true);
         expect(calls).toBe(2);
@@ -143,10 +146,185 @@ describe('poll', () => {
             return false;
         }, 1500);
 
-        await jest.advanceTimersByTimeAsync(2000);
+        await vi.advanceTimersByTimeAsync(2000);
 
         await expect(promise).resolves.toBe(false);
         expect(calls).toBe(3);
+    });
+
+    it('polls at the given interval', async () => {
+        let calls = 0;
+        const promise = poll(() => ++calls >= 3, 1000, 100);
+
+        await vi.advanceTimersByTimeAsync(200);
+
+        await expect(promise).resolves.toBe(true);
+        expect(calls).toBe(3);
+    });
+});
+
+describe('BoundedMap', () => {
+    it('forgets the oldest entries past its size', () => {
+        const map = new BoundedMap<string, number>(2);
+        map.set('a', 1).set('b', 2).set('c', 3);
+
+        expect([...map.keys()]).toEqual(['b', 'c']);
+    });
+
+    it('makes a key set again the newest entry', () => {
+        const map = new BoundedMap<string, number>(2);
+        map.set('a', 1).set('b', 2).set('a', 3).set('c', 4);
+
+        expect([...map.entries()]).toEqual([
+            ['a', 3],
+            ['c', 4],
+        ]);
+    });
+});
+
+describe('observeJsonResponses', () => {
+    const originalResponse = globalThis.Response;
+    // A fresh class per test, since observeJsonResponses patches its prototype.
+    const responseClass = () =>
+        class {
+            constructor(
+                readonly url: string,
+                readonly body: Promise<unknown>
+            ) {}
+
+            json() {
+                return this.body;
+            }
+        };
+    let TestResponse: ReturnType<typeof responseClass>;
+
+    beforeEach(() => {
+        TestResponse = responseClass();
+        Object.defineProperty(globalThis, 'Response', { configurable: true, writable: true, value: TestResponse });
+    });
+
+    afterEach(() => {
+        Object.defineProperty(globalThis, 'Response', { configurable: true, writable: true, value: originalResponse });
+    });
+
+    it('hands the page its own promise and passes the JSON of chosen responses to their handler', async () => {
+        const observed: unknown[] = [];
+        observeJsonResponses((url) =>
+            url === 'https://api.example/subtitles' ? (json) => observed.push(json) : undefined
+        );
+
+        const body = Promise.resolve({ subtitles: ['da'] });
+        const value = new TestResponse('https://api.example/subtitles', body).json();
+        await new TestResponse('https://api.example/other', Promise.resolve({ other: true })).json();
+
+        expect(value).toBe(body);
+        await expect(value).resolves.toEqual({ subtitles: ['da'] });
+        expect(observed).toEqual([{ subtitles: ['da'] }]);
+    });
+
+    it('never lets a failing observer affect the page', async () => {
+        observeJsonResponses((url) => {
+            if (url.endsWith('/choose')) throw new Error('choosing failed');
+
+            return () => {
+                throw new Error('handling failed');
+            };
+        });
+
+        await expect(new TestResponse('https://api.example/choose', Promise.resolve(1)).json()).resolves.toBe(1);
+        await expect(new TestResponse('https://api.example/handle', Promise.resolve(2)).json()).resolves.toBe(2);
+    });
+
+    it("leaves a body that doesn't parse to the page", async () => {
+        const handle = vi.fn();
+        observeJsonResponses(() => handle);
+
+        await expect(
+            new TestResponse('https://api.example/subtitles', Promise.reject(new Error('bad JSON'))).json()
+        ).rejects.toThrow('bad JSON');
+        expect(handle).not.toHaveBeenCalled();
+    });
+});
+
+describe('answerSyncedDataRequests', () => {
+    const originalPath = window.location.pathname;
+    let requestListener: (() => void) | undefined;
+    let dispatchedDetails: unknown[];
+
+    const requestSyncedData = () => requestListener?.();
+    const syncedData = (basename: string) => ({
+        basename,
+        subtitles: [trackFromDef(track('Dansk', 'da', `${basename}.vtt`))],
+    });
+
+    beforeEach(() => {
+        history.replaceState({}, '', '/watch/1');
+        requestListener = undefined;
+        dispatchedDetails = [];
+        vi.spyOn(document, 'addEventListener').mockImplementation(
+            (type: string, listener: EventListenerOrEventListenerObject) => {
+                if (type === 'asbplayer-get-synced-data' && typeof listener === 'function') {
+                    requestListener = () => listener(new Event(type));
+                }
+            }
+        );
+        vi.spyOn(document, 'dispatchEvent').mockImplementation((event: Event) => {
+            dispatchedDetails.push((event as CustomEvent).detail);
+            return true;
+        });
+    });
+
+    afterEach(() => {
+        history.replaceState({}, '', originalPath || '/');
+        vi.restoreAllMocks();
+    });
+
+    it('answers with the synced data of the current path', async () => {
+        answerSyncedDataRequests('test', async (pathname) => syncedData(pathname));
+
+        requestSyncedData();
+
+        await vi.waitFor(() => expect(dispatchedDetails).toEqual([{ error: '', ...syncedData('/watch/1') }]));
+    });
+
+    it('resolves again for the path now showing when the page moved on meanwhile', async () => {
+        const firstPath = deferred<ReturnType<typeof syncedData>>();
+        const resolve = vi.fn((pathname: string) =>
+            pathname === '/watch/1' ? firstPath.promise : Promise.resolve(syncedData(pathname))
+        );
+        answerSyncedDataRequests('test', resolve);
+
+        requestSyncedData();
+        history.replaceState({}, '', '/watch/2');
+        firstPath.resolve(syncedData('/watch/1'));
+
+        await vi.waitFor(() => expect(dispatchedDetails).toEqual([{ error: '', ...syncedData('/watch/2') }]));
+        expect(resolve.mock.calls.map(([pathname]) => pathname)).toEqual(['/watch/1', '/watch/2']);
+    });
+
+    it('answers after two retries when the path keeps changing', async () => {
+        let page = 1;
+        const resolve = vi.fn(async (pathname: string) => {
+            history.replaceState({}, '', `/watch/${++page}`);
+            return syncedData(pathname);
+        });
+        answerSyncedDataRequests('test', resolve);
+
+        requestSyncedData();
+
+        await vi.waitFor(() => expect(dispatchedDetails).toEqual([{ error: '', ...syncedData('/watch/3') }]));
+        expect(resolve).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports an error thrown while resolving', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        answerSyncedDataRequests('test', async () => {
+            throw new Error('API unavailable');
+        });
+
+        requestSyncedData();
+
+        await vi.waitFor(() => expect(dispatchedDetails).toEqual([{ error: 'API unavailable' }]));
     });
 });
 
@@ -178,11 +356,11 @@ describe('inferTracks', () => {
     let dispatchedDetails: any[];
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         history.replaceState({}, '', '/first');
         requestHandler = undefined;
         dispatchedDetails = [];
-        jest.spyOn(document, 'addEventListener').mockImplementation(
+        vi.spyOn(document, 'addEventListener').mockImplementation(
             (type: string, listener: EventListenerOrEventListenerObject) => {
                 if (type === 'asbplayer-get-synced-data') {
                     requestHandler =
@@ -194,7 +372,7 @@ describe('inferTracks', () => {
                 }
             }
         );
-        jest.spyOn(document, 'dispatchEvent').mockImplementation((event: Event) => {
+        vi.spyOn(document, 'dispatchEvent').mockImplementation((event: Event) => {
             dispatchedDetails.push((event as CustomEvent).detail);
             return true;
         });
@@ -203,8 +381,8 @@ describe('inferTracks', () => {
     afterEach(() => {
         JSON.parse = originalParse;
         history.replaceState({}, '', originalPath || '/');
-        jest.restoreAllMocks();
-        jest.useRealTimers();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
     });
 
     it('dedupes requested tracks and emits basename before the final synced payload when not waiting for basename', async () => {
@@ -221,7 +399,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
 
         expect(dispatchedDetails).toEqual([
@@ -265,10 +443,10 @@ describe('inferTracks', () => {
             2000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
         JSON.parse('{"basename":"Episode 2"}');
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails).toEqual([
@@ -308,7 +486,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
         JSON.parse(
             '{"track":{"label":"Japanese","language":"ja","url":"https://example.com/ja.vtt","extension":"vtt"}}'
@@ -344,9 +522,9 @@ describe('inferTracks', () => {
     it('times out to an empty subtitle list when no tracks are discovered', async () => {
         inferTracks({ waitForBasename: false }, 1000);
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails).toEqual([{ error: '', basename: '', subtitles: [] }]);
@@ -369,7 +547,7 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         await requestHandler?.(new Event('asbplayer-get-synced-data'));
         expect(
             dispatchedDetails[dispatchedDetails.length - 1].subtitles.map((subtitle: any) => subtitle.language)
@@ -383,7 +561,7 @@ describe('inferTracks', () => {
 
         history.replaceState({}, '', '/first');
         const requestPromise = requestHandler?.(new Event('asbplayer-get-synced-data'));
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         await requestPromise;
 
         expect(dispatchedDetails[dispatchedDetails.length - 1]).toEqual({ error: '', basename: '', subtitles: [] });
@@ -402,14 +580,14 @@ describe('inferTracks', () => {
             1000
         );
 
-        await jest.runOnlyPendingTimersAsync();
+        await vi.runOnlyPendingTimersAsync();
         void requestHandler?.(new Event('asbplayer-get-synced-data'));
         history.replaceState({}, '', '/second');
 
         request.resolve();
         await Promise.resolve();
         history.replaceState({}, '', '/first');
-        await jest.advanceTimersByTimeAsync(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         expect(dispatchedDetails[dispatchedDetails.length - 1]).toEqual({
             error: '',
@@ -459,7 +637,7 @@ describe('inferTracks', () => {
                     `${window.location.pathname}?p=${new URLSearchParams(window.location.search).get('p') ?? '1'}`,
                 waitForBasename: false,
             });
-            await jest.runOnlyPendingTimersAsync();
+            await vi.runOnlyPendingTimersAsync();
 
             const firstTrack = track('First part', 'ja', 'https://example.com/first.json');
             JSON.parse(JSON.stringify({ track: firstTrack }));

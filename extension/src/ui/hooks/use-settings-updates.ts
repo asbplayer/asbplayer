@@ -3,13 +3,14 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Command, SettingsUpdatedMessage } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 import { asbError } from '@project/common/util/log';
+import { send } from '@project/extension/src/services/messaging';
 
-export const notifySettingsUpdated = () => {
+export const notifySettingsUpdated = (): void => {
     const command: Command<SettingsUpdatedMessage> = {
         sender: 'asbplayer-settings',
         message: { command: 'settings-updated' },
     };
-    return browser.runtime.sendMessage(command);
+    send(command);
 };
 
 export const useSettingsUpdates = (

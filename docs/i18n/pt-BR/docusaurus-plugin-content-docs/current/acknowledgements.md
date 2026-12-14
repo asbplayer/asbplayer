@@ -77,7 +77,10 @@ Também agradecemos especialmente às pessoas incríveis abaixo.
 [@dajiaohuang](https://github.com/dajiaohuang),
 [@ilyankin](https://github.com/ilyankin),
 [@joaquinmuzzi](https://github.com/joaquinmuzzi),
-[@mvanhorn](https://github.com/mvanhorn)
+[@mvanhorn](https://github.com/mvanhorn),
+[@5upernova-heng](https://github.com/5upernova-heng),
+[@a-mcmasters](https://github.com/a-mcmasters),
+[@phallander](https://github.com/phallander)
 
 ## Tradutores {#translators}
 

@@ -10,6 +10,7 @@ asbplayer dapat memberi anotasi pada takarir untuk membantu Anda belajar bahasa.
 
 - **Gaya kata**: warna, garis bawah, kerangka, dan lainnya berdasarkan status kata
     - Status diketahui dapat bersumber dari dan disinkronkan dengan Anki, WaniKani, dan/atau dilacak secara lokal di asbplayer (termasuk fitur impor/ekspor untuk menambahkan kata yang diketahui)
+- **Pengumpulan kata**: tandai dan lacak kata langsung di takarir
 - **Anotasi bacaan**: bacaan yang ditampilkan di atas setiap kata atau berdasarkan statusnya
 - **Anotasi frekuensi**: frekuensi berbasis peringkat yang ditampilkan di bawah setiap kata atau berdasarkan statusnya (memerlukan setidaknya satu kamus frekuensi berbasis peringkat)
 - **Anotasi aksen nada**: pola aksen yang ditampilkan pada furigana atau kata kana (memerlukan setidaknya satu kamus aksen nada)

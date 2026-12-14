@@ -22,16 +22,8 @@ import {
     defaultDictionaryTracks,
     ensureDictionaryTracksConsistency,
 } from '@project/common/settings/settings-dictionary';
-import {
-    AutoPausePreference,
-    PlayMode,
-    PostMineAction,
-    PostMinePlayback,
-    SubtitleHtml,
-} from '@project/common/src/model';
-
-// @ts-expect-error: navigator.userAgentData is not yet in the TypeScript lib.dom.d.ts
-const isMacOs = (navigator.userAgentData?.platform ?? navigator.platform)?.toUpperCase()?.indexOf('MAC') > -1;
+import { AutoPausePreference, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
+import { isMacOs } from '@project/common/environment';
 
 const defaultSubtitleTextSettings = {
     subtitleSize: 36,
@@ -281,6 +273,10 @@ export const defaultSettings: AsbplayerSettings = {
         okru: {},
         vkvideo: {},
         dreaming: {},
+        npoStart: {},
+        drtv: {},
+        tv2Play: {},
+        viaplay: {},
     },
     webSocketClientEnabled: false,
     webSocketServerUrl: `ws://${project.services.webSocket.host}:${project.services.webSocket.port}${project.services.webSocket.path}`,
@@ -288,6 +284,13 @@ export const defaultSettings: AsbplayerSettings = {
     lastSelectedAnkiExportMode: 'default',
     dictionaryTracks: defaultDictionaryTracks,
 };
+
+/** Smaller subtitles for phone screens. The app and the extension each add subtitle offsets suited to their players. */
+export const mobileSubtitleSettings = {
+    subtitleSize: 24,
+    subtitleShadowThickness: 2,
+    dictionaryTracks: defaultDictionaryTracks.map((track) => ({ ...track, dictionaryTokenStylingThickness: 2 })),
+} satisfies Partial<AsbplayerSettings>;
 
 export interface AnkiFieldUiModel {
     key: string;
@@ -615,14 +618,16 @@ const complexValuedKeys = Object.fromEntries(
 
 export class SettingsProvider {
     private _storage: SettingsStorage;
+    private readonly _defaults: AsbplayerSettings;
     private _complexValues: { [key: string]: any } = {};
 
-    constructor(storage: SettingsStorage) {
+    constructor(storage: SettingsStorage, overrides?: Partial<AsbplayerSettings>) {
         this._storage = storage;
+        this._defaults = overrides === undefined ? defaultSettings : { ...defaultSettings, ...overrides };
     }
 
     async getAll(): Promise<AsbplayerSettings> {
-        return this.get(Object.keys(defaultSettings) as SettingsKey[]);
+        return this.get(Object.keys(this._defaults) as SettingsKey[]);
     }
 
     async getSingle<K extends keyof AsbplayerSettings>(key: K): Promise<AsbplayerSettings[K]> {
@@ -633,17 +638,17 @@ export class SettingsProvider {
 
     async get<K extends keyof AsbplayerSettings>(keys: K[]): Promise<Pick<AsbplayerSettings, K>> {
         const includeRecipes = keys.includes('activeRecipeId' as K) && !keys.includes('recipes' as K);
-        const parameters: Partial<AsbplayerSettings> = includeRecipes ? { recipes: defaultSettings.recipes } : {};
+        const parameters: Partial<AsbplayerSettings> = includeRecipes ? { recipes: this._defaults.recipes } : {};
 
         for (const key of keys) {
-            parameters[key] = defaultSettings[key];
+            parameters[key] = this._defaults[key];
         }
 
         const data = await this._storage.get(parameters);
         const result: any = {};
 
         for (const key in parameters) {
-            const value = (data && data[key as SettingsKey]) ?? defaultSettings[key as SettingsKey];
+            const value = data?.[key as SettingsKey] ?? this._defaults[key as SettingsKey];
 
             if (complexValuedKeys[key]) {
                 const lastValue = this._complexValues[key as SettingsKey];
@@ -659,7 +664,7 @@ export class SettingsProvider {
             }
         }
 
-        const consistent = ensureConsistencyOnRead(result);
+        const consistent = ensureConsistencyOnRead(result, this._defaults);
         if (includeRecipes) delete (consistent as any).recipes;
         return consistent as Pick<AsbplayerSettings, K>;
     }
@@ -676,7 +681,7 @@ export class SettingsProvider {
             ensureRecipeConsistency(settings);
         } else if (settings.activeRecipeId !== undefined) {
             // Only write the selection: writing a list read here could overwrite another context's recipe edits.
-            const current = await this._storage.get({ recipes: defaultSettings.recipes });
+            const current = await this._storage.get({ recipes: this._defaults.recipes });
             const validIndexes = Array.isArray(current.recipes)
                 ? current.recipes.flatMap((recipe, index) => (normalizeRecipe(recipe) ? [index] : []))
                 : [];
@@ -688,7 +693,7 @@ export class SettingsProvider {
                         : null,
             };
         }
-        ensureDictionaryTracksConsistency(settings, defaultSettings);
+        ensureDictionaryTracksConsistency(settings, this._defaults);
 
         if (settings.customAnkiFields === undefined) {
             return settings;
@@ -697,7 +702,7 @@ export class SettingsProvider {
             settings.customAnkiFieldSettings ??
             (
                 await this._storage.get({
-                    customAnkiFieldSettings: defaultSettings.customAnkiFieldSettings,
+                    customAnkiFieldSettings: this._defaults.customAnkiFieldSettings,
                 })
             ).customAnkiFieldSettings!;
 

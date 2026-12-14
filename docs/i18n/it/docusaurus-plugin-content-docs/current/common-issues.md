@@ -87,6 +87,7 @@ Le annotazioni sono disattivate se le impostazioni seguenti hanno i valori indic
 
 - In [`Impostazioni > Annotazioni`](./reference/settings.md#annotation):
   - [`Colora i sottotitoli in base alle parole conosciute`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Disattivato**
+  - [`Attivare la raccolta di parole dai sottotitoli`](./reference/settings.md#enable-word-collection-from-subtitles): **Disattivato**
   - [`Genera statistiche automaticamente`](./reference/settings.md#generate-statistics-automatically): **Disattivato**
   - [`Mostra la lettura delle parole`](./reference/settings.md#display-word-readings): _Nessuna selezione_ (valore vuoto)
   - [`Mostra la frequenza delle parole`](./reference/settings.md#display-word-frequency): _Nessuna selezione_ (valore vuoto)
@@ -117,7 +118,7 @@ Per cancellare le voci del database delle parole WaniKani di una traccia, impost
 
 ### Eliminare le parole salvate localmente {#delete-locally-tracked-words}
 
-Puoi eliminare una parola salvata localmente passandoci sopra con il puntatore e usando le [scorciatoie da tastiera per le annotazioni](./reference/settings.md#annotation-keyboard-shortcuts) per impostarne lo stato su **Non raccolto** e disattivare **Ignorato**, se era attivo.
+Con [**Attivare la raccolta di parole dai sottotitoli**](./reference/settings.md#enable-word-collection-from-subtitles) attivo, puoi eliminare una parola salvata localmente passandoci sopra con il puntatore e usando le [scorciatoie da tastiera per le annotazioni](./reference/settings.md#annotation-keyboard-shortcuts) per impostarne lo stato su **Non raccolto** e disattivare **Ignorato**, se era attivo.
 
 Per eliminare in blocco le parole salvate localmente, usa il [`Browser delle parole`](./reference/settings.md#word-browser) per impostare lo stato su **Non raccolto** e rimuoverne gli stati. Puoi anche usare la funzione [`Importa parole`](./reference/settings.md#import-words).
 
@@ -127,7 +128,7 @@ Se hai attivato le annotazioni per errore, [segui questi passaggi](#enable-or-di
 
 Se lo stato delle parole resta sempre **Non raccolto**:
 
-- Se usi lo stato locale, importa le parole nel database locale oppure usa il puntatore e le [scorciatoie da tastiera per le annotazioni](./reference/settings.md#annotation-keyboard-shortcuts) per impostarne lo stato.
+- Se usi lo stato locale, importa le parole nel database locale oppure attiva [**Attivare la raccolta di parole dai sottotitoli**](./reference/settings.md#enable-word-collection-from-subtitles) per la traccia e usa le [scorciatoie da tastiera per le annotazioni](./reference/settings.md#annotation-keyboard-shortcuts) per impostarne lo stato.
 - Se usi Anki per lo stato, assicurati che Anki sia in esecuzione e che l'**URL di AnkiConnect** sia corretto.
     - Configura i [`Campi parola Anki`](./reference/settings.md#anki-word-fields) (consigliato) e/o i [`Campi frase Anki`](./reference/settings.md#anki-sentence-fields).
     - Esegui [`Ricostruisci database parole Anki`](./reference/settings.md#re-build-anki-word-database).

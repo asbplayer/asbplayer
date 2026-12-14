@@ -1,5 +1,5 @@
 import type { VideoData, VideoDataSubtitleTrack } from '@project/common';
-import { afterEach, expect, it, jest } from '@jest/globals';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
     absoluteHttpUrl,
     absoluteSubtitleUrl,
@@ -28,8 +28,8 @@ function deferred<T>() {
 }
 
 afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     document.body.replaceChildren();
     document.head.querySelectorAll('meta[property="og:title"]').forEach((element) => element.remove());
     document.title = '';
@@ -285,9 +285,9 @@ it('bounds both buffered and streaming response bodies', async () => {
     await expect(responseTextWithinLimit(bufferedResponse('1234'), 4)).resolves.toBe('1234');
     await expect(responseTextWithinLimit(bufferedResponse('12345'), 4)).resolves.toBeUndefined();
 
-    const cancel = jest.fn(async () => undefined);
-    const releaseLock = jest.fn();
-    const read = jest
+    const cancel = vi.fn(async () => undefined);
+    const releaseLock = vi.fn();
+    const read = vi
         .fn<() => Promise<ReadableStreamReadResult<Uint8Array>>>()
         .mockResolvedValueOnce({ done: false, value: new Uint8Array([1, 2, 3]) })
         .mockResolvedValueOnce({ done: false, value: new Uint8Array([4, 5, 6]) });
@@ -310,14 +310,14 @@ it('assembles a streaming response exactly at the size limit', async () => {
             }
         },
     });
-    const releaseLock = jest.fn();
-    const read = jest
+    const releaseLock = vi.fn();
+    const read = vi
         .fn<() => Promise<ReadableStreamReadResult<Uint8Array>>>()
         .mockResolvedValueOnce({ done: false, value: new Uint8Array([104, 101, 108]) })
         .mockResolvedValueOnce({ done: false, value: new Uint8Array([108, 111]) })
         .mockResolvedValueOnce({ done: true, value: undefined });
     const response = {
-        body: { getReader: () => ({ read, cancel: jest.fn(), releaseLock }) },
+        body: { getReader: () => ({ read, cancel: vi.fn(), releaseLock }) },
     } as unknown as Response;
 
     try {
@@ -330,14 +330,14 @@ it('assembles a streaming response exactly at the size limit', async () => {
 });
 
 it('times out a buffered response body', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     const response = {
         body: null,
         text: () => new Promise<string>(() => undefined),
     } as unknown as Response;
 
     const result = responseTextWithinLimit(response, 5, 100);
-    await jest.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(100);
 
     await expect(result).resolves.toBeUndefined();
 });
@@ -387,7 +387,7 @@ it('binds discovery requests to the video that emitted the event', async () => {
             subtitles: [],
         };
     };
-    const listener = jest.fn();
+    const listener = vi.fn();
     video.addEventListener('asbplayer-synced-data', listener);
     const unbind = bindVideoDataDiscovery({ videoData });
 
@@ -405,7 +405,7 @@ it('publishes only the newest overlapping request for a video', async () => {
     const video = appendVideo();
     const first = deferred<VideoData>();
     const second = deferred<VideoData>();
-    const videoData = jest
+    const videoData = vi
         .fn<(video: HTMLVideoElement) => Promise<VideoData>>()
         .mockReturnValueOnce(first.promise)
         .mockReturnValueOnce(second.promise);
@@ -448,8 +448,8 @@ it('publishes fallback data when discovery rejects', async () => {
 it('suppresses pending results after navigation and stops handling events after unbinding', async () => {
     const video = appendVideo();
     const request = deferred<VideoData>();
-    const videoData = jest.fn(() => request.promise);
-    const listener = jest.fn();
+    const videoData = vi.fn(() => request.promise);
+    const listener = vi.fn();
     video.addEventListener('asbplayer-synced-data', listener);
     const unbind = bindVideoDataDiscovery({ videoData });
 

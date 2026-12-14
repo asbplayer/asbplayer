@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from '@jest/globals';
+import { beforeEach, expect, it } from 'vitest';
 import '@project/common/copy-history/test-database';
 import type { CopyHistoryItem } from '@project/common';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history';

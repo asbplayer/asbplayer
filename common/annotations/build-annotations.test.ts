@@ -1,12 +1,18 @@
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DictionaryBuildAnkiCacheStateType, DictionaryBuildWaniKaniCacheStateType } from '@project/common';
 import type { Fetcher } from '@project/common';
 import type { SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import { DictionaryProvider } from '@project/common/dictionary-db';
-import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
+import { DictionaryDB, LOCAL_TOKEN_TRACK } from '@project/common/dictionary-db/dictionary-db';
+import type { DictionaryCachePipelines } from '@project/common/dictionary-db/dictionary-db';
+
+const unusedCachePipelines: DictionaryCachePipelines = {
+    buildAnkiCache: async () => {},
+    buildWaniKaniCache: async () => {},
+};
 import { makeAnkiCardRecord, makeTokenRecord, privateDb } from '@project/common/dictionary-db/dictionary-db-test-utils';
 import { BuildAnnotations } from '@project/common/annotations/build-annotations';
 import type { BuildAnnotationsOptions, InternalSubtitleModel } from '@project/common/annotations/build-annotations';
@@ -17,9 +23,10 @@ import {
     makeStorage,
     makeSubtitle,
     makeToken,
+    mockTokenizeBulk,
 } from '@project/common/annotations/annotations-test-utils';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
-import { Yomitan } from '@project/common/yomitan';
+import { Yomitan } from '@project/common/integrations/yomitan';
 import {
     ApplyStrategy,
     DictionaryTokenSource,
@@ -34,26 +41,25 @@ beforeEach(() => {
     // Publishing is throttled to one batch per ANNOTATIONS_UPDATE_BATCH_DELAY, which would make
     // these tests sleep. Date stays real or DictionaryStatistics drops snapshots whose startTime
     // equals lastCancelledAt.
-    jest.useFakeTimers({ doNotFake: ['Date'] });
+    vi.useFakeTimers({ toNotFake: ['Date'] });
 });
 
 afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
 });
 
 const makeFetcher = (): Fetcher => ({
-    fetch: jest.fn(async (url: string) => {
+    fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
         if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
         if (url.endsWith('/tokenize')) {
-            return [
-                {
-                    id: 'id',
-                    source: 'source',
-                    dictionary: 'dictionary',
-                    index: 0,
-                    content: [[{ text: 'word', reading: '', frequency: 7 }]],
-                },
-            ];
+            const texts = Array.isArray(request.text) ? request.text : [request.text];
+            return texts.map((_, index) => ({
+                id: 'id',
+                source: 'source',
+                dictionary: 'dictionary',
+                index,
+                content: [[{ text: 'word', reading: '', frequency: 7 }]],
+            }));
         }
         if (url.endsWith('/termEntries')) return { dictionaryEntries: [] };
         throw new Error(`unexpected request: ${url}`);
@@ -61,8 +67,8 @@ const makeFetcher = (): Fetcher => ({
 });
 
 // Publishing is batched every ANNOTATIONS_UPDATE_BATCH_DELAY in build-annotations.ts.
-const waitForAsyncBuild = () => jest.advanceTimersByTimeAsync(1000);
-const waitForPublication = () => jest.advanceTimersByTimeAsync(0);
+const waitForAsyncBuild = () => vi.advanceTimersByTimeAsync(1000);
+const waitForPublication = () => vi.advanceTimersByTimeAsync(0);
 // Yomitan releases its term-lookup semaphore on a 10ms timer, so advance the clock while waiting,
 // otherwise a build that lemmatizes never finishes.
 const settleBuild = async <T>(promise: Promise<T>): Promise<T> => {
@@ -71,8 +77,16 @@ const settleBuild = async <T>(promise: Promise<T>): Promise<T> => {
         settled = true;
         return value;
     });
-    while (!settled) await jest.advanceTimersByTimeAsync(10);
+    while (!settled) await vi.advanceTimersByTimeAsync(10);
     return tracked;
+};
+
+// Builds skip lines without Yomitan data and prefetch them, so a later refresh builds them.
+const refreshTicks = async (build: BuildAnnotations, count: number) => {
+    for (let tick = 0; tick < count; tick++) {
+        await build.refresh();
+        await vi.advanceTimersByTimeAsync(0);
+    }
 };
 
 const deferred = <T>() => {
@@ -95,7 +109,7 @@ const makeBuild = (
     settingsStorage.setData(settings);
     const settingsProvider = new SettingsProvider(settingsStorage);
     const subtitles: InternalSubtitleModel[] = [];
-    const updated = jest.fn<BuildAnnotationsOptions['subtitleAnnotationsUpdated']>();
+    const updated = vi.fn<BuildAnnotationsOptions['subtitleAnnotationsUpdated']>();
     const build = new BuildAnnotations({
         dictionaryProvider: provider,
         settingsProvider,
@@ -125,21 +139,19 @@ const makeBuiltSubtitles = async (
 describe('BuildAnnotations public boundary', () => {
     describe('progressive scheduling', () => {
         beforeEach(() => {
-            jest.useFakeTimers();
-            jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
-            jest.spyOn(Yomitan.prototype, 'tokenizeBulk').mockImplementation(async (texts) =>
-                texts.map((text) => [{ text, reading: '' }])
-            );
-            jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
-            jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
-            jest.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
-            jest.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
-            jest.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
-            jest.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
+            vi.useFakeTimers();
+            vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('0.0.0.0');
+            mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
+            vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => [[{ text, reading: '' }]]);
+            vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'frequency').mockResolvedValue(7);
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkPitchAccent').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'pitchAccent').mockResolvedValue(null);
         });
 
         afterEach(() => {
-            jest.restoreAllMocks();
+            vi.restoreAllMocks();
         });
 
         const source = { track: 0, loadId: 'stream', name: 'subtitles', status: 'loading' } as const;
@@ -170,22 +182,22 @@ describe('BuildAnnotations public boundary', () => {
                 );
                 build.setSubtitles(current, { shouldReset: true, sources: [source] });
                 await build.buildInitial();
-                await jest.advanceTimersByTimeAsync(1);
+                await vi.advanceTimersByTimeAsync(1);
                 await build.refresh();
-                await jest.advanceTimersByTimeAsync(0);
-                const tokenizeBulk = jest.mocked(Yomitan.prototype.tokenizeBulk);
+                await vi.advanceTimersByTimeAsync(0);
+                const tokenizeBulk = vi.mocked(Yomitan.prototype.tokenizeBulk);
                 tokenizeBulk.mockClear();
 
                 current = [{ ...current[0] }, ...Array.from({ length: 98 }, (_, index) => cue(index + 1))];
                 build.setSubtitles(current, { shouldReset: false, sources: [source] });
                 await build.refresh();
-                await jest.advanceTimersByTimeAsync(0);
+                await vi.advanceTimersByTimeAsync(0);
                 expect(tokenizeBulk).not.toHaveBeenCalled();
 
                 for (let tick = 0; tick < 12; tick++) {
-                    await jest.advanceTimersByTimeAsync(1000);
+                    await vi.advanceTimersByTimeAsync(1000);
                     await build.refresh();
-                    await jest.advanceTimersByTimeAsync(0);
+                    await vi.advanceTimersByTimeAsync(0);
                 }
                 const processedCounts = storage.publishStatisticsSnapshot.mock.calls.flatMap((call) => {
                     const snapshot = call[1] as { snapshots: { progress: { current: number } }[] } | undefined;
@@ -197,7 +209,7 @@ describe('BuildAnnotations public boundary', () => {
                 current = [...current.map((subtitle) => ({ ...subtitle })), cue(99)];
                 build.setSubtitles(current, { shouldReset: false, sources: [source] });
                 await build.refresh();
-                await jest.advanceTimersByTimeAsync(1000);
+                await vi.advanceTimersByTimeAsync(1000);
                 expect(tokenizeBulk.mock.calls.map(([texts]) => texts.length)).toEqual([100]);
                 const snapshot = () =>
                     storage.publishStatisticsSnapshot.mock.calls.findLast((call) => call[1] !== undefined)?.[1] as {
@@ -214,12 +226,12 @@ describe('BuildAnnotations public boundary', () => {
                 current = [...current.map((subtitle) => ({ ...subtitle })), cue(100)];
                 build.setSubtitles(current, { shouldReset: false, sources: [source] });
                 await build.refresh();
-                await jest.advanceTimersByTimeAsync(0);
+                await vi.advanceTimersByTimeAsync(0);
                 expect(tokenizeBulk).toHaveBeenCalledTimes(1);
 
                 build.setSubtitles(current, { shouldReset: false, sources: [{ ...source, status }] });
                 await build.refresh();
-                await jest.advanceTimersByTimeAsync(1000);
+                await vi.advanceTimersByTimeAsync(1000);
                 expect(tokenizeBulk.mock.calls.map(([texts]) => texts.length)).toEqual([100, 1]);
                 expect(snapshot().snapshots[0].sourceStatus).toBe(status);
                 expect(snapshot().snapshots[0].progress).toMatchObject({ current: 101, total: 101 });
@@ -242,15 +254,14 @@ describe('BuildAnnotations public boundary', () => {
             );
             build.setSubtitles(current, { shouldReset: true, sources: [source] });
             await build.buildInitial();
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             await build.refresh();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
 
             current = [{ ...current[0] }, ...Array.from({ length: 98 }, (_, index) => cue(index + 1))];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
             currentIndex = 90;
-            await build.refresh();
-            await jest.advanceTimersByTimeAsync(0);
+            await refreshTicks(build, 2); // Prefetch the window, then build it
             expect(current.slice(90).every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(current[1].tokenization).toBeUndefined();
             build.setSubtitles([], { shouldReset: true, sources: [] });
@@ -272,24 +283,22 @@ describe('BuildAnnotations public boundary', () => {
             build.setSubtitles(current, { shouldReset: true, sources: [source] });
             await build.buildInitial();
             await build.refresh();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
 
             current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => cue(index + 1))];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
             await build.refresh();
-            await jest.advanceTimersByTimeAsync(9999);
+            await vi.advanceTimersByTimeAsync(9999);
             await build.refresh();
             expect(current.filter((subtitle) => subtitle.__tokenized)).toHaveLength(1);
 
-            await jest.advanceTimersByTimeAsync(1);
-            await build.refresh();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(1);
+            await refreshTicks(build, 2);
             expect(current.filter((subtitle) => subtitle.__tokenized)).toHaveLength(101);
             expect(current[101].tokenization).toBeUndefined();
 
             currentIndex = 200;
-            await build.refresh();
-            await jest.advanceTimersByTimeAsync(0);
+            await refreshTicks(build, 2);
             expect(current.slice(200).every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(current[199].tokenization).toBeUndefined();
             build.setSubtitles([], { shouldReset: true, sources: [] });
@@ -304,12 +313,12 @@ describe('BuildAnnotations public boundary', () => {
             let current = [cue(0)];
             build.setSubtitles(current, { shouldReset: true, sources: [source] });
             await build.buildInitial();
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
 
             current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => cue(index + 1))];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
-            await build.refresh();
-            await jest.advanceTimersByTimeAsync(1000);
+            await refreshTicks(build, 1); // Every cue shares a text Yomitan already tokenized
+            await vi.advanceTimersByTimeAsync(1000);
             const snapshot = () =>
                 storage.publishStatisticsSnapshot.mock.calls.findLast((call) => call[1] !== undefined)?.[1] as {
                     snapshots: { sourceStatus: SubtitleSourceStatus; progress: { current: number; total: number } }[];
@@ -322,11 +331,91 @@ describe('BuildAnnotations public boundary', () => {
             const publicationCount = storage.publishStatisticsSnapshot.mock.calls.length;
             current = [...current.map((subtitle) => ({ ...subtitle })), cue(301)];
             build.setSubtitles(current, { shouldReset: false, sources: [source] });
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(publicationCount);
             await build.refresh();
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(snapshot().snapshots[0].progress).toMatchObject({ current: 200, total: 302 });
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+        });
+
+        // At media time 0, the annotation window ends at line 100 and the second statistics batch holds line 150.
+        it.each([
+            ['the annotation window', 'line 100'],
+            ['the next statistics batch', 'line 150'],
+        ])('refreshes a saved word while Yomitan is still answering for %s', async (_, pendingText) => {
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryAutoGenerateStatistics: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                    })
+                ),
+                undefined,
+                {
+                    getMediaTimeMs: () => 0,
+                    subtitlesAt: () => ({ showing: [current[0]] }),
+                }
+            );
+            const record = (status: TokenStatus) => ({
+                word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+            });
+            storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+            const pendingTokenization = deferred<void>();
+            mockTokenizeBulk(async (texts) => {
+                if (texts.includes(pendingText)) await pendingTokenization.promise;
+                return texts.map((text) => [{ text, reading: '' }]);
+            });
+            const line = (index: number) => ({ ...cue(index), text: `line ${index}`, originalText: `line ${index}` });
+            let current = [cue(0)];
+            build.setSubtitles(current, { shouldReset: true, sources: [source] });
+            await build.buildInitial();
+            await vi.advanceTimersByTimeAsync(1);
+            current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => line(index + 1))];
+            build.setSubtitles(current, { shouldReset: false, sources: [source] });
+            await refreshTicks(build, 5);
+            expect(Yomitan.prototype.tokenizeBulk).toHaveBeenCalledWith(expect.arrayContaining([pendingText]));
+            expect(current[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+            storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+            build.tokensWereModified(['word']);
+            await refreshTicks(build, 1);
+            expect(current[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+
+            pendingTokenization.resolve();
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+        });
+
+        it('fetches the next statistics batch from Yomitan while the current batch is built', async () => {
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryAutoGenerateStatistics: true,
+                    })
+                ),
+                undefined,
+                {
+                    getMediaTimeMs: () => 0,
+                    subtitlesAt: () => ({ showing: [current[0]] }),
+                }
+            );
+            const tokenizedTexts = mockTokenizeBulk(async (texts) => texts.map((text) => [{ text, reading: '' }]));
+            const line = (index: number) => ({ ...cue(index), text: `line ${index}`, originalText: `line ${index}` });
+            let current = [cue(0)];
+            build.setSubtitles(current, { shouldReset: true, sources: [source] });
+            await build.buildInitial();
+            await vi.advanceTimersByTimeAsync(1);
+            const firstBatchStatuses = deferred<Record<string, never>>();
+            storage.getBulk.mockReturnValue(firstBatchStatuses.promise);
+            current = [{ ...current[0] }, ...Array.from({ length: 300 }, (_, index) => line(index + 1))];
+            build.setSubtitles(current, { shouldReset: false, sources: [source] });
+            await refreshTicks(build, 10);
+            expect(storage.getBulk).toHaveBeenCalled(); // The first batch is waiting on its statuses
+            expect(tokenizedTexts).toContain('line 150');
+
+            firstBatchStatuses.resolve({});
             build.setSubtitles([], { shouldReset: true, sources: [] });
         });
     });
@@ -373,13 +462,13 @@ describe('BuildAnnotations public boundary', () => {
 
             expect(subtitles.every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(updated).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(updated.mock.calls.map(([batch]) => batch.length)).toEqual([100]);
-            await jest.advanceTimersByTimeAsync(999);
+            await vi.advanceTimersByTimeAsync(999);
             expect(updated).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             expect(updated.mock.calls.map(([batch]) => batch.length)).toEqual([100, 100]);
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
 
             expect(updated.mock.calls.map(([batch]) => batch.length)).toEqual([100, 100, 1]);
             expect(
@@ -417,19 +506,19 @@ describe('BuildAnnotations public boundary', () => {
                               })),
                 };
                 build.updateSettings(updatedSettings);
-                await jest.advanceTimersByTimeAsync(0);
+                await vi.advanceTimersByTimeAsync(0);
 
                 expect(updated.mock.calls[0][0].slice(0, 11).map((subtitle) => subtitle.index)).toEqual(
                     Array.from({ length: 11 }, (_, index) => 200 + index)
                 );
                 currentIndex = 290;
-                await jest.advanceTimersByTimeAsync(999);
+                await vi.advanceTimersByTimeAsync(999);
                 expect(updated).toHaveBeenCalledTimes(1);
-                await jest.advanceTimersByTimeAsync(1);
+                await vi.advanceTimersByTimeAsync(1);
                 expect(updated.mock.calls[1][0].slice(0, 11).map((subtitle) => subtitle.index)).toEqual(
                     Array.from({ length: 11 }, (_, index) => 290 + index)
                 );
-                await jest.advanceTimersByTimeAsync(2000);
+                await vi.advanceTimersByTimeAsync(2000);
 
                 expect(updated.mock.calls.map(([batch]) => batch.length)).toEqual([100, 100, 100, 1]);
                 const published = updated.mock.calls.flatMap(([batch]) => batch);
@@ -448,18 +537,18 @@ describe('BuildAnnotations public boundary', () => {
             async (reset) => {
                 const secondStarted = deferred<void>();
                 const secondResult = deferred<void>();
-                const version = jest.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
-                const tokenizeBulk = jest
+                const version = vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');
+                const tokenizeBulk = vi
                     .spyOn(Yomitan.prototype, 'tokenizeBulk')
                     .mockImplementation(async (texts) => texts.map((text) => [{ text, reading: '' }]));
-                const tokenize = jest.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => {
+                const tokenize = vi.spyOn(Yomitan.prototype, 'tokenize').mockImplementation(async (text) => {
                     if (text === 'second') {
                         secondStarted.resolve();
                         await secondResult.promise;
                     }
                     return [[{ text, reading: '' }]];
                 });
-                const lemmatize = jest.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
+                const lemmatize = vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(async (text) => [text]);
                 try {
                     const { build, subtitles, updated } = makeBuild(
                         makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true }))
@@ -469,12 +558,12 @@ describe('BuildAnnotations public boundary', () => {
                     const building = build.buildInitial();
                     await secondStarted.promise;
                     expect(subtitles[0].__tokenized).toBe(true);
-                    await jest.advanceTimersByTimeAsync(1000);
+                    await vi.advanceTimersByTimeAsync(1000);
                     expect(updated).not.toHaveBeenCalled();
                     if (reset) build.setSubtitles([makeSubtitle({ start: 5000 })], { shouldReset: true, sources: [] });
                     secondResult.resolve();
                     await expect(building).resolves.toBe(!reset);
-                    await jest.advanceTimersByTimeAsync(1000);
+                    await vi.advanceTimersByTimeAsync(1000);
 
                     if (reset) {
                         expect(updated).not.toHaveBeenCalled();
@@ -499,7 +588,7 @@ describe('BuildAnnotations public boundary', () => {
                     dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
                 })
             );
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             updated.mockClear();
             storage.getBulk.mockResolvedValue({
                 word: {
@@ -522,7 +611,7 @@ describe('BuildAnnotations public boundary', () => {
             expect(updated).not.toHaveBeenCalled();
             const current = subtitles.map((subtitle) => ({ ...subtitle, start: subtitle.start + 500 }));
             build.setSubtitles(current, { shouldReset: false, sources: [] });
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             const published = updated.mock.calls.flatMap(([batch]) => batch as InternalSubtitleModel[]);
             expect(published).toHaveLength(201);
@@ -550,7 +639,7 @@ describe('BuildAnnotations public boundary', () => {
             build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
             for (currentIndex = 0; currentIndex < subtitles.length; currentIndex += 11) await build.buildInitial();
             currentIndex = 0;
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             build.updateSettings({
                 ...settings,
@@ -559,7 +648,7 @@ describe('BuildAnnotations public boundary', () => {
                     dictionaryTokenStyling: TokenStyling.BACKGROUND,
                 })),
             });
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             updated.mockClear();
             const rebuildSettings = {
                 ...settings,
@@ -569,7 +658,7 @@ describe('BuildAnnotations public boundary', () => {
                 })),
             };
             build.updateSettings(rebuildSettings);
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             const published = updated.mock.calls.flatMap(([batch]) => batch);
             expect(published.map((subtitle) => subtitle.index)).toEqual(
@@ -581,19 +670,19 @@ describe('BuildAnnotations public boundary', () => {
 
         it.each([false, true])('clears disabled tracks through the queue across resets (reset: %s)', async (reset) => {
             const { build, settings, subtitles, updated } = await makeBuiltSubtitles(201);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             updated.mockClear();
             const disabledSettings = { ...settings, dictionaryTracks: makeDictionaryTracks() };
             build.updateSettings(disabledSettings);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             if (reset) {
                 build.updateSettings(disabledSettings, { force: true });
-                await jest.advanceTimersByTimeAsync(0);
+                await vi.advanceTimersByTimeAsync(0);
             }
             await expect(build.buildInitial()).resolves.toBe(true);
             expect(build.dictionaryTracks).toEqual(disabledSettings.dictionaryTracks);
             expect(subtitles.every((subtitle) => subtitle.tokenization === undefined)).toBe(true);
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             const published = updated.mock.calls.flatMap(([batch]) => batch as InternalSubtitleModel[]);
             expect(published).toHaveLength(201);
@@ -604,12 +693,12 @@ describe('BuildAnnotations public boundary', () => {
 
         it('discards queued publications when a replacement source reuses subtitle indexes', async () => {
             const { build, updated } = await makeBuiltSubtitles(201);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             updated.mockClear();
             const replacement: InternalSubtitleModel[] = [makeSubtitle({ start: 5000 })];
             build.setSubtitles(replacement, { shouldReset: true, sources: [] });
             await expect(build.buildInitial()).resolves.toBe(true);
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             expect(updated).toHaveBeenCalledTimes(1);
             expect(updated).toHaveBeenCalledWith(replacement, expect.any(Array));
@@ -617,10 +706,10 @@ describe('BuildAnnotations public boundary', () => {
 
         it('cancels publication when the subtitle source is cleared', async () => {
             const { build, updated } = await makeBuiltSubtitles(201);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             build.setSubtitles([], { shouldReset: true, sources: [] });
             updated.mockClear();
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             expect(updated).not.toHaveBeenCalled();
         });
@@ -637,9 +726,9 @@ describe('BuildAnnotations public boundary', () => {
                 ),
             };
             updated.mockImplementationOnce(() => build.updateSettings(renderSettings));
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             expect(updated).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(3000);
+            await vi.advanceTimersByTimeAsync(3000);
 
             expect(updated).toHaveBeenCalledTimes(2);
             expect(updated).toHaveBeenLastCalledWith(
@@ -654,7 +743,7 @@ describe('BuildAnnotations public boundary', () => {
                 dictionaryAutoGenerateStatistics: true,
             });
             const { build, settings, settingsStorage, storage } = await makeBuiltSubtitles(201, track);
-            await jest.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(0);
             const disabledSettings = {
                 ...settings,
                 dictionaryTracks: makeDictionaryTracks(
@@ -666,9 +755,9 @@ describe('BuildAnnotations public boundary', () => {
             build.setSubtitles([makeSubtitle()], { shouldReset: true, sources: [] });
             await build.buildInitial();
             storage.publishStatisticsSnapshot.mockClear();
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             await build.refresh();
-            await jest.advanceTimersByTimeAsync(1000);
+            await vi.advanceTimersByTimeAsync(1000);
 
             expect(build.dictionaryTracks).toEqual(disabledSettings.dictionaryTracks);
             expect(storage.publishStatisticsSnapshot.mock.calls.filter((call) => call[1] !== undefined)).toEqual([]);
@@ -862,7 +951,7 @@ describe('BuildAnnotations public boundary', () => {
             ],
         };
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string, request: { term?: string | string[] }) => {
+            fetch: vi.fn(async (url: string, request: { term?: string | string[] }) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '26.4.6' };
                 if (url.endsWith('/tokenize')) {
                     return [
@@ -907,14 +996,14 @@ describe('BuildAnnotations public boundary', () => {
         let settingsProvider: SettingsProvider;
 
         beforeEach(async () => {
-            jest.useRealTimers();
+            vi.useRealTimers();
             await Dexie.delete('DictionaryDatabase');
             const settingsStorage = new MockSettingsStorage();
             settingsStorage.setData(
                 makeSettings(
                     makeDictionaryTracks(
                         makeDictionaryTrack({
-                            dictionaryColorizeSubtitles: true,
+                            dictionaryCollectWords: true,
                             dictionaryTokenMatchStrategy: TokenMatchStrategy.ANY_FORM_COLLECTED,
                             dictionaryAnkiSentenceTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
                         })
@@ -922,7 +1011,7 @@ describe('BuildAnnotations public boundary', () => {
                 )
             );
             settingsProvider = new SettingsProvider(settingsStorage);
-            dictionaryDB = new DictionaryDB(settingsProvider);
+            dictionaryDB = new DictionaryDB(settingsProvider, unusedCachePipelines);
         });
 
         afterEach(async () => {
@@ -950,7 +1039,7 @@ describe('BuildAnnotations public boundary', () => {
                     );
                 }
                 const fetcher: Fetcher = {
-                    fetch: jest.fn(async (url: string, request: { text?: string | string[] }) => {
+                    fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
                         if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
                         if (url.endsWith('/tokenize')) {
                             const texts = Array.isArray(request.text) ? request.text : [request.text];
@@ -992,7 +1081,7 @@ describe('BuildAnnotations public boundary', () => {
                     settingsProvider,
                     mediaId: 'media-id',
                     subtitlesAt: () => ({ showing: [] }),
-                    subtitleAnnotationsUpdated: jest.fn(),
+                    subtitleAnnotationsUpdated: vi.fn(),
                     fetcher,
                 });
                 const subtitles = [
@@ -1047,11 +1136,175 @@ describe('BuildAnnotations public boundary', () => {
         );
     });
 
+    describe('tokens whose MeCab lemmas are all in another script', () => {
+        // UniDic lemmatizes 由 to only katakana and hiragana, which never match a kanji token. 湯 shares the reading.
+        const word = '由';
+        const homophone = '湯';
+        const mecabLemmas: Record<string, { lemma: string; lemmaReading: string }> = {
+            [word]: { lemma: 'ユ', lemmaReading: 'ゆ' },
+            [homophone]: { lemma: homophone, lemmaReading: 'ゆ' },
+        };
+        const mecabFetcher: Fetcher = {
+            fetch: vi.fn(async (url: string, request: { text?: string | string[]; term?: string | string[] }) => {
+                if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
+                if (url.endsWith('/tokenize')) {
+                    const result = (index: number, content: object[][]) => ({
+                        id: 'id',
+                        source: 'mecab',
+                        dictionary: 'UniDic 202402',
+                        index,
+                        content,
+                    });
+                    if (request.text === '思い出せなくなった') {
+                        return [
+                            result(0, [
+                                [
+                                    { text: '思い', reading: 'おもい', lemma: '思い出す', lemmaReading: 'おもいだす' },
+                                    { text: '出せ', reading: 'だせ' },
+                                    { text: 'なく', reading: 'なく' },
+                                ],
+                                [{ text: 'なった', reading: 'なった' }],
+                            ]),
+                        ];
+                    }
+                    const texts = Array.isArray(request.text) ? request.text : [request.text!];
+                    return texts.map((text, index) => result(index, [[{ text, reading: '', ...mecabLemmas[text] }]]));
+                }
+                if (url.endsWith('/termEntries')) {
+                    const terms = Array.isArray(request.term) ? request.term : [request.term];
+                    const results = terms.map((_, index) => ({ index, dictionaryEntries: [] }));
+                    return Array.isArray(request.term) ? results : results[0];
+                }
+                throw new Error(`unexpected request: ${url}`);
+            }),
+        };
+        let dictionaryDB: DictionaryDB | undefined;
+
+        beforeEach(async () => {
+            vi.useRealTimers();
+            await Dexie.delete('DictionaryDatabase');
+        });
+
+        afterEach(async () => {
+            if (dictionaryDB) privateDb(dictionaryDB).close();
+            dictionaryDB = undefined;
+            await Dexie.delete('DictionaryDatabase');
+        });
+
+        /** Every build of a test shares one database, like sessions of the same profile. */
+        const makeMecabBuild = (
+            dictionaryTokenMatchStrategy: TokenMatchStrategy,
+            dictionaryAnkiSentenceTokenMatchStrategy = TokenMatchStrategy.EXACT_FORM_COLLECTED
+        ) => {
+            const settingsStorage = new MockSettingsStorage();
+            settingsStorage.setData(
+                makeSettings(
+                    makeDictionaryTracks(
+                        makeDictionaryTrack({
+                            dictionaryCollectWords: true,
+                            dictionaryYomitanParser: 'mecab',
+                            dictionaryTokenMatchStrategy,
+                            dictionaryAnkiSentenceTokenMatchStrategy,
+                        })
+                    )
+                )
+            );
+            const settingsProvider = new SettingsProvider(settingsStorage);
+            const db = (dictionaryDB ??= new DictionaryDB(settingsProvider, unusedCachePipelines));
+            const provider = new DictionaryProvider({
+                ...makeStorage(),
+                getBulk: db.getBulk.bind(db),
+                getByLemmaBulk: db.getByLemmaBulk.bind(db),
+                getAllTokens: db.getAllTokens.bind(db),
+                saveRecordLocalBulk: db.saveRecordLocalBulk.bind(db),
+            } as any);
+            const build = new BuildAnnotations({
+                dictionaryProvider: provider,
+                settingsProvider,
+                mediaId: 'media-id',
+                subtitlesAt: () => ({ showing: [] }),
+                subtitleAnnotationsUpdated: vi.fn(),
+                fetcher: mecabFetcher,
+            });
+            const subtitles = [
+                makeSubtitle({ text: word, originalText: word }),
+                makeSubtitle({ index: 1, text: homophone, originalText: homophone }),
+            ];
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+            const statuses = async () => {
+                await build.buildInitial();
+                return subtitles.map((s) => s.tokenization?.tokens[0]?.status);
+            };
+            return { build, db, statuses };
+        };
+
+        it.each(
+            Object.values(TokenMatchStrategy).flatMap((strategy) =>
+                (['local', 'Anki'] as const).map((origin) => [strategy, origin] as const)
+            )
+        )('matches a saved record of the word itself with %s from %s', async (strategy, origin) => {
+            const { build, db, statuses } = makeMecabBuild(strategy);
+            const isLocal = origin === 'local';
+            const source = isLocal ? DictionaryTokenSource.LOCAL : DictionaryTokenSource.ANKI_WORD;
+            await privateDb(db).tokens.put(
+                makeTokenRecord({
+                    profile: 'Default',
+                    track: isLocal ? LOCAL_TOKEN_TRACK : 0,
+                    token: word,
+                    lemmas: ['ユ', 'ゆ'],
+                    source,
+                    status: isLocal ? TokenStatus.LEARNING : null,
+                    cardIds: isLocal ? [] : [1],
+                })
+            );
+            if (!isLocal) {
+                await privateDb(db).ankiCards.put(
+                    makeAnkiCardRecord({ profile: 'Default', status: TokenStatus.MATURE })
+                );
+            }
+            try {
+                // The homophone stays uncollected: kanji never match through a shared kana reading.
+                await expect(statuses()).resolves.toEqual([
+                    isLocal ? TokenStatus.LEARNING : TokenStatus.MATURE,
+                    TokenStatus.UNCOLLECTED,
+                ]);
+            } finally {
+                build.setSubtitles([], { shouldReset: true, sources: [] });
+            }
+        });
+
+        it.each([
+            [TokenMatchStrategy.LEMMA_FORM_COLLECTED, TokenMatchStrategy.EXACT_FORM_COLLECTED],
+            [TokenMatchStrategy.ANY_FORM_COLLECTED, TokenMatchStrategy.EXACT_FORM_COLLECTED],
+            [TokenMatchStrategy.ANY_FORM_COLLECTED, TokenMatchStrategy.ANY_FORM_COLLECTED], // The token lookup can't share an exact form query
+        ])(
+            'keeps a mark saved from the subtitle in the same and a later session with %s (sentences: %s)',
+            async (strategy, sentenceStrategy) => {
+                const first = makeMecabBuild(strategy, sentenceStrategy);
+                const second = makeMecabBuild(strategy, sentenceStrategy);
+                try {
+                    await expect(first.statuses()).resolves.toEqual([TokenStatus.UNCOLLECTED, TokenStatus.UNCOLLECTED]);
+
+                    await first.build.saveTokenLocal(0, word, TokenStatus.UNKNOWN, [], ApplyStrategy.ADD);
+                    await expect(first.statuses()).resolves.toEqual([TokenStatus.UNKNOWN, TokenStatus.UNCOLLECTED]);
+                    expect((await first.db.getRecords(undefined, undefined)).tokenRecords).toContainEqual(
+                        expect.objectContaining({ token: word, lemmas: ['ユ', 'ゆ'], status: TokenStatus.UNKNOWN })
+                    );
+
+                    await expect(second.statuses()).resolves.toEqual([TokenStatus.UNKNOWN, TokenStatus.UNCOLLECTED]);
+                } finally {
+                    first.build.setSubtitles([], { shouldReset: true, sources: [] });
+                    second.build.setSubtitles([], { shouldReset: true, sources: [] });
+                }
+            }
+        );
+    });
+
     it('cancels an overlapping build and can recover with a later build', async () => {
         const version = deferred<{ version: string }>();
         const versionStarted = deferred<void>();
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string) => {
+            fetch: vi.fn(async (url: string) => {
                 if (url.endsWith('/yomitanVersion')) {
                     versionStarted.resolve();
                     return version.promise;
@@ -1097,7 +1350,7 @@ describe('BuildAnnotations public boundary', () => {
         const versionStarted = deferred<void>();
         const defaultFetcher = makeFetcher();
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string, body: unknown) => {
+            fetch: vi.fn(async (url: string, body: unknown) => {
                 if (url.endsWith('/yomitanVersion')) {
                     versionStarted.resolve();
                     return version.promise;
@@ -1138,7 +1391,7 @@ describe('BuildAnnotations public boundary', () => {
         >();
         const tokenizeStarted = deferred<void>();
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string) => {
+            fetch: vi.fn(async (url: string) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
                 if (url.endsWith('/tokenize')) {
                     tokenizeStarted.resolve();
@@ -1172,12 +1425,163 @@ describe('BuildAnnotations public boundary', () => {
         expect(updated).not.toHaveBeenCalled();
     });
 
+    describe('when a reset or settings change cancels a build', () => {
+        // A reset, such as the player switching subtitle sources, clears each track's Yomitan while a build
+        // awaits Yomitan. A settings change also replaces the track states.
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        const silenceErrors = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+        // Holds the first call until released. Later calls answer at once.
+        const holdFirstCall = <T>(answer: (text: string) => T) => {
+            const started = deferred<void>();
+            const held = deferred<T>();
+            let calls = 0;
+            const implementation = async (text: string) => {
+                if (calls++) return answer(text);
+                started.resolve();
+                return held.promise;
+            };
+            return { started: started.promise, release: held.resolve, implementation };
+        };
+
+        const holdFirstFrequency = () => {
+            const frequency = holdFirstCall(() => 7);
+            vi.spyOn(Yomitan.prototype, 'getSupportsBulkFrequency').mockReturnValue(true);
+            vi.spyOn(Yomitan.prototype, 'frequency').mockImplementation(frequency.implementation);
+            return frequency;
+        };
+
+        it('stops lemmatizing without an error', async () => {
+            const consoleError = silenceErrors();
+            const lemmas = holdFirstCall((text) => [text]);
+            const lemmatize = vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(lemmas.implementation);
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.LEMMA_OR_EXACT_FORM_COLLECTED,
+                    })
+                )
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }), makeSubtitle({ index: 1, text: 'second' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await lemmas.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            lemmas.release(['word']);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(lemmatize).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('stops enriching tokens without an error', async () => {
+            const consoleError = silenceErrors();
+            const frequency = holdFirstFrequency();
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true }))
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await frequency.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            frequency.release(7);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('stops merging around supplied tokens without an error', async () => {
+            const consoleError = silenceErrors();
+            const lemmas = holdFirstCall((text) => [text]);
+            const lemmatize = vi.spyOn(Yomitan.prototype, 'lemmatize').mockImplementation(lemmas.implementation);
+            const echoTokenizer: Fetcher = {
+                fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
+                    if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
+                    if (url.endsWith('/tokenize')) {
+                        const texts = Array.isArray(request.text) ? request.text : [request.text ?? ''];
+                        return texts.map((text, index) => ({
+                            id: 'id',
+                            source: 'source',
+                            dictionary: 'dictionary',
+                            index,
+                            content: [[{ text, reading: '' }]],
+                        }));
+                    }
+                    if (url.endsWith('/termEntries')) return { dictionaryEntries: [] };
+                    throw new Error(`unexpected request: ${url}`);
+                }),
+            };
+            // Without lemma collection, the first lemmatized text is the one before the supplied token
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                    })
+                ),
+                echoTokenizer
+            );
+            subtitles.push(
+                makeSubtitle({
+                    text: 'first word last',
+                    originalText: 'first word last',
+                    tokenization: { tokens: [makeToken({ pos: [6, 10] })] },
+                })
+            );
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await lemmas.started;
+            build.setSubtitles([], { shouldReset: true, sources: [] });
+            lemmas.release(['word']);
+
+            await expect(initialBuild).resolves.toBe(false);
+            expect(lemmatize).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+            expect(updated).not.toHaveBeenCalled();
+        });
+
+        it('sets up Yomitan right away for settings changed during the build', async () => {
+            const consoleError = silenceErrors();
+            const frequency = holdFirstFrequency();
+            const version = vi.spyOn(Yomitan.prototype, 'version');
+            const { build, settings, subtitles } = makeBuild(
+                makeDictionaryTracks(makeDictionaryTrack({ dictionaryColorizeSubtitles: true }))
+            );
+            subtitles.push(makeSubtitle({ text: 'first' }));
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+
+            const initialBuild = build.buildInitial();
+            await frequency.started;
+            const changedTrack = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
+            changedTrack.dictionaryTokenAnnotationConfig.onStatuses[TokenStatus.UNKNOWN].reading = true;
+            build.updateSettings({ ...settings, dictionaryTracks: makeDictionaryTracks(changedTrack) });
+            frequency.release(7);
+            await expect(initialBuild).resolves.toBe(false);
+            version.mockClear();
+            await refreshTicks(build, 1);
+
+            // A failure blamed on the replaced track state would delay the rebuild's Yomitan by the retry interval
+            expect(version).toHaveBeenCalledOnce();
+            expect(consoleError).not.toHaveBeenCalled();
+        });
+    });
+
     it('retries a failed tokenization after the retry interval', async () => {
         let now = 100_000;
-        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
         let failTokenize = true;
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string) => {
+            fetch: vi.fn(async (url: string) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
                 if (url.endsWith('/tokenize')) {
                     if (failTokenize) throw new Error('tokenize failed');
@@ -1231,6 +1635,108 @@ describe('BuildAnnotations public boundary', () => {
         expect(updated).toHaveBeenCalledWith([expect.objectContaining({ index: 0 })], expect.any(Array));
     });
 
+    it('refreshes a token again when it is modified while its refresh is querying the dictionary', async () => {
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        const staleQuery = deferred<ReturnType<typeof record>>();
+        storage.getBulk.mockReturnValueOnce(staleQuery.promise);
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        build.tokensWereModified(['word']);
+        const refreshing = build.buildInitial();
+        await vi.waitFor(() => expect(storage.getBulk).toHaveBeenCalledTimes(2));
+        build.tokensWereModified(['word']); // Saved again after the refresh read the dictionary
+        staleQuery.resolve(record(TokenStatus.LEARNING));
+        await expect(refreshing).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.LEARNING);
+
+        await expect(build.buildInitial()).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+    });
+
+    it('refreshes a modified token after its refresh build fails and is retried', async () => {
+        let now = 100_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        const tokenizeBulk = vi
+            .spyOn(Yomitan.prototype, 'tokenizeBulk')
+            .mockRejectedValueOnce(new Error('tokenize failed'));
+        try {
+            build.tokensWereModified(['word']);
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+
+            now += 10_001;
+            await expect(build.buildInitial()).resolves.toBe(true);
+            expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+        } finally {
+            tokenizeBulk.mockRestore();
+        }
+    });
+
+    it('retries a failed dictionary status lookup shortly, without reconnecting to Yomitan', async () => {
+        let now = 100_000;
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const { build, storage, subtitles } = makeBuild(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                })
+            )
+        );
+        const record = (status: TokenStatus) => ({
+            word: { source: DictionaryTokenSource.LOCAL, statuses: [{ status, suspended: false }], states: [] },
+        });
+        storage.getBulk.mockResolvedValue(record(TokenStatus.UNKNOWN));
+        subtitles.push(makeSubtitle());
+        build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+        await build.buildInitial();
+
+        storage.getBulk.mockRejectedValueOnce(new Error('Request timed out'));
+        storage.getBulk.mockResolvedValue(record(TokenStatus.MATURE));
+        build.tokensWereModified(['word']);
+        await build.buildInitial();
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.UNKNOWN);
+        const lookupCount = storage.getBulk.mock.calls.length;
+
+        await expect(build.buildInitial()).resolves.toBe(false);
+        expect(storage.getBulk).toHaveBeenCalledTimes(lookupCount); // A failing dictionary isn't queried every build
+
+        now += 2_001; // Yomitan would still be waiting to reconnect if it had been reset
+        await expect(build.buildInitial()).resolves.toBe(true);
+        expect(subtitles[0].tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
+    });
+
     it('only builds enabled dictionary tracks', async () => {
         const enabledTrack = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
         const disabledTrack = makeDictionaryTrack({ dictionaryYomitanUrl: '' });
@@ -1253,7 +1759,7 @@ describe('BuildAnnotations public boundary', () => {
 
     it('merges generated tokens around externally supplied readings', async () => {
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string, request: { text?: string | string[] }) => {
+            fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
                 if (url.endsWith('/tokenize')) {
                     const text = Array.isArray(request.text) ? request.text[0] : request.text;
@@ -1297,7 +1803,7 @@ describe('BuildAnnotations public boundary', () => {
 
     it('generates statistics in a batch and publishes complete progress', async () => {
         let now = Date.now();
-        jest.spyOn(Date, 'now').mockImplementation(() => ++now);
+        vi.spyOn(Date, 'now').mockImplementation(() => ++now);
         const track = makeDictionaryTrack({
             dictionaryAutoGenerateStatistics: true,
             dictionaryColorizeSubtitles: true,
@@ -1333,7 +1839,7 @@ describe('BuildAnnotations public boundary', () => {
             dictionaryAnkiWordFields: ['Word'],
         });
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string, request: { action?: string }) => {
+            fetch: vi.fn(async (url: string, request: { action?: string }) => {
                 if (request.action === 'requestPermission') return { result: { permission: 'granted' } };
                 if (request.action === 'findCards') return { result: [] };
                 if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
@@ -1392,7 +1898,7 @@ describe('BuildAnnotations public boundary', () => {
 
     it('defers frequency and pitch enrichment until the next refresh on older Yomitan', async () => {
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string) => {
+            fetch: vi.fn(async (url: string) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '26.4.5' };
                 if (url.endsWith('/tokenize')) {
                     return [
@@ -1490,7 +1996,7 @@ describe('BuildAnnotations public boundary', () => {
     it('refreshes Anki once per observed card change through the public refresh boundary', async () => {
         const recentCards = [[1], [2]];
         const fetcher: Fetcher = {
-            fetch: jest.fn(async (url: string, request: { action?: string }) => {
+            fetch: vi.fn(async (url: string, request: { action?: string }) => {
                 if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
                 if (url.endsWith('/tokenize')) {
                     return [
@@ -1572,7 +2078,7 @@ describe('BuildAnnotations public boundary', () => {
             index === 1 ? secondTrack : track
         );
         const { build, storage, subtitles } = makeBuild(dictionaryTracks);
-        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         storage.getRecords.mockImplementation(async (_profile?: string, track?: number) => {
             if (track === 1) throw new Error('track offline');
             if (track === 0) {

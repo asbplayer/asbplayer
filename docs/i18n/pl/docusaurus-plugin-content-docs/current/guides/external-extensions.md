@@ -10,13 +10,15 @@ Od wersji v1.23 inne rozszerzenia przeglądarki mogą komunikować się z asbpla
 
 <a href={`${project.urls.externalExtensionTemplateRepo}`}>Tutaj</a> znajdziesz przykładowe rozszerzenie integrujące się z asbplayerem w ten sposób.
 
+Lista zewnętrznych rozszerzeń zintegrowanych z asbplayerem znajduje się [tutaj](../compatibility.md#external-extensions).
+
 ## Łączenie i uzyskiwanie zgody użytkownika
 
 Rozszerzenie, które chce komunikować się z asbplayerem, musi najpierw nawiązać połączenie za pomocą kodu podobnego do poniższego. Identyfikator rozszerzenia asbplayer można znaleźć w menedżerze rozszerzeń przeglądarki (w Chrome: `chrome://extensions`, w Firefoxie: `about:addons`).
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // Musi dokładnie odpowiadać temu ciągowi
 });
 ```
 
@@ -28,8 +30,8 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // Zadeklarowana nazwa
+        version: '1.2.3', // Zadeklarowana wersja
     },
 });
 ```

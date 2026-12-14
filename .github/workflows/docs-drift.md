@@ -8,13 +8,16 @@ on:
     - cron: weekly on monday # Fuzzy schedule distributes execution times
   workflow_dispatch:
 
-model: gpt-6-luna
-max-ai-credits: 10000 # AWF's per-run hard cap; -1 fails AWF config validation
+model: go/deepseek-v4.1-flash
+max-ai-credits: 10000 # Applies to AWF-proxied inference only; this engine calls OpenCode Go directly
 engine:
-  id: codex
+  id: opencode-go
   env:
-    OPENAI_BASE_URL: https://opencode.ai/zen/go/v1
-    OPENAI_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+    OPENCODE_ALLOW_BASH: "1"
+
+imports:
+  - shared/opencode-go.md
+  - shared/opencode-go-ripgrep.md
 
 network:
   allowed:
@@ -108,7 +111,7 @@ The full git history is available locally.
 | --- | --- |
 | Key bindings (app) | `common/settings/settings.ts` `KeyBindSet` interface; default values in the `keyBindSet` block in `common/settings/settings-provider.ts` |
 | Key bindings (extension) | `ChromeBoundKeyBindName` in `common/settings/settings.ts` and its usages (e.g. `chromeCommandBindsToKeyBinds`), plus the extension's command definitions |
-| Settings and their defaults | `common/settings/settings.ts` `Settings` interface; defaults in `common/settings/settings-provider.ts`; UI labels/wording in `common/locales/en.json` and components under `common/components/`, `common/app/components/` |
+| Settings and their defaults | `common/settings/settings.ts` `Settings` interface; defaults in `common/settings/settings-provider.ts`; UI labels/wording in `common/locales/en.json` and components under `common/ui/components/`, `common/app/ui/components/` |
 | Released features | `docs/blog/*.mdx` release posts, git tags, and git history |
 | Merged PR authors | `merged-pr-authors.txt` |
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it } from 'vitest';
 import { jsLiteralToJson, nextFlightText, subtitleArraysFromScript } from '@project/extension/src/pages/script-literal';
 
 describe('jsLiteralToJson', () => {

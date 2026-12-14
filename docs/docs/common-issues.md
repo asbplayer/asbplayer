@@ -87,6 +87,7 @@ Annotation is considered disabled if the following settings are set to these val
 
 - In [`Settings > Annotation`](./reference/settings.md#annotation):
   - [`Colorize subtitles based on known words`](./reference/settings.md#colorize-subtitles-based-on-known-words): **Off**
+  - [`Enable word collection from subtitles`](./reference/settings.md#enable-word-collection-from-subtitles): **Off**
   - [`Generate statistics automatically`](./reference/settings.md#generate-statistics-automatically): **Off**
   - [`Display word readings`](./reference/settings.md#display-word-readings): _Nothing selected_ (empty value)
   - [`Display word frequency`](./reference/settings.md#display-word-frequency): _Nothing selected_ (empty value)
@@ -117,7 +118,7 @@ To clear the WaniKani word database entries for a track, set the [WaniKani API t
 
 ### Delete locally tracked words {#delete-locally-tracked-words}
 
-You can delete a locally tracked word by hovering over it and using the [Annotation keyboard shortcuts](./reference/settings.md#annotation-keyboard-shortcuts) to set its status to **Uncollected** and toggle **Ignored** if it was set.
+With [**Enable word collection from subtitles**](./reference/settings.md#enable-word-collection-from-subtitles) enabled, you can delete a locally tracked word by hovering over it and using the [Annotation keyboard shortcuts](./reference/settings.md#annotation-keyboard-shortcuts) to set its status to **Uncollected** and toggle **Ignored** if it was set.
 
 To bulk delete locally tracked words, use the [`Word Browser`](./reference/settings.md#word-browser) to mark words as **Uncollected** and remove their states. You can also use the [`Import Words`](./reference/settings.md#import-words) feature.
 
@@ -127,7 +128,7 @@ If you accidentally enabled annotation, [follow these steps](#enable-or-disable-
 
 If word statuses never change from **Uncollected**:
 
-- If you rely on local status, import words into the local word database or use the hover + [Annotation keyboard shortcuts](./reference/settings.md#annotation-keyboard-shortcuts) to set statuses.
+- If you rely on local status, import words into the local word database or turn on [**Enable word collection from subtitles**](./reference/settings.md#enable-word-collection-from-subtitles) for the track and use the [Annotation keyboard shortcuts](./reference/settings.md#annotation-keyboard-shortcuts) to set statuses.
 - If you rely on Anki for status, make sure Anki is running and your **AnkiConnect URL** is correct.
     - Configure [`Anki word fields`](./reference/settings.md#anki-word-fields) (recommended) and/or [`Anki sentence fields`](./reference/settings.md#anki-sentence-fields).
     - Run [`Re-build Anki word database`](./reference/settings.md#re-build-anki-word-database).

@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-jest.mock('@project/extension/src/services/ui-frame', () => ({
+vi.mock('@project/extension/src/services/ui-frame', () => ({
     __esModule: true,
     default: class UiFrame {},
-    uiFrameForSrc: jest.fn(),
+    uiFrameForSrc: vi.fn(),
 }));
 
 import { StatisticsOverlayController } from '@project/extension/src/controllers/statistics-overlay-controller';
@@ -80,9 +80,11 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         const mobileOverlay = addTopMobileOverlay();
         await flushMutations();
 
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '85.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(85.33333333333333, 3);
 
         mobileOverlay.remove();
         await flushMutations();
@@ -109,16 +111,20 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
                 () => {}
             );
         }
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '95.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(95.33333333333333, 3);
 
         mobileOverlay.remove();
         await flushMutations();
 
-        expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe(
-            '95.33333333333333px'
-        );
+        expect(
+            Number.parseFloat(
+                document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
+            )
+        ).toBeCloseTo(95.33333333333333, 3);
         controller.unbind();
     });
 

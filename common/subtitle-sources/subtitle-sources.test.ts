@@ -1,5 +1,5 @@
 import { JimakuClient } from '@project/common/subtitle-sources/subtitle-sources';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const originalFetch = globalThis.fetch;
 
@@ -31,8 +31,8 @@ const createResponse = ({
 
 afterEach(() => {
     globalThis.fetch = originalFetch;
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
 });
 
 describe('JimakuClient', () => {
@@ -43,7 +43,7 @@ describe('JimakuClient', () => {
     });
 
     it('searches entries with authorization header', async () => {
-        const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
             createResponse({
                 jsonData: [{ id: 729, name: 'Sousou no Frieren' }],
                 headers: {
@@ -69,7 +69,7 @@ describe('JimakuClient', () => {
     });
 
     it('searches entries with anime parameter', async () => {
-        const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
             createResponse({
                 jsonData: [{ id: 999, name: 'Some Drama', flags: 2 }],
                 headers: {
@@ -91,7 +91,7 @@ describe('JimakuClient', () => {
     });
 
     it('strips apostrophes and dashes from search queries', async () => {
-        const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(createResponse({ jsonData: [] }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(createResponse({ jsonData: [] }));
         global.fetch = fetchMock;
         const client = new JimakuClient({ apiKey: 'test-key', clientId: 'test-client', minRequestIntervalMs: 0 });
 
@@ -105,7 +105,7 @@ describe('JimakuClient', () => {
     });
 
     it('requests files with optional filters', async () => {
-        const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(createResponse({ jsonData: [] }));
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(createResponse({ jsonData: [] }));
         global.fetch = fetchMock;
         const client = new JimakuClient({ apiKey: 'test-key', clientId: 'test-client', minRequestIntervalMs: 0 });
 
@@ -117,9 +117,9 @@ describe('JimakuClient', () => {
     });
 
     it('waits for server rate-limit reset before the next request', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            const fetchMock = jest
+            const fetchMock = vi
                 .fn<typeof fetch>()
                 .mockResolvedValueOnce(
                     createResponse({
@@ -142,23 +142,23 @@ describe('JimakuClient', () => {
             const secondRequest = client.searchEntries('second');
 
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(249);
+            await vi.advanceTimersByTimeAsync(249);
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             await secondRequest;
 
             expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://jimaku.cc/api/entries/search?query=second', {
                 headers: { Authorization: 'test-key', 'X-Client-ID': 'test-client' },
             });
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('does not wait when server rate-limit headers report remaining quota', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            const fetchMock = jest
+            const fetchMock = vi
                 .fn<typeof fetch>()
                 .mockResolvedValueOnce(
                     createResponse({
@@ -184,14 +184,14 @@ describe('JimakuClient', () => {
             expect(fetchMock).toHaveBeenCalledTimes(2);
             await secondRequest;
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('falls back to the minimum request interval without server quota headers', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            const fetchMock = jest
+            const fetchMock = vi
                 .fn<typeof fetch>()
                 .mockResolvedValueOnce(createResponse({ jsonData: [] }))
                 .mockResolvedValueOnce(createResponse({ jsonData: [] }));
@@ -199,25 +199,25 @@ describe('JimakuClient', () => {
             const client = new JimakuClient({ apiKey: 'test-key', clientId: 'test-client', minRequestIntervalMs: 100 });
 
             await client.searchEntries('first');
-            await jest.advanceTimersByTimeAsync(40);
+            await vi.advanceTimersByTimeAsync(40);
             const secondRequest = client.searchEntries('second');
 
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(59);
+            await vi.advanceTimersByTimeAsync(59);
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             await secondRequest;
 
             expect(fetchMock).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('falls back to the minimum request interval when quota is exhausted without reset timing', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            const fetchMock = jest
+            const fetchMock = vi
                 .fn<typeof fetch>()
                 .mockResolvedValueOnce(
                     createResponse({
@@ -235,19 +235,19 @@ describe('JimakuClient', () => {
             const secondRequest = client.searchEntries('second');
 
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(99);
+            await vi.advanceTimersByTimeAsync(99);
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            await jest.advanceTimersByTimeAsync(1);
+            await vi.advanceTimersByTimeAsync(1);
             await secondRequest;
 
             expect(fetchMock).toHaveBeenCalledTimes(2);
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('throws parsed error message on failed request', async () => {
-        const fetchMock = jest
+        const fetchMock = vi
             .fn<typeof fetch>()
             .mockResolvedValue(createResponse({ ok: false, status: 401, jsonData: { error: 'Unauthorized' } }));
         global.fetch = fetchMock;
@@ -257,7 +257,7 @@ describe('JimakuClient', () => {
     });
 
     it('falls back to status-based error when response is not json', async () => {
-        const fetchMock = jest
+        const fetchMock = vi
             .fn<typeof fetch>()
             .mockResolvedValue(createResponse({ ok: false, status: 503, textData: '<html/>' }));
         global.fetch = fetchMock;
@@ -267,7 +267,7 @@ describe('JimakuClient', () => {
     });
 
     it('throws when successful response does not contain valid json', async () => {
-        const fetchMock = jest
+        const fetchMock = vi
             .fn<typeof fetch>()
             .mockResolvedValue(createResponse({ ok: true, status: 200, textData: '<html/>' }));
         global.fetch = fetchMock;

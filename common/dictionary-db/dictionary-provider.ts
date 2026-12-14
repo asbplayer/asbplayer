@@ -14,7 +14,7 @@ import type {
     DictionaryRecordUpdateInput,
     DictionaryRecordUpdateResult,
     DictionaryRecordsResult,
-} from '@project/common/dictionary-db';
+} from '@project/common/dictionary-db/dictionary-db';
 import type { DictionaryBuildAnkiCacheState, DictionaryBuildWaniKaniCacheState } from '@project/common';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type { ApplyStrategy, AsbplayerSettings } from '@project/common/settings';

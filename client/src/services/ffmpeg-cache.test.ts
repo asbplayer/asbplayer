@@ -1,5 +1,5 @@
-/** @jest-environment node */
-import { expect, it, jest } from '@jest/globals';
+/** @vitest-environment node */
+import { expect, it, vi } from 'vitest';
 import type { FfmpegRuntimeArchive } from '@project/ffmpeg';
 import { createHash } from 'node:crypto';
 import {
@@ -106,7 +106,7 @@ it('does not hash or download the archive again on later loads', async () => {
     const storage = memoryCaches();
     const selected = archive('0.1.0');
     await prepare(selected, storage, serving(selected));
-    const digest = jest.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('Unexpected repeated hashing'));
+    const digest = vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new Error('Unexpected repeated hashing'));
     try {
         expect(await (await prepare(selected, storage, offline)).text()).toBe(selected.body);
     } finally {
@@ -119,7 +119,7 @@ it('downloads instead of trusting a cached archive without a matching verificati
     const selected = archive('0.1.0');
     const cache = await storage.open(ffmpegRuntimeCacheName);
     await cache.put(ffmpegRuntimeCacheKey, new Response(selected.body));
-    const fetcher = jest.fn(serving(selected));
+    const fetcher = vi.fn(serving(selected));
     await prepare(selected, storage, fetcher);
     expect(fetcher).toHaveBeenCalledTimes(1);
     await prepare(selected, storage, offline);
@@ -143,7 +143,7 @@ it.each(['short', 'long'])('rejects a %s response against the locked archive siz
 });
 
 it('cancels the response stream promptly when the owner aborts', async () => {
-    const cancelled = jest.fn<UnderlyingSourceCancelCallback>();
+    const cancelled = vi.fn<UnderlyingSourceCancelCallback>();
     const fetcher: typeof fetch = async () => new Response(new ReadableStream({ cancel: cancelled }));
     const owner = new AbortController();
     const downloading = prepare(archive('0.1.0'), memoryCaches(), fetcher, owner.signal);
@@ -198,8 +198,8 @@ it('allows online initialization when cache writes fail', async () => {
 it('does not download or open the cache for an already aborted request', async () => {
     const owner = new AbortController();
     owner.abort();
-    const fetcher = jest.fn(offline);
-    const storage = { open: jest.fn() } as unknown as CacheStorage;
+    const fetcher = vi.fn(offline);
+    const storage = { open: vi.fn() } as unknown as CacheStorage;
     await expect(prepare(archive('0.1.0'), storage, fetcher, owner.signal)).rejects.toMatchObject({
         name: 'AbortError',
     });

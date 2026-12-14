@@ -14,8 +14,9 @@ import { PostMineAction } from '@project/common';
 import type { AnkiSettings, SettingsProvider } from '@project/common/settings';
 import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
-import { exportCard, DuplicateNoteError } from '@project/common/anki';
+import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
+import { send, sendToTab } from '@project/extension/src/services/messaging';
 
 export class CardPublisher {
     private readonly _settingsProvider: SettingsProvider;
@@ -84,7 +85,7 @@ export class CardPublisher {
                     src: src,
                 };
 
-                void browser.tabs.sendMessage(tabId, cardSavedCommand);
+                sendToTab(tabId, cardSavedCommand);
             }
         });
     }
@@ -103,7 +104,7 @@ export class CardPublisher {
             src,
         };
 
-        void browser.tabs.sendMessage(tabId, cardExportedCommand);
+        sendToTab(tabId, cardExportedCommand);
     }
 
     private async _exportCardBulk(card: CardModel, src: string | undefined, tabId: number) {
@@ -128,7 +129,7 @@ export class CardPublisher {
                     },
                     src,
                 };
-                void browser.tabs.sendMessage(tabId, cardExportedCommand);
+                sendToTab(tabId, cardExportedCommand);
                 return;
             }
             // If we're in the middle of a bulk export, a failure will hang the app.
@@ -145,7 +146,7 @@ export class CardPublisher {
                 },
                 src,
             };
-            void browser.tabs.sendMessage(tabId, cardExportedCommand);
+            sendToTab(tabId, cardExportedCommand);
             return;
         }
 
@@ -160,8 +161,8 @@ export class CardPublisher {
             src,
         };
 
-        void browser.tabs.sendMessage(tabId, cardExportedCommand);
-        void browser.runtime.sendMessage(cardExportedCommand);
+        sendToTab(tabId, cardExportedCommand);
+        send(cardExportedCommand);
     }
 
     private async _updateCard(card: CardModel, src: string | undefined, tabId: number, noteId?: number) {
@@ -184,7 +185,7 @@ export class CardPublisher {
             src,
         };
 
-        void browser.tabs.sendMessage(tabId, cardUpdatedCommand);
+        sendToTab(tabId, cardUpdatedCommand);
     }
 
     private _showAnkiDialog(card: CardModel, id: string, src: string | undefined, tabId: number) {
@@ -198,7 +199,7 @@ export class CardPublisher {
             src,
         };
 
-        void browser.tabs.sendMessage(tabId, showAnkiUiCommand);
+        sendToTab(tabId, showAnkiUiCommand);
     }
 
     private _showUpdateCardDialog(card: CardModel, src: string | undefined, tabId: number) {
@@ -211,7 +212,7 @@ export class CardPublisher {
             src,
         };
 
-        void browser.tabs.sendMessage(tabId, showCardSelectUiCommand);
+        sendToTab(tabId, showCardSelectUiCommand);
     }
 
     private async _saveCardToRepository(id: string, card: CardModel) {
@@ -247,6 +248,6 @@ export class CardPublisher {
             },
             src,
         };
-        void browser.tabs.sendMessage(tabId, notifyErrorCommand);
+        sendToTab(tabId, notifyErrorCommand);
     }
 }

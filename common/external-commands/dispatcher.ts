@@ -196,6 +196,7 @@ export class ExternalCommandDispatcher {
             onSeekTimestamp,
             onGetBoundMedia,
             onGetSubtitles,
+            onGetPlaybackState,
         } = this._handlers;
 
         // Unhandled commands stay silent so that another connected client which handles them can answer.
@@ -227,6 +228,10 @@ export class ExternalCommandDispatcher {
                 return onGetSubtitles === undefined
                     ? undefined
                     : { subtitles: await onGetSubtitles(command.body?.mediaId, command.body?.trackNumbers) };
+            case 'get-playback-state':
+                return onGetPlaybackState === undefined
+                    ? undefined
+                    : { playbackState: await onGetPlaybackState(command.body?.mediaId) };
             default: {
                 // Every ExternalCommand member must have a case above.
                 const unhandled: never = command;

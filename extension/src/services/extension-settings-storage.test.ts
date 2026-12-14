@@ -1,7 +1,7 @@
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { defaultSettings } from '@project/common/settings';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
-import { expect, it } from '@jest/globals';
+import { expect, it } from 'vitest';
 
 it('serializes and deserializes the default settings', async () => {
     const settingsStorage = new ExtensionSettingsStorage(new MockStorageArea());

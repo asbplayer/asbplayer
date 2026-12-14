@@ -11,6 +11,7 @@ import type { SettingsProvider } from '@project/common/settings';
 import { primeLocalization } from '@project/extension/src/services/localization-fetcher';
 import { bindWebSocketClient, unbindWebSocketClient } from '@project/extension/src/services/web-socket-client-binding';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
+import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class RefreshSettingsHandler {
     private readonly _tabRegistry: TabRegistry;
@@ -87,7 +88,8 @@ export default class RefreshSettingsHandler {
                 for (const t of tabs) {
                     // Skip the settings page that made the change, since it already has the new values
                     if (t.id !== undefined && t.id !== sender.tab?.id) {
-                        void browser.tabs.sendMessage(t.id, {
+                        sendToTab(t.id, {
+                            sender: 'asbplayer-extension-to-settings',
                             message: {
                                 command: 'settings-updated',
                             },

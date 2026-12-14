@@ -10,6 +10,7 @@ asbplayer peut annoter les sous-titres pour faciliter l’apprentissage des lang
 
 - **Mise en forme des mots** : couleur, soulignement, contour, etc. selon le statut du mot
     - les statuts connus peuvent provenir d’Anki ou de WaniKani, être synchronisés avec ces services et/ou être suivis localement dans asbplayer (des fonctions d’importation et d’exportation permettent d’ajouter des mots connus)
+- **Collecte de mots** : marquez et suivez des mots directement dans les sous-titres
 - **Annotation de lecture** : lectures affichées au-dessus de chaque mot ou selon son statut
 - **Annotation de fréquence** : fréquence basée sur le rang, affichée sous chaque mot ou selon son statut (nécessite au moins un dictionnaire de fréquence basé sur le rang)
 - **Annotation de l’accent tonal** : motifs accentuels affichés sur les furigana ou les mots en kana (nécessite au moins un dictionnaire d’accent tonal)
