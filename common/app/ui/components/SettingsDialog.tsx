@@ -167,6 +167,7 @@ export default function SettingsDialog({
                     profiles={profilesContext.profiles}
                     activeProfile={profilesContext.activeProfile}
                     scrollToId={scrollToId}
+                    settingsHref={`${window.location.pathname}?view=settings`}
                     localFontsAvailable={localFontsAvailable}
                     localFontsPermission={localFontsPermission}
                     localFontFamilies={localFontFamilies}

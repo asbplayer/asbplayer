@@ -28,23 +28,30 @@ import {
 export interface CustomFieldTemplateDialogProps {
     open: boolean;
     name: string;
+    existingNames: readonly string[];
     initialTemplate: string;
     language: string;
-    onSave: (template: string | undefined) => void;
+    settingsHref: string;
+    annotationsEnabled: boolean;
+    onSave: (name: string, template: string | undefined) => void;
     onClose: () => void;
 }
 
 const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     open,
     name,
+    existingNames,
     initialTemplate,
     language,
+    settingsHref,
+    annotationsEnabled,
     onSave,
     onClose,
 }) => {
     const { t } = useTranslation();
     const theme = useTheme();
     const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    const [nameValue, setNameValue] = useState<string>(name);
     const [templateValue, setTemplateValue] = useState<string>(initialTemplate);
     const [prefix, setPrefix] = useState('');
     const selection = useRef({ start: initialTemplate.length, end: initialTemplate.length });
@@ -56,6 +63,10 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         return compiled.ok ? undefined : compiled.errors[0];
     }, [templateValue]);
     const completions = useMemo(() => filterCompletions(templateCompletions, prefix), [prefix]);
+    const trimmedName = nameValue.trim();
+    const nameError =
+        trimmedName !== name && existingNames.includes(trimmedName) ? t('customField.nameDuplicate') : undefined;
+    const hasNameError = Boolean(nameError) || trimmedName === '';
 
     const handleTemplateChange = useCallback((event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const text = event.target.value;
@@ -197,7 +208,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         <MobileFullScreenDialog open={open} fullScreen={fullScreen} maxWidth="sm" fullWidth onClose={onClose}>
             <Toolbar>
                 <Typography variant="h6" sx={{ flexGrow: 1 }}>
-                    {t('customField.title', { name })}
+                    {t('customField.title')}
                 </Typography>
                 <IconButton
                     component="a"
@@ -222,10 +233,21 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                     height: fullScreen ? undefined : 'min(70vh, 640px)',
                 }}
             >
+                <SettingsTextField
+                    label={t('customField.name')}
+                    value={nameValue}
+                    onChange={(event) => setNameValue(event.target.value)}
+                    error={hasNameError}
+                    helperText={nameError}
+                    color="primary"
+                    fullWidth
+                />
                 <Box sx={{ flex: 2, minHeight: 0 }}>
                     <TemplateSuggestions
                         ref={suggestionsRef}
                         completions={completions}
+                        settingsHref={settingsHref}
+                        annotationsEnabled={annotationsEnabled}
                         onInsert={handleInsert}
                         onEditorKey={handleEditorKey}
                     />
@@ -265,7 +287,12 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                                 alignItems: 'stretch',
                                 overflow: 'hidden',
                             },
-                            '& .MuiInputBase-input': { flex: 1, minHeight: 0, overflowY: 'auto' },
+                            '& .MuiInputBase-input': {
+                                flex: 1,
+                                height: '100% !important',
+                                minHeight: 0,
+                                overflowY: 'auto',
+                            },
                         }}
                         slotProps={{
                             htmlInput: {
@@ -288,9 +315,10 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                 </Box>
             </DialogContent>
             <DialogActions>
+                <Button onClick={onClose}>{t('action.cancel')}</Button>
                 <Button
-                    disabled={error !== undefined}
-                    onClick={() => onSave(templateValue.trim() === '' ? undefined : templateValue)}
+                    disabled={error !== undefined || hasNameError}
+                    onClick={() => onSave(trimmedName, templateValue.trim() === '' ? undefined : templateValue)}
                 >
                     {t('action.save')}
                 </Button>

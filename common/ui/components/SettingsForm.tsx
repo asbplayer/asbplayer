@@ -213,6 +213,7 @@ interface Props {
     pageConfigs?: PageConfigMap;
     globalStateProvider: GlobalStateProvider;
     scrollToId?: string;
+    settingsHref: string;
     chromeKeyBinds: { [key: string]: string | undefined };
     localFontsAvailable: boolean;
     localFontsPermission?: PermissionState;
@@ -273,6 +274,7 @@ export default function SettingsForm({
     insideApp,
     appVersionRepoPath,
     scrollToId,
+    settingsHref,
     chromeKeyBinds,
     localFontsAvailable,
     localFontsPermission,
@@ -543,6 +545,7 @@ export default function SettingsForm({
                         onTutorialStepChanged={setTutorialStep}
                         anki={anki}
                         testCard={testCard}
+                        settingsHref={settingsHref}
                     />
                 </TabPanel>
                 <TabPanel value={tabIndex} index={tabIndicesById['mining-settings']} tabsOrientation={tabsOrientation}>

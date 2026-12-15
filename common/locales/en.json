@@ -882,13 +882,15 @@
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     },
     "customField": {
-        "title": "Custom field \"{{name}}\"",
+        "title": "Custom field",
         "template": "Template (optional)",
         "requires": "Requires: {{values}}",
         "rerender": "Re-render custom field template. May have side effects, such as LLM inference.",
         "override": "Manually override rendered template",
         "noMatches": "No matches",
         "templateHelper": "The field will be automatically rendered using the specified template. Leave blank if you want to manually fill in the field instead.",
-        "requiresAnnotations": "Requires annotations"
+        "requiresAnnotationsSettings": "Requires annotations. Open annotation settings.",
+        "name": "Field name",
+        "nameDuplicate": "A field with this name already exists."
     }
 }

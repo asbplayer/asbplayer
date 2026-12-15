@@ -339,6 +339,7 @@ const Popup = ({
                             inAnnotationTutorial={inAnnotationTutorial}
                             onAnnotationTutorialSeen={handleAnnotationTutorialSeen}
                             scrollToId={scrollToId}
+                            settingsHref={browser.runtime.getURL('/options.html')}
                         />
                     )}
                     {subView === 'statistics' && (
