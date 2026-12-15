@@ -122,6 +122,14 @@ describe('compilation', () => {
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['surrounding', 'word']);
     });
 
+    it('collects dependencies from block function bodies', () => {
+        const compiled = compileTemplate('{{#lower}}{{ word }}{{ surrounding_subtitle(1) }}{{/lower}}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['surrounding', 'word']);
+    });
+
     it('exposes the original source', () => {
         const compiled = compileTemplate('hello {{ word }}');
 
