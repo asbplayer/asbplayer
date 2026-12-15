@@ -26,7 +26,7 @@ The syntax resembles Handlebars, but it is not Handlebars. It is deliberately sm
 - `{{ function(arguments) }}` inserts the function result.
 - Text outside braces is written as-is.
 - Braces cannot be escaped. A literal `{{` is not supported.
-- String interpolation inside of an expression is supported with more double braces e.g. `{{ function("string interpolated with a value: {{ value }}") }}
+- String interpolation inside of an expression is supported with more double braces e.g. `{{ function("string interpolated with a value: {{ value }}") }}`.
 - Unknown values, unknown functions, and wrong argument counts are errors. Save is disabled until they are fixed.
 
 Values are inserted as text. Anki renders HTML in fields, so a value that contains HTML, such as furigana, is rendered.
