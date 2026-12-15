@@ -25,7 +25,6 @@ const emptyContext: ExprContext = {
     track1: '',
     track2: '',
     track3: '',
-    tags: '',
     subtitle_start_ms: '',
     subtitle_end_ms: '',
     subtitle_duration_ms: '',

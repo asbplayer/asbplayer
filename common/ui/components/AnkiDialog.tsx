@@ -312,11 +312,10 @@ const AnkiDialog = ({
                 track1,
                 track2,
                 track3,
-                tags,
                 deck: settings.deck,
                 noteType: settings.noteType,
             }),
-        [card, text, word, definition, source, url, track1, track2, track3, tags, settings.deck, settings.noteType]
+        [card, text, word, definition, source, url, track1, track2, track3, settings.deck, settings.noteType]
     );
     const renderedCustomFields = useRenderedCustomFields({
         session: customFieldSession,

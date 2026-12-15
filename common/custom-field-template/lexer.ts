@@ -102,11 +102,13 @@ export type TemplatePartSource =
     | { readonly kind: 'expression'; readonly source: string }
     | { readonly kind: 'open-block'; readonly name: string; readonly source: string }
     | { readonly kind: 'else' }
+    | { readonly kind: 'else-if'; readonly source: string }
     | { readonly kind: 'close-block'; readonly name: string };
 
 type ControlTag =
     | { readonly kind: 'open-block'; readonly name: string; readonly source: string }
     | { readonly kind: 'else' }
+    | { readonly kind: 'else-if'; readonly source: string }
     | { readonly kind: 'close-block'; readonly name: string }
     | { readonly kind: 'error'; readonly error: string };
 
@@ -115,8 +117,17 @@ const parseControlTag = (body: string): ControlTag | undefined => {
 
     if (trimmed === 'else') return { kind: 'else' };
 
+    const elseIf = /^(else\s+if)(?:[\s(][\s\S]*)?$/.exec(trimmed);
+
+    if (elseIf !== null) {
+        return { kind: 'else-if', source: trimmed.slice(elseIf[1].length) };
+    }
+
     if (trimmed.startsWith('else ') || trimmed.startsWith('else(')) {
-        return { kind: 'error', error: 'Only a bare {{else}} is supported; nest a {{#if}} instead' };
+        return {
+            kind: 'error',
+            error: 'Only a bare {{else}} or an {{else if}} is supported; nest an {{#if}} instead',
+        };
     }
 
     if (trimmed.startsWith('/')) {
@@ -230,6 +241,7 @@ export function scanTemplateSource(source: string): ScanResult {
             if (textEnd > textStart) parts.push({ kind: 'text', value: source.slice(textStart, textEnd) });
 
             if (control.kind === 'else') parts.push({ kind: 'else' });
+            else if (control.kind === 'else-if') parts.push({ kind: 'else-if', source: control.source });
             else if (control.kind === 'close-block') parts.push({ kind: 'close-block', name: control.name });
             else parts.push({ kind: 'open-block', name: control.name, source: control.source });
 

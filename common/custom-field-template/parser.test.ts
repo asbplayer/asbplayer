@@ -60,7 +60,9 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{#trim}}a', /Unclosed \{\{#trim\}\}/],
     ['{{#trim}}a{{else}}b{{/trim}}', /not allowed in \{\{#trim\}\}/],
     ['{{/trim}}', /without a matching \{\{#trim\}\}/],
-    ['{{else if word}}', /Only a bare \{\{else\}\}/],
+    ['{{else if}}', /without a matching \{\{#if\}\}/],
+    ['{{#if word}}a{{else}}b{{else if word}}c{{/if}}', /Duplicate \{\{else\}\}/],
+    ['{{#trim}}a{{else if word}}b{{/trim}}', /not allowed in \{\{#trim\}\}/],
     ['{{#if}}a{{/if}}', /Expected an expression/],
 ];
 
@@ -89,6 +91,16 @@ describe('expression parsing and rendering', () => {
         ['the false literal is empty', '{{ empty(false) }}', 'true'],
         ['the true literal is truthy', '{{#if true}}yes{{/if}}', 'yes'],
         ['empty on text', '{{ empty(word) }}', 'false'],
+        ['the false text is not empty', '{{ empty("false") }}', 'false'],
+        ['the false text is truthy', '{{#if "false"}}yes{{/if}}', 'yes'],
+        ['the false literal is falsey', '{{#if false}}yes{{else}}no{{/if}}', 'no'],
+        ['eq matching', '{{ eq(word, "猫") }}', 'true'],
+        ['eq distinguishes boolean from text', '{{ eq(true, "true") }}', 'false'],
+        ['eq in if', '{{#if (eq(word, "猫"))}}yes{{/if}}', 'yes'],
+        ['ne in if', '{{#if ne(word, "犬")}}yes{{/if}}', 'yes'],
+        ['not in if', '{{#if not(empty(word))}}yes{{/if}}', 'yes'],
+        ['and in if', '{{#if and(word, definition)}}yes{{/if}}', 'yes'],
+        ['or in if', '{{#if or(empty(word), definition)}}yes{{/if}}', 'yes'],
         ['block taken branch', '{{#if empty(definition)}}none{{else}}{{ definition }}{{/if}}', 'cat'],
         ['block present branch', '{{#if definition}}{{ word }}{{/if}}', '猫'],
         ['block with a false condition renders nothing', '{{#if empty(word)}}none{{/if}}', ''],
@@ -104,6 +116,9 @@ describe('expression parsing and rendering', () => {
         ['surrounding subtitle out of range', '{{ surrounding_subtitle(9) }}', ''],
         ['surrounding subtitle with a non-numeric index', '{{ surrounding_subtitle("x") }}', ''],
         ['nested blocks', '{{#if word}}{{#if definition}}{{ word }}{{/if}}{{/if}}', '猫'],
+        ['else if chain', '{{#if empty(word)}}none{{else if empty(definition)}}no-def{{else}}both{{/if}}', 'both'],
+        ['else if taken', '{{#if empty(word)}}none{{else if definition}}def{{else}}other{{/if}}', 'def'],
+        ['else if as first branch', '{{#if empty(word)}}none{{else if word}}word{{/if}}', 'word'],
         ['block function', '{{#trim}}  {{ word }}  {{/trim}}', '猫'],
         ['block function on its own lines', '{{#trim}}\n{{ word }}\n{{/trim}}', '猫'],
         ['block function with nested if', '{{#lower}}{{#if word}}ABC{{/if}}{{/lower}}', 'abc'],
@@ -175,6 +190,15 @@ describe('expression parsing and rendering', () => {
         expect(compiled.ok).toBe(false);
 
         if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/nested deeper than 64/);
+    });
+
+    it('counts else if chains toward the block depth limit', () => {
+        const source = `{{#if word}}a${'{{else if word}}b'.repeat(40)}{{/if}}`;
+        const compiled = compileTemplate(source);
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/nested deeper than 32/);
     });
 
     it('rejects deeply parenthesized expressions instead of overflowing the stack', () => {

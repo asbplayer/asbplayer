@@ -45,7 +45,21 @@ No definition
 {{/if}}
 ```
 
-`else` is optional and blocks can be nested. There is no `else if`.
+`else` is optional and blocks can be nested. Chain conditions with `else if`. Each `else if` counts toward the block nesting depth.
+
+```
+{{#if empty(word)}}
+No word
+{{else if empty(definition)}}
+No definition
+{{else}}
+Both present
+{{/if}}
+```
+
+A condition is false only when it evaluates to `false` or the empty string. The text `false` is a non-empty string, so it is true. `0` is also true.
+
+Function arguments are evaluated before the function runs, so `and` and `or` do not short-circuit.
 
 A block tag that is alone on its line does not add a line break to the output. This keeps multi-line templates clean.
 
@@ -73,7 +87,6 @@ Any function that takes exactly one argument can also be written as a block. The
 | `track1` | Subtitles from track 1. |
 | `track2` | Subtitles from track 2. |
 | `track3` | Subtitles from track 3. |
-| `tags` | The card tags, separated by commas. |
 | `subtitle_start_ms` | Start of the mined subtitle, in milliseconds. |
 | `subtitle_end_ms` | End of the mined subtitle, in milliseconds. |
 | `subtitle_duration_ms` | Duration of the mined subtitle, in milliseconds. |
@@ -98,6 +111,11 @@ Any function that takes exactly one argument can also be written as a block. The
 | `replace(value, from, to)` | Replaces every occurrence of `from`. An empty `from` returns the value unchanged. |
 | `lower(value)` | Converts to lowercase. |
 | `empty(value)` | Returns `true` when the value is empty. Use with `{{#if}}`. |
+| `eq(a, b)` | Returns `true` when both values have the same type and value. |
+| `ne(a, b)` | Returns `true` when the values differ in type or value. |
+| `and(a, b)` | Returns `true` when both values are true. |
+| `or(a, b)` | Returns `true` when either value is true. |
+| `not(value)` | Returns `true` when the value is false or empty. |
 | `surrounding_subtitle(offset)` | The subtitle at an offset from the mined line. `0` is the mined line, `-1` the previous line, `1` the next. Empty when out of range. |
 | `surrounding_subtitle_furigana(offset)` | Same as above, with furigana. Requires [annotations](../guides/annotation.md). |
 

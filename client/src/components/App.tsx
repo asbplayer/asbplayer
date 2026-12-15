@@ -716,7 +716,6 @@ function App({
                                 '',
                             source,
                             url: '',
-                            tags: settingsRef.current.tags,
                             deck: settingsRef.current.deck,
                             noteType: settingsRef.current.noteType,
                         });

@@ -42,7 +42,6 @@ const fieldContext = (card: CardModel, overrides: Partial<FieldTemplateContext> 
     track1: '',
     track2: '',
     track3: '',
-    tags: [],
     deck: '',
     noteType: '',
     ...overrides,
@@ -77,7 +76,6 @@ describe('buildExprContext', () => {
                     track1: 'one',
                     track2: 'two',
                     track3: 'three',
-                    tags: ['a', 'b'],
                     deck: 'Japanese',
                     noteType: 'Note',
                 }
@@ -92,7 +90,6 @@ describe('buildExprContext', () => {
         expect(values.track1).toBe('one');
         expect(values.track2).toBe('two');
         expect(values.track3).toBe('three');
-        expect(values.tags).toBe('a, b');
         expect(values.subtitle_start_ms).toBe('1000');
         expect(values.subtitle_end_ms).toBe('2500');
         expect(values.subtitle_duration_ms).toBe('1500');
