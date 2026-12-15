@@ -21,7 +21,7 @@ const compileErrors = (source: string): readonly string[] => {
 
 describe('template scanning', () => {
     it('renders adjacent expressions', async () => {
-        const result = await render('{{ word }}{{ subtitle }}', exprContext({ word: '猫', subtitle: 'が好き' }));
+        const result = await render('{{ word }}{{ sentence }}', exprContext({ word: '猫', sentence: 'が好き' }));
         expect(result.value).toBe('猫が好き');
     });
 
@@ -165,11 +165,11 @@ describe('blocks', () => {
     });
 
     it('collects dependencies from the condition and both branches', () => {
-        const compiled = compileTemplate('{{#if word}}{{ definition }}{{else}}{{ subtitle }}{{/if}}');
+        const compiled = compileTemplate('{{#if word}}{{ definition }}{{else}}{{ sentence }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
 
-        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'subtitle', 'word']);
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual(['definition', 'sentence', 'word']);
     });
 
     // `prompt` is the only function that carries a debounce and effects, and it is

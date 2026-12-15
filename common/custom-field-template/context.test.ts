@@ -86,7 +86,7 @@ describe('buildExprContext', () => {
 
         expect(values.word).toBe('テスト');
         expect(values.definition).toBe('test');
-        expect(values.subtitle).toBe('テスト');
+        expect(values.sentence).toBe('テスト');
         expect(values.source).toBe('source');
         expect(values.url).toBe('https://example.com');
         expect(values.track1).toBe('one');

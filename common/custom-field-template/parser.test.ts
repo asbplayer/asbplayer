@@ -6,7 +6,7 @@ import { exprContext, subtitle } from '@project/common/custom-field-template/tes
 const values = exprContext({
     word: '猫',
     definition: 'cat',
-    subtitle: '猫が好き',
+    sentence: '猫が好き',
     deck: 'Japanese',
     surrounding: {
         subtitles: [

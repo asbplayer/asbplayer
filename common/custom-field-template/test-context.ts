@@ -19,7 +19,7 @@ export const subtitle = (
 const emptyContext: ExprContext = {
     word: '',
     definition: '',
-    subtitle: '',
+    sentence: '',
     source: '',
     url: '',
     track1: '',

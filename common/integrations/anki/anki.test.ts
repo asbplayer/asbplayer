@@ -452,7 +452,7 @@ it('does not look up the update target when no template reads word or definition
     const settings = {
         ...testAnkiSettings,
         customAnkiFields: { Hint: 'Hint' },
-        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ subtitle }}' } },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ sentence }}' } },
     };
     const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
 

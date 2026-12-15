@@ -486,7 +486,6 @@ export default class Binding {
         return this.subtitleController.subtitleFileNames?.[track] ?? '';
     }
 
-    /** Shows the result notification for a card operation, matching the shortcut and Anki UI paths. */
     notifyCardResult(command: 'card-exported' | 'card-updated' | 'card-saved', result: string) {
         if (command === 'card-saved') {
             this.subtitleController.notification(

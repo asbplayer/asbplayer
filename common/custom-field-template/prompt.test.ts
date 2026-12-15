@@ -157,12 +157,12 @@ describe.skip('prompt dependencies', () => {
 
     it('does not run when a referenced value is missing', async () => {
         const fake = installLanguageModel({});
-        const template = compiledPrompt('{{ prompt("define {{word}} in {{subtitle}}") }}');
+        const template = compiledPrompt('{{ prompt("define {{word}} in {{sentence}}") }}');
 
         const result = await template.render(exprContext({ word: '猫' }));
 
         expect(result.value).toBe('');
-        expect(result.unresolved).toEqual(['subtitle']);
+        expect(result.unresolved).toEqual(['sentence']);
         expect(fake.create).not.toHaveBeenCalled();
     });
 
