@@ -102,7 +102,7 @@ function AddCustomField({ customFields, onAddCustomField }: AddCustomFieldProps)
                     endAdornment: (
                         <InputAdornment position="end">
                             <IconButton
-                                disabled={fieldName.trim() === '' || fieldName.trim() in customFields}
+                                disabled={fieldName.trim() === '' || Object.hasOwn(customFields, fieldName.trim())}
                                 onClick={() => {
                                     onAddCustomField(fieldName.trim());
                                     setFieldName('');
@@ -170,15 +170,17 @@ const AnkiSettingsTab: React.FC<Props> = ({
 
             const trimmedName = newName.trim();
 
-            if (trimmedName === '' || !(name in settings.customAnkiFields)) {
+            if (trimmedName === '' || !Object.hasOwn(settings.customAnkiFields, name)) {
                 return;
             }
 
-            if (trimmedName !== name && trimmedName in settings.customAnkiFields) {
+            if (trimmedName !== name && Object.hasOwn(settings.customAnkiFields, trimmedName)) {
                 return;
             }
 
-            const existing = settings.customAnkiFieldSettings[name];
+            const existing = Object.hasOwn(settings.customAnkiFieldSettings, name)
+                ? settings.customAnkiFieldSettings[name]
+                : undefined;
             const model = sortedAnkiFieldModels(settings).find(
                 (candidate) => candidate.custom && candidate.key === name
             );
@@ -191,16 +193,17 @@ const AnkiSettingsTab: React.FC<Props> = ({
             const display = existing?.display ?? model.field.display;
             const field: CustomAnkiField = template === undefined ? { order, display } : { order, display, template };
 
-            const newCustomAnkiFields = { ...settings.customAnkiFields };
-            const newCustomAnkiFieldSettings = { ...settings.customAnkiFieldSettings };
+            let newCustomAnkiFields = settings.customAnkiFields;
+            const newCustomAnkiFieldSettings = {
+                ...settings.customAnkiFieldSettings,
+                [trimmedName]: field,
+            };
 
             if (trimmedName !== name) {
-                newCustomAnkiFields[trimmedName] = newCustomAnkiFields[name];
+                newCustomAnkiFields = { ...settings.customAnkiFields, [trimmedName]: settings.customAnkiFields[name] };
                 delete newCustomAnkiFields[name];
                 delete newCustomAnkiFieldSettings[name];
             }
-
-            newCustomAnkiFieldSettings[trimmedName] = field;
 
             onSettingsChanged({
                 customAnkiFields: newCustomAnkiFields,
@@ -229,7 +232,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
             const newCustomFields = { ...settings.customAnkiFields };
             delete newCustomFields[customFieldName];
 
-            if (!(customFieldName in settings.customAnkiFieldSettings)) {
+            if (!Object.hasOwn(settings.customAnkiFieldSettings, customFieldName)) {
                 onSettingsChanged({ customAnkiFields: newCustomFields });
                 return;
             }

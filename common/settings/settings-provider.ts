@@ -335,10 +335,13 @@ export const sortedAnkiFieldModels = (settings: AnkiSettings): AnkiFieldUiModel[
         ...ankiFieldEntries(settings.ankiFieldSettings, false),
         ...ankiFieldEntries(
             Object.fromEntries(
-                Object.keys(settings.customAnkiFields).map((name) => [
-                    name,
-                    settings.customAnkiFieldSettings[name] ?? { order: ++last, display: true },
-                ])
+                Object.keys(settings.customAnkiFields).map((name) => {
+                    const fieldSettings = Object.hasOwn(settings.customAnkiFieldSettings, name)
+                        ? settings.customAnkiFieldSettings[name]
+                        : undefined;
+
+                    return [name, fieldSettings ?? { order: ++last, display: true }];
+                })
             ),
             true
         ),
@@ -710,7 +713,7 @@ export class SettingsProvider {
         let modifyCustomAnkiFieldSettings = false;
 
         for (const key of Object.keys(customAnkiFieldSettings)) {
-            if (!(key in settings.customAnkiFields)) {
+            if (!Object.hasOwn(settings.customAnkiFields, key)) {
                 delete customAnkiFieldSettings[key];
                 modifyCustomAnkiFieldSettings = true;
             }

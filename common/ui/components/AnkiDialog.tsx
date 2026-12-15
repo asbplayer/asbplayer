@@ -339,13 +339,15 @@ const AnkiDialog = ({
             const exportCustomFieldValues: { [key: string]: string | CustomFieldValue } = { ...customFieldValues };
 
             for (const name of Object.keys(templatedCustomFields)) {
-                const override = customFieldOverrides[name];
+                const override = Object.hasOwn(customFieldOverrides, name) ? customFieldOverrides[name] : undefined;
+                const value = override !== undefined ? override : customFieldSession.value(name);
 
-                if (override !== undefined) {
-                    exportCustomFieldValues[name] = override;
-                } else {
-                    exportCustomFieldValues[name] = customFieldSession.value(name);
-                }
+                Object.defineProperty(exportCustomFieldValues, name, {
+                    value,
+                    enumerable: true,
+                    writable: true,
+                    configurable: true,
+                });
             }
 
             return {
@@ -1103,13 +1105,21 @@ const AnkiDialog = ({
                                     {model.custom && model.field.display && (
                                         <CustomField
                                             name={model.key}
-                                            text={resolvedCustomFieldValues[model.key] ?? ''}
+                                            text={
+                                                Object.hasOwn(resolvedCustomFieldValues, model.key)
+                                                    ? resolvedCustomFieldValues[model.key]
+                                                    : ''
+                                            }
                                             pending={renderedCustomFields.pending[model.key] === true}
                                             diagnostics={renderedCustomFields.diagnostics[model.key]}
                                             unresolved={renderedCustomFields.unresolved[model.key]}
                                             deferred={renderedCustomFields.deferred[model.key] === true}
                                             onGenerate={() => renderedCustomFields.forceRender(model.key)}
-                                            overrideValue={customFieldOverrides[model.key]}
+                                            overrideValue={
+                                                Object.hasOwn(customFieldOverrides, model.key)
+                                                    ? customFieldOverrides[model.key]
+                                                    : undefined
+                                            }
                                             onOverrideChange={
                                                 templatedCustomFields[model.key] === undefined
                                                     ? undefined

@@ -135,7 +135,7 @@
         "customField.rerender": "Tooltip for the button that re-renders a custom field template in the mining dialog. Explains that rendering may have side effects such as LLM inference.",
         "customField.template": "Label for the text input where the user writes the template for a custom Anki field.",
         "customField.templateHelper": "Helper text under the template input explaining that a non-empty template renders the field automatically, and that leaving it blank makes the field manual.",
-        "customField.title": "Title of the dialog for editing a custom Anki field template. {{name}} is the name of the field being edited.",
+        "customField.title": "Title of the dialog for editing a custom Anki field template.",
         "error.bothAudioAndVideNotAllowed": "Error displayed when user tries to open both an audio and video file at the same time.",
         "error.failedToLoadDirectory": "Error displays when asbplayer fails to load a directory of files. The reason for the error is not necessarily known.",
         "error.lostTabConnection": "Error that is displayed when asbplayer loses connection with a streaming video element. For example, this error is displayed when the user closes the tab with the video element that asbplayer is synced to.",
