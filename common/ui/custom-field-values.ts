@@ -10,11 +10,13 @@ export function resolveCustomFieldValues(
     renderedValues: Readonly<Record<string, string>>,
     templatedFields: Readonly<Record<string, string | undefined>>
 ): Record<string, string> {
-    const resolved: Record<string, string> = { ...manualValues };
+    return Object.fromEntries([
+        ...Object.entries(manualValues),
+        ...Object.keys(templatedFields).map((name) => {
+            const override = Object.hasOwn(overrides, name) ? overrides[name] : undefined;
+            const rendered = Object.hasOwn(renderedValues, name) ? renderedValues[name] : undefined;
 
-    for (const name of Object.keys(templatedFields)) {
-        resolved[name] = overrides[name] ?? renderedValues[name] ?? '';
-    }
-
-    return resolved;
+            return [name, override ?? rendered ?? ''] as const;
+        }),
+    ]);
 }

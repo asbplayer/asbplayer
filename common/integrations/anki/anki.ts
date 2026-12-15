@@ -651,6 +651,8 @@ export class Anki {
         ]);
 
         for (const [customFieldName, value] of resolvedCustomFieldValues) {
+            if (!Object.hasOwn(this.settingsProvider.customAnkiFields, customFieldName)) continue;
+
             this._appendField(fields, this.settingsProvider.customAnkiFields[customFieldName], value, true);
         }
 

@@ -40,13 +40,11 @@ export type {
  * with a whitespace-only one, is manual.
  */
 export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): Record<string, string> {
-    const templated: Record<string, string> = {};
-
-    for (const [name, field] of Object.entries(settings)) {
-        if (field.template !== undefined && field.template.trim() !== '') templated[name] = field.template;
-    }
-
-    return templated;
+    return Object.fromEntries(
+        Object.entries(settings)
+            .filter(([, field]) => field.template !== undefined && field.template.trim() !== '')
+            .map(([name, field]) => [name, field.template!] as const)
+    );
 }
 
 /**

@@ -22,6 +22,19 @@ it('prefers an override over the rendered value', () => {
     expect(resolved).toEqual({ Hint: 'edited', Note: 'another render' });
 });
 
+it('keeps a prototype-named templated field as an own property', () => {
+    const resolved = resolveCustomFieldValues(
+        {},
+        {},
+        Object.fromEntries([['__proto__', 'rendered']]),
+        Object.fromEntries([['__proto__', '{{ word }}']])
+    );
+
+    expect(Object.hasOwn(resolved, '__proto__')).toBe(true);
+    expect(resolved['__proto__']).toBe('rendered');
+    expect(Object.getPrototypeOf(resolved)).toBe(Object.prototype);
+});
+
 it('drops a manual value left over for a field that now has a template', () => {
     const resolved = resolveCustomFieldValues({ Hint: 'stale manual', Extra: 'typed' }, {}, {}, templates);
 
