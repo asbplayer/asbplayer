@@ -7,14 +7,17 @@ description: Syntax reference for custom Anki card field templates.
 
 Custom card fields can render their value from a template. The template is evaluated for each card and the result is written to the configured Anki field. Leave the template blank to fill the field manually.
 
-Configure templates from **Settings → Anki → Custom card fields** with the pencil icon next to the field.
+A custom field's template can be configured from **Settings -> Anki**:
+
+- In the **custom field dialog**, after creating a new custom field.
+- By clicking on the pencil icon in an existing custom field.
 
 ## Syntax {#syntax}
 
 A template is literal text with expressions in double braces.
 
 ```
-S: {{ sentence }}
+Sentence: {{ sentence }}
 ```
 
 The syntax resembles Handlebars, but it is not Handlebars. It is deliberately small. There are no loops, variables, partials, or operators. An expression is either a value or a function call.
@@ -23,6 +26,7 @@ The syntax resembles Handlebars, but it is not Handlebars. It is deliberately sm
 - `{{ function(arguments) }}` inserts the function result.
 - Text outside braces is written as-is.
 - Braces cannot be escaped. A literal `{{` is not supported.
+- String interpolation inside of an expression is supported with more double braces e.g. `{{ function("string interpolated with a value: {{ value }}") }}
 - Unknown values, unknown functions, and wrong argument counts are errors. Save is disabled until they are fixed.
 
 Values are inserted as text. Anki renders HTML in fields, so a value that contains HTML, such as furigana, is rendered.
@@ -90,26 +94,30 @@ A block tag that is alone on its line does not add a line break to the output. T
 Write the sentence and definition on separate lines.
 
 ```
-S: {{ sentence }}
-D: {{ definition }}
-```
-
-Include a separator only when the definition exists.
-
-```
-{{ word }}{{#if definition}} - {{/if}}{{ definition }}
-```
-
-Add the word reading when annotations are available.
-
-```
-{{ word }}{{#if word_reading}} ({{ word_reading }}){{/if}}
+Sentence: {{ sentence }}
+Definition: {{ definition }}
 ```
 
 Blank out the mined word in the sentence.
 
 ```
 {{ replace(sentence, word, "＿＿") }}
+```
+
+Bold the mined word in the sentence.
+
+```
+{{ replace(sentence, word, "<b>{{ word }}</b>") }}
+```
+
+Bold the target word in the sentence, rendering the sentence with its furigana if available.
+
+```
+{{ #if subtitle_furigana }}
+{{ replace(subtitle_furigana, word, "<b>{{word}}</b>") }}
+{{ else }}
+{{ replace(sentence, word, "<b>{{word}}</b>") }}
+{{ /if }}
 ```
 
 Show the lines around the mined subtitle.
