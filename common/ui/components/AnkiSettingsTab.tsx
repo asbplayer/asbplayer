@@ -26,7 +26,7 @@ import type {
     CustomAnkiField,
     CustomAnkiFieldSettings,
 } from '@project/common/settings';
-import { sortedAnkiFieldModels } from '@project/common/settings';
+import { dictionaryTrackEnabled, sortedAnkiFieldModels } from '@project/common/settings';
 import type { CardModel } from '@project/common/model';
 import { Direction, TutorialStep } from '@project/common/ui/components/settings-model';
 import { Anki, exportCard } from '@project/common/integrations/anki';
@@ -132,6 +132,7 @@ interface Props {
     onTutorialStepChanged: (step: TutorialStep) => void;
     anki: Anki;
     testCard?: () => Promise<CardModel>;
+    settingsHref: string;
 }
 
 const AnkiSettingsTab: React.FC<Props> = ({
@@ -148,6 +149,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     onTutorialStepChanged,
     anki,
     testCard,
+    settingsHref,
 }) => {
     const { t } = useTranslation();
 
@@ -163,10 +165,16 @@ const AnkiSettingsTab: React.FC<Props> = ({
         setCustomFieldTemplateDialogState({ name });
     }, []);
     const handleSaveCustomFieldTemplate = useCallback(
-        (name: string, template: string | undefined) => {
+        (name: string, newName: string, template: string | undefined) => {
             setCustomFieldTemplateDialogState(undefined);
 
-            if (!(name in settings.customAnkiFields)) {
+            const trimmedName = newName.trim();
+
+            if (trimmedName === '' || !(name in settings.customAnkiFields)) {
+                return;
+            }
+
+            if (trimmedName !== name && trimmedName in settings.customAnkiFields) {
                 return;
             }
 
@@ -183,8 +191,20 @@ const AnkiSettingsTab: React.FC<Props> = ({
             const display = existing?.display ?? model.field.display;
             const field: CustomAnkiField = template === undefined ? { order, display } : { order, display, template };
 
+            const newCustomAnkiFields = { ...settings.customAnkiFields };
+            const newCustomAnkiFieldSettings = { ...settings.customAnkiFieldSettings };
+
+            if (trimmedName !== name) {
+                newCustomAnkiFields[trimmedName] = newCustomAnkiFields[name];
+                delete newCustomAnkiFields[name];
+                delete newCustomAnkiFieldSettings[name];
+            }
+
+            newCustomAnkiFieldSettings[trimmedName] = field;
+
             onSettingsChanged({
-                customAnkiFieldSettings: { ...settings.customAnkiFieldSettings, [name]: field },
+                customAnkiFields: newCustomAnkiFields,
+                customAnkiFieldSettings: newCustomAnkiFieldSettings,
             });
         },
         [settings, onSettingsChanged]
@@ -465,9 +485,14 @@ const AnkiSettingsTab: React.FC<Props> = ({
                 <CustomFieldDialog
                     open
                     name={customFieldTemplateDialogState.name}
+                    existingNames={Object.keys(settings.customAnkiFields)}
                     initialTemplate={customAnkiFieldSettings[customFieldTemplateDialogState.name]?.template ?? ''}
                     language={settings.language}
-                    onSave={(template) => handleSaveCustomFieldTemplate(customFieldTemplateDialogState.name, template)}
+                    settingsHref={settingsHref}
+                    annotationsEnabled={settings.dictionaryTracks.some(dictionaryTrackEnabled)}
+                    onSave={(newName, template) =>
+                        handleSaveCustomFieldTemplate(customFieldTemplateDialogState.name, newName, template)
+                    }
                     onClose={handleCloseCustomFieldTemplate}
                 />
             )}

@@ -30,24 +30,46 @@ describe('CustomFieldDialog suggestions', () => {
         container.remove();
     });
 
-    const renderDialog = (initialTemplate: string) => {
+    const renderDialog = (
+        initialTemplate: string,
+        props: { settingsHref?: string; annotationsEnabled?: boolean; existingNames?: readonly string[] } = {}
+    ) => {
+        const onSave = vi.fn();
+
         act(() =>
             root.render(
                 <CustomFieldDialog
                     open
                     name="Hint"
+                    existingNames={props.existingNames ?? ['Hint', 'Word']}
                     initialTemplate={initialTemplate}
                     language="en"
-                    onSave={vi.fn()}
+                    settingsHref={props.settingsHref ?? 'https://example.com/?view=settings'}
+                    annotationsEnabled={props.annotationsEnabled ?? true}
+                    onSave={onSave}
                     onClose={vi.fn()}
                 />
             )
         );
 
         return {
+            onSave,
+            nameInput: document.body.querySelector<HTMLInputElement>('input')!,
+            saveButton: () =>
+                Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+                    (button) => button.textContent === 'action.save'
+                ),
             textarea: document.body.querySelector<HTMLTextAreaElement>('textarea')!,
             suggestions: () => Array.from(document.body.querySelectorAll<HTMLElement>('.MuiListItemButton-root')),
         };
+    };
+
+    const setInputValue = (input: HTMLInputElement, value: string) => {
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+            setter?.call(input, value);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
     };
 
     it('inserts a suggestion at the caret', () => {
@@ -59,6 +81,30 @@ describe('CustomFieldDialog suggestions', () => {
         act(() => word!.click());
 
         expect(textarea.value).toBe('S: {{ word }}');
+    });
+
+    it('saves with the renamed field', () => {
+        const { nameInput, onSave, saveButton } = renderDialog('');
+
+        setInputValue(nameInput, ' Renamed ');
+        act(() => saveButton()?.click());
+
+        expect(onSave).toHaveBeenCalledWith('Renamed', undefined);
+    });
+
+    it('disables save for a duplicate or blank field name', () => {
+        const { nameInput, saveButton } = renderDialog('');
+
+        expect(saveButton()?.disabled).toBe(false);
+
+        setInputValue(nameInput, 'Word');
+        expect(saveButton()?.disabled).toBe(true);
+
+        setInputValue(nameInput, '   ');
+        expect(saveButton()?.disabled).toBe(true);
+
+        setInputValue(nameInput, 'Hint');
+        expect(saveButton()?.disabled).toBe(false);
     });
 
     it('focuses the list with tab and inserts with enter', () => {
@@ -128,14 +174,60 @@ describe('CustomFieldDialog suggestions', () => {
         expect(textarea.selectionStart).toBe(2);
     });
 
-    it('marks annotation-backed suggestions', () => {
-        const { suggestions } = renderDialog('');
+    it('hides the annotation label and keeps suggestions enabled when annotations are enabled', () => {
+        const { suggestions } = renderDialog('', { annotationsEnabled: true });
 
         const reading = suggestions().find((item) => item.textContent?.startsWith('word_reading'));
         const word = suggestions().find((item) => item.textContent === 'word');
 
-        expect(reading?.textContent).toContain('customField.requiresAnnotations');
+        expect(reading?.textContent).not.toContain('customField.requiresAnnotations');
+        expect(reading?.getAttribute('aria-disabled')).toBeNull();
         expect(word?.textContent).not.toContain('customField.requiresAnnotations');
+    });
+
+    it('disables annotation-backed suggestions and links to annotation settings when annotations are disabled', () => {
+        const { textarea, suggestions } = renderDialog('', {
+            settingsHref: 'https://example.com/?view=settings',
+            annotationsEnabled: false,
+        });
+
+        const reading = suggestions().find((item) => item.textContent?.startsWith('word_reading'));
+        const word = suggestions().find((item) => item.textContent === 'word');
+
+        expect(reading?.getAttribute('aria-disabled')).toBe('true');
+        expect(word?.getAttribute('aria-disabled')).toBeNull();
+
+        const link = document.body.querySelector<HTMLAnchorElement>('a[href$="#annotation"]');
+
+        expect(link).not.toBeNull();
+        expect(link?.getAttribute('href')).toBe('https://example.com/?view=settings#annotation');
+        expect(link?.target).toBe('_blank');
+        expect(link?.tabIndex).toBe(-1);
+        expect(link?.getAttribute('aria-label')).toBe('customField.requiresAnnotationsSettings');
+
+        act(() => {
+            link?.click();
+        });
+
+        expect(textarea.value).toBe('');
+
+        const noteType = suggestions().find((item) => item.textContent === 'note_type');
+
+        act(() => {
+            noteType?.focus();
+            noteType?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+        });
+
+        expect(document.activeElement?.textContent).toContain('trim');
+    });
+
+    it('keeps the annotation label as static text when annotations are enabled', () => {
+        renderDialog('', {
+            settingsHref: 'https://example.com/?view=settings',
+            annotationsEnabled: true,
+        });
+
+        expect(document.body.querySelector('a[href$="#annotation"]')).toBeNull();
     });
 
     it('filters by the in-progress word inside an expression', () => {
