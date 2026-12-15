@@ -40,7 +40,7 @@ const emptyContext: ExprContext = {
     word_gloss: '',
     word_pitch_accent: '',
     subtitle_furigana: '',
-    surrounding: { subtitles: [], cueIndex: -1 },
+    surroundingWindow: { subtitles: [], cueIndex: -1 },
 };
 
 /** An `ExprContext` with empty values, for tests that only care about a few. */

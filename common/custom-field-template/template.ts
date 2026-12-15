@@ -1,7 +1,7 @@
 import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
 import type { RenderResult } from '@project/common/custom-field-template/evaluator';
 import { renderTemplateParts } from '@project/common/custom-field-template/evaluator';
-import { expressionFunctions, surroundingFunctionNames } from '@project/common/custom-field-template/functions';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import type { Expr, TemplatePart } from '@project/common/custom-field-template/parser';
 import { parseTemplate } from '@project/common/custom-field-template/parser';
 
@@ -61,7 +61,9 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
 
                 if (fn?.debounceMs !== undefined) debounceMs = Math.max(debounceMs, fn.debounceMs);
                 if (fn?.effectful === true) hasEffects = true;
-                if (surroundingFunctionNames.has(expr.name)) dependencies.add('surrounding');
+                for (const dependency of fn?.dependencies ?? []) {
+                    dependencies.add(dependency);
+                }
 
                 for (const arg of expr.args) visitExpr(arg);
                 return;

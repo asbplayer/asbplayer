@@ -72,10 +72,10 @@ it('renders again when the context changes', async () => {
     expect(displayed().values).toEqual({ templated: 'dog' });
 });
 
-it('regenerates on request', async () => {
+it('force renders on request', async () => {
     await show({ templated: '{{ word }}' }, { word: 'cat' });
 
-    await act(async () => latest!.regenerate('templated'));
+    await act(async () => latest!.forceRender('templated'));
 
     expect(displayed()).toMatchObject({ values: { templated: 'cat' }, pending: {} });
 });

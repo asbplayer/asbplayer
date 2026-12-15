@@ -1,5 +1,6 @@
-import { annotationValueNames, contextValueNames } from '@project/common/custom-field-template/context';
-import { functionSignatures } from '@project/common/custom-field-template/functions';
+import { contextValues } from '@project/common/custom-field-template/context';
+import type { ContextValueDefinition, ContextValueName } from '@project/common/custom-field-template/context';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
 
 export type CompletionKind = 'value' | 'function';
 
@@ -14,20 +15,20 @@ export interface TemplateCompletion {
 }
 
 export const templateCompletions: readonly TemplateCompletion[] = [
-    ...contextValueNames.map(
-        (name): TemplateCompletion => ({
+    ...(Object.entries(contextValues) as [ContextValueName, ContextValueDefinition][]).map(
+        ([name, definition]): TemplateCompletion => ({
             name,
             label: name,
             kind: 'value',
-            requiresAnnotations: annotationValueNames.has(name),
+            requiresAnnotations: definition.requiresAnnotations === true,
         })
     ),
-    ...Object.entries(functionSignatures).map(
-        ([name, signature]): TemplateCompletion => ({
+    ...Object.entries(expressionFunctions).map(
+        ([name, fn]): TemplateCompletion => ({
             name,
-            label: signature.params === undefined ? name : `${name}(${signature.params.join(', ')})`,
+            label: fn.params === undefined ? name : `${name}(${fn.params.join(', ')})`,
             kind: 'function',
-            requiresAnnotations: name === 'surrounding_subtitle_furigana',
+            requiresAnnotations: fn.requiresAnnotations === true,
         })
     ),
 ];
