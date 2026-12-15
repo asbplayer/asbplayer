@@ -15,6 +15,7 @@ import type {
 import type { SettingsProvider } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
 import { send, sendToTab } from '@project/extension/src/services/messaging';
+import type { TabRegistryStorage } from '@project/extension/src/services/tab-registry-storage';
 
 interface SlimTab {
     id: number;
@@ -51,11 +52,13 @@ export interface VideoElement {
 
 export default class TabRegistry {
     private readonly _settings: SettingsProvider;
+    private readonly _storage: TabRegistryStorage;
     private _onSyncedElementCallbacks: (() => void)[] = [];
     private _onAsbplayerInstanceCallbacks: (() => void)[] = [];
 
-    constructor(settings: SettingsProvider) {
+    constructor(settings: SettingsProvider, storage: TabRegistryStorage) {
         this._settings = settings;
+        this._storage = storage;
 
         // Update video element state on tab changes
         // Triggers events for when synced video elements appear/disappear
@@ -90,12 +93,12 @@ export default class TabRegistry {
     }
 
     private async _fetchVideoElementState(): Promise<{ [key: string]: VideoElement }> {
-        const result = await browser.storage.session.get('tabRegistryVideoElements');
+        const result = await this._storage.get('tabRegistryVideoElements');
         return (result && (result.tabRegistryVideoElements as { [key: string]: VideoElement })) ?? {};
     }
 
     private async _saveVideoElementState(state: { [key: string]: VideoElement }) {
-        await browser.storage.session.set({ tabRegistryVideoElements: state });
+        await this._storage.set({ tabRegistryVideoElements: state });
     }
 
     private async _removeVideoElementsInTab(tabId: number) {
@@ -140,12 +143,12 @@ export default class TabRegistry {
     }
 
     private async _fetchAsbplayerState(): Promise<{ [key: string]: Asbplayer }> {
-        const result = await browser.storage.session.get('tabRegistryAsbplayers');
+        const result = await this._storage.get('tabRegistryAsbplayers');
         return (result && (result.tabRegistryAsbplayers as { [key: string]: Asbplayer })) ?? {};
     }
 
     private async _saveAsbplayerState(state: { [key: string]: Asbplayer }) {
-        await browser.storage.session.set({ tabRegistryAsbplayers: state });
+        await this._storage.set({ tabRegistryAsbplayers: state });
     }
 
     private async _removeAsbplayersInTab(tabId: number) {

@@ -21,6 +21,7 @@ import GetLogsHandler from '@/handlers/asbplayerv2/get-logs-handler';
 import { createCommandDispatcher } from '@/handlers/command-dispatcher';
 import type { Asbplayer } from '@/services/tab-registry';
 import TabRegistry from '@/services/tab-registry';
+import { CachingStorageArea } from '@/services/tab-registry-storage';
 import ImageCapturer from '@/services/image-capturer';
 import VideoHeartbeatHandler from '@/handlers/video/video-heartbeat-handler';
 import RecordMediaHandler from '@/handlers/video/record-media-handler';
@@ -181,7 +182,7 @@ export default defineBackground(() => {
     browser.runtime.onInstalled.addListener((details) => void updateListener(details));
     browser.runtime.onStartup.addListener(() => void startListener());
 
-    const tabRegistry = new TabRegistry(settings);
+    const tabRegistry = new TabRegistry(settings, new CachingStorageArea(browser.storage.session));
     const audioRecorder = new AudioRecorderService(
         tabRegistry,
         isFirefoxBuild ? new CaptureStreamAudioRecorder() : new OffscreenAudioRecorder(settings)
