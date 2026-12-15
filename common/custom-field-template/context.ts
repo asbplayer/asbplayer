@@ -20,7 +20,7 @@ export interface FieldTemplateContext {
 export const contextValueNames = [
     'word',
     'definition',
-    'subtitle',
+    'sentence',
     'source',
     'url',
     'track1',
@@ -265,7 +265,7 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
                 return input.word;
             case 'definition':
                 return input.definition;
-            case 'subtitle':
+            case 'sentence':
                 return input.text;
             case 'source':
                 return input.source;
@@ -330,8 +330,8 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
         get definition() {
             return value('definition');
         },
-        get subtitle() {
-            return value('subtitle');
+        get sentence() {
+            return value('sentence');
         },
         get source() {
             return value('source');

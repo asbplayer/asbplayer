@@ -14,7 +14,7 @@ Configure templates from **Settings → Anki → Custom card fields** with the p
 A template is literal text with expressions in double braces.
 
 ```
-S: {{ subtitle }}
+S: {{ sentence }}
 ```
 
 The syntax resembles Handlebars, but it is not Handlebars. It is deliberately small. There are no loops, variables, partials, or operators. An expression is either a value or a function call.
@@ -51,7 +51,7 @@ A block tag that is alone on its line does not add a line break to the output. T
 | --- | --- |
 | `word` | The mined word. |
 | `definition` | The definition in the dialog. |
-| `subtitle` | The sentence text in the dialog. |
+| `sentence` | The sentence text in the dialog. |
 | `source` | The subtitle file or video name and timestamp. |
 | `url` | The URL the card was mined from, when available. |
 | `track1` | Subtitles from track 1. |
@@ -90,7 +90,7 @@ A block tag that is alone on its line does not add a line break to the output. T
 Write the sentence and definition on separate lines.
 
 ```
-S: {{ subtitle }}
+S: {{ sentence }}
 D: {{ definition }}
 ```
 
@@ -109,13 +109,13 @@ Add the word reading when annotations are available.
 Blank out the mined word in the sentence.
 
 ```
-{{ replace(subtitle, word, "＿＿") }}
+{{ replace(sentence, word, "＿＿") }}
 ```
 
 Show the lines around the mined subtitle.
 
 ```
 {{ surrounding_subtitle(-1) }}
-{{ subtitle }}
+{{ sentence }}
 {{ surrounding_subtitle(1) }}
 ```

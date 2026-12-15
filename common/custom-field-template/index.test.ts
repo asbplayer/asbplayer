@@ -10,7 +10,7 @@ describe('templatesMissingWordOrDefinition', () => {
     });
 
     it('ignores templates that do not read word or definition', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ subtitle }}' }, emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ sentence }}' }, emptyValues)).toBe(false);
     });
 
     it('is true for a missing word', () => {
