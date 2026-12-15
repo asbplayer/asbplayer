@@ -100,14 +100,14 @@ export function tokenizeExpression(source: string): TokenizeResult {
 export type TemplatePartSource =
     | { readonly kind: 'text'; readonly value: string }
     | { readonly kind: 'expression'; readonly source: string }
-    | { readonly kind: 'open-if'; readonly source: string }
+    | { readonly kind: 'open-block'; readonly name: string; readonly source: string }
     | { readonly kind: 'else' }
-    | { readonly kind: 'close-if' };
+    | { readonly kind: 'close-block'; readonly name: string };
 
 type ControlTag =
-    | { readonly kind: 'open-if'; readonly source: string }
+    | { readonly kind: 'open-block'; readonly name: string; readonly source: string }
     | { readonly kind: 'else' }
-    | { readonly kind: 'close-if' }
+    | { readonly kind: 'close-block'; readonly name: string }
     | { readonly kind: 'error'; readonly error: string };
 
 const parseControlTag = (body: string): ControlTag | undefined => {
@@ -120,17 +120,23 @@ const parseControlTag = (body: string): ControlTag | undefined => {
     }
 
     if (trimmed.startsWith('/')) {
-        return trimmed === '/if'
-            ? { kind: 'close-if' }
-            : { kind: 'error', error: `Unknown block closer "{{${trimmed}}}"` };
+        const closing = /^\/([a-z][a-z0-9_]*)$/.exec(trimmed);
+
+        return closing === null
+            ? { kind: 'error', error: `Unknown block closer "{{${trimmed}}}"` }
+            : { kind: 'close-block', name: closing[1] };
     }
 
     if (trimmed.startsWith('#')) {
         if (trimmed === '#if' || /^#if[\s(]/.test(trimmed)) {
-            return { kind: 'open-if', source: trimmed.slice('#if'.length) };
+            return { kind: 'open-block', name: 'if', source: trimmed.slice('#if'.length) };
         }
 
-        return { kind: 'error', error: `Unknown block "{{${trimmed}}}"` };
+        const opening = /^#([a-z][a-z0-9_]*)([\s\S]*)$/.exec(trimmed);
+
+        return opening === null
+            ? { kind: 'error', error: `Unknown block "{{${trimmed}}}"` }
+            : { kind: 'open-block', name: opening[1], source: opening[2] };
     }
 
     return undefined;
@@ -224,8 +230,8 @@ export function scanTemplateSource(source: string): ScanResult {
             if (textEnd > textStart) parts.push({ kind: 'text', value: source.slice(textStart, textEnd) });
 
             if (control.kind === 'else') parts.push({ kind: 'else' });
-            else if (control.kind === 'close-if') parts.push({ kind: 'close-if' });
-            else parts.push({ kind: 'open-if', source: control.source });
+            else if (control.kind === 'close-block') parts.push({ kind: 'close-block', name: control.name });
+            else parts.push({ kind: 'open-block', name: control.name, source: control.source });
 
             let next = end + 2;
             let probe = next;

@@ -48,12 +48,19 @@ interface ParserState {
     readonly errors: string[];
 }
 
-interface BlockFrame {
-    readonly condition: Expr;
-    readonly thenParts: TemplatePart[];
-    readonly elseParts: TemplatePart[];
-    elseMode: boolean;
-}
+type BlockFrame =
+    | {
+          readonly kind: 'if';
+          readonly condition: Expr;
+          readonly thenParts: TemplatePart[];
+          readonly elseParts: TemplatePart[];
+          elseMode: boolean;
+      }
+    | {
+          readonly kind: 'function';
+          readonly name: string;
+          readonly bodyParts: TemplatePart[];
+      };
 
 const describeToken = (token: ExpressionToken): string => `"${token.value}"`;
 
@@ -235,6 +242,8 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
 
         const frame = stack[stack.length - 1];
 
+        if (frame.kind === 'function') return frame.bodyParts;
+
         return frame.elseMode ? frame.elseParts : frame.thenParts;
     };
 
@@ -256,7 +265,7 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
             continue;
         }
 
-        if (part.kind === 'open-if') {
+        if (part.kind === 'open-block') {
             if (stack.length >= MAX_BLOCK_DEPTH) {
                 return {
                     ok: false,
@@ -264,17 +273,37 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
                 };
             }
 
-            const condition = parseExpressionSource(part.source, depth);
+            if (part.name === 'if') {
+                const condition = parseExpressionSource(part.source, depth);
 
-            if (!condition.ok) errors.push(...condition.errors);
+                if (!condition.ok) errors.push(...condition.errors);
 
-            stack.push({
-                // A failed condition still opens a frame so the matching {{/if}} pairs.
-                condition: condition.ok ? condition.expr : { kind: 'literal', value: '' },
-                thenParts: [],
-                elseParts: [],
-                elseMode: false,
-            });
+                stack.push({
+                    kind: 'if',
+                    // A failed condition still opens a frame so the matching {{/if}} pairs.
+                    condition: condition.ok ? condition.expr : { kind: 'literal', value: '' },
+                    thenParts: [],
+                    elseParts: [],
+                    elseMode: false,
+                });
+            } else {
+                const fn = functionFor(part.name);
+
+                if (part.source.trim() !== '') {
+                    errors.push(`Block function "${part.name}" does not accept arguments`);
+                } else if (fn === undefined) {
+                    errors.push(`Unknown function "${part.name}"`);
+                } else if (fn.minArgs !== 1 || fn.maxArgs !== 1) {
+                    errors.push(`Function "${part.name}" as a block expects ${describeArity(fn)} arguments, got 1`);
+                }
+
+                stack.push({
+                    kind: 'function',
+                    name: part.name,
+                    bodyParts: [],
+                });
+            }
+
             continue;
         }
 
@@ -283,6 +312,8 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
 
             if (frame === undefined) {
                 errors.push('{{else}} without a matching {{#if}}');
+            } else if (frame.kind === 'function') {
+                errors.push(`{{else}} is not allowed in {{#${frame.name}}}`);
             } else if (frame.elseMode) {
                 errors.push('Duplicate {{else}} in {{#if}}');
             } else {
@@ -295,19 +326,45 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
         const frame = stack.pop();
 
         if (frame === undefined) {
-            errors.push('{{/if}} without a matching {{#if}}');
+            errors.push(`{{/${part.name}}} without a matching {{#${part.name}}}`);
             continue;
         }
 
-        currentParts().push({
-            kind: 'conditional',
-            condition: frame.condition,
-            thenParts: frame.thenParts,
-            elseParts: frame.elseParts,
-        });
+        const frameName = frame.kind === 'if' ? 'if' : frame.name;
+
+        if (part.name !== frameName) {
+            errors.push(`{{/${part.name}}} does not match {{#${frameName}}}`);
+        }
+
+        if (frame.kind === 'if') {
+            currentParts().push({
+                kind: 'conditional',
+                condition: frame.condition,
+                thenParts: frame.thenParts,
+                elseParts: frame.elseParts,
+            });
+        } else {
+            currentParts().push({
+                kind: 'expression',
+                expr: {
+                    kind: 'call',
+                    name: frame.name,
+                    args: [{ kind: 'string', parts: frame.bodyParts }],
+                },
+            });
+        }
     }
 
-    if (stack.length > 0) errors.push('Unclosed {{#if}}');
+    const unclosedNames = new Set<string>();
+
+    for (const frame of stack) {
+        const frameName = frame.kind === 'if' ? 'if' : frame.name;
+
+        if (unclosedNames.has(frameName)) continue;
+
+        unclosedNames.add(frameName);
+        errors.push(`Unclosed {{#${frameName}}}`);
+    }
 
     return errors.length > 0 ? { ok: false, errors } : { ok: true, parts: root };
 }

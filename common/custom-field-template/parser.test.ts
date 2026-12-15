@@ -51,8 +51,15 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{else}}', /\{\{else\}\} without a matching \{\{#if\}\}/],
     ['{{/if}}', /\{\{\/if\}\} without a matching \{\{#if\}\}/],
     ['{{#if word}}a{{else}}b{{else}}c{{/if}}', /Duplicate \{\{else\}\}/],
-    ['{{#each word}}a{{/each}}', /Unknown block/],
-    ['{{#if word}}a{{/foo}}', /Unknown block closer/],
+    ['{{#each word}}a{{/each}}', /does not accept arguments/],
+    ['{{#if word}}a{{/foo}}', /does not match \{\{#if\}\}/],
+    ['{{#missing}}a{{/missing}}', /Unknown function "missing"/],
+    ['{{#replace}}a{{/replace}}', /expects 3 arguments, got 1/],
+    ['{{#trim word}}a{{/trim}}', /does not accept arguments/],
+    ['{{#trim}}a{{/lower}}', /does not match \{\{#trim\}\}/],
+    ['{{#trim}}a', /Unclosed \{\{#trim\}\}/],
+    ['{{#trim}}a{{else}}b{{/trim}}', /not allowed in \{\{#trim\}\}/],
+    ['{{/trim}}', /without a matching \{\{#trim\}\}/],
     ['{{else if word}}', /Only a bare \{\{else\}\}/],
     ['{{#if}}a{{/if}}', /Expected an expression/],
 ];
@@ -97,6 +104,10 @@ describe('expression parsing and rendering', () => {
         ['surrounding subtitle out of range', '{{ surrounding_subtitle(9) }}', ''],
         ['surrounding subtitle with a non-numeric index', '{{ surrounding_subtitle("x") }}', ''],
         ['nested blocks', '{{#if word}}{{#if definition}}{{ word }}{{/if}}{{/if}}', '猫'],
+        ['block function', '{{#trim}}  {{ word }}  {{/trim}}', '猫'],
+        ['block function on its own lines', '{{#trim}}\n{{ word }}\n{{/trim}}', '猫'],
+        ['block function with nested if', '{{#lower}}{{#if word}}ABC{{/if}}{{/lower}}', 'abc'],
+        ['block function inside if', '{{#if word}}{{#lower}}ABC{{/lower}}{{/if}}', 'abc'],
         ['block inside a string', '{{ "a{{#if word}}b{{/if}}c" }}', 'abc'],
         ['interpolation inside a string', '{{ "with {{word}}." }}', 'with 猫.'],
         ['interpolation inside a function argument', '{{ lower("{{definition}}!") }}', 'cat!'],
@@ -183,6 +194,16 @@ describe('invalid expressions', () => {
         expect(compiled.ok).toBe(false);
 
         if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(message);
+    });
+
+    it('reports nested unclosed if blocks once', () => {
+        const compiled = compileTemplate('{{#if word}}{{#if word}}a');
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) {
+            expect(compiled.errors.filter((error) => error === 'Unclosed {{#if}}')).toHaveLength(1);
+        }
     });
 });
 

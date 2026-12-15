@@ -49,6 +49,18 @@ No definition
 
 A block tag that is alone on its line does not add a line break to the output. This keeps multi-line templates clean.
 
+### Block functions {#block-functions}
+
+Any function that takes exactly one argument can also be written as a block. The body renders first, then its result is passed as the only argument.
+
+```
+{{#trim}}
+{{ sentence }}
+{{/trim}}
+```
+
+`if` is a block of its own, not a function. Block functions take no inline arguments, and `else` is not allowed inside them.
+
 ## Values {#values}
 
 | Value | Description |
