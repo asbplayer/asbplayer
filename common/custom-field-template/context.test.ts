@@ -230,8 +230,12 @@ describe('buildExprContext', () => {
 
         const values = buildExprContext(fieldContext(cardModel));
 
-        expect(values.surrounding.cueIndex).toBe(1);
-        expect(values.surrounding.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current', 'next']);
+        expect(values.surroundingWindow.cueIndex).toBe(1);
+        expect(values.surroundingWindow.subtitles.map((candidate) => candidate.text)).toEqual([
+            'prev',
+            'current',
+            'next',
+        ]);
     });
 
     it('anchors offsets by time when the cue object is not the same instance', () => {
@@ -242,8 +246,8 @@ describe('buildExprContext', () => {
 
         const values = buildExprContext(fieldContext(cardModel));
 
-        expect(values.surrounding.cueIndex).toBe(1);
-        expect(values.surrounding.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current']);
+        expect(values.surroundingWindow.cueIndex).toBe(1);
+        expect(values.surroundingWindow.subtitles.map((candidate) => candidate.text)).toEqual(['prev', 'current']);
     });
 
     it('prefers the cue with matching text over an earlier duplicate timestamp', () => {
@@ -252,7 +256,7 @@ describe('buildExprContext', () => {
             surroundingSubtitles: [subtitle('same times, other text', 1000, 2000), subtitle('current', 1000, 2000)],
         });
 
-        expect(buildExprContext(fieldContext(cardModel)).surrounding.cueIndex).toBe(1);
+        expect(buildExprContext(fieldContext(cardModel)).surroundingWindow.cueIndex).toBe(1);
     });
 });
 

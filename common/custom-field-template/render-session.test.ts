@@ -93,7 +93,7 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
         dependencies: ['surrounding'],
         debounceMs: 0,
         render: async (context) => {
-            const text = context.surrounding.subtitles[context.surrounding.cueIndex]?.text ?? '';
+            const text = context.surroundingWindow.subtitles[context.surroundingWindow.cueIndex]?.text ?? '';
             calls.push(text);
             return { value: text, diagnostics: [], unresolved: [] };
         },
@@ -103,7 +103,7 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
     show(
         session,
         { templated: '{{ surrounding_subtitle(0) }}' },
-        { surrounding: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } }
+        { surroundingWindow: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } }
     );
     await flush();
     expect(session.getSnapshot().values).toEqual({ templated: 'first' });
@@ -111,7 +111,7 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
     show(
         session,
         { templated: '{{ surrounding_subtitle(0) }}' },
-        { surrounding: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } }
+        { surroundingWindow: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } }
     );
     await flush();
 
@@ -169,7 +169,7 @@ it('defers effectful templates until asked', async () => {
     expect(calls).toEqual([]);
     expect(session.getSnapshot().deferred).toEqual({ templated: true });
 
-    session.regenerate('templated');
+    session.forceRender('templated');
     await flush();
 
     expect(calls).toEqual(['cat']);
@@ -182,7 +182,7 @@ it('renders a generated effectful template automatically on later changes', asyn
     const session = sessionFor({ deferEffectful: true });
 
     show(session, { templated: '{{ prompt("x") }}' }, { word: 'a' });
-    session.regenerate('templated');
+    session.forceRender('templated');
     await flush();
 
     show(session, { templated: '{{ prompt("x") }}' }, { word: 'b' });
@@ -339,14 +339,14 @@ it('clears deferred state when a template is removed', () => {
     expect(session.getSnapshot().deferred).toEqual({});
 });
 
-it('renders again on regenerate even when nothing changed', async () => {
+it('renders again on forceRender even when nothing changed', async () => {
     const calls: string[] = [];
     behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
     const session = sessionFor();
 
     show(session, { templated: '{{ word }}' }, { word: 'cat' });
     await flush();
-    session.regenerate('templated');
+    session.forceRender('templated');
     await flush();
 
     expect(calls).toEqual(['cat', 'cat']);
@@ -473,12 +473,12 @@ describe('value for export', () => {
         const session = sessionFor({ deferEffectful: true });
 
         show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
-        session.regenerate('templated');
+        session.forceRender('templated');
 
         const resolved = session.value('templated').resolve();
-        requests[0].resolve({ value: 'regenerated', diagnostics: [], unresolved: [] });
+        requests[0].resolve({ value: 'forced', diagnostics: [], unresolved: [] });
 
-        await expect(resolved).resolves.toBe('regenerated');
+        await expect(resolved).resolves.toBe('forced');
     });
 
     it('starts one render when several exports resolve the same field', async () => {

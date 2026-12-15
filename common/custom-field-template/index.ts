@@ -1,4 +1,4 @@
-import { buildExprContext, wordValueNames } from '@project/common/custom-field-template/context';
+import { buildExprContext, contextValues } from '@project/common/custom-field-template/context';
 import type { FieldTemplateContext } from '@project/common/custom-field-template/context';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
@@ -10,7 +10,7 @@ export type {
     FieldTemplateContext,
     SurroundingSubtitles,
 } from '@project/common/custom-field-template/context';
-export { buildExprContext, contextValueNames } from '@project/common/custom-field-template/context';
+export { buildExprContext, contextValues } from '@project/common/custom-field-template/context';
 export type {
     CaretContext,
     CompletionKind,
@@ -66,7 +66,14 @@ export function templatesMissingWordOrDefinition(
 
         for (const dependency of compiled.template.dependencies) {
             if (dependency === 'definition' && values.definition === '') return true;
-            if (values.word === '' && dependency !== 'surrounding' && wordValueNames.has(dependency)) return true;
+            if (
+                values.word === '' &&
+                dependency !== 'surrounding' &&
+                'fromWord' in contextValues[dependency] &&
+                contextValues[dependency].fromWord === true
+            ) {
+                return true;
+            }
         }
     }
 

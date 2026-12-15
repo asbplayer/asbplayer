@@ -1,6 +1,6 @@
-import type { FunctionSignature } from '@project/common/custom-field-template/functions';
-import { functionSignatures } from '@project/common/custom-field-template/functions';
-import { isContextValueName } from '@project/common/custom-field-template/context';
+import type { ExprFunction } from '@project/common/custom-field-template/functions';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
+import { contextValues } from '@project/common/custom-field-template/context';
 import type { ContextValueName } from '@project/common/custom-field-template/context';
 import { scanTemplateSource, tokenizeExpression } from '@project/common/custom-field-template/lexer';
 import type { ExpressionToken } from '@project/common/custom-field-template/lexer';
@@ -57,10 +57,13 @@ interface BlockFrame {
 
 const describeToken = (token: ExpressionToken): string => `"${token.value}"`;
 
-const describeArity = (signature: FunctionSignature): string =>
-    signature.minArgs === signature.maxArgs ? `${signature.minArgs}` : `${signature.minArgs} to ${signature.maxArgs}`;
+const isContextValueName = (name: string): name is ContextValueName => Object.hasOwn(contextValues, name);
 
-const signatureFor = (name: string): FunctionSignature | undefined => functionSignatures[name];
+const describeArity = (fn: ExprFunction): string =>
+    fn.minArgs === fn.maxArgs ? `${fn.minArgs}` : `${fn.minArgs} to ${fn.maxArgs}`;
+
+const functionFor = (name: string): ExprFunction | undefined =>
+    Object.hasOwn(expressionFunctions, name) ? expressionFunctions[name] : undefined;
 
 const parseString = (content: string, depth: number, state: ParserState): Expr | undefined => {
     if (!content.includes('{{')) return { kind: 'literal', value: content };
@@ -111,15 +114,15 @@ const parseCall = (state: ParserState, name: string, depth: number, nesting: num
         }
     }
 
-    const signature = signatureFor(name);
+    const fn = functionFor(name);
 
-    if (signature === undefined) {
+    if (fn === undefined) {
         state.errors.push(`Unknown function "${name}"`);
         return undefined;
     }
 
-    if (args.length < signature.minArgs || args.length > signature.maxArgs) {
-        state.errors.push(`Function "${name}" expects ${describeArity(signature)} arguments, got ${args.length}`);
+    if (args.length < fn.minArgs || args.length > fn.maxArgs) {
+        state.errors.push(`Function "${name}" expects ${describeArity(fn)} arguments, got ${args.length}`);
         return undefined;
     }
 

@@ -1109,7 +1109,7 @@ const AnkiDialog = ({
                                             diagnostics={renderedCustomFields.diagnostics[model.key]}
                                             unresolved={renderedCustomFields.unresolved[model.key]}
                                             deferred={renderedCustomFields.deferred[model.key] === true}
-                                            onGenerate={() => renderedCustomFields.regenerate(model.key)}
+                                            onGenerate={() => renderedCustomFields.forceRender(model.key)}
                                             overrideValue={customFieldOverrides[model.key]}
                                             onOverrideChange={
                                                 templatedCustomFields[model.key] === undefined

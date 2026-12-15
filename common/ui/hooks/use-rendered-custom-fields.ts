@@ -10,7 +10,7 @@ export interface RenderedCustomFields {
     readonly pending: Readonly<Record<string, true>>;
     /** Per field: not rendered yet because it may have side effects. */
     readonly deferred: Readonly<Record<string, true>>;
-    readonly regenerate: (name: string) => void;
+    readonly forceRender: (name: string) => void;
 }
 
 interface Options {
@@ -31,7 +31,7 @@ export function useRenderedCustomFields({ session, templates, context }: Options
         session.update({ templates, context });
     }, [session, templates, context]);
 
-    const regenerate = useCallback((name: string) => session.regenerate(name), [session]);
+    const forceRender = useCallback((name: string) => session.forceRender(name), [session]);
 
-    return useMemo(() => ({ ...snapshot, regenerate }), [snapshot, regenerate]);
+    return useMemo(() => ({ ...snapshot, forceRender }), [snapshot, forceRender]);
 }

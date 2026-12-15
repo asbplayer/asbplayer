@@ -222,13 +222,13 @@ describe('TemplateRenderCache', () => {
     it('keys the surrounding dependency on the surrounding window', () => {
         const cache = new TemplateRenderCache();
         const source = '{{ surrounding_subtitle(0) }}';
-        const first = exprContext({ surrounding: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } });
+        const first = exprContext({ surroundingWindow: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } });
 
         cache.set(source, first, ['surrounding'], result('first'));
 
         expect(cache.get(source, first, ['surrounding'])).toEqual(result('first'));
 
-        const second = exprContext({ surrounding: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } });
+        const second = exprContext({ surroundingWindow: { subtitles: [subtitle('second', 0, 100)], cueIndex: 0 } });
         expect(cache.get(source, second, ['surrounding'])).toBeUndefined();
         // No dependency, no hit.
         expect(cache.get(source, second, [])).toBeUndefined();

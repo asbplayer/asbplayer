@@ -8,7 +8,7 @@ const values = exprContext({
     definition: 'cat',
     sentence: '猫が好き',
     deck: 'Japanese',
-    surrounding: {
+    surroundingWindow: {
         subtitles: [
             subtitle('前', 0, 10),
             subtitle('今', 20, 30),
@@ -35,6 +35,8 @@ const renderValue = async (source: string) => (await render(source)).value;
 const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{ unknown }}', /Unknown identifier "unknown"/],
     ['{{ missing_function(word) }}', /Unknown function "missing_function"/],
+    ['{{ constructor(word) }}', /Unknown function "constructor"/],
+    ['{{ toString(word) }}', /Unexpected character "S"/],
     ['{{ trim() }}', /Function "trim" expects 1 arguments, got 0/],
     ['{{ trim(word, word) }}', /Function "trim" expects 1 arguments, got 2/],
     ['{{ replace(word, "a") }}', /Function "replace" expects 3 arguments, got 2/],
@@ -44,6 +46,7 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{ word', /Unterminated "\{\{"/],
     ['{{ word + 1 }}', /Unexpected character "\+"/],
     ['{{ Word }}', /Unexpected character "W"/],
+    ['{{ surrounding }}', /Unknown identifier "surrounding"/],
     ['{{#if word}}a', /Unclosed \{\{#if\}\}/],
     ['{{else}}', /\{\{else\}\} without a matching \{\{#if\}\}/],
     ['{{/if}}', /\{\{\/if\}\} without a matching \{\{#if\}\}/],

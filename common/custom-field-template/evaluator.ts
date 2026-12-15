@@ -94,7 +94,7 @@ class Evaluator {
     }
 
     private async renderCall(name: string, args: readonly Expr[]): Promise<string> {
-        const fn = expressionFunctions[name];
+        const fn = Object.hasOwn(expressionFunctions, name) ? expressionFunctions[name] : undefined;
 
         if (fn === undefined) {
             this.diagnostics.push({ message: `Unknown function "${name}"` });
