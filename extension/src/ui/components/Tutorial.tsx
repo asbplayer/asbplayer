@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Fade from '@mui/material/Fade';
 import Button from '@mui/material/Button';
 import TabRegistry from '@/services/tab-registry';
+import { ReadOnlyStorageArea } from '@/services/tab-registry-storage';
 import { SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
 import Dialog from '@mui/material/Dialog';
@@ -24,7 +25,7 @@ import { docsUrl } from '@project/common/util/project';
 import { request } from '@project/extension/src/services/messaging';
 
 const settingsProvider = new SettingsProvider(new ExtensionSettingsStorage());
-const tabRegistry = new TabRegistry(settingsProvider);
+const tabRegistry = new TabRegistry(settingsProvider, new ReadOnlyStorageArea(browser.storage.session));
 const zIndexTop = 2147483648;
 
 const useExtensionState = () => {
