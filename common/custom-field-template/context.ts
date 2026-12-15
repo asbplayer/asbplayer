@@ -12,7 +12,6 @@ export interface FieldTemplateContext {
     readonly track1: string;
     readonly track2: string;
     readonly track3: string;
-    readonly tags: readonly string[];
     readonly deck: string;
     readonly noteType: string;
 }
@@ -228,9 +227,6 @@ export const contextValues = {
     },
     track3: {
         compute: ({ input: { track3 } }) => track3,
-    },
-    tags: {
-        compute: ({ input: { tags } }) => tags.join(', '),
     },
     subtitle_start_ms: {
         compute: ({ subtitle }) => String(subtitle.start),

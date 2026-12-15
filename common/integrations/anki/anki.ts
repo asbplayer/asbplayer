@@ -244,7 +244,6 @@ export async function exportCard(
         definition: card.definition || existingNote?.fields?.[ankiSettings.definitionField]?.value || '',
         source,
         url: card.url ?? '',
-        tags: ankiSettings.tags,
         deck: ankiSettings.deck,
         noteType: ankiSettings.noteType,
     });

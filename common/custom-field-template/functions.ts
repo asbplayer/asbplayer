@@ -5,8 +5,10 @@ import type {
     SurroundingSubtitles,
 } from '@project/common/custom-field-template/context';
 
+export type ExprValue = string | boolean;
+
 export interface ExprFunction {
-    readonly call: (args: string[], context: ExprContext) => string | Promise<string>;
+    readonly call: (args: readonly ExprValue[], context: ExprContext) => ExprValue | Promise<ExprValue>;
     readonly minArgs: number;
     readonly maxArgs: number;
     /** Parameter names for completion display. */
@@ -49,12 +51,20 @@ const surroundingValue = (surrounding: SurroundingSubtitles, argument: string, f
     return furigana ? furiganaHtml(cue.text, cue.tokenization) : cue.text;
 };
 
+const text = (value: ExprValue): string => String(value);
+
+const exactlyTwo = (first: string, second: string): Pick<ExprFunction, 'minArgs' | 'maxArgs' | 'params'> => ({
+    minArgs: 2,
+    maxArgs: 2,
+    params: [first, second],
+});
+
 export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
-    trim: { ...exactlyOne('value'), call: ([value]) => value.trim() },
+    trim: { ...exactlyOne('value'), call: ([value]) => text(value).trim() },
     // Require a tag-like `<letter…>` (or a comment) so plain text like `a < b > c` survives.
     strip_html: {
         ...exactlyOne('value'),
-        call: ([value]) => value.replace(/<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>/g, ''),
+        call: ([value]) => text(value).replace(/<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>/g, ''),
     },
     replace: {
         minArgs: 3,
@@ -62,30 +72,39 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
         params: ['value', 'from', 'to'],
         // An empty `from` would insert the replacement between every character. The
         // function form keeps `$&` and friends in `to` literal.
-        call: ([value, from, to]) => (from === '' ? value : value.replaceAll(from, () => to)),
+        call: ([value, from, to]) => {
+            const valueText = text(value);
+            const fromText = text(from);
+
+            return fromText === '' ? valueText : valueText.replaceAll(fromText, () => text(to));
+        },
     },
-    lower: { ...exactlyOne('value'), call: ([value]) => value.toLowerCase() },
-    empty: { ...exactlyOne('value'), call: ([value]) => String(!isTruthy(value)) },
+    lower: { ...exactlyOne('value'), call: ([value]) => text(value).toLowerCase() },
+    empty: { ...exactlyOne('value'), call: ([value]) => !isTruthy(value) },
+    eq: { ...exactlyTwo('a', 'b'), call: ([a, b]) => a === b },
+    ne: { ...exactlyTwo('a', 'b'), call: ([a, b]) => a !== b },
+    and: { ...exactlyTwo('a', 'b'), call: ([a, b]) => isTruthy(a) && isTruthy(b) },
+    or: { ...exactlyTwo('a', 'b'), call: ([a, b]) => isTruthy(a) || isTruthy(b) },
+    not: { ...exactlyOne('value'), call: ([value]) => !isTruthy(value) },
     // `prompt` is absent until the LLM integration lands. Restoring the entry here
     // is all the language needs. Mark it `effectful` and give it a debounce so
     // history views defer it.
     surrounding_subtitle: {
         ...exactlyOne('offset'),
         dependencies: ['surrounding'],
-        call: ([index], context) => surroundingValue(context.surroundingWindow, index, false),
+        call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), false),
     },
     surrounding_subtitle_furigana: {
         ...exactlyOne('offset', true),
         dependencies: ['surrounding'],
-        call: ([index], context) => surroundingValue(context.surroundingWindow, index, true),
+        call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), true),
     },
 };
 
 /**
- * The language encodes booleans as the text `true`/`false`, so only an empty
- * string or `false` is falsey. `0` is a real value: pitch accent 0 and a cue
- * starting at 0 ms both exist.
+ * Only `false` and the empty string are falsey. `0` is a real value. Pitch
+ * accent 0 and a cue starting at 0 ms both exist.
  */
-export function isTruthy(value: string): boolean {
-    return value !== '' && value !== 'false';
+export function isTruthy(value: ExprValue): boolean {
+    return typeof value === 'boolean' ? value : value !== '';
 }

@@ -1,4 +1,4 @@
-import type { ExprFunction } from '@project/common/custom-field-template/functions';
+import type { ExprFunction, ExprValue } from '@project/common/custom-field-template/functions';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import { contextValues } from '@project/common/custom-field-template/context';
 import type { ContextValueName } from '@project/common/custom-field-template/context';
@@ -25,7 +25,7 @@ export interface ConditionalPart {
 export type TemplatePart = TextPart | ExpressionPart | ConditionalPart;
 
 export type Expr =
-    | { readonly kind: 'literal'; readonly value: string }
+    | { readonly kind: 'literal'; readonly value: ExprValue }
     | { readonly kind: 'reference'; readonly name: ContextValueName }
     | { readonly kind: 'call'; readonly name: string; readonly args: readonly Expr[] }
     | { readonly kind: 'string'; readonly parts: readonly TemplatePart[] };
@@ -55,6 +55,7 @@ type BlockFrame =
           readonly thenParts: TemplatePart[];
           readonly elseParts: TemplatePart[];
           elseMode: boolean;
+          readonly chained: boolean;
       }
     | {
           readonly kind: 'function';
@@ -192,7 +193,7 @@ const parseExpression = (state: ParserState, depth: number, nesting: number): Ex
 
     if (next?.kind === 'punct' && next.value === '(') return parseCall(state, token.value, depth, nesting);
 
-    if (token.value === 'true' || token.value === 'false') return { kind: 'literal', value: token.value };
+    if (token.value === 'true' || token.value === 'false') return { kind: 'literal', value: token.value === 'true' };
 
     if (!isContextValueName(token.value)) {
         state.errors.push(`Unknown identifier "${token.value}"`);
@@ -285,6 +286,7 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
                     thenParts: [],
                     elseParts: [],
                     elseMode: false,
+                    chained: false,
                 });
             } else {
                 const fn = functionFor(part.name);
@@ -301,6 +303,43 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
                     kind: 'function',
                     name: part.name,
                     bodyParts: [],
+                });
+            }
+
+            continue;
+        }
+
+        if (part.kind === 'else-if') {
+            if (stack.length >= MAX_BLOCK_DEPTH) {
+                return {
+                    ok: false,
+                    errors: [...errors, `Blocks cannot be nested deeper than ${MAX_BLOCK_DEPTH} levels`],
+                };
+            }
+
+            const frame = stack[stack.length - 1];
+
+            if (frame === undefined) {
+                errors.push('{{else if}} without a matching {{#if}}');
+            } else if (frame.kind === 'function') {
+                errors.push(`{{else if}} is not allowed in {{#${frame.name}}}`);
+            } else if (frame.elseMode) {
+                errors.push('Duplicate {{else}} in {{#if}}');
+            } else {
+                frame.elseMode = true;
+
+                const condition = parseExpressionSource(part.source, depth);
+
+                if (!condition.ok) errors.push(...condition.errors);
+
+                stack.push({
+                    kind: 'if',
+                    // A failed condition still opens a frame so the matching {{/if}} pairs.
+                    condition: condition.ok ? condition.expr : { kind: 'literal', value: '' },
+                    thenParts: [],
+                    elseParts: [],
+                    elseMode: false,
+                    chained: true,
                 });
             }
 
@@ -336,22 +375,40 @@ export function parseTemplate(source: string, depth = 1): ParseTemplateResult {
             errors.push(`{{/${part.name}}} does not match {{#${frameName}}}`);
         }
 
-        if (frame.kind === 'if') {
-            currentParts().push({
-                kind: 'conditional',
-                condition: frame.condition,
-                thenParts: frame.thenParts,
-                elseParts: frame.elseParts,
-            });
-        } else {
-            currentParts().push({
-                kind: 'expression',
-                expr: {
-                    kind: 'call',
-                    name: frame.name,
-                    args: [{ kind: 'string', parts: frame.bodyParts }],
-                },
-            });
+        let currentFrame: BlockFrame = frame;
+
+        for (;;) {
+            const node: TemplatePart =
+                currentFrame.kind === 'if'
+                    ? {
+                          kind: 'conditional',
+                          condition: currentFrame.condition,
+                          thenParts: currentFrame.thenParts,
+                          elseParts: currentFrame.elseParts,
+                      }
+                    : {
+                          kind: 'expression',
+                          expr: {
+                              kind: 'call',
+                              name: currentFrame.name,
+                              args: [{ kind: 'string', parts: currentFrame.bodyParts }],
+                          },
+                      };
+
+            if (currentFrame.kind !== 'if' || !currentFrame.chained) {
+                currentParts().push(node);
+                break;
+            }
+
+            const parent = stack.pop();
+
+            if (parent === undefined || parent.kind !== 'if') {
+                currentParts().push(node);
+                break;
+            }
+
+            parent.elseParts.push(node);
+            currentFrame = parent;
         }
     }
 
