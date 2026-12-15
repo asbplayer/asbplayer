@@ -293,8 +293,6 @@ const AnkiDialog = ({
         setWidth(element?.getBoundingClientRect().width ?? 0);
     }, []);
     const { t } = useTranslation();
-    // Without a connection or a target note type, the actions cannot work.
-    const ankiActionsDisabled = disabled || !ankiIsAvailable || !settings.deck || !settings.noteType;
 
     // An empty template means the field is manual. Older settings and imports can
     // contain one.
@@ -1240,7 +1238,6 @@ const AnkiDialog = ({
                     <Tooltip title={t('cardSelectUi.title')}>
                         <AnkiDialogButton
                             ref={updateSpecificButtonRef}
-                            disabled={ankiActionsDisabled}
                             focusVisible={focusedAction === 'updateSpecific'}
                             onBlurVisible={handleActionBlur}
                             onClick={() => setCardSelectDialogOpen(true)}
@@ -1253,7 +1250,6 @@ const AnkiDialog = ({
                     </Tooltip>
                     <AnkiDialogButton
                         ref={openInAnkiButtonRef}
-                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'gui'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleOpenInAnki}
@@ -1262,7 +1258,6 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={updateLastButtonRef}
-                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'updateLast'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleUpdateLastCard}
@@ -1271,7 +1266,6 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={exportButtonRef}
-                        disabled={ankiActionsDisabled}
                         focusVisible={focusedAction === 'default'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleExport}
