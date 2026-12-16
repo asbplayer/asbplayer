@@ -17,7 +17,7 @@ A custom field's template can be configured from **Settings -> Anki**:
 A template is literal text with expressions in double braces.
 
 ```
-Sentence: {{ sentence }}
+Sentence: {{ card_sentence }}
 ```
 
 The syntax resembles Handlebars, but it is not Handlebars. It is deliberately small. There are no loops, variables, partials, or operators. An expression is either a value or a function call.
@@ -38,19 +38,19 @@ Function arguments are values or text in double quotes. In text in double quotes
 Use a block to choose between two results.
 
 ```
-{{#if empty(definition)}}
+{{#if empty(card_definition)}}
 No definition
 {{else}}
-{{ definition }}
+{{ card_definition }}
 {{/if}}
 ```
 
 `else` is optional and blocks can be nested. Chain conditions with `else if`. Each `else if` counts toward the block nesting depth.
 
 ```
-{{#if empty(word)}}
+{{#if empty(card_word)}}
 No word
-{{else if empty(definition)}}
+{{else if empty(card_definition)}}
 No definition
 {{else}}
 Both present
@@ -69,7 +69,7 @@ Any function that takes exactly one argument can also be written as a block. The
 
 ```
 {{#trim}}
-{{ sentence }}
+{{ card_sentence }}
 {{/trim}}
 ```
 
@@ -79,22 +79,22 @@ Any function that takes exactly one argument can also be written as a block. The
 
 | Value | Description |
 | --- | --- |
-| `word` | The mined word. |
-| `definition` | The definition in the dialog. |
-| `sentence` | The sentence text in the dialog. |
-| `source` | The subtitle file or video name and timestamp. |
-| `url` | The URL the card was mined from, when available. |
-| `track1` | Subtitles from track 1. |
-| `track2` | Subtitles from track 2. |
-| `track3` | Subtitles from track 3. |
+| `card_word` | The mined word. |
+| `card_definition` | The definition in the dialog. |
+| `card_sentence` | The sentence text in the dialog. |
+| `card_source` | The subtitle file or video name and timestamp. |
+| `card_url` | The URL the card was mined from, when available. |
+| `card_track1` | Subtitles from track 1. |
+| `card_track2` | Subtitles from track 2. |
+| `card_track3` | Subtitles from track 3. |
 | `subtitle_start_ms` | Start of the mined subtitle, in milliseconds. |
 | `subtitle_end_ms` | End of the mined subtitle, in milliseconds. |
 | `subtitle_duration_ms` | Duration of the mined subtitle, in milliseconds. |
 | `subtitle_display_time` | Formatted start time of the mined subtitle. |
 | `media_file_name` | The media file name, when available. |
 | `subtitle_file_name` | The subtitle file name. |
-| `deck` | The configured deck. |
-| `note_type` | The configured note type. |
+| `anki_deck` | The configured deck. |
+| `anki_note_type` | The configured note type. |
 | `word_reading` | Reading of the mined word. Requires [annotations](../guides/annotation.md). |
 | `word_frequency` | Frequency of the mined word. Requires [annotations](../guides/annotation.md). |
 | `word_status` | Dictionary status of the mined word. Requires [annotations](../guides/annotation.md). |
@@ -124,29 +124,29 @@ Any function that takes exactly one argument can also be written as a block. The
 Write the sentence and definition on separate lines.
 
 ```
-Sentence: {{ sentence }}
-Definition: {{ definition }}
+Sentence: {{ card_sentence }}
+Definition: {{ card_definition }}
 ```
 
 Blank out the mined word in the sentence.
 
 ```
-{{ replace(sentence, word, "＿＿") }}
+{{ replace(card_sentence, card_word, "＿＿") }}
 ```
 
 Bold the mined word in the sentence.
 
 ```
-{{ replace(sentence, word, "<b>{{ word }}</b>") }}
+{{ replace(card_sentence, card_word, "<b>{{ card_word }}</b>") }}
 ```
 
 Bold the target word in the sentence, rendering the sentence with its furigana if available.
 
 ```
 {{ #if subtitle_furigana }}
-{{ replace(subtitle_furigana, word, "<b>{{word}}</b>") }}
+{{ replace(subtitle_furigana, card_word, "<b>{{card_word}}</b>") }}
 {{ else }}
-{{ replace(sentence, word, "<b>{{word}}</b>") }}
+{{ replace(card_sentence, card_word, "<b>{{card_word}}</b>") }}
 {{ /if }}
 ```
 
@@ -154,6 +154,6 @@ Show the lines around the mined subtitle.
 
 ```
 {{ surrounding_subtitle(-1) }}
-{{ sentence }}
+{{ card_sentence }}
 {{ surrounding_subtitle(1) }}
 ```

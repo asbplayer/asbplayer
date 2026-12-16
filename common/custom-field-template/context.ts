@@ -205,35 +205,35 @@ export interface ContextValueDefinition {
 }
 
 export const contextValues = {
-    word: {
+    card_word: {
         requires: ['word'],
         compute: ({ input: { word } }) => word,
     },
-    definition: {
+    card_definition: {
         requires: ['definition'],
         compute: ({ input: { definition } }) => definition,
     },
-    sentence: {
+    card_sentence: {
         requires: ['text'],
         compute: ({ input: { text } }) => text,
     },
-    source: {
+    card_source: {
         requires: ['source'],
         compute: ({ input: { source } }) => source,
     },
-    url: {
+    card_url: {
         requires: ['url'],
         compute: ({ input: { url } }) => url,
     },
-    track1: {
+    card_track1: {
         requires: ['track1'],
         compute: ({ input: { track1 } }) => track1,
     },
-    track2: {
+    card_track2: {
         requires: ['track2'],
         compute: ({ input: { track2 } }) => track2,
     },
-    track3: {
+    card_track3: {
         requires: ['track3'],
         compute: ({ input: { track3 } }) => track3,
     },
@@ -261,11 +261,11 @@ export const contextValues = {
         requires: ['card'],
         compute: ({ input: { card } }) => card.subtitleFileName,
     },
-    deck: {
+    anki_deck: {
         requires: ['deck'],
         compute: ({ input: { deck } }) => deck,
     },
-    note_type: {
+    anki_note_type: {
         requires: ['noteType'],
         compute: ({ input: { noteType } }) => noteType,
     },

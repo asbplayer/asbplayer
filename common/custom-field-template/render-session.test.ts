@@ -57,7 +57,7 @@ const recordingBehavior = (
     dependencies,
     debounceMs: 0,
     render: async (context) => {
-        const word = context.word;
+        const word = context.card_word;
         calls.push(word);
         return { value: value(word), diagnostics: [], unresolved: [] };
     },
@@ -72,10 +72,10 @@ afterEach(() => {
 });
 
 it('renders templated fields and ignores manual fields', async () => {
-    behaviors.set('{{ word }}', recordingBehavior([], ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior([], ['card_word']));
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}', manual: undefined }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}', manual: undefined }, { card_word: 'cat' });
     await flush();
 
     expect(session.getSnapshot()).toMatchObject({
@@ -123,20 +123,20 @@ it('exposes unresolved values per field', async () => {
     behaviors.set('{{ prompt("x") }}', {
         dependencies: [],
         debounceMs: 0,
-        render: async () => ({ value: '', diagnostics: [], unresolved: ['word'] }),
+        render: async () => ({ value: '', diagnostics: [], unresolved: ['card_word'] }),
     });
     const session = sessionFor();
 
-    show(session, { templated: '{{ prompt("x") }}' }, { word: '' });
+    show(session, { templated: '{{ prompt("x") }}' }, { card_word: '' });
     await flush();
 
-    expect(session.getSnapshot().unresolved).toEqual({ templated: ['word'] });
+    expect(session.getSnapshot().unresolved).toEqual({ templated: ['card_word'] });
 });
 
 it('drops the previous unresolved list when a new render starts', async () => {
     const requests: ReturnType<typeof deferred>[] = [];
-    behaviors.set('{{ word }}', {
-        dependencies: ['word'],
+    behaviors.set('{{ card_word }}', {
+        dependencies: ['card_word'],
         debounceMs: 0,
         render: () => {
             const request = deferred();
@@ -146,12 +146,12 @@ it('drops the previous unresolved list when a new render starts', async () => {
     });
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: '' });
-    requests[0].resolve({ value: '', diagnostics: [], unresolved: ['word'] });
+    show(session, { templated: '{{ card_word }}' }, { card_word: '' });
+    requests[0].resolve({ value: '', diagnostics: [], unresolved: ['card_word'] });
     await flush();
-    expect(session.getSnapshot().unresolved).toEqual({ templated: ['word'] });
+    expect(session.getSnapshot().unresolved).toEqual({ templated: ['card_word'] });
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
     expect(session.getSnapshot().unresolved).toEqual({});
 
     requests[1].resolve({ value: 'cat', diagnostics: [], unresolved: [] });
@@ -161,10 +161,10 @@ it('drops the previous unresolved list when a new render starts', async () => {
 
 it('defers effectful templates until asked', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['card_word']), hasEffects: true });
     const session = sessionFor({ deferEffectful: true });
 
-    show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+    show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'cat' });
 
     expect(calls).toEqual([]);
     expect(session.getSnapshot().deferred).toEqual({ templated: true });
@@ -178,14 +178,14 @@ it('defers effectful templates until asked', async () => {
 
 it('renders a generated effectful template automatically on later changes', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+    behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['card_word']), hasEffects: true });
     const session = sessionFor({ deferEffectful: true });
 
-    show(session, { templated: '{{ prompt("x") }}' }, { word: 'a' });
+    show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'a' });
     session.forceRender('templated');
     await flush();
 
-    show(session, { templated: '{{ prompt("x") }}' }, { word: 'b' });
+    show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'b' });
     await flush();
 
     expect(calls).toEqual(['a', 'b']);
@@ -193,10 +193,10 @@ it('renders a generated effectful template automatically on later changes', asyn
 
 it('renders non-effectful templates normally when deferring', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
     const session = sessionFor({ deferEffectful: true });
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
     await flush();
 
     expect(calls).toEqual(['cat']);
@@ -205,17 +205,17 @@ it('renders non-effectful templates normally when deferring', async () => {
 
 it('re-renders only when a declared dependency changes', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat', definition: 'one' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat', card_definition: 'one' });
     await flush();
-    show(session, { templated: '{{ word }}' }, { word: 'cat', definition: 'two' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat', card_definition: 'two' });
     await flush();
 
     expect(calls).toEqual(['cat']);
 
-    show(session, { templated: '{{ word }}' }, { word: 'dog', definition: 'two' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'dog', card_definition: 'two' });
     await flush();
 
     expect(calls).toEqual(['cat', 'dog']);
@@ -225,16 +225,16 @@ it('re-renders only when a declared dependency changes', async () => {
 it('waits for the template debounce, restarting it on each change', async () => {
     vi.useFakeTimers();
     const calls: string[] = [];
-    behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+    behaviors.set('{{ prompt(card_word) }}', { ...recordingBehavior(calls, ['card_word']), debounceMs: 1_000 });
     const session = sessionFor();
 
-    show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+    show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
     expect(calls).toEqual([]);
 
     await vi.advanceTimersByTimeAsync(900);
     expect(calls).toEqual([]);
 
-    show(session, { templated: '{{ prompt(word) }}' }, { word: 'b' });
+    show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'b' });
     await vi.advanceTimersByTimeAsync(900);
     expect(calls).toEqual([]);
 
@@ -244,8 +244,8 @@ it('waits for the template debounce, restarting it on each change', async () => 
 
 it('retains the previous value while a render is in flight and discards superseded results', async () => {
     const requests: ReturnType<typeof deferred>[] = [];
-    behaviors.set('{{ word }}', {
-        dependencies: ['word'],
+    behaviors.set('{{ card_word }}', {
+        dependencies: ['card_word'],
         debounceMs: 0,
         render: () => {
             const request = deferred();
@@ -255,15 +255,15 @@ it('retains the previous value while a render is in flight and discards supersed
     });
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] });
     await flush();
     expect(session.getSnapshot().values).toEqual({ templated: 'a' });
 
-    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'b' });
     expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
 
-    show(session, { templated: '{{ word }}' }, { word: 'c' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'c' });
     requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] });
     await flush();
 
@@ -277,8 +277,8 @@ it('retains the previous value while a render is in flight and discards supersed
 
 it('does not commit a render after the values return to the value already shown', async () => {
     const requests: ReturnType<typeof deferred>[] = [];
-    behaviors.set('{{ word }}', {
-        dependencies: ['word'],
+    behaviors.set('{{ card_word }}', {
+        dependencies: ['card_word'],
         debounceMs: 0,
         render: () => {
             const request = deferred();
@@ -288,11 +288,11 @@ it('does not commit a render after the values return to the value already shown'
     });
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] });
     await flush();
-    show(session, { templated: '{{ word }}' }, { word: 'b' });
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'b' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
 
     expect(requests).toHaveLength(2);
 
@@ -304,21 +304,21 @@ it('does not commit a render after the values return to the value already shown'
 
 it('reuses a cached result, including a diagnostic-only one, instead of rendering again', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ word }}', {
-        dependencies: ['word'],
+    behaviors.set('{{ card_word }}', {
+        dependencies: ['card_word'],
         debounceMs: 0,
         render: async (context) => {
-            calls.push(context.word);
+            calls.push(context.card_word);
             return { value: '', diagnostics: [{ message: 'failed' }], unresolved: [] };
         },
     });
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     await flush();
-    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'b' });
     await flush();
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     await flush();
 
     expect(calls).toEqual(['a', 'b']);
@@ -341,10 +341,10 @@ it('clears deferred state when a template is removed', () => {
 
 it('renders again on forceRender even when nothing changed', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
     await flush();
     session.forceRender('templated');
     await flush();
@@ -365,15 +365,15 @@ it('reports compile errors as an empty value with diagnostics', () => {
 
 it('keeps the snapshot identity when an update changes nothing', async () => {
     const calls: string[] = [];
-    behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
     const session = sessionFor();
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
     await flush();
 
     const snapshot = session.getSnapshot();
 
-    show(session, { templated: '{{ word }}' }, { word: 'cat' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
 
     expect(session.getSnapshot()).toBe(snapshot);
     expect(calls).toEqual(['cat']);
@@ -381,7 +381,7 @@ it('keeps the snapshot identity when an update changes nothing', async () => {
 
 it('compiles each source once per session', async () => {
     const compiles: string[] = [];
-    behaviors.set('{{ word }}', recordingBehavior([], ['word']));
+    behaviors.set('{{ card_word }}', recordingBehavior([], ['card_word']));
     const session = new CustomFieldRenderSession({
         compile: (source) => {
             compiles.push(source);
@@ -389,21 +389,21 @@ it('compiles each source once per session', async () => {
         },
     });
 
-    show(session, { templated: '{{ word }}' }, { word: 'a' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     await flush();
-    show(session, { templated: '{{ word }}' }, { word: 'b' });
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'b' });
     await flush();
 
-    expect(compiles).toEqual(['{{ word }}']);
+    expect(compiles).toEqual(['{{ card_word }}']);
 });
 
 describe('value for export', () => {
     it('returns the shown value without rendering when it is current', async () => {
         const calls: string[] = [];
-        behaviors.set('{{ word }}', recordingBehavior(calls, ['word']));
+        behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
         const session = sessionFor();
 
-        show(session, { templated: '{{ word }}' }, { word: 'cat' });
+        show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
         await flush();
 
         await expect(session.value('templated').resolve()).resolves.toBe('value:cat');
@@ -412,8 +412,8 @@ describe('value for export', () => {
 
     it('joins a render that is already in flight', async () => {
         const requests: ReturnType<typeof deferred>[] = [];
-        behaviors.set('{{ word }}', {
-            dependencies: ['word'],
+        behaviors.set('{{ card_word }}', {
+            dependencies: ['card_word'],
             debounceMs: 0,
             render: () => {
                 const request = deferred();
@@ -423,7 +423,7 @@ describe('value for export', () => {
         });
         const session = sessionFor();
 
-        show(session, { templated: '{{ word }}' }, { word: 'a' });
+        show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
 
         const resolved = session.value('templated').resolve();
         requests[0].resolve({ value: 'joined', diagnostics: [], unresolved: [] });
@@ -435,10 +435,10 @@ describe('value for export', () => {
     it('starts a debounced render immediately', async () => {
         vi.useFakeTimers();
         const calls: string[] = [];
-        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        behaviors.set('{{ prompt(card_word) }}', { ...recordingBehavior(calls, ['card_word']), debounceMs: 1_000 });
         const session = sessionFor();
 
-        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
 
         await expect(session.value('templated').resolve()).resolves.toBe('value:a');
         expect(calls).toEqual(['a']);
@@ -449,10 +449,10 @@ describe('value for export', () => {
 
     it('does not render a deferred template', async () => {
         const calls: string[] = [];
-        behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['word']), hasEffects: true });
+        behaviors.set('{{ prompt("x") }}', { ...recordingBehavior(calls, ['card_word']), hasEffects: true });
         const session = sessionFor({ deferEffectful: true });
 
-        show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+        show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'cat' });
 
         await expect(session.value('templated').resolve()).resolves.toBe('');
         expect(calls).toEqual([]);
@@ -461,7 +461,7 @@ describe('value for export', () => {
     it('resolves a deferred field once a re-render is running', async () => {
         const requests: ReturnType<typeof deferred>[] = [];
         behaviors.set('{{ prompt("x") }}', {
-            dependencies: ['word'],
+            dependencies: ['card_word'],
             debounceMs: 0,
             hasEffects: true,
             render: () => {
@@ -472,7 +472,7 @@ describe('value for export', () => {
         });
         const session = sessionFor({ deferEffectful: true });
 
-        show(session, { templated: '{{ prompt("x") }}' }, { word: 'cat' });
+        show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'cat' });
         session.forceRender('templated');
 
         const resolved = session.value('templated').resolve();
@@ -484,8 +484,8 @@ describe('value for export', () => {
     it('starts one render when several exports resolve the same field', async () => {
         vi.useFakeTimers();
         const requests: ReturnType<typeof deferred>[] = [];
-        behaviors.set('{{ prompt(word) }}', {
-            dependencies: ['word'],
+        behaviors.set('{{ prompt(card_word) }}', {
+            dependencies: ['card_word'],
             debounceMs: 1_000,
             render: () => {
                 const request = deferred();
@@ -495,7 +495,7 @@ describe('value for export', () => {
         });
         const session = sessionFor();
 
-        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
 
         const first = session.value('templated').resolve();
         const second = session.value('templated').resolve();
@@ -513,10 +513,10 @@ describe('dispose', () => {
     it('cancels a scheduled render', async () => {
         vi.useFakeTimers();
         const calls: string[] = [];
-        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        behaviors.set('{{ prompt(card_word) }}', { ...recordingBehavior(calls, ['card_word']), debounceMs: 1_000 });
         const session = sessionFor();
 
-        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
         session.dispose();
 
         await vi.advanceTimersByTimeAsync(2_000);
@@ -527,12 +527,12 @@ describe('dispose', () => {
     it('renders again after disposal', async () => {
         vi.useFakeTimers();
         const calls: string[] = [];
-        behaviors.set('{{ prompt(word) }}', { ...recordingBehavior(calls, ['word']), debounceMs: 1_000 });
+        behaviors.set('{{ prompt(card_word) }}', { ...recordingBehavior(calls, ['card_word']), debounceMs: 1_000 });
         const session = sessionFor();
 
-        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
         session.dispose();
-        show(session, { templated: '{{ prompt(word) }}' }, { word: 'a' });
+        show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
 
         await vi.advanceTimersByTimeAsync(1_000);
 
@@ -541,14 +541,14 @@ describe('dispose', () => {
 
     it('ignores a result that arrives after disposal', async () => {
         const request = deferred();
-        behaviors.set('{{ word }}', {
-            dependencies: ['word'],
+        behaviors.set('{{ card_word }}', {
+            dependencies: ['card_word'],
             debounceMs: 0,
             render: () => request.promise,
         });
         const session = sessionFor();
 
-        show(session, { templated: '{{ word }}' }, { word: 'a' });
+        show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
         session.dispose();
         request.resolve({ value: 'late', diagnostics: [], unresolved: [] });
         await flush();

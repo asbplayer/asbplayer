@@ -100,11 +100,11 @@ describe('promptText', () => {
 describe.skip('prompt in templates', () => {
     it('interpolates the prompt text and renders the result', async () => {
         installLanguageModel({ prompt: async (input) => `answer: ${input}` });
-        const compiled = compileTemplate('{{ prompt("define {{word}}") }}');
+        const compiled = compileTemplate('{{ prompt("define {{card_word}}") }}');
 
         if (!compiled.ok) throw new Error(compiled.errors.join(', '));
 
-        const result = await compiled.template.render(exprContext({ word: '猫' }));
+        const result = await compiled.template.render(exprContext({ card_word: '猫' }));
 
         expect(result.value).toBe('answer: define 猫');
         expect(result.diagnostics).toEqual([]);
@@ -146,9 +146,9 @@ describe.skip('prompt dependencies', () => {
 
     it('does not run when an interpolated value is empty', async () => {
         const fake = installLanguageModel({});
-        const template = compiledPrompt('{{ prompt("define {{word}}") }}');
+        const template = compiledPrompt('{{ prompt("define {{card_word}}") }}');
 
-        const result = await template.render(exprContext({ word: '' }));
+        const result = await template.render(exprContext({ card_word: '' }));
 
         expect(result.value).toBe('');
         expect(result.unresolved).toEqual(['word']);
@@ -157,9 +157,9 @@ describe.skip('prompt dependencies', () => {
 
     it('does not run when a referenced value is missing', async () => {
         const fake = installLanguageModel({});
-        const template = compiledPrompt('{{ prompt("define {{word}} in {{sentence}}") }}');
+        const template = compiledPrompt('{{ prompt("define {{card_word}} in {{card_sentence}}") }}');
 
-        const result = await template.render(exprContext({ word: '猫' }));
+        const result = await template.render(exprContext({ card_word: '猫' }));
 
         expect(result.value).toBe('');
         expect(result.unresolved).toEqual(['sentence']);
@@ -168,9 +168,9 @@ describe.skip('prompt dependencies', () => {
 
     it('does not run when the empty value is referenced inside a block', async () => {
         const fake = installLanguageModel({});
-        const template = compiledPrompt('{{ prompt("{{#if word}}about {{ word }}{{/if}}") }}');
+        const template = compiledPrompt('{{ prompt("{{#if card_word}}about {{ card_word }}{{/if}}") }}');
 
-        const result = await template.render(exprContext({ word: '' }));
+        const result = await template.render(exprContext({ card_word: '' }));
 
         expect(result.value).toBe('');
         expect(result.unresolved).toEqual(['word']);
@@ -181,7 +181,7 @@ describe.skip('prompt dependencies', () => {
         const fake = installLanguageModel({ prompt: async (input) => input });
         const template = compiledPrompt('{{ prompt("hello") }}');
 
-        const result = await template.render(exprContext({ definition: '' }));
+        const result = await template.render(exprContext({ card_definition: '' }));
 
         expect(result.value).toBe('hello');
         expect(result.unresolved).toEqual([]);
@@ -190,9 +190,9 @@ describe.skip('prompt dependencies', () => {
 
     it('ignores empty values outside the prompt', async () => {
         installLanguageModel({ prompt: async (input) => `answer: ${input}` });
-        const template = compiledPrompt('{{ prompt("hi") }}{{ definition }}');
+        const template = compiledPrompt('{{ prompt("hi") }}{{ card_definition }}');
 
-        const result = await template.render(exprContext({ definition: '' }));
+        const result = await template.render(exprContext({ card_definition: '' }));
 
         expect(result.value).toBe('answer: hi');
     });

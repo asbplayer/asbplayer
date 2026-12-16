@@ -55,7 +55,7 @@ afterEach(async () => {
 });
 
 it('renders templated fields through the session', async () => {
-    await show({ templated: '{{ word }}', manual: undefined }, { word: 'cat' });
+    await show({ templated: '{{ card_word }}', manual: undefined }, { card_word: 'cat' });
 
     expect(displayed()).toMatchObject({
         values: { templated: 'cat' },
@@ -66,14 +66,14 @@ it('renders templated fields through the session', async () => {
 });
 
 it('renders again when the context changes', async () => {
-    await show({ templated: '{{ word }}' }, { word: 'cat' });
-    await show({ templated: '{{ word }}' }, { word: 'dog' });
+    await show({ templated: '{{ card_word }}' }, { card_word: 'cat' });
+    await show({ templated: '{{ card_word }}' }, { card_word: 'dog' });
 
     expect(displayed().values).toEqual({ templated: 'dog' });
 });
 
 it('force renders on request', async () => {
-    await show({ templated: '{{ word }}' }, { word: 'cat' });
+    await show({ templated: '{{ card_word }}' }, { card_word: 'cat' });
 
     await act(async () => latest!.forceRender('templated'));
 

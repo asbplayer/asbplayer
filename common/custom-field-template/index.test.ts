@@ -10,22 +10,22 @@ describe('templatesMissingWordOrDefinition', () => {
     });
 
     it('ignores templates that do not read word or definition', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ sentence }}' }, emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_sentence }}' }, emptyValues)).toBe(false);
     });
 
     it('is true for a missing word', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ word }}' }, emptyValues)).toBe(true);
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ trim("{{ word }}") }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_word }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ trim("{{ card_word }}") }}' }, emptyValues)).toBe(true);
     });
 
     it('is true for a missing definition', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ definition }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_definition }}' }, emptyValues)).toBe(true);
     });
 
     it('is false when the card supplies both values', () => {
         expect(
             templatesMissingWordOrDefinition(
-                { Hint: '{{ word }} - {{ definition }}' },
+                { Hint: '{{ card_word }} - {{ card_definition }}' },
                 { word: 'cat', definition: 'a cat' }
             )
         ).toBe(false);
@@ -34,7 +34,7 @@ describe('templatesMissingWordOrDefinition', () => {
     it('is true for a missing word even when the definition is supplied', () => {
         expect(
             templatesMissingWordOrDefinition(
-                { Hint: '{{ word }} - {{ definition }}' },
+                { Hint: '{{ card_word }} - {{ card_definition }}' },
                 { word: '', definition: 'a cat' }
             )
         ).toBe(true);

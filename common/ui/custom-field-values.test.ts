@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { resolveCustomFieldValues } from '@project/common/ui/custom-field-values';
 
-const templates = { Hint: '{{ word }}', Note: '{{ definition }}' };
+const templates = { Hint: '{{ card_word }}', Note: '{{ card_definition }}' };
 
 it('keeps manual values for fields without a template', () => {
     expect(resolveCustomFieldValues({ Extra: 'typed' }, {}, {}, templates)).toEqual({
@@ -27,7 +27,7 @@ it('keeps a prototype-named templated field as an own property', () => {
         {},
         {},
         Object.fromEntries([['__proto__', 'rendered']]),
-        Object.fromEntries([['__proto__', '{{ word }}']])
+        Object.fromEntries([['__proto__', '{{ card_word }}']])
     );
 
     expect(Object.hasOwn(resolved, '__proto__')).toBe(true);

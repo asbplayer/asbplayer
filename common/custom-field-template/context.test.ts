@@ -82,22 +82,22 @@ describe('buildExprContext', () => {
             )
         );
 
-        expect(values.word).toBe('テスト');
-        expect(values.definition).toBe('test');
-        expect(values.sentence).toBe('テスト');
-        expect(values.source).toBe('source');
-        expect(values.url).toBe('https://example.com');
-        expect(values.track1).toBe('one');
-        expect(values.track2).toBe('two');
-        expect(values.track3).toBe('three');
+        expect(values.card_word).toBe('テスト');
+        expect(values.card_definition).toBe('test');
+        expect(values.card_sentence).toBe('テスト');
+        expect(values.card_source).toBe('source');
+        expect(values.card_url).toBe('https://example.com');
+        expect(values.card_track1).toBe('one');
+        expect(values.card_track2).toBe('two');
+        expect(values.card_track3).toBe('three');
         expect(values.subtitle_start_ms).toBe('1000');
         expect(values.subtitle_end_ms).toBe('2500');
         expect(values.subtitle_duration_ms).toBe('1500');
         expect(values.subtitle_display_time).toBe('00:02');
         expect(values.media_file_name).toBe('episode.mkv');
         expect(values.subtitle_file_name).toBe('episode.srt');
-        expect(values.deck).toBe('Japanese');
-        expect(values.note_type).toBe('Note');
+        expect(values.anki_deck).toBe('Japanese');
+        expect(values.anki_note_type).toBe('Note');
     });
 
     it('leaves annotation values empty without tokenization', () => {
