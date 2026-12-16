@@ -20,7 +20,7 @@ export const templateCompletions: readonly TemplateCompletion[] = [
             name,
             label: name,
             kind: 'value',
-            requiresAnnotations: definition.requires.includes('annotations'),
+            requiresAnnotations: definition.requiresAnnotations === true,
         })
     ),
     ...Object.entries(expressionFunctions).map(
@@ -28,7 +28,7 @@ export const templateCompletions: readonly TemplateCompletion[] = [
             name,
             label: fn.params === undefined ? name : `${name}(${fn.params.join(', ')})`,
             kind: 'function',
-            requiresAnnotations: fn.requires?.includes('annotations') === true,
+            requiresAnnotations: fn.requiresAnnotations === true,
         })
     ),
 ];

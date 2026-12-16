@@ -7,8 +7,6 @@ import type {
 
 export type ExprValue = string | boolean;
 
-export type ExprFunctionRequirement = ContextDependency | 'annotations';
-
 export interface ExprFunction {
     readonly call: (args: readonly ExprValue[], context: ExprContext) => ExprValue | Promise<ExprValue>;
     readonly minArgs: number;
@@ -16,7 +14,8 @@ export interface ExprFunction {
     /** Parameter names for completion display. */
     readonly params?: readonly string[];
     /** Requirements beyond the arguments. */
-    readonly requires?: readonly ExprFunctionRequirement[];
+    readonly requires?: readonly ContextDependency[];
+    readonly requiresAnnotations?: boolean;
     readonly debounceMs?: number;
     /** Skip the call when any value its arguments reference is empty. */
     readonly requiresResolvedArguments?: boolean;
@@ -93,7 +92,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     },
     surrounding_subtitle_furigana: {
         ...exactlyOne('offset'),
-        requires: ['surrounding', 'annotations'],
+        requires: ['surrounding'],
+        requiresAnnotations: true,
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), true),
     },
 };
