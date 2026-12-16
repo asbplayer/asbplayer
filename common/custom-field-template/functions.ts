@@ -7,15 +7,16 @@ import type {
 
 export type ExprValue = string | boolean;
 
+export type ExprFunctionRequirement = ContextDependency | 'annotations';
+
 export interface ExprFunction {
     readonly call: (args: readonly ExprValue[], context: ExprContext) => ExprValue | Promise<ExprValue>;
     readonly minArgs: number;
     readonly maxArgs: number;
     /** Parameter names for completion display. */
     readonly params?: readonly string[];
-    readonly requiresAnnotations?: boolean;
-    /** Dependencies beyond the arguments. */
-    readonly dependencies?: readonly ContextDependency[];
+    /** Requirements beyond the arguments. */
+    readonly requires?: readonly ExprFunctionRequirement[];
     readonly debounceMs?: number;
     /** Skip the call when any value its arguments reference is empty. */
     readonly requiresResolvedArguments?: boolean;
@@ -23,14 +24,10 @@ export interface ExprFunction {
     readonly effectful?: boolean;
 }
 
-const exactlyOne = (
-    parameter: string,
-    requiresAnnotations = false
-): Pick<ExprFunction, 'minArgs' | 'maxArgs' | 'params' | 'requiresAnnotations'> => ({
+const exactlyOne = (parameter: string): Pick<ExprFunction, 'minArgs' | 'maxArgs' | 'params'> => ({
     minArgs: 1,
     maxArgs: 1,
     params: [parameter],
-    ...(requiresAnnotations ? { requiresAnnotations } : {}),
 });
 
 /**
@@ -91,12 +88,12 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     // history views defer it.
     surrounding_subtitle: {
         ...exactlyOne('offset'),
-        dependencies: ['surrounding'],
+        requires: ['surrounding'],
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), false),
     },
     surrounding_subtitle_furigana: {
-        ...exactlyOne('offset', true),
-        dependencies: ['surrounding'],
+        ...exactlyOne('offset'),
+        requires: ['surrounding', 'annotations'],
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), true),
     },
 };

@@ -61,8 +61,8 @@ const analyze = (parts: readonly TemplatePart[]): Analysis => {
 
                 if (fn?.debounceMs !== undefined) debounceMs = Math.max(debounceMs, fn.debounceMs);
                 if (fn?.effectful === true) hasEffects = true;
-                for (const dependency of fn?.dependencies ?? []) {
-                    dependencies.add(dependency);
+                for (const requirement of fn?.requires ?? []) {
+                    if (requirement !== 'annotations') dependencies.add(requirement);
                 }
 
                 for (const arg of expr.args) visitExpr(arg);
