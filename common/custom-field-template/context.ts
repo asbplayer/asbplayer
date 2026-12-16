@@ -196,11 +196,12 @@ class ContextValueSources {
     };
 }
 
-export type ContextValueRequirement = keyof FieldTemplateContext | 'annotations';
+export type ContextValueRequirement = keyof FieldTemplateContext;
 
 export interface ContextValueDefinition {
     readonly compute: (sources: ContextValueSources) => string;
     readonly requires: readonly ContextValueRequirement[];
+    readonly requiresAnnotations?: boolean;
 }
 
 export const contextValues = {
@@ -269,27 +270,33 @@ export const contextValues = {
         compute: ({ input: { noteType } }) => noteType,
     },
     word_reading: {
-        requires: ['word', 'annotations'],
+        requires: ['word', 'card'],
+        requiresAnnotations: true,
         compute: ({ token }) => wordReading(token()),
     },
     word_frequency: {
-        requires: ['word', 'annotations'],
+        requires: ['word', 'card'],
+        requiresAnnotations: true,
         compute: ({ token }) => wordFrequency(token()),
     },
     word_status: {
-        requires: ['word', 'annotations'],
+        requires: ['word', 'card'],
+        requiresAnnotations: true,
         compute: ({ token }) => wordStatus(token()),
     },
     word_gloss: {
-        requires: ['word', 'annotations'],
+        requires: ['word', 'card'],
+        requiresAnnotations: true,
         compute: ({ token }) => wordGloss(token()),
     },
     word_pitch_accent: {
-        requires: ['word', 'annotations'],
+        requires: ['word', 'card'],
+        requiresAnnotations: true,
         compute: ({ token }) => wordPitchAccent(token()),
     },
     subtitle_furigana: {
-        requires: ['card', 'annotations'],
+        requires: ['card'],
+        requiresAnnotations: true,
         // Token positions come from the cue text, not the edited dialog text.
         compute: ({ subtitle }) => furiganaHtml(subtitle.text, subtitle.tokenization),
     },
