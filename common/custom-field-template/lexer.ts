@@ -29,6 +29,12 @@ const readString = (source: string, start: number): { readonly value: string; re
                 continue;
             }
 
+            if (next === 'n' || next === 't' || next === 'r') {
+                value += next === 'n' ? '\n' : next === 't' ? '\t' : '\r';
+                i += 2;
+                continue;
+            }
+
             value += c;
             ++i;
             continue;

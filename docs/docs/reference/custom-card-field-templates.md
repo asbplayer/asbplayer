@@ -31,7 +31,7 @@ The syntax resembles Handlebars, but it is not Handlebars. It is deliberately sm
 
 Values are inserted as text. Anki renders HTML in fields, so a value that contains HTML, such as furigana, is rendered.
 
-Function arguments are values or text in double quotes. Only the final result is trimmed.
+Function arguments are values or text in double quotes. In text in double quotes, `\n`, `\t`, and `\r` are a newline, a tab, and a carriage return. `\"` and `\\` produce a double quote and a backslash. Only the final result is trimmed.
 
 ### Conditionals {#conditionals}
 

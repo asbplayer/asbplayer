@@ -85,6 +85,8 @@ describe('expression parsing and rendering', () => {
         ['replace', '{{ replace(word, "猫", "犬") }}', '犬'],
         ['replace with empty needle leaves the value alone', '{{ replace(word, "", "犬") }}', '猫'],
         ['replace keeps dollar sequences in the replacement', '{{ replace("a-b", "-", "$&") }}', 'a$&b'],
+        ['replace inserts a newline escape', '{{ replace("a（b", "（", "\\n（") }}', 'a\n（b'],
+        ['string escapes', '{{ "a\\tb\\rc\\"d\\\\e" }}', 'a\tb\rc"d\\e'],
         ['empty on empty string', '{{ empty("") }}', 'true'],
         ['zero is not empty', '{{ empty("0") }}', 'false'],
         ['zero is truthy', '{{#if "0"}}yes{{/if}}', 'yes'],
