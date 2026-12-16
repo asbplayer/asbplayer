@@ -196,89 +196,100 @@ class ContextValueSources {
     };
 }
 
+export type ContextValueRequirement = keyof FieldTemplateContext | 'annotations';
+
 export interface ContextValueDefinition {
     readonly compute: (sources: ContextValueSources) => string;
-    readonly requiresAnnotations?: boolean;
-    readonly fromWord?: boolean;
+    readonly requires: readonly ContextValueRequirement[];
 }
 
 export const contextValues = {
     word: {
-        fromWord: true,
+        requires: ['word'],
         compute: ({ input: { word } }) => word,
     },
     definition: {
+        requires: ['definition'],
         compute: ({ input: { definition } }) => definition,
     },
     sentence: {
+        requires: ['text'],
         compute: ({ input: { text } }) => text,
     },
     source: {
+        requires: ['source'],
         compute: ({ input: { source } }) => source,
     },
     url: {
+        requires: ['url'],
         compute: ({ input: { url } }) => url,
     },
     track1: {
+        requires: ['track1'],
         compute: ({ input: { track1 } }) => track1,
     },
     track2: {
+        requires: ['track2'],
         compute: ({ input: { track2 } }) => track2,
     },
     track3: {
+        requires: ['track3'],
         compute: ({ input: { track3 } }) => track3,
     },
     subtitle_start_ms: {
+        requires: ['card'],
         compute: ({ subtitle }) => String(subtitle.start),
     },
     subtitle_end_ms: {
+        requires: ['card'],
         compute: ({ subtitle }) => String(subtitle.end),
     },
     subtitle_duration_ms: {
+        requires: ['card'],
         compute: ({ subtitle }) => String(subtitle.end - subtitle.start),
     },
     subtitle_display_time: {
+        requires: ['card'],
         compute: ({ subtitle }) => subtitle.displayTime ?? '',
     },
     media_file_name: {
+        requires: ['card'],
         compute: ({ input: { card } }) => card.file?.name ?? '',
     },
     subtitle_file_name: {
+        requires: ['card'],
         compute: ({ input: { card } }) => card.subtitleFileName,
     },
     deck: {
+        requires: ['deck'],
         compute: ({ input: { deck } }) => deck,
     },
     note_type: {
+        requires: ['noteType'],
         compute: ({ input: { noteType } }) => noteType,
     },
     word_reading: {
-        requiresAnnotations: true,
-        fromWord: true,
+        requires: ['word', 'annotations'],
         compute: ({ token }) => wordReading(token()),
     },
     word_frequency: {
-        requiresAnnotations: true,
-        fromWord: true,
+        requires: ['word', 'annotations'],
         compute: ({ token }) => wordFrequency(token()),
     },
     word_status: {
-        requiresAnnotations: true,
-        fromWord: true,
+        requires: ['word', 'annotations'],
         compute: ({ token }) => wordStatus(token()),
     },
     word_gloss: {
-        requiresAnnotations: true,
-        fromWord: true,
+        requires: ['word', 'annotations'],
         compute: ({ token }) => wordGloss(token()),
     },
     word_pitch_accent: {
-        requiresAnnotations: true,
-        fromWord: true,
+        requires: ['word', 'annotations'],
         compute: ({ token }) => wordPitchAccent(token()),
     },
     subtitle_furigana: {
-        requiresAnnotations: true,
+        requires: ['card', 'annotations'],
         // Token positions come from the cue text, not the edited dialog text.
         compute: ({ subtitle }) => furiganaHtml(subtitle.text, subtitle.tokenization),
     },
