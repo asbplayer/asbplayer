@@ -100,11 +100,9 @@ describe('caretContext', () => {
 
 describe('filterCompletions', () => {
     it('filters by prefix', () => {
-        const labels = filterCompletions(templateCompletions, 'de').map((entry) => entry.label);
+        const labels = filterCompletions(templateCompletions, 'card_d').map((entry) => entry.label);
 
-        expect(labels).toContain('definition');
-        expect(labels).toContain('deck');
-        expect(labels).not.toContain('word');
+        expect(labels).toEqual(['card_definition']);
     });
 
     it('returns everything for an empty filter', () => {
@@ -123,7 +121,7 @@ describe('filterCompletions', () => {
         const byName = new Map(templateCompletions.map((entry) => [entry.name, entry]));
 
         expect(byName.get('word_reading')?.requiresAnnotations).toBe(true);
-        expect(byName.get('word')?.requiresAnnotations).toBe(false);
+        expect(byName.get('card_word')?.requiresAnnotations).toBe(false);
         expect(byName.get('surrounding_subtitle_furigana')?.requiresAnnotations).toBe(true);
         expect(byName.get('surrounding_subtitle')?.requiresAnnotations).toBe(false);
     });

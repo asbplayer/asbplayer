@@ -74,13 +74,13 @@ describe('CustomFieldDialog suggestions', () => {
 
     it('inserts a suggestion at the caret', () => {
         const { textarea, suggestions } = renderDialog('S: ');
-        const word = suggestions().find((item) => item.textContent === 'word');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
 
         expect(word).toBeDefined();
 
         act(() => word!.click());
 
-        expect(textarea.value).toBe('S: {{ word }}');
+        expect(textarea.value).toBe('S: {{ card_word }}');
     });
 
     it('saves with the renamed field', () => {
@@ -121,7 +121,7 @@ describe('CustomFieldDialog suggestions', () => {
             first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         });
 
-        expect(textarea.value).toBe('S: {{ word }}');
+        expect(textarea.value).toBe('S: {{ card_word }}');
     });
 
     it('returns to the editor for editing keys', () => {
@@ -178,7 +178,7 @@ describe('CustomFieldDialog suggestions', () => {
         const { suggestions } = renderDialog('', { annotationsEnabled: true });
 
         const reading = suggestions().find((item) => item.textContent?.startsWith('word_reading'));
-        const word = suggestions().find((item) => item.textContent === 'word');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
 
         expect(reading?.textContent).not.toContain('customField.requiresAnnotations');
         expect(reading?.getAttribute('aria-disabled')).toBeNull();
@@ -192,7 +192,7 @@ describe('CustomFieldDialog suggestions', () => {
         });
 
         const reading = suggestions().find((item) => item.textContent?.startsWith('word_reading'));
-        const word = suggestions().find((item) => item.textContent === 'word');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
 
         expect(reading?.getAttribute('aria-disabled')).toBe('true');
         expect(word?.getAttribute('aria-disabled')).toBeNull();
@@ -235,15 +235,15 @@ describe('CustomFieldDialog suggestions', () => {
 
         act(() => {
             const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-            setter?.call(textarea, '{{ de');
-            textarea.setSelectionRange(5, 5);
+            setter?.call(textarea, '{{ card_d');
+            textarea.setSelectionRange(9, 9);
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
         const labels = suggestions().map((item) => item.textContent);
 
-        expect(labels).toContain('definition');
-        expect(labels).not.toContain('word');
+        expect(labels).toContain('card_definition');
+        expect(labels).not.toContain('card_word');
     });
 
     it('wraps a suggestion in braces inside a string literal', () => {
@@ -256,17 +256,17 @@ describe('CustomFieldDialog suggestions', () => {
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
-        const word = suggestions().find((item) => item.textContent === 'word');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
 
         expect(word).toBeDefined();
 
         act(() => word!.click());
 
-        expect(textarea.value).toBe('{{ prompt("{{ word }}") }}');
+        expect(textarea.value).toBe('{{ prompt("{{ card_word }}") }}');
     });
 
     it('does not double-wrap a suggestion inside an interpolation within a string', () => {
-        const template = '{{ prompt("about {{ wor") }}';
+        const template = '{{ prompt("about {{ card_wor") }}';
         const { textarea, suggestions } = renderDialog('');
 
         act(() => {
@@ -276,13 +276,13 @@ describe('CustomFieldDialog suggestions', () => {
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
-        const word = suggestions().find((item) => item.textContent === 'word');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
 
         expect(word).toBeDefined();
 
         act(() => word!.click());
 
-        expect(textarea.value).toBe('{{ prompt("about {{ word") }}');
+        expect(textarea.value).toBe('{{ prompt("about {{ card_word") }}');
     });
 
     it('refreshes the filter when the caret moves without typing', () => {
@@ -290,11 +290,11 @@ describe('CustomFieldDialog suggestions', () => {
 
         act(() => {
             const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-            setter?.call(textarea, '{{ de');
-            textarea.setSelectionRange(5, 5);
+            setter?.call(textarea, '{{ card_d');
+            textarea.setSelectionRange(9, 9);
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        expect(suggestions().map((item) => item.textContent)).not.toContain('word');
+        expect(suggestions().map((item) => item.textContent)).not.toContain('card_word');
 
         // Move the caret out of the identifier.
         act(() => {
@@ -307,7 +307,7 @@ describe('CustomFieldDialog suggestions', () => {
             textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
         });
 
-        expect(document.activeElement?.textContent).toBe('word');
+        expect(document.activeElement?.textContent).toBe('card_word');
     });
 
     it('does not trap tab on the last suggestion', () => {

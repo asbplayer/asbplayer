@@ -345,7 +345,9 @@ it('renders templated custom fields against the note being updated in exportCard
     const settings = {
         ...testAnkiSettings,
         customAnkiFields: { Hint: 'Hint' },
-        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word }} / {{ definition }}' } },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+        },
     };
     const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
 
@@ -390,7 +392,9 @@ it('renders templated custom fields against the specific note being updated in e
     const settings = {
         ...testAnkiSettings,
         customAnkiFields: { Hint: 'Hint' },
-        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word }} / {{ definition }}' } },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+        },
     };
     const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
 
@@ -452,7 +456,7 @@ it('does not look up the update target when no template reads word or definition
     const settings = {
         ...testAnkiSettings,
         customAnkiFields: { Hint: 'Hint' },
-        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ sentence }}' } },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_sentence }}' } },
     };
     const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
 
@@ -501,7 +505,7 @@ it('throws when an update-last export has no note to update', async () => {
     const settings = {
         ...testAnkiSettings,
         customAnkiFields: { Hint: 'Hint' },
-        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word }}' } },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_word }}' } },
     };
     const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
 
@@ -1166,7 +1170,9 @@ describe('Anki', () => {
         const settings = {
             ...testAnkiSettings,
             customAnkiFields: { Hint: 'Hint' },
-            customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ word }} / {{ definition }}' } },
+            customAnkiFieldSettings: {
+                Hint: { order: 10, display: true, template: '{{ card_word }} / {{ card_definition }}' },
+            },
         };
 
         await exportCard(makeCardModel(), settings, 'default', fetcher);

@@ -55,7 +55,7 @@ interface ExpressionFrame {
 
 export function caretContext(text: string, caret: number): CaretContext {
     // One frame per `{{`, because a string literal can contain interpolated
-    // templates of its own: `{{ prompt("define {{ word }}") }}`.
+    // templates of its own: `{{ prompt("define {{ card_word }}") }}`.
     const stack: ExpressionFrame[] = [];
     let index = 0;
 
