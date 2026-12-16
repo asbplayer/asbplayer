@@ -105,7 +105,17 @@ export default class AnkiUiController {
 
     async show(
         context: Binding,
-        { subtitle, surroundingSubtitles, image, audio, text, definition, word, customFieldValues }: ShowAnkiUiMessage
+        {
+            subtitle,
+            surroundingSubtitles,
+            image,
+            audio,
+            text,
+            definition,
+            word,
+            customFieldValues,
+            origin,
+        }: ShowAnkiUiMessage
     ) {
         if (!this._settings) {
             throw new Error('Unable to show Anki UI because settings are missing.');
@@ -119,6 +129,7 @@ export default class AnkiUiController {
             type: 'initial',
             open: true,
             canRerecord: true,
+            origin,
             settings: this._settings,
             source: sourceString(context.subtitleFileName(), subtitle.start),
             url: url,
@@ -331,6 +342,16 @@ export default class AnkiUiController {
                             return;
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
+
+                            if (exportedMessage.result) {
+                                context.notifyCardResult(
+                                    exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
+                                        ? 'card-updated'
+                                        : 'card-exported',
+                                    exportedMessage.result
+                                );
+                            }
+
                             void context.settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
                                 .then(() => {

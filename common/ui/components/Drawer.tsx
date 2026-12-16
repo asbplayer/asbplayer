@@ -7,7 +7,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import { useAppBarHeight } from '@project/common/ui/hooks/use-app-bar-height';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 
 interface Props extends DrawerProps {
     children: React.ReactNode;

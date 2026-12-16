@@ -195,6 +195,7 @@ export class CardPublisher {
                 ...card,
                 id,
                 command: 'show-anki-ui',
+                origin: 'mine',
             },
             src,
         };

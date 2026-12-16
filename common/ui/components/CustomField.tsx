@@ -1,12 +1,56 @@
+import { useTranslation } from 'react-i18next';
 import TextField from '@mui/material/TextField';
+import InputAdornment from '@mui/material/InputAdornment';
+import IconButton from '@mui/material/IconButton';
+import CircularProgress from '@mui/material/CircularProgress';
+import UndoIcon from '@mui/icons-material/Undo';
+import EditIcon from '@mui/icons-material/Edit';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import Tooltip from '@mui/material/Tooltip';
+import type { Diagnostic } from '@project/common/custom-field-template';
 
 interface Props {
     name: string;
     text: string;
+    pending?: boolean;
+    diagnostics?: readonly Diagnostic[];
+    /** Values that were empty, so an effectful call in this field was skipped. */
+    unresolved?: readonly string[];
+    /** Not rendered yet because the template may have side effects. */
+    deferred?: boolean;
+    onGenerate?: () => void;
+    overrideValue?: string;
+    onOverrideChange?: (value: string) => void;
+    onOverrideClear?: () => void;
     onTextChange: (name: string, text: string) => void;
 }
 
-export default function CustomField({ name, text, onTextChange }: Props) {
+export default function CustomField({
+    name,
+    text,
+    pending,
+    diagnostics,
+    unresolved,
+    deferred,
+    onGenerate,
+    overrideValue,
+    onOverrideChange,
+    onOverrideClear,
+    onTextChange,
+}: Props) {
+    const { t } = useTranslation();
+    const templated = onOverrideChange !== undefined;
+    const overridden = overrideValue !== undefined;
+    const value = overridden ? overrideValue : text;
+    const empty = value === '';
+    const canGenerate = deferred === true && !overridden;
+    // The diagnostic describes the rendered value, which the override replaces.
+    const diagnostic = overridden ? undefined : diagnostics?.[0];
+    const unresolvedHelperText =
+        unresolved !== undefined && unresolved.length > 0
+            ? t('customField.requires', { values: unresolved.join(', ') })
+            : undefined;
+
     return (
         <TextField
             key={name}
@@ -16,8 +60,66 @@ export default function CustomField({ name, text, onTextChange }: Props) {
             multiline
             maxRows={8}
             label={name}
-            value={text}
-            onChange={(e) => onTextChange(name, e.target.value)}
+            value={value}
+            error={diagnostic !== undefined}
+            helperText={diagnostic?.message ?? unresolvedHelperText}
+            onChange={(e) => {
+                if (overridden) {
+                    onOverrideChange?.(e.target.value);
+                    return;
+                }
+
+                onTextChange(name, e.target.value);
+            }}
+            slotProps={{
+                htmlInput: { readOnly: templated && !overridden },
+                input: {
+                    endAdornment: templated ? (
+                        <InputAdornment
+                            position="end"
+                            sx={
+                                empty
+                                    ? {
+                                          position: 'absolute',
+                                          top: '50%',
+                                          right: 12,
+                                          transform: 'translateY(-50%)',
+                                          gap: 0.5,
+                                      }
+                                    : { alignSelf: 'flex-start', height: 0, mt: 1.5, gap: 0.5 }
+                            }
+                        >
+                            {pending && <CircularProgress size={16} color="inherit" />}
+                            {canGenerate ? (
+                                <Tooltip title={t('customField.rerender')}>
+                                    <IconButton
+                                        aria-label={t('customField.rerender')}
+                                        disabled={pending}
+                                        onClick={() => onGenerate?.()}
+                                    >
+                                        <RefreshIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            ) : overridden ? (
+                                <Tooltip title={t('action.revert')}>
+                                    <IconButton title={t('action.revert')} onClick={() => onOverrideClear?.()}>
+                                        <UndoIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            ) : (
+                                <Tooltip title={t('customField.override')}>
+                                    <IconButton
+                                        aria-label={t('customField.override')}
+                                        onClick={() => onOverrideChange?.(text)}
+                                    >
+                                        <EditIcon fontSize="small" />
+                                    </IconButton>
+                                </Tooltip>
+                            )}
+                        </InputAdornment>
+                    ) : undefined,
+                },
+            }}
         />
     );
 }

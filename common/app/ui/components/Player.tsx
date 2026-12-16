@@ -81,7 +81,7 @@ import {
     minPortraitVideoHeightPx,
     resolveVideoSubtitleSplitLayout,
 } from '@project/common/app/ui/components/video-subtitle-split';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 import type { MediaSources } from '@project/common/media-sources';
 import AnimationFrameTimingDriver from '@project/common/playback/media/animation-frame-timing-driver';
 

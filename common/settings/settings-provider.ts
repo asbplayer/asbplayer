@@ -5,6 +5,7 @@ import type {
     AnkiFieldSettings,
     AnkiSettings,
     AsbplayerSettings,
+    CustomAnkiField,
     KeyBindName,
     PageSettings,
     SubtitleSettings,
@@ -294,7 +295,7 @@ export const mobileSubtitleSettings = {
 
 export interface AnkiFieldUiModel {
     key: string;
-    field: AnkiField;
+    field: CustomAnkiField;
     custom: boolean;
 }
 
@@ -304,7 +305,7 @@ const ankiFieldEntries = (
 ): AnkiFieldUiModel[] => {
     return Object.entries(fieldsMap).map(([key, value]) => ({
         key,
-        field: value as AnkiField,
+        field: value as CustomAnkiField,
         custom,
     }));
 };
@@ -334,10 +335,13 @@ export const sortedAnkiFieldModels = (settings: AnkiSettings): AnkiFieldUiModel[
         ...ankiFieldEntries(settings.ankiFieldSettings, false),
         ...ankiFieldEntries(
             Object.fromEntries(
-                Object.keys(settings.customAnkiFields).map((name) => [
-                    name,
-                    settings.customAnkiFieldSettings[name] ?? { order: ++last, display: true },
-                ])
+                Object.keys(settings.customAnkiFields).map((name) => {
+                    const fieldSettings = Object.hasOwn(settings.customAnkiFieldSettings, name)
+                        ? settings.customAnkiFieldSettings[name]
+                        : undefined;
+
+                    return [name, fieldSettings ?? { order: ++last, display: true }];
+                })
             ),
             true
         ),
@@ -709,7 +713,7 @@ export class SettingsProvider {
         let modifyCustomAnkiFieldSettings = false;
 
         for (const key of Object.keys(customAnkiFieldSettings)) {
-            if (!(key in settings.customAnkiFields)) {
+            if (!Object.hasOwn(settings.customAnkiFields, key)) {
                 delete customAnkiFieldSettings[key];
                 modifyCustomAnkiFieldSettings = true;
             }

@@ -9,6 +9,7 @@ import {
     dictionaryPlaybackFeatures,
     isSaveOnlySettings,
     saveOnlySettings,
+    sortedAnkiFieldModels,
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
 import { describe, expect, it } from 'vitest';
@@ -394,4 +395,19 @@ it('normalizes pause-selection trigger lengths without adding playback rules', a
     expect(actual.onStatuses.map((trigger) => trigger.enabled)).toEqual([false, true, false, false, false, false]);
     expect(actual.onStates).toEqual([{ enabled: true }]);
     expect(actual).not.toHaveProperty('rules');
+});
+
+it('gives a prototype-named custom field default settings when it has no entry', () => {
+    const settings = {
+        ...defaultSettings,
+        customAnkiFields: { constructor: 'Word' },
+        customAnkiFieldSettings: {},
+    };
+
+    const model = sortedAnkiFieldModels(settings).find(
+        (candidate) => candidate.custom && candidate.key === 'constructor'
+    );
+
+    expect(model?.field.display).toBe(true);
+    expect(typeof model?.field.order).toBe('number');
 });
