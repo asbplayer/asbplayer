@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -24,6 +23,7 @@ import {
     insertCompletion,
     templateCompletions,
 } from '@project/common/custom-field-template';
+import { isMobile } from 'react-device-detect';
 
 export interface CustomFieldTemplateDialogProps {
     open: boolean;
@@ -49,8 +49,9 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     onClose,
 }) => {
     const { t } = useTranslation();
-    const theme = useTheme();
-    const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+    // The popup UI misses the 'sm' breakpoint by 1 pixel so we manually specify a media query here
+    const smallScreen = useMediaQuery('(max-width: 600px)');
+    const fullScreen = isMobile || smallScreen;
     const [nameValue, setNameValue] = useState<string>(name);
     const [templateValue, setTemplateValue] = useState<string>(initialTemplate);
     const [prefix, setPrefix] = useState('');
@@ -231,6 +232,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                     minHeight: 0,
                     overflow: 'hidden',
                     height: fullScreen ? undefined : 'min(70vh, 640px)',
+                    paddingTop: 0,
                 }}
             >
                 <SettingsTextField

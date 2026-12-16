@@ -210,7 +210,7 @@ const Popup = ({
     }
 
     return (
-        <Paper>
+        <Paper elevation={0}>
             <Stack direction="column" spacing={1.5} sx={{ p: 1.5 }}>
                 <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                     <ToggleButtonGroup
