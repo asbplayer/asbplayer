@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "URL asbplayer",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Automatyczne ładowanie wykrytych napisów",
             "autoLoadDetectedSubsFailure": "Pytaj przy niepowodzeniu automatycznego ładowanie napisów",
             "cleanScreenshot": "Wyczyść zrzut ekranu podczas kopania",

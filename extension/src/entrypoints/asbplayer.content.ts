@@ -370,6 +370,44 @@ export default defineContentScript({
                             });
                             break;
                         }
+                        case 'auth-get-state':
+                        case 'auth-start-login':
+                        case 'auth-logout':
+                        case 'auth-get-methods':
+                        case 'auth-delete-method':
+                        case 'auth-link-passkey-begin':
+                        case 'auth-link-passkey-finish':
+                        case 'auth-logout-everywhere':
+                        case 'auth-link-oidc-begin':
+                        case 'auth-link-oidc-finish':
+                        case 'auth-login-verifier': {
+                            // Reject cross-origin frames, synthetic events, and
+                            // unauthorized senders, matching clipboard writes.
+                            if (
+                                command.sender !== 'asbplayerv2' ||
+                                !event.isTrusted ||
+                                event.origin !== window.origin ||
+                                typeof command.message.messageId !== 'string'
+                            ) {
+                                asbWarn('content/auth', 'Rejected unauthorized auth request');
+                                return;
+                            }
+                            try {
+                                sendMessageToPlayer({
+                                    response: await request(
+                                        command,
+                                        command.message.command === 'auth-start-login' ? { timeoutMs: null } : undefined
+                                    ),
+                                    messageId: command.message.messageId,
+                                });
+                            } catch (error) {
+                                sendMessageToPlayer({
+                                    response: { error: error instanceof Error ? error.message : String(error) },
+                                    messageId: command.message.messageId,
+                                });
+                            }
+                            break;
+                        }
                         case 'append-logs':
                         case 'get-logs': {
                             try {

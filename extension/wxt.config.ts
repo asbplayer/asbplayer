@@ -228,7 +228,7 @@ export default defineConfig({
             };
         }
 
-        let permissions = ['tabs', 'storage', 'unlimitedStorage', 'clipboardWrite'];
+        let permissions = ['tabs', 'storage', 'unlimitedStorage', 'clipboardWrite', 'identity'];
 
         if (browser === 'chrome') {
             permissions = [...permissions, 'tabCapture', 'activeTab', 'contextMenus', 'sidePanel', 'offscreen'];

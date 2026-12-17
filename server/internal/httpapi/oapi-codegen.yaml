@@ -1,0 +1,8 @@
+package: httpapi
+output: api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+import-mapping:
+  ./common.yaml: github.com/asbplayer/asbplayer/server/internal/httpapi/common

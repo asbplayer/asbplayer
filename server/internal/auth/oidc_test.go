@@ -1,0 +1,659 @@
+package auth_test
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/go-jose/go-jose/v5"
+	"github.com/google/uuid"
+
+	"github.com/asbplayer/asbplayer/server/internal/config"
+)
+
+type fakeIDP struct {
+	server   *httptest.Server
+	issuer   string
+	clientID string
+	key      *ecdsa.PrivateKey
+	signer   jose.Signer
+
+	mu        sync.Mutex
+	nonce     string
+	subject   string
+	audience  string
+	expiresIn time.Duration
+	tokenForm url.Values
+}
+
+func newFakeIDP(t *testing.T) *fakeIDP {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.NewSigner(
+		jose.SigningKey{Algorithm: jose.ES256, Key: key},
+		(&jose.SignerOptions{}).WithType("JWT").WithHeader(jose.HeaderKey("kid"), "idp-key"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idp := &fakeIDP{
+		clientID: "oidc-client", key: key, signer: signer,
+		subject: "idp-subject-1", audience: "oidc-client", expiresIn: time.Hour,
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"issuer":                 idp.issuer,
+			"authorization_endpoint": idp.issuer + "/authorize",
+			"token_endpoint":         idp.issuer + "/token",
+			"jwks_uri":               idp.issuer + "/jwks",
+		})
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		raw, err := json.Marshal(&jose.JSONWebKey{
+			Key: &idp.key.PublicKey, KeyID: "idp-key", Algorithm: "ES256", Use: "sig",
+		})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"keys":[` + string(raw) + `]}`))
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad form", http.StatusBadRequest)
+			return
+		}
+		idp.mu.Lock()
+		idp.tokenForm = r.Form
+		nonce, subject, audience, expiresIn := idp.nonce, idp.subject, idp.audience, idp.expiresIn
+		idp.mu.Unlock()
+		now := time.Now()
+		payload, _ := json.Marshal(map[string]any{
+			"iss": idp.issuer, "sub": subject, "aud": audience, "nonce": nonce,
+			"iat": now.Unix(), "exp": now.Add(expiresIn).Unix(),
+		})
+		obj, err := idp.signer.Sign(payload)
+		if err != nil {
+			http.Error(w, "sign", http.StatusInternalServerError)
+			return
+		}
+		token, _ := obj.CompactSerialize()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"id_token": token, "access_token": "ignored"})
+	})
+	idp.server = httptest.NewServer(mux)
+	idp.issuer = idp.server.URL
+	t.Cleanup(idp.server.Close)
+	return idp
+}
+
+func (idp *fakeIDP) setNonce(nonce string) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.nonce = nonce
+}
+
+func (idp *fakeIDP) setSubject(subject string) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.subject = subject
+}
+
+func (idp *fakeIDP) setAudience(audience string) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.audience = audience
+}
+
+func (idp *fakeIDP) setExpiresIn(expiresIn time.Duration) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.expiresIn = expiresIn
+}
+
+func oidcHarness(t *testing.T, idp *fakeIDP) *harness {
+	t.Helper()
+	return newHarnessWithConfig(t, func(cfg *config.Config) {
+		cfg.OIDCProviders = []config.OIDCProvider{{
+			ID: "google", Name: "Google", Issuer: idp.issuer,
+			ClientID: idp.clientID, ClientSecret: "client-secret",
+			Scopes: []string{"openid", "profile"},
+		}}
+	})
+}
+
+func startOIDCLoginFlow(t *testing.T, h *harness) (flowID, verifier string) {
+	t.Helper()
+	verifierBytes := make([]byte, 32)
+	for i := range verifierBytes {
+		verifierBytes[i] = byte(i + 20)
+	}
+	verifier = base64.RawURLEncoding.EncodeToString(verifierBytes)
+	challenge := sha256.Sum256([]byte(verifier))
+	status, hdr, _ := h.get(t, "/auth/authorize?"+url.Values{
+		"client_id":             {"test-client"},
+		"redirect_uri":          {"https://client.example/callback"},
+		"response_type":         {"code"},
+		"scope":                 {"sync"},
+		"state":                 {"test-state"},
+		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
+		"code_challenge_method": {"S256"},
+	}.Encode())
+	if status != http.StatusFound {
+		t.Fatalf("authorize: %d", status)
+	}
+	loc, err := url.Parse(hdr.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flowID = loc.Query().Get("auth_request_id")
+	if flowID == "" {
+		t.Fatalf("no auth_request_id: %q", hdr.Get("Location"))
+	}
+	return flowID, verifier
+}
+
+func postOIDC(t *testing.T, h *harness, path, access string) (int, string, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, h.srv.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if access != "" {
+		req.Header.Set("Authorization", "Bearer "+access)
+	}
+	resp, err := h.client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body strings.Builder
+	buf := make([]byte, 4096)
+	for {
+		n, rerr := resp.Body.Read(buf)
+		body.Write(buf[:n])
+		if rerr != nil {
+			break
+		}
+	}
+	return resp.StatusCode, resp.Header.Get("Location"), []byte(body.String())
+}
+
+func exchangeOIDCCode(t *testing.T, h *harness, callbackLocation, verifier string) map[string]any {
+	t.Helper()
+	loc, err := url.Parse(callbackLocation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := loc.Query().Get("code")
+	if code == "" || loc.Query().Get("state") != "test-state" {
+		t.Fatalf("callback location = %q", callbackLocation)
+	}
+	status, tok := h.postForm(t, "/token", url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {code},
+		"redirect_uri":  {"https://client.example/callback"},
+		"client_id":     {"test-client"},
+		"code_verifier": {verifier},
+	})
+	if status != 200 {
+		t.Fatalf("code exchange: %d %v", status, tok)
+	}
+	return tok
+}
+
+func TestOIDCLoginCreatesAndReusesAccount(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+
+	startOIDCLogin := func() (accountID string) {
+		flowID, verifier := startOIDCLoginFlow(t, h)
+		status, location, body := postOIDC(
+			t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+		)
+		if status != http.StatusFound {
+			t.Fatalf("OIDC start: %d %s", status, body)
+		}
+		authURL, err := url.Parse(location)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if authURL.Path != "/authorize" || authURL.Query().Get("client_id") != idp.clientID ||
+			authURL.Query().Get("response_type") != "code" ||
+			authURL.Query().Get("code_challenge_method") != "S256" ||
+			authURL.Query().Get("code_challenge") == "" {
+			t.Fatalf("authorize URL = %q", location)
+		}
+		state := authURL.Query().Get("state")
+		idp.setNonce(authURL.Query().Get("nonce"))
+		status, hdr, body := h.get(t, "/auth/oidc/callback?code=oidc-code&state="+url.QueryEscape(state))
+		if status != http.StatusFound {
+			t.Fatalf("OIDC callback: %d %s", status, body)
+		}
+		tok := exchangeOIDCCode(t, h, hdr.Get("Location"), verifier)
+		amr, _ := tok["amr"].([]any)
+		if len(amr) != 1 || amr[0] != "oidc" {
+			t.Fatalf("amr = %v", tok["amr"])
+		}
+		accountID, _ = tok["account_id"].(string)
+		if accountID == "" {
+			t.Fatalf("account_id missing: %v", tok)
+		}
+		return accountID
+	}
+
+	firstAccount := startOIDCLogin()
+	methods, err := h.store.ListAuthMethods(t.Context(), uuid.MustParse(firstAccount))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(methods) != 1 || methods[0].Kind != "oidc" || methods[0].Issuer != idp.issuer ||
+		methods[0].Sub != "idp-subject-1" {
+		t.Fatalf("methods = %+v", methods)
+	}
+	idp.mu.Lock()
+	tokenForm := idp.tokenForm
+	idp.mu.Unlock()
+	if tokenForm.Get("client_secret") != "client-secret" || tokenForm.Get("code_verifier") == "" ||
+		tokenForm.Get("redirect_uri") != "http://localhost:8080/auth/oidc/callback" {
+		t.Fatalf("token form = %v", tokenForm)
+	}
+
+	// Signing in again with the same (issuer, sub) reuses the account.
+	if second := startOIDCLogin(); second != firstAccount {
+		t.Fatalf("second login account = %q, want %q", second, firstAccount)
+	}
+}
+
+func finishOIDCLink(t *testing.T, h *harness, linkFlowID, access string) (int, []byte) {
+	t.Helper()
+	body, err := json.Marshal(map[string]string{"link_flow_id": linkFlowID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/finish", access, body)
+}
+
+func beginOIDCLink(t *testing.T, h *harness, idp *fakeIDP, access string) (state, linkFlowID string) {
+	t.Helper()
+	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin?provider=google", access, nil)
+	if status != 200 {
+		t.Fatalf("begin link: %d %s", status, body)
+	}
+	var begin struct {
+		AuthorizeURL string `json:"authorize_url"`
+	}
+	if err := json.Unmarshal(body, &begin); err != nil {
+		t.Fatal(err)
+	}
+	authURL, err := url.Parse(begin.AuthorizeURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idp.setNonce(authURL.Query().Get("nonce"))
+	status, hdr, body := h.get(
+		t, "/auth/oidc/callback?code=link-code&state="+url.QueryEscape(authURL.Query().Get("state")),
+	)
+	if status != http.StatusFound {
+		t.Fatalf("link callback: %d %s", status, body)
+	}
+	loc, err := url.Parse(hdr.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loc.Path != "/auth" || loc.Query().Get("error") != "" {
+		t.Fatalf("link callback redirect = %q", hdr.Get("Location"))
+	}
+	linkFlowID = loc.Query().Get("link_flow_id")
+	if linkFlowID == "" {
+		t.Fatalf("link callback missing link_flow_id: %q", hdr.Get("Location"))
+	}
+	return authURL.Query().Get("state"), linkFlowID
+}
+
+func TestOIDCAccountLinkAndConflict(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+	accountID, _ := registerPasskeyAccount(t, h, newSoftwareAuth(t))
+	h.userID = accountID
+	access, _ := sessionAccessToken(t, h, "")
+	idp.setSubject("link-subject")
+
+	state, linkFlowID := beginOIDCLink(t, h, idp, access)
+
+	// The callback only records the verified identity. The account that
+	// started the flow finishes the link with its own session.
+	status, body := authRequest(t, h, http.MethodGet, "/account/auth-methods", access, nil)
+	if status != 200 {
+		t.Fatalf("list before link finish: %d %s", status, body)
+	}
+	var list struct {
+		AuthMethods []map[string]any `json:"auth_methods"`
+	}
+	if err := json.Unmarshal(body, &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.AuthMethods) != 1 {
+		t.Fatalf("methods before link finish: %s", body)
+	}
+	status, body = finishOIDCLink(t, h, linkFlowID, "")
+	if status != 401 {
+		t.Fatalf("unauthenticated finish: %d %s", status, body)
+	}
+	status, body = finishOIDCLink(t, h, linkFlowID, access)
+	if status != 200 {
+		t.Fatalf("finish link: %d %s", status, body)
+	}
+	var linked struct {
+		Kind   string `json:"kind"`
+		Issuer string `json:"issuer"`
+	}
+	if err := json.Unmarshal(body, &linked); err != nil {
+		t.Fatal(err)
+	}
+	if linked.Kind != "oidc" || linked.Issuer != idp.issuer {
+		t.Fatalf("linked method: %s", body)
+	}
+	status, body = authRequest(t, h, http.MethodGet, "/account/auth-methods", access, nil)
+	if status != 200 {
+		t.Fatalf("list after link: %d %s", status, body)
+	}
+	if err := json.Unmarshal(body, &list); err != nil {
+		t.Fatal(err)
+	}
+	oidcLinked := false
+	for _, method := range list.AuthMethods {
+		if method["kind"] == "oidc" && method["issuer"] == idp.issuer {
+			oidcLinked = true
+		}
+	}
+	if len(list.AuthMethods) != 2 || !oidcLinked {
+		t.Fatalf("methods after link: %s", body)
+	}
+	// Both the pending-link completion and the provider state are single use.
+	status, body = finishOIDCLink(t, h, linkFlowID, access)
+	if status != 404 {
+		t.Fatalf("replayed finish: %d %s", status, body)
+	}
+	expectCallbackError(
+		t, h, "/auth/oidc/callback?code=replay&state="+url.QueryEscape(state), "invalid_request", "",
+	)
+
+	// Re-linking the same identity to the same account is idempotent.
+	_, duplicateFlowID := beginOIDCLink(t, h, idp, access)
+	status, body = finishOIDCLink(t, h, duplicateFlowID, access)
+	if status != 200 {
+		t.Fatalf("idempotent relink: %d %s", status, body)
+	}
+	methods, err := h.store.ListAuthMethods(t.Context(), accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(methods) != 2 {
+		t.Fatalf("idempotent relink changed methods: %+v", methods)
+	}
+
+	// The same identity cannot be linked to a different account, and a pending
+	// link cannot be completed with another account's session.
+	secondAccount, _ := registerPasskeyAccount(t, h, newSoftwareAuth(t))
+	h.userID = secondAccount
+	secondAccess, _ := sessionAccessToken(t, h, "")
+	_, secondFlowID := beginOIDCLink(t, h, idp, secondAccess)
+	status, body = finishOIDCLink(t, h, secondFlowID, access)
+	if status != 404 {
+		t.Fatalf("cross-account finish: %d %s", status, body)
+	}
+	status, body = finishOIDCLink(t, h, secondFlowID, secondAccess)
+	if status != 409 {
+		t.Fatalf("link conflict: %d %s", status, body)
+	}
+	if !strings.Contains(string(body), "identity_conflict") {
+		t.Fatalf("link conflict body: %s", body)
+	}
+
+	// A pending link expires if not completed promptly.
+	idp.setSubject("expired-subject")
+	thirdAccount, _ := registerPasskeyAccount(t, h, newSoftwareAuth(t))
+	h.userID = thirdAccount
+	thirdAccess, _ := sessionAccessToken(t, h, "")
+	_, thirdFlowID := beginOIDCLink(t, h, idp, thirdAccess)
+	h.now = h.now.Add(6 * time.Minute)
+	status, body = finishOIDCLink(t, h, thirdFlowID, thirdAccess)
+	if status != 404 {
+		t.Fatalf("expired finish: %d %s", status, body)
+	}
+}
+
+func expectCallbackError(t *testing.T, h *harness, path, code, authRequestID string) {
+	t.Helper()
+	status, hdr, body := h.get(t, path)
+	if status != http.StatusFound {
+		t.Fatalf("callback error status: %d %s", status, body)
+	}
+	loc, err := url.Parse(hdr.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := loc.Query()
+	if loc.Path != "/auth" || q.Get("error") != code || q.Get("error_description") == "" {
+		t.Fatalf("callback error redirect = %q", hdr.Get("Location"))
+	}
+	if authRequestID != "" && q.Get("auth_request_id") != authRequestID {
+		t.Fatalf("callback error auth_request_id = %q, want %q", q.Get("auth_request_id"), authRequestID)
+	}
+}
+
+type fakeOAuth2IDP struct {
+	server   *httptest.Server
+	userinfo string
+
+	mu      sync.Mutex
+	form    url.Values
+	authz   string
+	authHdr string
+}
+
+func newFakeOAuth2IDP(t *testing.T, userinfo string) *fakeOAuth2IDP {
+	t.Helper()
+	idp := &fakeOAuth2IDP{userinfo: userinfo}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad form", http.StatusBadRequest)
+			return
+		}
+		idp.mu.Lock()
+		idp.form = r.Form
+		idp.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"oauth-access-token","token_type":"Bearer"}`))
+	})
+	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
+		idp.mu.Lock()
+		idp.authHdr = r.Header.Get("Authorization")
+		idp.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(idp.userinfo))
+	})
+	idp.server = httptest.NewServer(mux)
+	t.Cleanup(idp.server.Close)
+	return idp
+}
+
+func TestOAuth2ProvidersLogin(t *testing.T) {
+	tests := []struct {
+		id       string
+		issuer   string
+		userinfo string
+		scope    string
+		subject  string
+	}{
+		{id: "github", issuer: "https://github.com", userinfo: `{"id":123456789012345678,"login":"octocat"}`, scope: "read:user", subject: "123456789012345678"},
+		{id: "discord", issuer: "https://discord.com", userinfo: `{"id":"987654321098765432","username":"discord-user"}`, scope: "identify", subject: "987654321098765432"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.id, func(t *testing.T) {
+			idp := newFakeOAuth2IDP(t, tc.userinfo)
+			h := newHarnessWithConfig(t, func(cfg *config.Config) {
+				cfg.OIDCProviders = []config.OIDCProvider{{
+					ID: tc.id, Name: tc.id, Kind: "oauth2", Issuer: tc.issuer,
+					ClientID: tc.id + "-client", ClientSecret: "client-secret",
+					Scopes:                []string{tc.scope},
+					AuthorizationEndpoint: idp.server.URL + "/authorize",
+					TokenEndpoint:         idp.server.URL + "/token",
+					UserinfoEndpoint:      idp.server.URL + "/userinfo",
+				}}
+			})
+			flowID, verifier := startOIDCLoginFlow(t, h)
+			status, location, body := postOIDC(
+				t, h,
+				"/auth/oidc/begin?"+oidcStartValues(flowID, tc.id, verifier).Encode(),
+				"",
+			)
+			if status != http.StatusFound {
+				t.Fatalf("start: %d %s", status, body)
+			}
+			authURL, err := url.Parse(location)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if authURL.Path != "/authorize" || authURL.Query().Get("client_id") != tc.id+"-client" ||
+				authURL.Query().Get("scope") != tc.scope || authURL.Query().Get("nonce") != "" ||
+				authURL.Query().Get("code_challenge") != "" {
+				t.Fatalf("authorize URL = %q", location)
+			}
+			status, hdr, body := h.get(
+				t, "/auth/oidc/callback?code=oauth-code&state="+url.QueryEscape(authURL.Query().Get("state")),
+			)
+			if status != http.StatusFound {
+				t.Fatalf("callback: %d %s", status, body)
+			}
+			tok := exchangeOIDCCode(t, h, hdr.Get("Location"), verifier)
+			accountID, _ := tok["account_id"].(string)
+			if accountID == "" {
+				t.Fatalf("token = %v", tok)
+			}
+			methods, err := h.store.ListAuthMethods(t.Context(), uuid.MustParse(accountID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(methods) != 1 || methods[0].Kind != "oauth2" || methods[0].Issuer != tc.issuer ||
+				methods[0].Sub != tc.subject {
+				t.Fatalf("methods = %+v", methods)
+			}
+			idp.mu.Lock()
+			form, authHdr := idp.form, idp.authHdr
+			idp.mu.Unlock()
+			if form.Get("client_secret") != "client-secret" || form.Get("code_verifier") != "" ||
+				authHdr != "Bearer oauth-access-token" {
+				t.Fatalf("token form=%v auth=%q", form, authHdr)
+			}
+		})
+	}
+}
+
+func TestOIDCCallbackErrors(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+
+	// Unknown state.
+	expectCallbackError(t, h, "/auth/oidc/callback?code=x&state=unknown", "invalid_request", "")
+
+	// Provider error with a valid state.
+	flowID, verifier := startOIDCLoginFlow(t, h)
+	status, location, body := postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusFound {
+		t.Fatalf("start: %d %s", status, body)
+	}
+	authURL, _ := url.Parse(location)
+	state := authURL.Query().Get("state")
+	expectCallbackError(
+		t, h, "/auth/oidc/callback?error=access_denied&state="+url.QueryEscape(state), "access_denied", flowID,
+	)
+	// State was consumed.
+	expectCallbackError(
+		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state), "invalid_request", "",
+	)
+
+	// Invalid nonce consumes state and fails verification.
+	flowID, verifier = startOIDCLoginFlow(t, h)
+	status, location, _ = postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusFound {
+		t.Fatalf("start: %d", status)
+	}
+	authURL, _ = url.Parse(location)
+	state = authURL.Query().Get("state")
+	idp.setNonce("wrong-nonce")
+	expectCallbackError(
+		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state), "access_denied", flowID,
+	)
+
+	// Unknown provider at start.
+	flowID, verifier = startOIDCLoginFlow(t, h)
+	status, _, body = postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "unknown", verifier).Encode(), "",
+	)
+	if status != http.StatusBadRequest || !strings.Contains(string(body), "invalid_request") {
+		t.Fatalf("unknown provider: %d %s", status, body)
+	}
+
+	// A flow can only be started with the verifier that owns its challenge.
+	flowID, verifier = startOIDCLoginFlow(t, h)
+	status, _, body = postOIDC(
+		t, h,
+		"/auth/oidc/begin?"+url.Values{
+			"auth_request_id": {flowID}, "provider": {"google"}, "flow_verifier": {strings.Repeat("b", 43)},
+		}.Encode(),
+		"",
+	)
+	if status != http.StatusBadRequest || !strings.Contains(string(body), "invalid_request") {
+		t.Fatalf("wrong flow verifier: %d %s", status, body)
+	}
+
+	// Wrong audience and expired ID token are rejected.
+	for _, tc := range []struct {
+		name  string
+		setup func()
+	}{
+		{name: "wrong audience", setup: func() { idp.setAudience("other-client") }},
+		{name: "expired token", setup: func() { idp.setAudience(idp.clientID); idp.setExpiresIn(-2 * time.Hour) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			flowID, verifier := startOIDCLoginFlow(t, h)
+			status, location, body := postOIDC(
+				t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+			)
+			if status != http.StatusFound {
+				t.Fatalf("start: %d %s", status, body)
+			}
+			authURL, _ := url.Parse(location)
+			idp.setNonce(authURL.Query().Get("nonce"))
+			tc.setup()
+			expectCallbackError(
+				t, h,
+				"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+				"access_denied", flowID,
+			)
+		})
+	}
+}
