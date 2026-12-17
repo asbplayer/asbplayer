@@ -3,14 +3,11 @@ import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-exte
 import RootApp from '@project/client/src/components/RootApp';
 import { useEffect, useMemo } from 'react';
 import { AppExtensionDictionaryStorage } from '@project/common/app/services/app-extension-dictionary-storage';
-import { AppExtensionSettingsStorage } from '@project/common/app/services/app-extension-settings-storage';
 import { AppExtensionGlobalStateProvider } from '@project/common/app/services/app-extension-global-state-provider';
-import { mobileSubtitleSettings, SettingsProvider } from '@project/common/settings';
-import { isMobile } from 'react-device-detect';
 import { configureLogProvider, LogProvider } from '@project/common/util/log';
 import { LocalDictionaryStorage } from '@project/client/src/local-dictionary-storage';
-import { LocalSettingsStorage } from '@project/client/src/local-settings-storage';
 import { LocalLogStorage } from '@project/client/src/local-log-storage';
+import { useAppSettingsProvider } from '@project/client/src/hooks/use-app-settings';
 import { AppExtensionLogStorage } from '@project/common/app/services/app-extension-log-storage';
 import { webAudioTranscodeHost, webSubtitleHost } from '@project/client/src/services/ffmpeg';
 import { subscribeToFileLaunches } from '@project/client/src/pwa/subscribe-to-file-launches';
@@ -21,22 +18,12 @@ interface Props {
     fetcher: Fetcher;
 }
 
-// The player moves subtitles clear of its controls when they appear, so no offset is needed.
-const mobileSubtitleDefaults = { ...mobileSubtitleSettings, subtitlePositionOffset: 0, topSubtitlePositionOffset: 0 };
-
 const WebsiteApp = (props: Props) => {
     const extension = useChromeExtension({ component: 'application' });
-    const useLocalSettings = !extension.supportsAppIntegration;
-    const settingsStorage = useMemo(() => {
-        return useLocalSettings ? new LocalSettingsStorage() : new AppExtensionSettingsStorage(extension);
-    }, [extension, useLocalSettings]);
     useEffect(() => {
         if (extension.version) window.plausible?.('extension_version', { props: { version: extension.version } });
     }, [extension.version]);
-    const settingsProvider = useMemo(
-        () => new SettingsProvider(settingsStorage, useLocalSettings && isMobile ? mobileSubtitleDefaults : undefined),
-        [settingsStorage, useLocalSettings]
-    );
+    const { settingsStorage, settingsProvider } = useAppSettingsProvider(extension);
     const logStorage = useMemo(() => {
         if (extension.supportsLogs) return new AppExtensionLogStorage(extension);
         return new LocalLogStorage();

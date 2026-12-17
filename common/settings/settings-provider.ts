@@ -226,6 +226,7 @@ export const defaultSettings: AsbplayerSettings = {
     tags: [],
     imageBasedSubtitleScaleFactor: 1,
     streamingAppUrl: project.urls.app,
+    streamingBackendUrl: project.urls.api,
     streamingDisplaySubtitles: true,
     streamingRecordMedia: true,
     streamingTakeScreenshot: true,

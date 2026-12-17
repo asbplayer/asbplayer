@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "absplayer-URL",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Untertitel automatisch laden",
             "autoLoadDetectedSubsFailure": "Prompt on failure to auto-load subtitles",
             "cleanScreenshot": "Screenshot säubern",

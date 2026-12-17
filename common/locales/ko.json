@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "앱 URL",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "자동 감지된 자막 불러오기",
             "autoLoadDetectedSubsFailure": "자동 로드 자막에 실패한 프롬프트",
             "cleanScreenshot": "자막 추출시 화면 요소 없이 스크린샷 캡처",
