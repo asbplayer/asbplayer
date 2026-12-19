@@ -28,6 +28,34 @@ describe('prepareCreationOptions', () => {
     });
 });
 
+describe('option validation', () => {
+    it('rejects missing or malformed creation options with named errors', () => {
+        expect(() => prepareCreationOptions({})).toThrow('Invalid passkey options: missing publicKey');
+        expect(() =>
+            prepareCreationOptions({
+                publicKey: {
+                    challenge: b64url(new Uint8Array([1])),
+                    user: { name: 'u', displayName: 'u' },
+                },
+            })
+        ).toThrow('Invalid passkey options: missing user.id');
+        expect(() =>
+            prepareCreationOptions({
+                publicKey: {
+                    challenge: '***',
+                    user: { id: b64url(new Uint8Array([1])), name: 'u', displayName: 'u' },
+                },
+            })
+        ).toThrow('Invalid passkey options: malformed challenge');
+    });
+
+    it('rejects malformed request challenge', () => {
+        expect(() => prepareRequestOptions({ publicKey: { challenge: '***' } })).toThrow(
+            'Invalid passkey options: malformed challenge'
+        );
+    });
+});
+
 describe('prepareRequestOptions', () => {
     it('decodes challenge and allowCredentials ids', () => {
         const prepared = prepareRequestOptions({
@@ -185,5 +213,36 @@ describe('passkey finish endpoints', () => {
                 },
             })
         ).rejects.toThrow('redirect_url');
+    });
+
+    it('ignores non-string error descriptions in finish error responses', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValueOnce(
+                new Response(JSON.stringify({ error_description: { message: 'bad' } }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            )
+        );
+        const credential = {
+            id: 'a',
+            rawId: new Uint8Array([1]).buffer,
+            type: 'public-key',
+            getClientExtensionResults: () => ({}),
+            response: {
+                authenticatorData: new Uint8Array([1]).buffer,
+                clientDataJSON: new Uint8Array([1]).buffer,
+                signature: new Uint8Array([1]).buffer,
+                userHandle: new Uint8Array([1]).buffer,
+            },
+        };
+        vi.stubGlobal('navigator', { credentials: { get: vi.fn().mockResolvedValue(credential), create: vi.fn() } });
+
+        await expect(
+            loginPasskey('https://api.test', 'ceremony-1', {
+                publicKey: { challenge: b64url(new Uint8Array([2])), allowCredentials: [] },
+            })
+        ).rejects.toThrow('request failed: 400');
     });
 });

@@ -15,6 +15,10 @@ const authSessionKey = 'authSession';
 const authPendingLoginKey = 'authPendingLogin';
 const authClientId = 'asbplayer-extension';
 
+function isValidExpiresIn(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 export interface StoredAuthSession {
     readonly backendUrl: string;
     readonly accessToken: string;
@@ -275,6 +279,9 @@ export class AuthService {
             }
 
             const token = await this.exchangeCode(pending.backendUrl, code, pending.redirectUri, pending.verifier);
+            if (!isValidExpiresIn(token.expires_in)) {
+                throw new Error('token exchange response missing expires_in');
+            }
             const session: StoredAuthSession = {
                 backendUrl: pending.backendUrl,
                 accessToken: token.access_token,
@@ -347,12 +354,13 @@ export class AuthService {
     }
 
     /** Performs an authenticated account API request, retrying once after a 401. */
-    async fetchAuthenticated(path: string, init: RequestInit = {}): Promise<Response> {
+    private async fetchAuthenticated(path: string, init: RequestInit = {}): Promise<Response> {
         const session = await this.getSession();
         if (!session) {
             throw new Error('Not signed in');
         }
-        const url = new URL(path, `${session.backendUrl.replace(/\/+$/, '')}/`).toString();
+        const base = `${session.backendUrl.replace(/\/+$/, '')}/`;
+        const url = new URL(path.replace(/^\/+/, ''), base).toString();
         const accessToken = await this.getAccessToken();
         const send = (token: string) => {
             const headers = new Headers(init.headers);
@@ -531,11 +539,14 @@ export class AuthService {
         if (!data.access_token || !data.refresh_token) {
             throw new Error(data.error_description ?? 'refresh response missing tokens');
         }
+        if (!isValidExpiresIn(data.expires_in)) {
+            throw new Error('refresh response missing expires_in');
+        }
         const refreshed: StoredAuthSession = {
             ...session,
             accessToken: data.access_token,
             refreshToken: data.refresh_token,
-            expiresAt: this.now() + (data.expires_in ?? 0) * 1000,
+            expiresAt: this.now() + data.expires_in * 1000,
             amr: data.amr ?? session.amr,
             scope: data.scope ?? session.scope,
         };
@@ -617,6 +628,9 @@ export class AuthService {
         };
         if (!response.ok || !data.access_token || !data.refresh_token || !data.account_id) {
             throw new Error(data.error_description ?? `token exchange failed (${response.status})`);
+        }
+        if (!isValidExpiresIn(data.expires_in)) {
+            throw new Error('token exchange response missing expires_in');
         }
         return data as TokenResponse;
     }

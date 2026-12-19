@@ -784,4 +784,56 @@ describe('AuthService', () => {
             expect.objectContaining({ method: 'POST' })
         );
     });
+
+    it('preserves backend URL path prefixes for authenticated requests', async () => {
+        const storage = new MemoryStorage();
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+            new Response(JSON.stringify({ auth_methods: [] }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const auth = new AuthService(storage, 'https://api.example/backend', () => 1000);
+        await storage.set({
+            authSession: {
+                backendUrl: 'https://api.example/backend',
+                accessToken: 'access',
+                refreshToken: 'refresh',
+                expiresAt: 100000,
+                accountId: 'account-1',
+                amr: ['webauthn'],
+                scope: 'sync media',
+            },
+        });
+
+        await auth.getAuthMethods();
+
+        expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://api.example/backend/account/auth-methods');
+    });
+
+    it('rejects refresh responses missing expires_in', async () => {
+        const storage = new MemoryStorage();
+        const fetchMock = vi.fn(async () =>
+            new Response(JSON.stringify({ access_token: 'new-access', refresh_token: 'new-refresh' }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const auth = new AuthService(storage, 'https://api.example', () => 1000);
+        await storage.set({
+            authSession: {
+                backendUrl: 'https://api.example',
+                accessToken: 'access',
+                refreshToken: 'refresh',
+                expiresAt: 0,
+                accountId: 'account-1',
+                amr: ['webauthn'],
+                scope: 'sync media',
+            },
+        });
+
+        await expect(auth.getAccessToken()).rejects.toThrow('refresh response missing expires_in');
+    });
 });
