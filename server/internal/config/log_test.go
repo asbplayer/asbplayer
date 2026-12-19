@@ -21,8 +21,6 @@ func TestConfigLogValueRedactsSecrets(t *testing.T) {
 		PublicURL:       "https://api.example.com",
 		ListenAddr:      ":8080",
 		DatabaseURL:     "postgres://dbuser:db-secret@db.example:5432/asb?sslmode=require&token=query-secret",
-		DatabasePath:    "/var/lib/asb/auth.db",
-		SecretsDir:      "/var/lib/asb",
 		SigningKeyPEM:   "-----BEGIN PRIVATE KEY-----\nPEM-SECRET\n-----END PRIVATE KEY-----",
 		SessionClientID: "asbplayer-extension",
 		OIDCProviders: []config.OIDCProvider{{

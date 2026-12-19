@@ -18,6 +18,7 @@ import (
 	"github.com/go-jose/go-jose/v5"
 	"github.com/google/uuid"
 
+	"github.com/asbplayer/asbplayer/server/internal/auth"
 	"github.com/asbplayer/asbplayer/server/internal/config"
 )
 
@@ -28,12 +29,15 @@ type fakeIDP struct {
 	key      *ecdsa.PrivateKey
 	signer   jose.Signer
 
-	mu        sync.Mutex
-	nonce     string
-	subject   string
-	audience  string
-	expiresIn time.Duration
-	tokenForm url.Values
+	mu          sync.Mutex
+	nonce       string
+	subject     string
+	audience    string
+	expiresIn   time.Duration
+	tokenForm   url.Values
+	tokenStatus int
+	tokenError  string
+	jwksStatus  int
 }
 
 func newFakeIDP(t *testing.T) *fakeIDP {
@@ -64,6 +68,13 @@ func newFakeIDP(t *testing.T) *fakeIDP {
 		})
 	})
 	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		idp.mu.Lock()
+		jwksStatus := idp.jwksStatus
+		idp.mu.Unlock()
+		if jwksStatus != 0 {
+			w.WriteHeader(jwksStatus)
+			return
+		}
 		raw, err := json.Marshal(&jose.JSONWebKey{
 			Key: &idp.key.PublicKey, KeyID: "idp-key", Algorithm: "ES256", Use: "sig",
 		})
@@ -82,7 +93,16 @@ func newFakeIDP(t *testing.T) *fakeIDP {
 		idp.mu.Lock()
 		idp.tokenForm = r.Form
 		nonce, subject, audience, expiresIn := idp.nonce, idp.subject, idp.audience, idp.expiresIn
+		tokenStatus, tokenError := idp.tokenStatus, idp.tokenError
 		idp.mu.Unlock()
+		if tokenStatus != 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(tokenStatus)
+			if tokenError != "" {
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": tokenError})
+			}
+			return
+		}
 		now := time.Now()
 		payload, _ := json.Marshal(map[string]any{
 			"iss": idp.issuer, "sub": subject, "aud": audience, "nonce": nonce,
@@ -127,15 +147,49 @@ func (idp *fakeIDP) setExpiresIn(expiresIn time.Duration) {
 	idp.expiresIn = expiresIn
 }
 
-func oidcHarness(t *testing.T, idp *fakeIDP) *harness {
-	t.Helper()
-	return newHarnessWithConfig(t, func(cfg *config.Config) {
+func (idp *fakeIDP) setTokenStatus(status int) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.tokenStatus = status
+	idp.tokenError = ""
+}
+
+func (idp *fakeIDP) setTokenError(status int, code string) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.tokenStatus = status
+	idp.tokenError = code
+}
+
+func (idp *fakeIDP) setJWKSStatus(status int) {
+	idp.mu.Lock()
+	defer idp.mu.Unlock()
+	idp.jwksStatus = status
+}
+
+func oidcProviderConfig(idp *fakeIDP) func(*config.Config) {
+	return func(cfg *config.Config) {
 		cfg.OIDCProviders = []config.OIDCProvider{{
 			ID: "google", Name: "Google", Issuer: idp.issuer,
 			ClientID: idp.clientID, ClientSecret: "client-secret",
 			Scopes: []string{"openid", "profile"},
 		}}
+	}
+}
+
+func oidcHarness(t *testing.T, idp *fakeIDP) *harness {
+	t.Helper()
+	return newHarnessWithConfig(t, oidcProviderConfig(idp))
+}
+
+func oidcFailingHarness(t *testing.T, idp *fakeIDP) (*harness, *failingPasskeyStore) {
+	t.Helper()
+	failing := &failingPasskeyStore{}
+	h := newHarnessWithStore(t, oidcProviderConfig(idp), func(backend auth.Backend) auth.Backend {
+		failing.Backend = backend
+		return failing
 	})
+	return h, failing
 }
 
 func startOIDCLoginFlow(t *testing.T, h *harness) (flowID, verifier string) {
@@ -459,6 +513,73 @@ func expectCallbackError(t *testing.T, h *harness, path, code, authRequestID str
 	}
 }
 
+func expectOIDCCallbackServerError(t *testing.T, h *harness, idp *fakeIDP, beforeCallback func()) {
+	t.Helper()
+	flowID, verifier := startOIDCLoginFlow(t, h)
+	status, location, body := postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusFound {
+		t.Fatalf("start: %d %s", status, body)
+	}
+	authURL, _ := url.Parse(location)
+	idp.setNonce(authURL.Query().Get("nonce"))
+	if beforeCallback != nil {
+		beforeCallback()
+	}
+	expectCallbackError(
+		t, h,
+		"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+		"server_error", flowID,
+	)
+}
+
+func TestOIDCBeginLoginStoreFailureIs500(t *testing.T) {
+	idp := newFakeIDP(t)
+	h, failing := oidcFailingHarness(t, idp)
+	flowID, verifier := startOIDCLoginFlow(t, h)
+	failing.failPendingLoginFlow = true
+	status, _, body := postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusInternalServerError || !strings.Contains(string(body), "server_error") {
+		t.Fatalf("begin with failing store: %d %s", status, body)
+	}
+}
+
+func TestOIDCCallbackUpstreamFailuresAreServerError(t *testing.T) {
+	t.Run("token endpoint 500", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h := oidcHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { idp.setTokenStatus(http.StatusInternalServerError) })
+	})
+	t.Run("token endpoint rate limited", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h := oidcHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { idp.setTokenStatus(http.StatusTooManyRequests) })
+	})
+	t.Run("token endpoint invalid client", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h := oidcHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { idp.setTokenError(http.StatusForbidden, "invalid_client") })
+	})
+	t.Run("jwks 500", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h := oidcHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { idp.setJWKSStatus(http.StatusInternalServerError) })
+	})
+	t.Run("pending login flow lookup fails", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h, failing := oidcFailingHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { failing.failPendingLoginFlow = true })
+	})
+	t.Run("complete login flow fails", func(t *testing.T) {
+		idp := newFakeIDP(t)
+		h, failing := oidcFailingHarness(t, idp)
+		expectOIDCCallbackServerError(t, h, idp, func() { failing.failCompleteLoginFlow = true })
+	})
+}
+
 type fakeOAuth2IDP struct {
 	server   *httptest.Server
 	userinfo string
@@ -592,6 +713,38 @@ func TestOIDCCallbackErrors(t *testing.T) {
 	expectCallbackError(
 		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state), "invalid_request", "",
 	)
+
+	// Provider-side failures are not user denials.
+	flowID, verifier = startOIDCLoginFlow(t, h)
+	status, location, body = postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusFound {
+		t.Fatalf("start: %d %s", status, body)
+	}
+	authURL, _ = url.Parse(location)
+	expectCallbackError(
+		t, h,
+		"/auth/oidc/callback?error=server_error&state="+url.QueryEscape(authURL.Query().Get("state")),
+		"server_error", flowID,
+	)
+
+	// Rejected authorization codes remain access_denied.
+	flowID, verifier = startOIDCLoginFlow(t, h)
+	status, location, body = postOIDC(
+		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
+	)
+	if status != http.StatusFound {
+		t.Fatalf("start: %d %s", status, body)
+	}
+	authURL, _ = url.Parse(location)
+	idp.setTokenStatus(http.StatusBadRequest)
+	expectCallbackError(
+		t, h,
+		"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+		"access_denied", flowID,
+	)
+	idp.setTokenStatus(0)
 
 	// Invalid nonce consumes state and fails verification.
 	flowID, verifier = startOIDCLoginFlow(t, h)

@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,13 +19,10 @@ import (
 type Config struct {
 	PublicURL  string // e.g. https://api.asbplayer.dev (no trailing slash)
 	ListenAddr string
-	// DatabaseURL, when set (postgres://…), selects Postgres. Otherwise
-	// SQLite at DatabasePath is used (single-instance self-host/dev).
-	DatabaseURL  DatabaseURL
-	DatabasePath string
-	SecretsDir   string // signing key; defaults to DB dir
-	// SigningKeyPEM, when set, supplies the ES384 signing key directly
-	// (required for replicas, which must share the same key).
+	// DatabaseURL is the Postgres connection URL.
+	DatabaseURL DatabaseURL
+	// SigningKeyPEM supplies the ES384 signing key directly. Replicas must
+	// share the same key.
 	SigningKeyPEM Secret
 	// SessionClientID/SessionRedirectURIs configure the single static client
 	// of the session protocol. Empty redirects disable the session endpoints.
@@ -80,14 +76,13 @@ func parseDuration(key string, def time.Duration) (time.Duration, error) {
 }
 
 func Load() (Config, error) {
-	if err := loadDotEnvFile(".env.local"); err != nil {
-		return Config{}, fmt.Errorf("load .env.local: %w", err)
+	if err := loadConfigEnv(); err != nil {
+		return Config{}, err
 	}
 	cfg := Config{
 		PublicURL:           strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
 		ListenAddr:          env("LISTEN_ADDR", ":8080"),
 		DatabaseURL:         DatabaseURL(env("DATABASE_URL", "")),
-		DatabasePath:        env("DATABASE_PATH", "authserver.db"),
 		SigningKeyPEM:       Secret(os.Getenv("JWT_SIGNING_KEY_PEM")),
 		SessionClientID:     env("SESSION_CLIENT_ID", "asbplayer-extension"),
 		SessionRedirectURIs: splitList(env("SESSION_REDIRECT_URIS", "")),
@@ -97,13 +92,14 @@ func Load() (Config, error) {
 	if len(cfg.SessionRedirectURIs) > 0 && cfg.ClientLoginURL == "" {
 		return cfg, fmt.Errorf("CLIENT_LOGIN_URL must be set when SESSION_REDIRECT_URIS is set")
 	}
-	if cfg.DatabaseURL != "" && !strings.HasPrefix(cfg.DatabaseURL.Reveal(), "postgres://") && !strings.HasPrefix(cfg.DatabaseURL.Reveal(), "postgresql://") {
+	if cfg.DatabaseURL == "" {
+		return cfg, fmt.Errorf("DATABASE_URL is required")
+	}
+	if !strings.HasPrefix(cfg.DatabaseURL.Reveal(), "postgres://") && !strings.HasPrefix(cfg.DatabaseURL.Reveal(), "postgresql://") {
 		return cfg, fmt.Errorf("DATABASE_URL must be a postgres:// URL")
 	}
-	// Replicas must share signing material. Silently generating per-replica
-	// files would make access tokens inconsistent across instances.
-	if cfg.DatabaseURL != "" && cfg.SigningKeyPEM == "" {
-		return cfg, fmt.Errorf("JWT_SIGNING_KEY_PEM is required when DATABASE_URL is set")
+	if cfg.SigningKeyPEM == "" {
+		return cfg, fmt.Errorf("JWT_SIGNING_KEY_PEM is required")
 	}
 	u, err := url.Parse(cfg.PublicURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
@@ -148,7 +144,6 @@ func Load() (Config, error) {
 			return cfg, fmt.Errorf("WEBAUTHN_ORIGINS host %q is not under WEBAUTHN_RP_ID %q", host, cfg.WebAuthnRPID)
 		}
 	}
-	cfg.SecretsDir = env("SECRETS_DIR", filepath.Dir(cfg.DatabasePath))
 	if cfg.AccessTTL, err = parseDuration("ACCESS_TOKEN_TTL", 15*time.Minute); err != nil {
 		return cfg, err
 	}

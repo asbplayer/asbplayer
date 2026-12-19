@@ -65,18 +65,25 @@ func newHarnessWithConfig(t *testing.T, configure func(*config.Config)) *harness
 
 func newHarnessWithOptions(t *testing.T, configure func(*config.Config), extraOpts ...auth.Option) *harness {
 	t.Helper()
+	return newHarnessWithStore(t, configure, nil, extraOpts...)
+}
+
+func newHarnessWithStore(t *testing.T, configure func(*config.Config), wrapStore func(auth.Backend) auth.Backend, extraOpts ...auth.Option) *harness {
+	t.Helper()
 	dir := t.TempDir()
 	st := testsupport.NewStore(t)
+	var backend auth.Backend = st
+	if wrapStore != nil {
+		backend = wrapStore(backend)
+	}
 	signer, err := token.LoadOrCreateSigner(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{store: st, userID: uuid.Must(uuid.NewV7()), now: time.Now()}
+	h := &harness{store: backend, userID: uuid.Must(uuid.NewV7()), now: time.Now()}
 	cfg := config.Config{
 		PublicURL:           "http://localhost:8080",
 		ListenAddr:          ":0",
-		DatabasePath:        dir + "/test.db",
-		SecretsDir:          dir,
 		WebAuthnRPID:        "localhost",
 		WebAuthnOrigins:     []string{"http://localhost:8080"},
 		AccessTTL:           15 * time.Minute,
@@ -91,7 +98,7 @@ func newHarnessWithOptions(t *testing.T, configure func(*config.Config), extraOp
 		configure(&cfg)
 	}
 	opts := append([]auth.Option{auth.WithClock(func() time.Time { return h.now })}, extraOpts...)
-	app, err := auth.New(cfg, st, signer, opts...)
+	app, err := auth.New(cfg, backend, signer, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

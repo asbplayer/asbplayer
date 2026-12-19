@@ -328,3 +328,36 @@ func TestSessionRefreshPrunesOldUsedTokens(t *testing.T) {
 		t.Fatalf("family revoked by pruned token: %d %v", status, tok)
 	}
 }
+
+func TestRefreshUnknownRotateResultIs500(t *testing.T) {
+	h, failing := newFailingHarness(t, nil)
+	_, refresh := sessionAccessToken(t, h, "")
+	failing.unknownRotateResult = true
+	status, out := h.postForm(t, "/token", url.Values{
+		"grant_type": {"refresh_token"}, "refresh_token": {refresh},
+	})
+	if status != 500 || out["error"] != "server_error" {
+		t.Fatalf("unknown rotate result: %d %v", status, out)
+	}
+}
+
+func TestRevokeStoreFailuresAre500(t *testing.T) {
+	t.Run("token lookup fails", func(t *testing.T) {
+		h, failing := newFailingHarness(t, nil)
+		_, refresh := sessionAccessToken(t, h, "")
+		failing.failSessionTokenByHash = true
+		status, out := h.postForm(t, "/token/revoke", url.Values{"token": {refresh}})
+		if status != 500 || out["error"] != "server_error" {
+			t.Fatalf("revoke with failing lookup: %d %v", status, out)
+		}
+	})
+	t.Run("family revoke fails", func(t *testing.T) {
+		h, failing := newFailingHarness(t, nil)
+		_, refresh := sessionAccessToken(t, h, "")
+		failing.failRevokeFamily = true
+		status, out := h.postForm(t, "/token/revoke", url.Values{"token": {refresh}})
+		if status != 500 || out["error"] != "server_error" {
+			t.Fatalf("revoke with failing family revoke: %d %v", status, out)
+		}
+	})
+}

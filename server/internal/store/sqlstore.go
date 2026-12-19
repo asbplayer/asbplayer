@@ -7,53 +7,18 @@ import (
 	"fmt"
 	"io/fs"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
-	"github.com/pressly/goose/v3/lock"
-	_ "modernc.org/sqlite"
 )
 
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// SQLStore is the Store implementation shared by SQLite (single-instance
-// self-host / dev) and Postgres (replicated deployment). The dialect-specific
-// query layer is selected once in OpenSQLite/OpenPostgres. Shared methods own
-// transactions and lifecycle only.
+// SQLStore is the Store implementation for SQL databases. The database-specific
+// query layer is selected once in OpenPostgres or a future adapter's Open
+// constructor. Shared methods own transactions and lifecycle only.
 type SQLStore struct {
 	db      *sql.DB
 	dialect sqlDialect
-}
-
-func OpenSQLite(path string) (*SQLStore, error) {
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	s := &SQLStore{db: db, dialect: sqliteDialect{db: db}}
-	if err := migrateSQLite(db); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return s, nil
-}
-
-// OpenPostgres opens a Postgres-backed store (replicated deployment). The DSN
-// is a Postgres connection string, e.g. postgres://user:pass@host:5432/db?sslmode=require.
-func OpenPostgres(dsn string) (*SQLStore, error) {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(10)
-	s := &SQLStore{db: db, dialect: postgresDialect{db: db}}
-	if err := migratePostgres(db); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return s, nil
 }
 
 // applyMigrations applies pending goose migrations. Applied files are
@@ -72,35 +37,6 @@ func applyMigrations(db *sql.DB, dialect goose.Dialect, opts []goose.ProviderOpt
 		return fmt.Errorf("migrate (migrations): %w", err)
 	}
 	return nil
-}
-
-func migrateSQLite(db *sql.DB) error {
-	return applyMigrations(db, goose.DialectSQLite3, nil)
-}
-
-// migratePostgres serializes migrations across concurrent replicas. SQLite is
-// serialized by the single pooled connection. For Postgres a plain
-// provider.Up is NOT safe on a fresh database: goose's HasPending (called
-// first by Up) creates the version table without holding its lock, so
-// concurrent boots race on catalog creation. We therefore hold our own
-// advisory lock around the whole Up call, and also configure goose's session
-// locker. Lock order is always outer-then-goose, so no deadlock.
-func migratePostgres(db *sql.DB) error {
-	locker, err := lock.NewPostgresSessionLocker()
-	if err != nil {
-		return err
-	}
-	ctx := context.Background()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `SELECT pg_advisory_lock(727271)`); err != nil {
-		return err
-	}
-	defer conn.ExecContext(ctx, `SELECT pg_advisory_unlock(727271)`)
-	return applyMigrations(db, goose.DialectPostgres, []goose.ProviderOption{goose.WithSessionLocker(locker)})
 }
 
 func strPtr(v sql.NullString) *string {

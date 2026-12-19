@@ -221,6 +221,23 @@ func TestDefaultScopesFollowCurrentClientPolicy(t *testing.T) {
 	}
 }
 
+func TestMissingClientScopePolicyIs500(t *testing.T) {
+	policy := map[string][]string{"test-client": {token.ScopeSync}}
+	h := newHarnessWithOptions(t, nil, auth.WithClientScopes(policy))
+	access, _ := sessionAccessToken(t, h, "")
+	delete(policy, "test-client")
+	protected := h.app.RequireScope(token.ScopeSync)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Fatal("handler called without effective scopes")
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/account/auth-methods", nil)
+	req.Header.Set("Authorization", "Bearer "+access)
+	rec := httptest.NewRecorder()
+	protected.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("missing client policy: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestExplicitScopesDoNotFollowClientPolicy(t *testing.T) {
 	policy := map[string][]string{"test-client": {token.ScopeSync}}
 	h := newHarnessWithOptions(t, nil, auth.WithClientScopes(policy))
