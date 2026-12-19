@@ -98,6 +98,11 @@ func oidcErrorCause(status int, code, desc string, cause error) error {
 	return &httpx.APIError{Status: status, Code: code, Desc: desc, Err: cause}
 }
 
+// errOIDCUpstream marks failures of the identity provider itself (transport,
+// decode, or 5xx responses) as distinct from a rejected token or code, so
+// callers can report them as server errors instead of access_denied.
+var errOIDCUpstream = errors.New("OIDC upstream failure")
+
 func (s *oidcService) provider(id string) (*oidcProviderClient, error) {
 	p, ok := s.providers[id]
 	if !ok || p == nil {
@@ -165,7 +170,13 @@ func (s *oidcService) newFlow(ctx context.Context, provider *oidcProviderClient,
 
 func (s *oidcService) beginLogin(ctx context.Context, flowID uuid.UUID, providerID, flowVerifier string) (string, error) {
 	flow, err := s.store.GetPendingLoginFlow(ctx, flowID, s.now().UnixMilli())
-	if err != nil || !pkceValid(flowVerifier, flow.CodeChallenge) {
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
+		}
+		return "", err
+	}
+	if !pkceValid(flowVerifier, flow.CodeChallenge) {
 		return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
 	}
 	provider, err := s.provider(providerID)
@@ -204,14 +215,22 @@ func (s *oidcService) callback(ctx context.Context, code, state, providerError, 
 	authRequestID = flow.AuthRequestID
 	provider, err := s.provider(flow.Provider)
 	if err != nil {
-		return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown provider")
+		return "", fmt.Errorf("unknown provider %q in stored OIDC flow", flow.Provider)
 	}
 	if providerError != "" {
 		desc := providerErrorDescription
-		if desc == "" {
-			desc = "identity provider denied login"
+		switch providerError {
+		case "access_denied", "login_required", "interaction_required", "consent_required", "account_selection_required":
+			if desc == "" {
+				desc = "identity provider denied login"
+			}
+			return "", oidcError(http.StatusUnauthorized, "access_denied", desc)
+		default:
+			if desc == "" {
+				desc = "identity provider request failed"
+			}
+			return "", fmt.Errorf("%w: provider error %s: %s", errOIDCUpstream, providerError, desc)
 		}
-		return "", oidcError(http.StatusUnauthorized, "access_denied", desc)
 	}
 	if code == "" {
 		return "", oidcError(http.StatusBadRequest, "invalid_request", "code required")
@@ -222,24 +241,36 @@ func (s *oidcService) callback(ctx context.Context, code, state, providerError, 
 	}
 	token, err := provider.exchangeCode(ctx, discovery, code, flow.RedirectURI, flow.CodeVerifier)
 	if err != nil {
+		if errors.Is(err, errOIDCUpstream) {
+			return "", err
+		}
 		return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token exchange failed", err)
 	}
 	var subject string
 	if provider.cfg.Kind == "oauth2" {
 		subject, err = provider.userinfoSubject(ctx, token.AccessToken)
 		if err != nil {
+			if errors.Is(err, errOIDCUpstream) {
+				return "", err
+			}
 			return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OAuth userinfo failed", err)
 		}
 	} else {
 		subject, err = provider.verifyIDToken(ctx, discovery, token.IDToken, flow.Nonce, now)
 		if err != nil {
+			if errors.Is(err, errOIDCUpstream) {
+				return "", err
+			}
 			return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token verification failed", err)
 		}
 	}
 	switch flow.Mode {
 	case store.FlowModeLogin:
 		if _, err := s.store.GetPendingLoginFlow(ctx, flow.AuthRequestID, now.UnixMilli()); err != nil {
-			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+			if errors.Is(err, store.ErrNotFound) {
+				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+			}
+			return "", err
 		}
 		newAccountID, err := uuid.NewV7()
 		if err != nil {
@@ -269,12 +300,15 @@ func (s *oidcService) callback(ctx context.Context, code, state, providerError, 
 			ctx, flow.AuthRequestID, accountID, []amr.Value{method},
 		)
 		if err != nil {
-			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+			if errors.Is(err, store.ErrNotFound) {
+				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+			}
+			return "", err
 		}
 		return codeRedirect(redirectURI, authCode, redirectState), nil
 	case store.FlowModeLink:
 		if flow.AccountID == uuid.Nil {
-			return "", oidcError(http.StatusBadRequest, "invalid_request", "corrupt OIDC link flow")
+			return "", errors.New("corrupt OIDC link flow")
 		}
 		_, err := s.store.VerifyOIDCFlow(
 			ctx,
@@ -286,11 +320,14 @@ func (s *oidcService) callback(ctx context.Context, code, state, providerError, 
 			now.Add(oidcLinkFinishTTL).UnixMilli(),
 		)
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired OIDC link flow")
+			}
 			return "", err
 		}
 		return s.pendingLinkRedirect(flow.ID), nil
 	default:
-		return "", oidcError(http.StatusBadRequest, "invalid_request", "invalid OIDC flow mode")
+		return "", errors.New("invalid OIDC flow mode")
 	}
 }
 
@@ -428,6 +465,29 @@ type oauthTokenResponse struct {
 	AccessToken string `json:"access_token"`
 }
 
+// oidcHTTPFailureIsUpstream classifies failed provider requests. A 400 with an
+// authorization-code rejection is a user failure. Timeouts, rate limits, other
+// statuses, and 400 responses caused by client or server configuration are
+// upstream failures.
+func oidcHTTPFailureIsUpstream(resp *http.Response) bool {
+	if resp.StatusCode != http.StatusBadRequest {
+		return true
+	}
+	var body struct {
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
+		return false
+	}
+	switch body.Error {
+	case "invalid_client", "unauthorized_client", "invalid_request",
+		"unsupported_grant_type", "invalid_scope", "server_error", "temporarily_unavailable":
+		return true
+	default:
+		return false
+	}
+}
+
 func (p *oidcProviderClient) exchangeCode(ctx context.Context, discovery *oidcDiscovery, code, redirectURI, verifier string) (oauthTokenResponse, error) {
 	form := url.Values{
 		"grant_type": {"authorization_code"}, "code": {code},
@@ -439,57 +499,63 @@ func (p *oidcProviderClient) exchangeCode(ctx context.Context, discovery *oidcDi
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, discovery.TokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return oauthTokenResponse{}, err
+		return oauthTokenResponse{}, fmt.Errorf("%w: %w", errOIDCUpstream, err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "asbplayer-server")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return oauthTokenResponse{}, err
+		return oauthTokenResponse{}, fmt.Errorf("%w: %w", errOIDCUpstream, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if oidcHTTPFailureIsUpstream(resp) {
+			return oauthTokenResponse{}, fmt.Errorf("%w: token endpoint status %d", errOIDCUpstream, resp.StatusCode)
+		}
 		return oauthTokenResponse{}, fmt.Errorf("OIDC token endpoint: unexpected status %d", resp.StatusCode)
 	}
 	var body oauthTokenResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil {
-		return oauthTokenResponse{}, fmt.Errorf("OIDC token endpoint: %w", err)
+		return oauthTokenResponse{}, fmt.Errorf("%w: token endpoint decode: %w", errOIDCUpstream, err)
 	}
 	if p.cfg.Kind == "oauth2" {
 		if body.AccessToken == "" {
-			return oauthTokenResponse{}, errors.New("OAuth token endpoint returned no access_token")
+			return oauthTokenResponse{}, fmt.Errorf("%w: token endpoint returned no access_token", errOIDCUpstream)
 		}
 	} else if body.IDToken == "" {
-		return oauthTokenResponse{}, errors.New("OIDC token endpoint returned no id_token")
+		return oauthTokenResponse{}, fmt.Errorf("%w: token endpoint returned no id_token", errOIDCUpstream)
 	}
 	return body, nil
 }
 
 func (p *oidcProviderClient) userinfoSubject(ctx context.Context, accessToken string) (string, error) {
 	if accessToken == "" {
-		return "", errors.New("missing access token")
+		return "", fmt.Errorf("%w: missing access token", errOIDCUpstream)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.cfg.UserinfoEndpoint, nil)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", errOIDCUpstream, err)
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("User-Agent", "asbplayer-server")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", errOIDCUpstream, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if oidcHTTPFailureIsUpstream(resp) {
+			return "", fmt.Errorf("%w: userinfo endpoint status %d", errOIDCUpstream, resp.StatusCode)
+		}
 		return "", fmt.Errorf("OAuth userinfo endpoint: unexpected status %d", resp.StatusCode)
 	}
 	decoder := json.NewDecoder(io.LimitReader(resp.Body, 1<<20))
 	decoder.UseNumber()
 	var body map[string]any
 	if err := decoder.Decode(&body); err != nil {
-		return "", fmt.Errorf("OAuth userinfo endpoint: %w", err)
+		return "", fmt.Errorf("%w: userinfo decode: %w", errOIDCUpstream, err)
 	}
 	field := p.cfg.SubjectField
 	if field == "" {
@@ -499,26 +565,26 @@ func (p *oidcProviderClient) userinfoSubject(ctx context.Context, accessToken st
 	for _, part := range strings.Split(field, ".") {
 		current, ok := value.(map[string]any)
 		if !ok {
-			return "", errors.New("OAuth userinfo missing subject")
+			return "", fmt.Errorf("%w: userinfo missing subject", errOIDCUpstream)
 		}
 		value, ok = current[part]
 		if !ok {
-			return "", errors.New("OAuth userinfo missing subject")
+			return "", fmt.Errorf("%w: userinfo missing subject", errOIDCUpstream)
 		}
 	}
 	switch id := value.(type) {
 	case string:
 		if strings.TrimSpace(id) == "" {
-			return "", errors.New("OAuth userinfo empty subject")
+			return "", fmt.Errorf("%w: userinfo empty subject", errOIDCUpstream)
 		}
 		return id, nil
 	case json.Number:
 		if id.String() == "" {
-			return "", errors.New("OAuth userinfo empty subject")
+			return "", fmt.Errorf("%w: userinfo empty subject", errOIDCUpstream)
 		}
 		return id.String(), nil
 	default:
-		return "", errors.New("OAuth userinfo subject must be string or number")
+		return "", fmt.Errorf("%w: userinfo subject must be string or number", errOIDCUpstream)
 	}
 }
 
@@ -541,7 +607,10 @@ func (p *oidcProviderClient) verifyIDToken(ctx context.Context, discovery *oidcD
 		return "", errors.New("missing ID token algorithm")
 	}
 	authentic := false
-	set, _ := p.jwks(ctx, discovery, header.KeyID, false)
+	set, jwksErr := p.jwks(ctx, discovery, header.KeyID, false)
+	if jwksErr != nil {
+		return "", fmt.Errorf("%w: fetch JWKS: %w", errOIDCUpstream, jwksErr)
+	}
 	if set != nil {
 		if header.KeyID != "" {
 			for _, key := range set.Key(header.KeyID) {
@@ -575,7 +644,11 @@ func (p *oidcProviderClient) verifyIDToken(ctx context.Context, discovery *oidcD
 	}
 	if !authentic && header.KeyID != "" {
 		// A rotated key can appear after the cache was populated. Refresh once.
-		if fresh, err := p.jwks(ctx, discovery, header.KeyID, true); err == nil && fresh != nil {
+		fresh, refreshErr := p.jwks(ctx, discovery, header.KeyID, true)
+		if refreshErr != nil {
+			return "", fmt.Errorf("%w: refresh JWKS: %w", errOIDCUpstream, refreshErr)
+		}
+		if fresh != nil {
 			for _, key := range fresh.Key(header.KeyID) {
 				if (key.Use != "" && key.Use != "sig") || (key.Algorithm != "" && key.Algorithm != header.Algorithm) {
 					continue

@@ -2,7 +2,9 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -12,6 +14,20 @@ import (
 func loadDotEnvFile(path string) error {
 	if err := godotenv.Load(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	return nil
+}
+
+func loadConfigEnv() error {
+	path := strings.TrimSpace(os.Getenv("ENV_FILE"))
+	if path == "" {
+		if err := loadDotEnvFile(".env.local"); err != nil {
+			return fmt.Errorf("load .env.local: %w", err)
+		}
+		return nil
+	}
+	if err := godotenv.Load(path); err != nil {
+		return fmt.Errorf("load ENV_FILE %q: %w", path, err)
 	}
 	return nil
 }

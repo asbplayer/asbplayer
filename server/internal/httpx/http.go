@@ -45,6 +45,11 @@ func WriteJSONError(w http.ResponseWriter, status int, code, desc string) {
 
 func WriteRequestError(w http.ResponseWriter, r *http.Request, err error) {
 	requestlog.RecordError(r.Context(), err)
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		WriteJSONError(w, http.StatusRequestEntityTooLarge, "invalid_request", "request body too large")
+		return
+	}
 	WriteJSONError(w, http.StatusBadRequest, "invalid_request", "malformed JSON body")
 }
 

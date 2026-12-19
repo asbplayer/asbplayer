@@ -122,7 +122,15 @@ type ceremonyPayload struct {
 func (s *passkeyService) begin(w http.ResponseWriter, r *http.Request, flowID uuid.UUID, flowVerifier string) {
 	ctx := r.Context()
 	flow, err := s.store.GetPendingLoginFlow(ctx, flowID, s.now().UnixMilli())
-	if err != nil || !pkceValid(flowVerifier, flow.CodeChallenge) {
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
+		} else {
+			httpx.WriteJSONError(w, 500, "server_error", "load login flow failed")
+		}
+		return
+	}
+	if !pkceValid(flowVerifier, flow.CodeChallenge) {
 		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
 		return
 	}
@@ -194,7 +202,12 @@ func (s *passkeyService) finish(w http.ResponseWriter, r *http.Request, ceremony
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPasskeyBodyBytes))
 	if err != nil {
-		httpx.WriteJSONError(w, 400, "invalid_request", "invalid passkey response")
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httpx.WriteJSONError(w, http.StatusRequestEntityTooLarge, "invalid_request", "request body too large")
+		} else {
+			httpx.WriteJSONError(w, 400, "invalid_request", "invalid passkey response")
+		}
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))
@@ -296,15 +309,24 @@ func (s *passkeyService) beginLink(ctx context.Context, accountID uuid.UUID) (uu
 
 func (s *passkeyService) finishLink(ctx context.Context, accountID, ceremonyID uuid.UUID, body []byte) (store.AuthMethod, error) {
 	payload, userID, authRequestID, expiresMs, err := s.store.ConsumeWebauthnCeremony(ctx, ceremonyID)
-	if err != nil || expiresMs <= s.now().UnixMilli() {
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return store.AuthMethod{}, errPasskeyInvalid
+		}
+		return store.AuthMethod{}, err
+	}
+	if expiresMs <= s.now().UnixMilli() {
 		return store.AuthMethod{}, errPasskeyInvalid
 	}
 	if userID != accountID || authRequestID != uuid.Nil {
 		return store.AuthMethod{}, errPasskeyInvalid
 	}
 	var ceremony ceremonyPayload
-	if err := json.Unmarshal([]byte(payload), &ceremony); err != nil || ceremony.Register == nil {
-		return store.AuthMethod{}, errPasskeyInvalid
+	if err := json.Unmarshal([]byte(payload), &ceremony); err != nil {
+		return store.AuthMethod{}, err
+	}
+	if ceremony.Register == nil {
+		return store.AuthMethod{}, errors.New("corrupt passkey ceremony")
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
 		return store.AuthMethod{}, errPasskeyInvalid
@@ -337,12 +359,16 @@ func (s *passkeyService) finishLogin(w http.ResponseWriter, ctx context.Context,
 	}
 	stored, err := s.store.PasskeyCredentialByID(ctx, b64url(parsed.RawID))
 	if err != nil {
-		httpx.WriteJSONError(w, 401, "access_denied", "login failed")
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.WriteJSONError(w, 401, "access_denied", "login failed")
+		} else {
+			httpx.WriteJSONError(w, 500, "server_error", "login lookup failed")
+		}
 		return
 	}
 	user, err := s.loadUser(ctx, stored.AccountID)
 	if err != nil {
-		httpx.WriteJSONError(w, 401, "access_denied", "login failed")
+		httpx.WriteJSONError(w, 500, "server_error", "load credential failed")
 		return
 	}
 	loginSession := *session
@@ -370,7 +396,11 @@ func (s *passkeyService) completeLogin(w http.ResponseWriter, ctx context.Contex
 	}
 	code, redirectURI, state, err := s.flows.CompleteLoginFlow(ctx, flowID, userID, methods)
 	if err != nil {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
+		} else {
+			httpx.WriteJSONError(w, 500, "server_error", "complete login flow failed")
+		}
 		return
 	}
 	writePasskeyJSON(w, map[string]any{

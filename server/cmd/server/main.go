@@ -39,15 +39,9 @@ func run(migrateOnly bool) error {
 		return err
 	}
 	slog.Info("server configuration", "config", cfg)
-	// DATABASE_URL selects Postgres for replicated deployments. Otherwise the
-	// process is stateless when using a shared database and signing material,
-	// and can run as multiple replicas behind a load balancer.
-	var st *store.SQLStore
-	if cfg.DatabaseURL != "" {
-		st, err = store.OpenPostgres(cfg.DatabaseURL.Reveal())
-	} else {
-		st, err = store.OpenSQLite(cfg.DatabasePath)
-	}
+	// The process is stateless when using a shared database and signing
+	// material, and can run as multiple replicas behind a load balancer.
+	st, err := store.OpenPostgres(cfg.DatabaseURL.Reveal())
 	if err != nil {
 		return err
 	}
@@ -56,12 +50,7 @@ func run(migrateOnly bool) error {
 		slog.Info("migrations applied")
 		return nil
 	}
-	var signer *token.Signer
-	if cfg.SigningKeyPEM != "" {
-		signer, err = token.NewSigner([]byte(cfg.SigningKeyPEM.Reveal()))
-	} else {
-		signer, err = token.LoadOrCreateSigner(cfg.SecretsDir)
-	}
+	signer, err := token.NewSigner([]byte(cfg.SigningKeyPEM.Reveal()))
 	if err != nil {
 		return err
 	}

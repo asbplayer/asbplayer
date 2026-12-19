@@ -7,9 +7,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// sqlDialect is the driver-specific query layer. OpenSQLite/OpenPostgres pick
-// one implementation once. Shared SQLStore methods contain no dialect
-// branches.
+// sqlDialect is the database-specific query layer. OpenPostgres picks the
+// implementation once. A new SQL database adds its own adapter and Open
+// constructor. Shared SQLStore methods contain no dialect branches.
 type sqlDialect interface {
 	createLoginFlow(ctx context.Context, f LoginFlow) error
 	loginFlowByID(ctx context.Context, tx *sql.Tx, id uuid.UUID) (LoginFlow, error)
@@ -60,7 +60,4 @@ type sqlDialect interface {
 	updateKeyState(ctx context.Context, kid string) error
 }
 
-var (
-	_ sqlDialect = sqliteDialect{}
-	_ sqlDialect = postgresDialect{}
-)
+var _ sqlDialect = postgresDialect{}

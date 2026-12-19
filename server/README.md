@@ -1,6 +1,6 @@
-# asbplayer backend
+# asbplayer server
 
-The asbplayer backend server. Allows asbplayer-related state to be accessed through an asbplayer account. Accounts are accessible through either passkeys (WebAuthn) or federated OIDC/OAuth2. Auth is delegated to third parties to minimize user friction and reduce the amount of security-sensitive code.
+The asbplayer backend server. Allows asbplayer-related state to be accessed through an asbplayer account. Accounts are accessible through either passkeys (WebAuthn) or federated OIDC/OAuth2. Auth is delegated to third parties to minimize user friction and reduce the amount of security-sensitive code in this project.
 
 ## Code generation
 
@@ -13,24 +13,44 @@ go generate ./...
 
 ## Tests
 
-Run tests against SQLite:
-
-```
-# Runs tests against SQLite
-go test ./...
-
-#Runs tests against Postgres
-ASB_TEST_USE_TESTCONTAINERS=1 go test ./...
-
-```
-
-## Run
+Tests require Postgres. To use the Docker Compose database:
 
 ```sh
-cd server
-# After configuring the server with e.g. an .env.local file in the same directory
-go run cmd/server/main.go
+docker compose up -d db
+ASB_TEST_POSTGRES_DSN='postgres://asbplayer:asbplayer@localhost:5432/asbplayer?sslmode=disable' go test ./...
 ```
+
+Or let `testcontainers` start Postgres:
+
+```sh
+ASB_TEST_USE_TESTCONTAINERS=1 go test ./...
+```
+
+Each test creates an isolated schema.
+
+## Run locally
+
+Start Postgres:
+
+```sh
+docker compose up -d db
+```
+
+Set these environment variables, or point `ENV_FILE` at a dotenv file outside the repository:
+
+```dotenv
+DATABASE_URL=postgres://asbplayer:asbplayer@localhost:5432/asbplayer?sslmode=disable
+JWT_SIGNING_KEY_PEM=...
+```
+
+Run the server:
+
+```sh
+go run ./cmd/server
+```
+
+Migrations run on startup. Run `go run ./cmd/server --migrate` to apply them and
+exit.
 
 ## Configuration (environment)
 
@@ -38,12 +58,11 @@ go run cmd/server/main.go
 | ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_URL`              | `http://localhost:8080`                               | External base URL, no path                                                                                                                                                                                                                                                                                                                                              |
 | `LISTEN_ADDR`             | `:8080`                                               |                                                                                                                                                                                                                                                                                                                                                                         |
-| `DATABASE_URL`            | unset                                                 | `postgres://...` if unset uses SQLite at `DATABASE_PATH`                                                                                                                                                                                                                                                                                                                |
-| `DATABASE_PATH`           | `authserver.db`                                       | SQLite file                                                                                                                                                                                                                                                                                                                                                             |
-| `JWT_SIGNING_KEY_PEM`     | unset                                                 | ES384 signing key PEM supplied directly. Required when `DATABASE_URL` is set. Every replica must use the same key or startup fails fast. When unset, the server uses a file under `SECRETS_DIR`.                                                                                                                                                                        |
-| `SECRETS_DIR`             | `dirname(DATABASE_PATH)`                              | Signing key directory                                                                                                                                                                                                                                                                                                                                                   |
+| `DATABASE_URL`            | required                                              | `postgres://...` Postgres connection URL                                                                                                                                                                                                                                                                                                                                |
+| `ENV_FILE`                | `.env.local`                                          | Optional dotenv file loaded on startup. An explicit path must exist. Existing process environment variables take precedence.                                                                                                                                                                                                                                           |
+| `JWT_SIGNING_KEY_PEM`     | required                                              | ES384 signing key PEM used to issue session tokens.                                                                                                                                                                                                                                                                                                                     |
 | `WEBAUTHN_RP_ID`          | registrable domain of `PUBLIC_URL`                    | WebAuthn RP ID. Must be a registrable-domain suffix of every `WEBAUTHN_ORIGINS` host. The default assumes the app and API share a registrable domain, for example `app.asbplayer.dev` and `api.asbplayer.dev`. If the app is on another registrable domain, set this explicitly to the app origin registrable domain (for example `bar.com` for `https://app.bar.com`). |
-| `WEBAUTHN_ORIGINS`        | `PUBLIC_URL`                                          | Comma-separated WebAuthn (passkey) RP origins. Also allowed to call the API cross-origin for the app page. Each host must be under `WEBAUTHN_RP_ID`. The web app origin serving `/auth` must be included.                                                                                                                                                               |
+| `WEBAUTHN_ORIGINS`        | `PUBLIC_URL`                                          | Comma-separated WebAuthn (passkey) RP origins. Automatically allowed as CORS origins. Each host must be under `WEBAUTHN_RP_ID`. The web app origin serving `/auth` must be included.                                                                                                                                                                                    |
 | `CORS_ORIGINS`            | `chrome-extension://hkledmpjpaehamkiehglnbelcpdflcab` | Separate API CORS-only allowlist for origins that are not WebAuthn RP origins (`chrome-extension://...`, `moz-extension://...`, `https://...`)                                                                                                                                                                                                                          |
 | `ACCESS_TOKEN_TTL`        | `15m`                                                 |                                                                                                                                                                                                                                                                                                                                                                         |
 | `REFRESH_IDLE_EXPIRY`     | `4320h` (180d)                                        | Sliding expiry with no absolute cap while active                                                                                                                                                                                                                                                                                                                        |
@@ -86,17 +105,19 @@ go run cmd/server/main.go
 }
 ```
 
-- `kind` defaults to `oidc` and uses discovery/JWKS/ID-token verification. `oauth2` uses explicit endpoints and fetches the stable user ID from `userinfo_endpoint` (`subject_field` defaults to `id`).
 - Client secrets are not stored in this file. Set `OIDC_GITHUB_CLIENT_SECRET` and `OIDC_DISCORD_CLIENT_SECRET`, or point the corresponding `_FILE` variables at mounted secret files.
 - Register `${PUBLIC_URL}/auth/oidc/callback` as the callback URL at each provider.
 
-## Docker (self-host)
+## Docker
+
+The container needs a reachable Postgres database and signing key.
 
 ```sh
 docker build -t asbplayer-server .
-docker run --rm -p 8080:8080 -v authdata:/data \
+docker run --rm -p 8080:8080 \
+  -e DATABASE_URL=postgres://user:pass@db.example:5432/asbplayer \
+  -e JWT_SIGNING_KEY_PEM="$(cat signing-key.pem)" \
   -e PUBLIC_URL=https://auth.example.com \
-  -e DATABASE_PATH=/data/authserver.db \
   -e WEBAUTHN_RP_ID=example.com \
   -e WEBAUTHN_ORIGINS=https://app.example.com \
   -e CORS_ORIGINS=https://app.example.com,chrome-extension://hkledmpjpaehamkiehglnbelcpdflcab \

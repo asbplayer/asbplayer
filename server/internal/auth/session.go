@@ -393,8 +393,10 @@ func (s *sessionService) refreshSession(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteJSONError(w, 401, "invalid_grant", "refresh token expired")
 	case store.SessionRotateRevoked:
 		httpx.WriteJSONError(w, 401, "invalid_grant", "session revoked")
-	default:
+	case store.SessionRotateNotFound:
 		httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
+	default:
+		httpx.WriteJSONError(w, 500, "server_error", "refresh failed")
 	}
 }
 
@@ -407,8 +409,18 @@ func (s *sessionService) revokeHandler(w http.ResponseWriter, r *http.Request) {
 	if presented == "" {
 		presented = r.Form.Get("refresh_token")
 	}
-	if tok, err := s.store.SessionTokenByHash(r.Context(), store.HashToken(presented)); err == nil {
-		_ = s.store.RevokeRefreshFamily(r.Context(), tok.FamilyID, s.now().UnixMilli())
+	tok, err := s.store.SessionTokenByHash(r.Context(), store.HashToken(presented))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		httpx.WriteJSONError(w, 500, "server_error", "token revocation failed")
+		return
+	}
+	if err := s.store.RevokeRefreshFamily(r.Context(), tok.FamilyID, s.now().UnixMilli()); err != nil {
+		httpx.WriteJSONError(w, 500, "server_error", "token revocation failed")
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

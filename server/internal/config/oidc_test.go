@@ -18,6 +18,7 @@ func writeOIDCFile(t *testing.T, content string) string {
 }
 
 func TestLoadOIDCProvidersFromEnvSecret(t *testing.T) {
+	setRequiredEnv(t)
 	path := writeOIDCFile(t, `{"providers":[{"id":"google","issuer":"https://accounts.google.com","client_id":"client-1"}]}`)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("OIDC_PROVIDERS_FILE", path)
@@ -38,6 +39,7 @@ func TestLoadOIDCProvidersFromEnvSecret(t *testing.T) {
 }
 
 func TestLoadOIDCProvidersFromSecretFile(t *testing.T) {
+	setRequiredEnv(t)
 	path := writeOIDCFile(t, `{"providers":[{"id":"company","name":"Company SSO","issuer":"https://id.example.com/realm","client_id":"client-2","scopes":["openid"]}]}`)
 	secretPath := filepath.Join(t.TempDir(), "secret")
 	if err := os.WriteFile(secretPath, []byte("file-secret\n"), 0o600); err != nil {
@@ -58,6 +60,7 @@ func TestLoadOIDCProvidersFromSecretFile(t *testing.T) {
 }
 
 func TestLoadOAuth2Providers(t *testing.T) {
+	setRequiredEnv(t)
 	path := writeOIDCFile(t, `{"providers":[{"id":"github","name":"GitHub","kind":"oauth2","issuer":"https://github.com","client_id":"gh-client","scopes":["read:user"],"authorization_endpoint":"https://github.com/login/oauth/authorize","token_endpoint":"https://github.com/login/oauth/access_token","userinfo_endpoint":"https://api.github.com/user"}]}`)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("OIDC_PROVIDERS_FILE", path)
@@ -75,6 +78,7 @@ func TestLoadOAuth2Providers(t *testing.T) {
 }
 
 func TestLoadOIDCProvidersValidation(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	cases := []struct {
 		name    string
@@ -103,6 +107,7 @@ func TestLoadOIDCProvidersValidation(t *testing.T) {
 }
 
 func TestLoadOIDCProvidersDisabledWhenUnset(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("OIDC_PROVIDERS_FILE", "")
 	cfg, err := config.Load()

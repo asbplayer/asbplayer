@@ -12,8 +12,6 @@ func (c Config) LogValue() slog.Value {
 		slog.String("public_url", c.PublicURL),
 		slog.String("listen_addr", c.ListenAddr),
 		slog.String("database_url", c.DatabaseURL.String()),
-		slog.String("database_path", c.DatabasePath),
-		slog.String("secrets_dir", c.SecretsDir),
 		slog.String("signing_key_pem", c.SigningKeyPEM.String()),
 		slog.String("session_client_id", c.SessionClientID),
 		slog.Any("session_redirect_uris", c.SessionRedirectURIs),

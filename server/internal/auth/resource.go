@@ -75,7 +75,8 @@ func (a *App) requireScopes(requiredScopes []string) func(http.Handler) http.Han
 			}
 			scopes, ok := effectiveScopes(a.clientScopes, family)
 			if !ok {
-				writeAuthUnauthorized(w)
+				requestlog.RecordError(r.Context(), errors.New("effective scopes unavailable for client"))
+				httpx.WriteJSONError(w, http.StatusInternalServerError, "server_error", "session lookup failed")
 				return
 			}
 			for _, requiredScope := range requiredScopes {

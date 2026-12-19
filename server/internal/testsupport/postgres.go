@@ -16,7 +16,6 @@ import (
 	"encoding/hex"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -117,19 +116,17 @@ func withSearchPath(dsn string, schema string) string {
 	return dsn + " search_path=" + schema
 }
 
-// NewStore opens a fresh store for a test and closes it on cleanup. When a
-// Postgres DSN is configured (env or testcontainer), it opens Postgres in a
-// fresh schema so tests cannot interfere with each other. Otherwise it
-// opens a throwaway SQLite file.
+// NewStore opens a fresh Postgres store for a test and closes it on cleanup.
+// Each store uses a fresh schema so tests cannot interfere with each other.
+// Fails the test when no test database is configured so the main suite cannot
+// silently run without storage coverage.
 func NewStore(t *testing.T) *store.SQLStore {
 	t.Helper()
-	var st *store.SQLStore
-	var err error
-	if dsn := PostgresDSN(t); dsn != "" {
-		st, err = store.OpenPostgres(IsolatedPostgresDSN(t, dsn))
-	} else {
-		st, err = store.OpenSQLite(filepath.Join(t.TempDir(), "test.db"))
+	dsn := PostgresDSN(t)
+	if dsn == "" {
+		t.Fatal("test Postgres database required: set ASB_TEST_POSTGRES_DSN or ASB_TEST_USE_TESTCONTAINERS=1")
 	}
+	st, err := store.OpenPostgres(IsolatedPostgresDSN(t, dsn))
 	if err != nil {
 		t.Fatalf("open test store: %v", err)
 	}

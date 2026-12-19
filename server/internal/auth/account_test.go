@@ -273,22 +273,26 @@ func TestAccountIsolation(t *testing.T) {
 func TestAccountBodyLimitAndMalformedJSON(t *testing.T) {
 	h := newHarness(t)
 	access, _ := sessionAccessToken(t, h, "")
-	for _, body := range []string{
-		`{`,
-		`{"x":"` + strings.Repeat("a", 16<<10) + `"}`,
+	for _, tc := range []struct {
+		name string
+		body string
+		want int
+	}{
+		{name: "malformed JSON", body: `{`, want: http.StatusBadRequest},
+		{name: "oversized", body: `{"x":"` + strings.Repeat("a", 16<<10) + `"}`, want: http.StatusRequestEntityTooLarge},
 	} {
-		req := httptest.NewRequest(http.MethodPost, "/account/logout", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/account/logout", strings.NewReader(tc.body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+access)
 		rec := httptest.NewRecorder()
 		h.handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("body length %d: %d %s", len(body), rec.Code, rec.Body.String())
+		if rec.Code != tc.want {
+			t.Fatalf("%s: %d %s", tc.name, rec.Code, rec.Body.String())
 		}
 		var out map[string]string
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		if out["error"] != "invalid_request" {
-			t.Fatalf("body length %d response: %v", len(body), out)
+			t.Fatalf("%s response: %v", tc.name, out)
 		}
 	}
 }

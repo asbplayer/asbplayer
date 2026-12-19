@@ -7,7 +7,15 @@ import (
 	"github.com/asbplayer/asbplayer/server/internal/config"
 )
 
+func setRequiredEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("ENV_FILE", "")
+	t.Setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/asb?sslmode=disable")
+	t.Setenv("JWT_SIGNING_KEY_PEM", "test-signing-key")
+}
+
 func TestLoadTrimsPublicURLAndCapsRetention(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com///")
 	cfg, err := config.Load()
 	if err != nil {
@@ -25,20 +33,30 @@ func TestLoadTrimsPublicURLAndCapsRetention(t *testing.T) {
 	}
 }
 
-func TestLoadRequiresSharedSigningMaterialForPostgres(t *testing.T) {
+func TestLoadRequiresDatabaseAndSigningMaterial(t *testing.T) {
+	t.Setenv("ENV_FILE", "")
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
-	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/asb")
+	t.Setenv("DATABASE_URL", "")
 	t.Setenv("JWT_SIGNING_KEY_PEM", "")
 	if _, err := config.Load(); err == nil {
-		t.Fatal("postgres without signing material accepted")
+		t.Fatal("missing database URL accepted")
+	}
+	t.Setenv("DATABASE_URL", "mysql://user:pass@db:3306/asb")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("non-Postgres database URL accepted")
+	}
+	t.Setenv("DATABASE_URL", "postgres://user:pass@db:5432/asb")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("missing signing material accepted")
 	}
 	t.Setenv("JWT_SIGNING_KEY_PEM", "pem")
 	if _, err := config.Load(); err != nil {
-		t.Fatalf("postgres with signing material rejected: %v", err)
+		t.Fatalf("valid database and signing material rejected: %v", err)
 	}
 }
 
 func TestLoadSessionConfig(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("SESSION_CLIENT_ID", "client-1")
 	t.Setenv("SESSION_REDIRECT_URIS", "https://a.example/cb, https://b.example/cb")
@@ -57,6 +75,7 @@ func TestLoadSessionConfig(t *testing.T) {
 }
 
 func TestLoadValidatesWebAuthnRPIDOriginCoherenceAndTTL(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("WEBAUTHN_ORIGINS", "https://app.example.com,http://localhost:3000")
 	if _, err := config.Load(); err == nil {
@@ -87,6 +106,7 @@ func TestLoadValidatesWebAuthnRPIDOriginCoherenceAndTTL(t *testing.T) {
 }
 
 func TestLoadDefaultWebAuthnRPIDUsesRegistrableDomain(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.shop.example.co.uk")
 	t.Setenv("WEBAUTHN_ORIGINS", "https://app.shop.example.co.uk")
 	cfg, err := config.Load()
@@ -99,6 +119,7 @@ func TestLoadDefaultWebAuthnRPIDUsesRegistrableDomain(t *testing.T) {
 }
 
 func TestLoadCORSOrigins(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	cfg, err := config.Load()
 	if err != nil {
@@ -132,6 +153,7 @@ func TestLoadCORSOrigins(t *testing.T) {
 }
 
 func TestLoadRefreshTokenRetention(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	cfg, err := config.Load()
 	if err != nil {
@@ -159,6 +181,7 @@ func TestLoadRefreshTokenRetention(t *testing.T) {
 }
 
 func TestLoadProductionConfigMatrix(t *testing.T) {
+	setRequiredEnv(t)
 	const chromeRedirect = "https://hkledmpjpaehamkiehglnbelcpdflcab.chromiumapp.org/"
 	const firefoxRedirect = "https://f218d22ed76d6a04bb64bf00a3441ee8908c5e7d.extensions.allizom.org/"
 	t.Setenv("PUBLIC_URL", "https://api.asbplayer.dev")
@@ -190,6 +213,7 @@ func TestLoadProductionConfigMatrix(t *testing.T) {
 }
 
 func TestLoadRejectsMalformedOriginsAndRedirects(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	for _, tc := range []struct {
 		name string
