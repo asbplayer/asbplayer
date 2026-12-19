@@ -5,13 +5,52 @@
 
 import { base64ToBuffer, uint8ArrayToBase64 } from '@project/common/util/base64';
 
-function b64urlToBuffer(value: string): ArrayBuffer {
-    const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    return base64ToBuffer(padded).buffer;
+type JsonRecord = Record<string, unknown>;
+
+function optionsError(message: string): Error {
+    return new Error(`Invalid passkey options: ${message}`);
 }
 
-type JsonRecord = Record<string, unknown>;
+function requireRecord(value: unknown, field: string): JsonRecord {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        throw optionsError(`missing ${field}`);
+    }
+    return value as JsonRecord;
+}
+
+function requireString(record: JsonRecord, field: string, label: string): string {
+    const value = record[field];
+    if (typeof value !== 'string' || value.length === 0) {
+        throw optionsError(`missing ${label}`);
+    }
+    return value;
+}
+
+function b64urlToBuffer(value: string, label: string): ArrayBuffer {
+    const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    try {
+        return base64ToBuffer(padded).buffer;
+    } catch {
+        throw optionsError(`malformed ${label}`);
+    }
+}
+
+function credentialIds(value: unknown, label: string): JsonRecord[] {
+    if (value === undefined) {
+        return [];
+    }
+    if (!Array.isArray(value)) {
+        throw optionsError(`invalid ${label}`);
+    }
+    return value.map((item) => {
+        const credential = requireRecord(item, label);
+        return {
+            ...credential,
+            id: b64urlToBuffer(requireString(credential, 'id', `${label} id`), `${label} id`),
+        };
+    });
+}
 
 function bufferToBase64Url(value: ArrayBuffer | ArrayBufferView | null | undefined): string | undefined {
     if (!value) {
@@ -59,31 +98,26 @@ export function serializeCredential(credential: PublicKeyCredential): JsonRecord
 }
 
 export function prepareCreationOptions(options: JsonRecord): PublicKeyCredentialCreationOptions {
-    const prepared = options.publicKey as JsonRecord;
+    const prepared = requireRecord(options.publicKey, 'publicKey');
+    const user = requireRecord(prepared.user, 'user');
     return {
         ...prepared,
-        challenge: b64urlToBuffer(prepared.challenge as string),
+        challenge: b64urlToBuffer(requireString(prepared, 'challenge', 'challenge'), 'challenge'),
         user: {
-            ...(prepared.user as JsonRecord),
-            id: b64urlToBuffer((prepared.user as JsonRecord).id as string),
+            ...user,
+            id: b64urlToBuffer(requireString(user, 'id', 'user.id'), 'user.id'),
         },
-        excludeCredentials: ((prepared.excludeCredentials as JsonRecord[] | undefined) ?? []).map((c) => ({
-            ...c,
-            id: b64urlToBuffer(c.id as string),
-        })),
-    } as PublicKeyCredentialCreationOptions;
+        excludeCredentials: credentialIds(prepared.excludeCredentials, 'excludeCredentials'),
+    } as unknown as PublicKeyCredentialCreationOptions;
 }
 
 export function prepareRequestOptions(options: JsonRecord): PublicKeyCredentialRequestOptions {
-    const prepared = options.publicKey as JsonRecord;
+    const prepared = requireRecord(options.publicKey, 'publicKey');
     return {
         ...prepared,
-        challenge: b64urlToBuffer(prepared.challenge as string),
-        allowCredentials: ((prepared.allowCredentials as JsonRecord[] | undefined) ?? []).map((c) => ({
-            ...c,
-            id: b64urlToBuffer(c.id as string),
-        })),
-    } as PublicKeyCredentialRequestOptions;
+        challenge: b64urlToBuffer(requireString(prepared, 'challenge', 'challenge'), 'challenge'),
+        allowCredentials: credentialIds(prepared.allowCredentials, 'allowCredentials'),
+    } as unknown as PublicKeyCredentialRequestOptions;
 }
 
 async function postJSON(url: string, body: unknown): Promise<JsonRecord> {
@@ -94,7 +128,9 @@ async function postJSON(url: string, body: unknown): Promise<JsonRecord> {
     });
     const data = (await response.json().catch(() => ({}))) as JsonRecord;
     if (!response.ok) {
-        throw new Error((data.error_description as string | undefined) ?? `request failed: ${response.status}`);
+        const description = typeof data.error_description === 'string' ? data.error_description : undefined;
+        const error = typeof data.error === 'string' ? data.error : undefined;
+        throw new Error(description || error || `request failed: ${response.status}`);
     }
     return data;
 }

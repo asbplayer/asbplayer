@@ -23,7 +23,7 @@ const ThemedAuth = ({ extension, theme }: { extension: ChromeExtension; theme: T
         disabled: false,
         appBarHidden: false,
         mobileDialogOpen: false,
-        i18nInitialized: true,
+        i18nInitialized: false,
         paperColor: theme.palette.background.paper,
         paletteMode: theme.palette.mode,
     });
@@ -37,6 +37,9 @@ const ThemedAuth = ({ extension, theme }: { extension: ChromeExtension; theme: T
 const AuthRoute = () => {
     const extension = useChromeExtension({ component: 'application' });
     const theme = useAppTheme(extension);
+    if (!theme) {
+        return null;
+    }
     return <ThemedAuth extension={extension} theme={theme} />;
 };
 
