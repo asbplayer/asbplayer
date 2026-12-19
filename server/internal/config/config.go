@@ -28,8 +28,8 @@ type Config struct {
 	// of the session protocol. Empty redirects disable the session endpoints.
 	SessionClientID     string
 	SessionRedirectURIs []string
-	// ClientLoginURL is where /auth/authorize redirects to collect credentials
-	// (the web client's /auth route, e.g. https://app.asbplayer.dev/auth).
+	// ClientLoginURL is the web client's account page URL, used when
+	// completing an OIDC account link (e.g. https://app.asbplayer.dev/auth).
 	// Required whenever SessionRedirectURIs is set.
 	ClientLoginURL string
 	AllowKeyChange bool

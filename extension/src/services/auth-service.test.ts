@@ -23,15 +23,26 @@ async function storedSession(storage: MemoryStorage): Promise<StoredAuthSession 
     return (await storage.get('authSession')).authSession as StoredAuthSession | undefined;
 }
 
-let authorizeUrl: URL | undefined;
+interface StoredPendingLogin {
+    readonly state: string;
+    readonly verifier: string;
+    readonly redirectUri: string;
+    readonly backendUrl: string;
+}
+
+async function storedPendingLogin(storage: MemoryStorage): Promise<StoredPendingLogin | undefined> {
+    return (await storage.get('authPendingLogin')).authPendingLogin as StoredPendingLogin | undefined;
+}
+
+let launchedUrl: URL | undefined;
 let launchWebAuthFlow: Mock<(options: { url: string }) => Promise<string>>;
 let updateTab: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
-    authorizeUrl = undefined;
+    launchedUrl = undefined;
     launchWebAuthFlow = vi.fn(async ({ url }: { url: string }) => {
-        authorizeUrl = new URL(url);
-        return `${authorizeUrl.searchParams.get('redirect_uri')}?code=auth-code&state=${authorizeUrl.searchParams.get('state')}`;
+        launchedUrl = new URL(url);
+        throw new Error('unexpected launchWebAuthFlow');
     });
     updateTab = vi.fn(async () => undefined);
     (globalThis as any).browser = {
@@ -52,24 +63,69 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+async function challengeFor(verifier: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    let binary = '';
+    for (const byte of new Uint8Array(digest)) {
+        binary += String.fromCharCode(byte);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function jsonResponse(body: unknown): Response {
+    return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+    });
+}
+
 describe('AuthService', () => {
-    it('runs the passkey authorization-code + PKCE flow and stores the session', async () => {
-        const tokenRequest = vi.fn(
-            async () =>
-                new Response(
-                    JSON.stringify({
-                        access_token: 'access',
-                        refresh_token: 'refresh',
-                        expires_in: 900,
-                        account_id: 'account-1',
-                        amr: ['webauthn'],
-                        scope: 'sync media',
-                    }),
-                    { status: 200, headers: { 'Content-Type': 'application/json' } }
-                )
-        );
-        vi.stubGlobal('fetch', tokenRequest);
-        const auth = new AuthService(new MemoryStorage(), 'https://api.example', () => 1000);
+    it('runs the OIDC authorization-code + PKCE flow from the extension auth page', async () => {
+        const storage = new MemoryStorage();
+        const calls: { url: string; init?: RequestInit }[] = [];
+        const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = String(input);
+            calls.push({ url, init });
+            if (url === 'https://api.example/auth/oidc/start') {
+                return jsonResponse({
+                    redirect_url: 'https://provider.example/authorize?x=1',
+                    state: 'server-state',
+                });
+            }
+            if (url === 'https://api.example/token') {
+                return jsonResponse({
+                    access_token: 'access',
+                    refresh_token: 'refresh',
+                    expires_in: 900,
+                    account_id: 'account-1',
+                    amr: ['webauthn'],
+                    scope: 'sync media',
+                });
+            }
+            throw new Error(`unexpected fetch: ${url}`);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const appUrl = vi.fn(async () => 'https://app.example/');
+        const auth = new AuthService(storage, 'https://api.example', () => 1000, appUrl);
+        let storedVerifier = '';
+
+        launchWebAuthFlow.mockImplementation(async ({ url }) => {
+            launchedUrl = new URL(url);
+            expect(await storedPendingLogin(storage)).toBeUndefined();
+
+            const redirectUrl = await auth.startOidcLogin('google');
+            expect(redirectUrl).toBe('https://provider.example/authorize?x=1');
+            const pending = await storedPendingLogin(storage);
+            if (!pending) throw new Error('pending login was not stored');
+            expect(pending).toMatchObject({
+                state: 'server-state',
+                redirectUri: 'https://extension.chromiumapp.org/',
+                backendUrl: 'https://api.example',
+            });
+            expect(pending.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+            storedVerifier = pending.verifier;
+            return 'https://extension.chromiumapp.org/?code=auth-code&state=server-state';
+        });
 
         const state = await auth.startLogin(42);
 
@@ -79,22 +135,93 @@ describe('AuthService', () => {
             amr: ['webauthn'],
             scope: 'sync media',
         });
-        expect(authorizeUrl?.pathname).toBe('/auth/authorize');
-        expect(authorizeUrl?.searchParams.get('client_id')).toBe('asbplayer-extension');
-        expect(authorizeUrl?.searchParams.get('redirect_uri')).toBe('https://extension.chromiumapp.org/');
-        expect(authorizeUrl?.searchParams.get('response_type')).toBe('code');
-        expect(authorizeUrl?.searchParams.get('code_challenge_method')).toBe('S256');
-        expect(authorizeUrl?.searchParams.get('code_challenge')).toBeTruthy();
-        expect(authorizeUrl?.searchParams.has('scope')).toBe(false);
+        expect(appUrl).toHaveBeenCalledOnce();
+        expect(launchedUrl?.pathname).toBe('/auth');
+        expect(launchedUrl?.searchParams.get('auth_flow')).toBe('extension');
 
-        const [url, init] = tokenRequest.mock.calls[0] as unknown as [string, RequestInit];
-        expect(url).toBe('https://api.example/token');
-        const body = init.body as URLSearchParams;
-        expect(body.get('grant_type')).toBe('authorization_code');
-        expect(body.get('code')).toBe('auth-code');
-        expect(body.get('code_verifier')).toBeTruthy();
+        const startCall = calls.find((call) => call.url === 'https://api.example/auth/oidc/start');
+        expect(startCall?.init?.method).toBe('POST');
+        expect(startCall?.init?.headers).toEqual({ 'Content-Type': 'application/json' });
+        const startBody = JSON.parse(String(startCall?.init?.body));
+        expect(startBody).toEqual({
+            provider: 'google',
+            redirect_uri: 'https://extension.chromiumapp.org/',
+            code_challenge: await challengeFor(storedVerifier),
+        });
+
+        const tokenCall = calls.find((call) => call.url === 'https://api.example/token');
+        const tokenBody = tokenCall?.init?.body as URLSearchParams;
+        expect(tokenBody.get('grant_type')).toBe('authorization_code');
+        expect(tokenBody.get('code')).toBe('auth-code');
+        expect(tokenBody.get('redirect_uri')).toBe('https://extension.chromiumapp.org/');
+        expect(tokenBody.get('client_id')).toBe('asbplayer-extension');
+        expect(tokenBody.get('code_verifier')).toBe(storedVerifier);
+        expect(await storedPendingLogin(storage)).toBeUndefined();
         expect(updateTab).toHaveBeenCalledWith(42, { active: true });
         expect(await auth.getState()).toEqual(state);
+    });
+
+    it.each([
+        ['login', 'startPasskeyLogin', '/auth/passkey/login/start', 'ceremony-1', 'state-1'],
+        ['registration', 'startPasskeyRegistration', '/auth/passkey/register/start', 'ceremony-2', 'state-2'],
+    ] as const)(
+        'starts passkey %s with PKCE and returns only ceremony data',
+        async (_name, method, path, ceremonyId, state) => {
+            const storage = new MemoryStorage();
+            const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+                expect(String(input)).toBe(`https://api.example${path}`);
+                return jsonResponse({
+                    ceremony_id: ceremonyId,
+                    options: { publicKey: { challenge: 'challenge-1' } },
+                    state,
+                });
+            });
+            vi.stubGlobal('fetch', fetchMock);
+            const auth = new AuthService(storage, 'https://api.example', () => 1000);
+
+            const result = await auth[method]();
+
+            expect(result).toEqual({
+                ceremonyId,
+                options: { publicKey: { challenge: 'challenge-1' } },
+            });
+            expect(Object.keys(result).sort()).toEqual(['ceremonyId', 'options']);
+            const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+            expect(init.method).toBe('POST');
+            expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+            const body = JSON.parse(String(init.body));
+            const pending = await storedPendingLogin(storage);
+            if (!pending) throw new Error('pending login was not stored');
+            expect(pending).toMatchObject({
+                state,
+                redirectUri: 'https://extension.chromiumapp.org/',
+                backendUrl: 'https://api.example',
+            });
+            expect(pending.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+            expect(body).toEqual({
+                redirect_uri: 'https://extension.chromiumapp.org/',
+                code_challenge: await challengeFor(pending.verifier),
+            });
+            expect(url).toBe(`https://api.example${path}`);
+        }
+    );
+
+    it('rejects a callback whose app state does not match the pending login', async () => {
+        const storage = new MemoryStorage();
+        const fetchMock = vi.fn(async () =>
+            jsonResponse({ redirect_url: 'https://provider.example/authorize', state: 'server-state' })
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const auth = new AuthService(storage, 'https://api.example', () => 1000, 'https://app.example');
+        launchWebAuthFlow.mockImplementation(async () => {
+            await auth.startOidcLogin('google');
+            return 'https://extension.chromiumapp.org/?code=auth-code&state=wrong-state';
+        });
+
+        await expect(auth.startLogin()).rejects.toThrow('Sign-in response state did not match');
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(await storedPendingLogin(storage)).toBeUndefined();
     });
 
     it('refreshes once for concurrent 401s and retries authenticated requests', async () => {
@@ -232,28 +359,18 @@ describe('AuthService', () => {
         const started = new Promise<void>((resolve) => {
             flowStarted = resolve;
         });
-        launchWebAuthFlow.mockImplementationOnce(() => {
+        const fetchMock = vi.fn(async () =>
+            jsonResponse({ redirect_url: 'https://provider.example/authorize', state: 'server-state' })
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const auth = new AuthService(new MemoryStorage(), 'https://api.example', () => 1000, 'https://app.example');
+        launchWebAuthFlow.mockImplementationOnce(async () => {
+            await auth.startOidcLogin('google');
             flowStarted();
             return new Promise<string>((resolve) => {
                 resolveFlow = resolve;
             });
         });
-        const tokenRequest = vi.fn(
-            async () =>
-                new Response(
-                    JSON.stringify({
-                        access_token: 'access',
-                        refresh_token: 'refresh',
-                        expires_in: 900,
-                        account_id: 'account-1',
-                        amr: ['webauthn'],
-                        scope: 'sync media',
-                    }),
-                    { status: 200, headers: { 'Content-Type': 'application/json' } }
-                )
-        );
-        vi.stubGlobal('fetch', tokenRequest);
-        const auth = new AuthService(new MemoryStorage(), 'https://api.example', () => 1000);
 
         const first = auth.startLogin(1);
         const second = auth.startLogin(2);
@@ -293,23 +410,6 @@ describe('AuthService', () => {
             'https://api.example/account/auth-methods/oidc/begin?provider=google',
             expect.anything()
         );
-    });
-
-    it('returns the pending login verifier and null after login finishes', async () => {
-        const storage = new MemoryStorage();
-        await storage.set({
-            authPendingLogin: {
-                state: 'state-1',
-                verifier: 'verifier-1',
-                redirectUri: 'https://extension.chromiumapp.org/',
-                backendUrl: 'https://api.example',
-            },
-        });
-        const auth = new AuthService(storage, 'https://api.example', () => 1000);
-
-        expect(await auth.getPendingLoginVerifier()).toBe('verifier-1');
-        await storage.remove('authPendingLogin');
-        expect(await auth.getPendingLoginVerifier()).toBeNull();
     });
 
     it('finishes OIDC linking with the link flow id', async () => {

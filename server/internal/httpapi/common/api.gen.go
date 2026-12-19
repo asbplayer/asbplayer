@@ -77,6 +77,12 @@ type AuthMethod struct {
 // AuthMethodKind defines model for AuthMethod.Kind.
 type AuthMethodKind string
 
+// AuthStartRequest defines model for AuthStartRequest.
+type AuthStartRequest struct {
+	CodeChallenge string `json:"code_challenge"`
+	RedirectUri   string `json:"redirect_uri"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Error Example: invalid_token
@@ -97,11 +103,28 @@ type OIDCAuthorizeResponse struct {
 	AuthorizeUrl string `json:"authorize_url"`
 }
 
-// PasskeyBeginResponse defines model for PasskeyBeginResponse.
-type PasskeyBeginResponse struct {
-	CeremonyId      string         `json:"ceremony_id"`
-	LoginOptions    map[string]any `json:"login_options"`
-	RegisterOptions map[string]any `json:"register_options"`
+// OIDCStartRequest defines model for OIDCStartRequest.
+type OIDCStartRequest struct {
+	CodeChallenge string `json:"code_challenge"`
+	Provider      string `json:"provider"`
+	RedirectUri   string `json:"redirect_uri"`
+}
+
+// OIDCStartResponse defines model for OIDCStartResponse.
+type OIDCStartResponse struct {
+	RedirectUrl string `json:"redirect_url"`
+	State       string `json:"state"`
+}
+
+// PasskeyFinishRequest defines model for PasskeyFinishRequest.
+type PasskeyFinishRequest struct {
+	CeremonyId openapi_types.UUID `json:"ceremony_id"`
+	Credential map[string]any     `json:"credential"`
+}
+
+// PasskeyFinishResponse defines model for PasskeyFinishResponse.
+type PasskeyFinishResponse struct {
+	RedirectUrl string `json:"redirect_url"`
 }
 
 // PasskeyLinkBeginResponse defines model for PasskeyLinkBeginResponse.
@@ -110,10 +133,11 @@ type PasskeyLinkBeginResponse struct {
 	RegisterOptions map[string]any `json:"register_options"`
 }
 
-// PasskeyResult defines model for PasskeyResult.
-type PasskeyResult struct {
-	AccountId string  `json:"account_id"`
-	Redirect  *string `json:"redirect,omitempty"`
+// PasskeyStartResponse defines model for PasskeyStartResponse.
+type PasskeyStartResponse struct {
+	CeremonyId openapi_types.UUID `json:"ceremony_id"`
+	Options    map[string]any     `json:"options"`
+	State      string             `json:"state"`
 }
 
 // SessionTokenPair defines model for SessionTokenPair.

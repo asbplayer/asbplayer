@@ -10,61 +10,6 @@ import (
 	"database/sql"
 )
 
-const completeLoginFlow = `-- name: CompleteLoginFlow :execrows
-UPDATE login_flow SET user_id = $1, amr = $2, code_hash = $3
-WHERE id = $4 AND user_id = '' AND consumed_at IS NULL AND expires_at > $5
-`
-
-type CompleteLoginFlowParams struct {
-	UserID   string
-	Amr      string
-	CodeHash sql.NullString
-	ID       string
-	NowMs    int64
-}
-
-func (q *Queries) CompleteLoginFlow(ctx context.Context, arg CompleteLoginFlowParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, completeLoginFlow,
-		arg.UserID,
-		arg.Amr,
-		arg.CodeHash,
-		arg.ID,
-		arg.NowMs,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const consumeLoginFlow = `-- name: ConsumeLoginFlow :execrows
-UPDATE login_flow SET consumed_at = $1
-WHERE id = $2 AND consumed_at IS NULL
-  AND code_hash = $3 AND user_id = $4 AND expires_at > $5
-`
-
-type ConsumeLoginFlowParams struct {
-	ConsumedAt sql.NullInt64
-	ID         string
-	CodeHash   sql.NullString
-	UserID     string
-	NowMs      int64
-}
-
-func (q *Queries) ConsumeLoginFlow(ctx context.Context, arg ConsumeLoginFlowParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, consumeLoginFlow,
-		arg.ConsumedAt,
-		arg.ID,
-		arg.CodeHash,
-		arg.UserID,
-		arg.NowMs,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deleteUnusedSessionRefreshToken = `-- name: DeleteUnusedSessionRefreshToken :execrows
 DELETE FROM session_refresh_token
 WHERE id = $1 AND used_at IS NULL
@@ -113,91 +58,6 @@ type EnsureAccountParams struct {
 func (q *Queries) EnsureAccount(ctx context.Context, arg EnsureAccountParams) error {
 	_, err := q.db.ExecContext(ctx, ensureAccount, arg.ID, arg.CreatedAt, arg.LastActivityAt)
 	return err
-}
-
-const getLoginFlowByCodeHash = `-- name: GetLoginFlowByCodeHash :one
-SELECT id, client_id, redirect_uri, state, code_challenge, mode, user_id, amr, scopes, scope_mode, code_hash, expires_at, consumed_at, created_at FROM login_flow WHERE code_hash = $1
-`
-
-func (q *Queries) GetLoginFlowByCodeHash(ctx context.Context, codeHash sql.NullString) (LoginFlow, error) {
-	row := q.db.QueryRowContext(ctx, getLoginFlowByCodeHash, codeHash)
-	var i LoginFlow
-	err := row.Scan(
-		&i.ID,
-		&i.ClientID,
-		&i.RedirectUri,
-		&i.State,
-		&i.CodeChallenge,
-		&i.Mode,
-		&i.UserID,
-		&i.Amr,
-		&i.Scopes,
-		&i.ScopeMode,
-		&i.CodeHash,
-		&i.ExpiresAt,
-		&i.ConsumedAt,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getLoginFlowByID = `-- name: GetLoginFlowByID :one
-SELECT id, client_id, redirect_uri, state, code_challenge, mode, user_id, amr, scopes, scope_mode, code_hash, expires_at, consumed_at, created_at FROM login_flow WHERE id = $1
-`
-
-func (q *Queries) GetLoginFlowByID(ctx context.Context, id string) (LoginFlow, error) {
-	row := q.db.QueryRowContext(ctx, getLoginFlowByID, id)
-	var i LoginFlow
-	err := row.Scan(
-		&i.ID,
-		&i.ClientID,
-		&i.RedirectUri,
-		&i.State,
-		&i.CodeChallenge,
-		&i.Mode,
-		&i.UserID,
-		&i.Amr,
-		&i.Scopes,
-		&i.ScopeMode,
-		&i.CodeHash,
-		&i.ExpiresAt,
-		&i.ConsumedAt,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getPendingLoginFlow = `-- name: GetPendingLoginFlow :one
-SELECT id, client_id, redirect_uri, state, code_challenge, mode, user_id, amr, scopes, scope_mode, code_hash, expires_at, consumed_at, created_at FROM login_flow
-WHERE id = $1 AND mode = 'login' AND user_id = ''
-  AND consumed_at IS NULL AND expires_at > $2
-`
-
-type GetPendingLoginFlowParams struct {
-	ID    string
-	NowMs int64
-}
-
-func (q *Queries) GetPendingLoginFlow(ctx context.Context, arg GetPendingLoginFlowParams) (LoginFlow, error) {
-	row := q.db.QueryRowContext(ctx, getPendingLoginFlow, arg.ID, arg.NowMs)
-	var i LoginFlow
-	err := row.Scan(
-		&i.ID,
-		&i.ClientID,
-		&i.RedirectUri,
-		&i.State,
-		&i.CodeChallenge,
-		&i.Mode,
-		&i.UserID,
-		&i.Amr,
-		&i.Scopes,
-		&i.ScopeMode,
-		&i.CodeHash,
-		&i.ExpiresAt,
-		&i.ConsumedAt,
-		&i.CreatedAt,
-	)
-	return i, err
 }
 
 const getRefreshFamily = `-- name: GetRefreshFamily :one
@@ -259,48 +119,6 @@ func (q *Queries) GetSessionRefreshTokenByID(ctx context.Context, id string) (Se
 		&i.GraceUntil,
 	)
 	return i, err
-}
-
-const insertLoginFlow = `-- name: InsertLoginFlow :exec
-INSERT INTO login_flow (id, client_id, redirect_uri, state, code_challenge, mode, user_id, amr, scopes, scope_mode, code_hash, expires_at, consumed_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-`
-
-type InsertLoginFlowParams struct {
-	ID            string
-	ClientID      string
-	RedirectUri   string
-	State         string
-	CodeChallenge string
-	Mode          string
-	UserID        string
-	Amr           string
-	Scopes        string
-	ScopeMode     string
-	CodeHash      sql.NullString
-	ExpiresAt     int64
-	ConsumedAt    sql.NullInt64
-	CreatedAt     int64
-}
-
-func (q *Queries) InsertLoginFlow(ctx context.Context, arg InsertLoginFlowParams) error {
-	_, err := q.db.ExecContext(ctx, insertLoginFlow,
-		arg.ID,
-		arg.ClientID,
-		arg.RedirectUri,
-		arg.State,
-		arg.CodeChallenge,
-		arg.Mode,
-		arg.UserID,
-		arg.Amr,
-		arg.Scopes,
-		arg.ScopeMode,
-		arg.CodeHash,
-		arg.ExpiresAt,
-		arg.ConsumedAt,
-		arg.CreatedAt,
-	)
-	return err
 }
 
 const insertRefreshFamily = `-- name: InsertRefreshFamily :exec

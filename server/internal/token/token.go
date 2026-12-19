@@ -26,8 +26,6 @@ var ErrInvalid = errors.New("token: invalid")
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
-func b64dec(s string) ([]byte, error) { return base64.RawURLEncoding.DecodeString(s) }
-
 // NewRefreshToken returns a fresh opaque refresh token (asbr_ prefix).
 func NewRefreshToken() (plaintext string, err error) {
 	var b [32]byte

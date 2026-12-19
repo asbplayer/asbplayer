@@ -10,30 +10,6 @@ import (
 	"database/sql"
 )
 
-const consumeWebauthnCeremony = `-- name: ConsumeWebauthnCeremony :one
-DELETE FROM webauthn_ceremony WHERE id = $1
-RETURNING payload, user_id, auth_request_id, expires_at
-`
-
-type ConsumeWebauthnCeremonyRow struct {
-	Payload       string
-	UserID        string
-	AuthRequestID string
-	ExpiresAt     int64
-}
-
-func (q *Queries) ConsumeWebauthnCeremony(ctx context.Context, id string) (ConsumeWebauthnCeremonyRow, error) {
-	row := q.db.QueryRowContext(ctx, consumeWebauthnCeremony, id)
-	var i ConsumeWebauthnCeremonyRow
-	err := row.Scan(
-		&i.Payload,
-		&i.UserID,
-		&i.AuthRequestID,
-		&i.ExpiresAt,
-	)
-	return i, err
-}
-
 const deleteAuthMethodIfNotLast = `-- name: DeleteAuthMethodIfNotLast :execrows
 DELETE FROM auth_method
 WHERE auth_method.id = $1 AND auth_method.account_id = $2
@@ -51,24 +27,6 @@ func (q *Queries) DeleteAuthMethodIfNotLast(ctx context.Context, arg DeleteAuthM
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const deleteExpiredWebauthnCeremonies = `-- name: DeleteExpiredWebauthnCeremonies :exec
-DELETE FROM webauthn_ceremony WHERE expires_at < $1
-`
-
-func (q *Queries) DeleteExpiredWebauthnCeremonies(ctx context.Context, nowMs int64) error {
-	_, err := q.db.ExecContext(ctx, deleteExpiredWebauthnCeremonies, nowMs)
-	return err
-}
-
-const deleteWebauthnCeremony = `-- name: DeleteWebauthnCeremony :exec
-DELETE FROM webauthn_ceremony WHERE id = $1
-`
-
-func (q *Queries) DeleteWebauthnCeremony(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteWebauthnCeremony, id)
-	return err
 }
 
 const getAuthMethodByCredentialID = `-- name: GetAuthMethodByCredentialID :one
@@ -124,25 +82,6 @@ func (q *Queries) GetAuthMethodByIDForAccount(ctx context.Context, arg GetAuthMe
 		&i.IdentitySub,
 		&i.CreatedAt,
 		&i.LastUsedAt,
-	)
-	return i, err
-}
-
-const getWebauthnCeremony = `-- name: GetWebauthnCeremony :one
-SELECT id, kind, auth_request_id, user_id, payload, expires_at, created_at FROM webauthn_ceremony WHERE id = $1
-`
-
-func (q *Queries) GetWebauthnCeremony(ctx context.Context, id string) (WebauthnCeremony, error) {
-	row := q.db.QueryRowContext(ctx, getWebauthnCeremony, id)
-	var i WebauthnCeremony
-	err := row.Scan(
-		&i.ID,
-		&i.Kind,
-		&i.AuthRequestID,
-		&i.UserID,
-		&i.Payload,
-		&i.ExpiresAt,
-		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -227,34 +166,6 @@ func (q *Queries) InsertPasskeyIfAbsent(ctx context.Context, arg InsertPasskeyIf
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const insertWebauthnCeremony = `-- name: InsertWebauthnCeremony :exec
-INSERT INTO webauthn_ceremony (id, kind, auth_request_id, user_id, payload, expires_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-`
-
-type InsertWebauthnCeremonyParams struct {
-	ID            string
-	Kind          string
-	AuthRequestID string
-	UserID        string
-	Payload       string
-	ExpiresAt     int64
-	CreatedAt     int64
-}
-
-func (q *Queries) InsertWebauthnCeremony(ctx context.Context, arg InsertWebauthnCeremonyParams) error {
-	_, err := q.db.ExecContext(ctx, insertWebauthnCeremony,
-		arg.ID,
-		arg.Kind,
-		arg.AuthRequestID,
-		arg.UserID,
-		arg.Payload,
-		arg.ExpiresAt,
-		arg.CreatedAt,
-	)
-	return err
 }
 
 const listAuthMethodsByAccount = `-- name: ListAuthMethodsByAccount :many

@@ -1,13 +1,10 @@
 package auth
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -15,34 +12,20 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
-	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/config"
-	"github.com/asbplayer/asbplayer/server/internal/httpx"
 	"github.com/asbplayer/asbplayer/server/internal/store"
 )
 
-// loginFlowCompleter is the part of the session store passkey login needs to
-// turn a valid passkey assertion into an authorization code.
-type loginFlowCompleter interface {
-	CompleteLoginFlow(ctx context.Context, id, userID uuid.UUID, methods []amr.Value) (code, redirectURI, state string, err error)
-}
-
-// passkeyService implements passkey registration/login ceremonies on top of
-// go-webauthn and completes login flows on success.
-type passkeyStore interface {
-	store.PasskeyStore
-	store.AccountStore
-	GetPendingLoginFlow(ctx context.Context, id uuid.UUID, nowMs int64) (store.LoginFlow, error)
-}
+const passkeyAttemptTTL = 10 * time.Minute
 
 type passkeyService struct {
-	wa    *webauthn.WebAuthn
-	store passkeyStore
-	flows loginFlowCompleter
-	now   func() time.Time
+	wa           *webauthn.WebAuthn
+	store        store.PasskeyStore
+	redirectURIs []string
+	now          func() time.Time
 }
 
-func newPasskeyService(cfg config.Config, st passkeyStore, flows loginFlowCompleter, now func() time.Time) (*passkeyService, error) {
+func newPasskeyService(cfg config.Config, st store.PasskeyStore, now func() time.Time) (*passkeyService, error) {
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          cfg.WebAuthnRPID,
 		RPDisplayName: "asbplayer",
@@ -51,12 +34,13 @@ func newPasskeyService(cfg config.Config, st passkeyStore, flows loginFlowComple
 	if err != nil {
 		return nil, err
 	}
-	return &passkeyService{wa: wa, store: st, flows: flows, now: now}, nil
+	return &passkeyService{wa: wa, store: st, redirectURIs: append([]string(nil), cfg.SessionRedirectURIs...), now: now}, nil
 }
 
 var (
 	errPasskeyInvalid = errors.New("invalid passkey ceremony")
 	errPasskeyDenied  = errors.New("passkey verification failed")
+	errPasskeyCorrupt = errors.New("corrupt passkey ceremony")
 )
 
 type passkeyUser struct {
@@ -65,12 +49,10 @@ type passkeyUser struct {
 	creds     []webauthn.Credential
 }
 
-func (u *passkeyUser) WebAuthnID() []byte          { return u.handle }
-func (u *passkeyUser) WebAuthnName() string        { return u.accountID.String() }
-func (u *passkeyUser) WebAuthnDisplayName() string { return u.accountID.String() }
-func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential {
-	return u.creds
-}
+func (u *passkeyUser) WebAuthnID() []byte                         { return u.handle }
+func (u *passkeyUser) WebAuthnName() string                       { return u.accountID.String() }
+func (u *passkeyUser) WebAuthnDisplayName() string                { return u.accountID.String() }
+func (u *passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.creds }
 
 func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
@@ -105,39 +87,68 @@ func (s *passkeyService) loadUser(ctx context.Context, accountID uuid.UUID) (*pa
 	return u, nil
 }
 
-// WebAuthn responses can exceed the small JSON resource body cap (e.g.
-// attestation payloads), so allow a larger bounded read.
-const maxPasskeyBodyBytes = 1 << 20
-
-func writePasskeyJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 type ceremonyPayload struct {
-	Login    *webauthn.SessionData `json:"login"`
-	Register *webauthn.SessionData `json:"register"`
+	Login    *webauthn.SessionData `json:"login,omitempty"`
+	Register *webauthn.SessionData `json:"register,omitempty"`
 }
 
-func (s *passkeyService) begin(w http.ResponseWriter, r *http.Request, flowID uuid.UUID, flowVerifier string) {
-	ctx := r.Context()
-	flow, err := s.store.GetPendingLoginFlow(ctx, flowID, s.now().UnixMilli())
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
-		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "load login flow failed")
+func (s *passkeyService) allowedRedirectURI(raw string) bool {
+	for _, uri := range s.redirectURIs {
+		if raw == uri {
+			return true
 		}
-		return
 	}
-	if !pkceValid(flowVerifier, flow.CodeChallenge) {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
-		return
+	return false
+}
+
+func (s *passkeyService) startLogin(ctx context.Context, redirectURI, codeChallenge string) (uuid.UUID, any, string, error) {
+	if !s.allowedRedirectURI(redirectURI) {
+		return uuid.Nil, nil, "", oidcError(400, "invalid_request", "redirect_uri not allowed")
+	}
+	if !validPKCEChallenge(codeChallenge) {
+		return uuid.Nil, nil, "", oidcError(400, "invalid_request", "invalid code_challenge")
+	}
+	options, loginSession, err := s.wa.BeginDiscoverableLogin(
+		webauthn.WithUserVerification(protocol.VerificationRequired),
+	)
+	if err != nil {
+		return uuid.Nil, nil, "", err
+	}
+	payload, err := json.Marshal(ceremonyPayload{Login: loginSession})
+	if err != nil {
+		return uuid.Nil, nil, "", err
+	}
+	attemptID, err := uuid.NewV7()
+	if err != nil {
+		return uuid.Nil, nil, "", err
+	}
+	appState, err := randomURLToken(32)
+	if err != nil {
+		return uuid.Nil, nil, "", err
+	}
+	now := s.now()
+	attempt := store.LoginAttempt{
+		ID: attemptID, Method: store.MethodPasskey, RedirectURI: redirectURI, AppState: appState,
+		CodeChallenge: codeChallenge, Scopes: append([]string(nil), defaultScopes...),
+		ScopeMode: store.ScopeModeDefault, ExpiresAt: now.Add(passkeyAttemptTTL).UnixMilli(),
+		CreatedAt: now.UnixMilli(), WebAuthnOperation: "login", WebAuthnCeremonyPayload: string(payload),
+	}
+	if err := s.store.CreateLoginAttempt(ctx, attempt); err != nil {
+		return uuid.Nil, nil, "", err
+	}
+	return attemptID, options, appState, nil
+}
+
+func (s *passkeyService) startRegistration(ctx context.Context, redirectURI, codeChallenge string) (uuid.UUID, any, string, error) {
+	if !s.allowedRedirectURI(redirectURI) {
+		return uuid.Nil, nil, "", oidcError(400, "invalid_request", "redirect_uri not allowed")
+	}
+	if !validPKCEChallenge(codeChallenge) {
+		return uuid.Nil, nil, "", oidcError(400, "invalid_request", "invalid code_challenge")
 	}
 	accountID, err := uuid.NewV7()
 	if err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "internal error")
-		return
+		return uuid.Nil, nil, "", err
 	}
 	user := &passkeyUser{accountID: accountID, handle: accountID[:]}
 	creation, registerSession, err := s.wa.BeginRegistration(user,
@@ -148,86 +159,32 @@ func (s *passkeyService) begin(w http.ResponseWriter, r *http.Request, flowID uu
 		webauthn.WithConveyancePreference(protocol.PreferNoAttestation),
 	)
 	if err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "begin registration failed")
-		return
+		return uuid.Nil, nil, "", err
 	}
-	assertion, loginSession, err := s.wa.BeginDiscoverableLogin(
-		webauthn.WithUserVerification(protocol.VerificationRequired),
-	)
+	payload, err := json.Marshal(ceremonyPayload{Register: registerSession})
 	if err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "begin login failed")
-		return
+		return uuid.Nil, nil, "", err
 	}
-	payload, _ := json.Marshal(ceremonyPayload{Login: loginSession, Register: registerSession})
-	ceremonyID, err := uuid.NewV7()
+	attemptID, err := uuid.NewV7()
 	if err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "internal error")
-		return
+		return uuid.Nil, nil, "", err
 	}
-	if err := s.store.StoreWebauthnCeremony(ctx, ceremonyID, store.CeremonyKindPasskey,
-		flowID, accountID, string(payload), s.now().Add(10*time.Minute).UnixMilli()); err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "store ceremony failed")
-		return
-	}
-	writePasskeyJSON(w, map[string]any{
-		"ceremony_id":      ceremonyID.String(),
-		"login_options":    assertion,
-		"register_options": creation,
-	})
-}
-
-func (s *passkeyService) finish(w http.ResponseWriter, r *http.Request, ceremonyID uuid.UUID) {
-	ctx := r.Context()
-	payload, userID, authRequestID, expiresMs, err := s.store.ConsumeWebauthnCeremony(ctx, ceremonyID)
+	appState, err := randomURLToken(32)
 	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpx.WriteJSONError(w, 400, "invalid_request", "unknown or expired ceremony")
-		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "load ceremony failed")
-		}
-		return
+		return uuid.Nil, nil, "", err
 	}
-	if expiresMs <= s.now().UnixMilli() {
-		httpx.WriteJSONError(w, 400, "invalid_request", "unknown or expired ceremony")
-		return
+	now := s.now()
+	attempt := store.LoginAttempt{
+		ID: attemptID, Method: store.MethodPasskey, RedirectURI: redirectURI, AppState: appState,
+		CodeChallenge: codeChallenge, Scopes: append([]string(nil), defaultScopes...),
+		ScopeMode: store.ScopeModeDefault, ExpiresAt: now.Add(passkeyAttemptTTL).UnixMilli(),
+		CreatedAt: now.UnixMilli(), WebAuthnOperation: "register",
+		WebAuthnProposedAccountID: accountID, WebAuthnCeremonyPayload: string(payload),
 	}
-	var ceremony ceremonyPayload
-	if err := json.Unmarshal([]byte(payload), &ceremony); err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "corrupt ceremony")
-		return
+	if err := s.store.CreateLoginAttempt(ctx, attempt); err != nil {
+		return uuid.Nil, nil, "", err
 	}
-	if r.Body == nil {
-		httpx.WriteJSONError(w, 400, "invalid_request", "invalid passkey response")
-		return
-	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPasskeyBodyBytes))
-	if err != nil {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
-			httpx.WriteJSONError(w, http.StatusRequestEntityTooLarge, "invalid_request", "request body too large")
-		} else {
-			httpx.WriteJSONError(w, 400, "invalid_request", "invalid passkey response")
-		}
-		return
-	}
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	var probe struct {
-		Response map[string]json.RawMessage `json:"response"`
-	}
-	if err := json.Unmarshal(body, &probe); err != nil {
-		httpx.WriteJSONError(w, 400, "invalid_request", "malformed JSON body")
-		return
-	}
-	_, isAttestation := probe.Response["attestationObject"]
-	_, isAssertion := probe.Response["signature"]
-	switch {
-	case isAttestation:
-		s.finishRegistration(w, ctx, body, ceremony.Register, userID, authRequestID)
-	case isAssertion:
-		s.finishLogin(w, ctx, body, ceremony.Login, authRequestID)
-	default:
-		httpx.WriteJSONError(w, 401, "access_denied", "passkey verification failed")
-	}
+	return attemptID, creation, appState, nil
 }
 
 func (s *passkeyService) finishRegistrationCredential(body []byte, session *webauthn.SessionData, accountID uuid.UUID) (store.StoredCredential, error) {
@@ -259,21 +216,93 @@ func (s *passkeyService) finishRegistrationCredential(body []byte, session *weba
 	}, nil
 }
 
-func (s *passkeyService) finishRegistration(w http.ResponseWriter, ctx context.Context, body []byte, session *webauthn.SessionData, userID, authRequestID uuid.UUID) {
-	cred, err := s.finishRegistrationCredential(body, session, userID)
+func (s *passkeyService) finishLogin(ctx context.Context, ceremonyID uuid.UUID, body []byte) (string, error) {
+	now := s.now()
+	attempt, err := s.store.ConsumePasskeyLoginAttempt(ctx, ceremonyID, "login", now.UnixMilli())
 	if err != nil {
-		if errors.Is(err, errPasskeyDenied) {
-			httpx.WriteJSONError(w, 401, "access_denied", "registration failed")
-		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "corrupt ceremony")
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errPasskeyInvalid
 		}
-		return
+		return "", err
 	}
-	if err := s.store.CreatePasskeyAccount(ctx, userID, cred); err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "create account failed")
-		return
+	var payload ceremonyPayload
+	if err := json.Unmarshal([]byte(attempt.WebAuthnCeremonyPayload), &payload); err != nil {
+		return "", errPasskeyCorrupt
 	}
-	s.completeLogin(w, ctx, authRequestID, userID, []amr.Value{amr.WebAuthn})
+	if payload.Login == nil {
+		return "", errPasskeyCorrupt
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
+	if err != nil || len(parsed.Response.UserHandle) == 0 {
+		return "", errPasskeyDenied
+	}
+	stored, err := s.store.PasskeyCredentialByID(ctx, b64url(parsed.RawID))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errPasskeyDenied
+		}
+		return "", err
+	}
+	user, err := s.loadUser(ctx, stored.AccountID)
+	if err != nil {
+		return "", err
+	}
+	loginSession := *payload.Login
+	loginSession.UserID = user.WebAuthnID()
+	credential, err := s.wa.ValidateLogin(user, loginSession, parsed)
+	if err != nil {
+		return "", errPasskeyDenied
+	}
+	sessionCode, err := store.NewLoginCode()
+	if err != nil {
+		return "", err
+	}
+	codeExpiresAt := now.Add(sessionCodeTTL).UnixMilli()
+	if err := s.store.CompletePasskeyLoginAttempt(
+		ctx, attempt.ID, stored.AccountID, b64url(credential.ID),
+		credential.Authenticator.SignCount, credential.Flags.BackupEligible,
+		credential.Flags.BackupState, now.UnixMilli(), store.HashToken(sessionCode), codeExpiresAt,
+	); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errPasskeyInvalid
+		}
+		return "", err
+	}
+	return codeRedirect(attempt.RedirectURI, sessionCode, attempt.AppState), nil
+}
+
+func (s *passkeyService) finishRegistration(ctx context.Context, ceremonyID uuid.UUID, body []byte) (string, error) {
+	now := s.now()
+	attempt, err := s.store.ConsumePasskeyLoginAttempt(ctx, ceremonyID, "register", now.UnixMilli())
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errPasskeyInvalid
+		}
+		return "", err
+	}
+	var payload ceremonyPayload
+	if err := json.Unmarshal([]byte(attempt.WebAuthnCeremonyPayload), &payload); err != nil {
+		return "", errPasskeyCorrupt
+	}
+	if payload.Register == nil || attempt.WebAuthnProposedAccountID == uuid.Nil {
+		return "", errPasskeyCorrupt
+	}
+	cred, err := s.finishRegistrationCredential(body, payload.Register, attempt.WebAuthnProposedAccountID)
+	if err != nil {
+		return "", err
+	}
+	sessionCode, err := store.NewLoginCode()
+	if err != nil {
+		return "", err
+	}
+	codeExpiresAt := now.Add(sessionCodeTTL).UnixMilli()
+	if err := s.store.CompletePasskeyRegistrationAttempt(
+		ctx, attempt.ID, attempt.WebAuthnProposedAccountID, cred,
+		store.HashToken(sessionCode), codeExpiresAt, now.UnixMilli(),
+	); err != nil {
+		return "", err
+	}
+	return codeRedirect(attempt.RedirectURI, sessionCode, attempt.AppState), nil
 }
 
 func (s *passkeyService) beginLink(ctx context.Context, accountID uuid.UUID) (uuid.UUID, any, error) {
@@ -300,111 +329,36 @@ func (s *passkeyService) beginLink(ctx context.Context, accountID uuid.UUID) (uu
 	if err != nil {
 		return uuid.Nil, nil, err
 	}
-	if err := s.store.StoreWebauthnCeremony(ctx, ceremonyID, store.CeremonyKindPasskeyLink, uuid.Nil, accountID, string(payload),
-		s.now().Add(10*time.Minute).UnixMilli()); err != nil {
+	now := s.now()
+	if err := s.store.CreateLinkAttempt(ctx, store.LinkAttempt{
+		ID: ceremonyID, Method: store.MethodPasskey, AccountID: accountID,
+		ExpiresAt: now.Add(passkeyAttemptTTL).UnixMilli(), CreatedAt: now.UnixMilli(),
+		WebAuthnCeremonyPayload: string(payload),
+	}); err != nil {
 		return uuid.Nil, nil, err
 	}
 	return ceremonyID, creation, nil
 }
 
 func (s *passkeyService) finishLink(ctx context.Context, accountID, ceremonyID uuid.UUID, body []byte) (store.AuthMethod, error) {
-	payload, userID, authRequestID, expiresMs, err := s.store.ConsumeWebauthnCeremony(ctx, ceremonyID)
+	now := s.now()
+	attempt, err := s.store.ConsumePasskeyLinkAttempt(ctx, ceremonyID, accountID, now.UnixMilli())
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return store.AuthMethod{}, errPasskeyInvalid
 		}
 		return store.AuthMethod{}, err
 	}
-	if expiresMs <= s.now().UnixMilli() {
-		return store.AuthMethod{}, errPasskeyInvalid
+	var payload ceremonyPayload
+	if err := json.Unmarshal([]byte(attempt.WebAuthnCeremonyPayload), &payload); err != nil {
+		return store.AuthMethod{}, errPasskeyCorrupt
 	}
-	if userID != accountID || authRequestID != uuid.Nil {
-		return store.AuthMethod{}, errPasskeyInvalid
+	if payload.Register == nil {
+		return store.AuthMethod{}, errPasskeyCorrupt
 	}
-	var ceremony ceremonyPayload
-	if err := json.Unmarshal([]byte(payload), &ceremony); err != nil {
-		return store.AuthMethod{}, err
-	}
-	if ceremony.Register == nil {
-		return store.AuthMethod{}, errors.New("corrupt passkey ceremony")
-	}
-	if len(bytes.TrimSpace(body)) == 0 {
-		return store.AuthMethod{}, errPasskeyInvalid
-	}
-	var probe struct {
-		Response map[string]json.RawMessage `json:"response"`
-	}
-	if err := json.Unmarshal(body, &probe); err != nil {
-		return store.AuthMethod{}, errPasskeyInvalid
-	}
-	if _, ok := probe.Response["attestationObject"]; !ok {
-		return store.AuthMethod{}, errPasskeyDenied
-	}
-	cred, err := s.finishRegistrationCredential(body, ceremony.Register, accountID)
+	cred, err := s.finishRegistrationCredential(body, payload.Register, accountID)
 	if err != nil {
 		return store.AuthMethod{}, err
 	}
-	return s.store.AddPasskeyCredential(ctx, accountID, cred)
-}
-
-func (s *passkeyService) finishLogin(w http.ResponseWriter, ctx context.Context, body []byte, session *webauthn.SessionData, authRequestID uuid.UUID) {
-	if session == nil {
-		httpx.WriteJSONError(w, 500, "server_error", "corrupt ceremony")
-		return
-	}
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
-	if err != nil || len(parsed.Response.UserHandle) == 0 {
-		httpx.WriteJSONError(w, 401, "access_denied", "login failed")
-		return
-	}
-	stored, err := s.store.PasskeyCredentialByID(ctx, b64url(parsed.RawID))
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpx.WriteJSONError(w, 401, "access_denied", "login failed")
-		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "login lookup failed")
-		}
-		return
-	}
-	user, err := s.loadUser(ctx, stored.AccountID)
-	if err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "load credential failed")
-		return
-	}
-	loginSession := *session
-	loginSession.UserID = user.WebAuthnID()
-	credential, err := s.wa.ValidateLogin(user, loginSession, parsed)
-	if err != nil {
-		httpx.WriteJSONError(w, 401, "access_denied", "login failed")
-		return
-	}
-	if err := s.store.UpdatePasskeyLogin(ctx, b64url(credential.ID),
-		credential.Authenticator.SignCount, credential.Flags.BackupEligible,
-		credential.Flags.BackupState, s.now().UnixMilli()); err != nil {
-		httpx.WriteJSONError(w, 500, "server_error", "update credential failed")
-		return
-	}
-	s.completeLogin(w, ctx, authRequestID, user.accountID, []amr.Value{amr.WebAuthn})
-}
-
-// completeLogin finishes the login flow (if any) and returns the client
-// redirect carrying the one-time code.
-func (s *passkeyService) completeLogin(w http.ResponseWriter, ctx context.Context, flowID, userID uuid.UUID, methods []amr.Value) {
-	if flowID == uuid.Nil {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "auth_request_id required")
-		return
-	}
-	code, redirectURI, state, err := s.flows.CompleteLoginFlow(ctx, flowID, userID, methods)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
-		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "complete login flow failed")
-		}
-		return
-	}
-	writePasskeyJSON(w, map[string]any{
-		"account_id": userID.String(),
-		"redirect":   codeRedirect(redirectURI, code, state),
-	})
+	return s.store.CompletePasskeyLinkAttempt(ctx, attempt.ID, accountID, cred, now.UnixMilli())
 }

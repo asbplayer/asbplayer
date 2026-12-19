@@ -2,12 +2,9 @@ package auth_test
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,151 +13,172 @@ import (
 	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/config"
 	"github.com/asbplayer/asbplayer/server/internal/store"
+	"github.com/asbplayer/asbplayer/server/internal/token"
 )
-
-func TestAuthorizeRejectsUnknownScope(t *testing.T) {
-	h := newHarness(t)
-	status, hdr, _ := h.get(t, "/auth/authorize?"+url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"scope":                 {"sync admin"},
-		"state":                 {"test-state"},
-		"code_challenge":        {validTestChallenge},
-		"code_challenge_method": {"S256"},
-	}.Encode())
-	if status != http.StatusBadRequest {
-		t.Fatalf("authorize unknown scope: %d %q", status, hdr.Get("Location"))
-	}
-}
 
 func TestSessionCodeFlowAndRefresh(t *testing.T) {
 	h := newHarness(t)
+	authn := newSoftwareAuth(t)
 
-	verifierBytes := make([]byte, 32)
-	for i := range verifierBytes {
-		verifierBytes[i] = byte(i + 1)
+	start := h.startPasskey(t, true)
+	status, fin := h.finishPasskey(t, true, start.ceremonyID, authn.attestation(start.challenge))
+	if status != 200 {
+		t.Fatalf("register finish: %d %v", status, fin)
 	}
-	verifier := base64.RawURLEncoding.EncodeToString(verifierBytes)
-	ch := sha256.Sum256([]byte(verifier))
-	challenge := base64.RawURLEncoding.EncodeToString(ch[:])
+	redirectURL, _ := fin["redirect_url"].(string)
+	authCode := parseCodeRedirect(t, redirectURL, start.state)
 
-	authURL := "/auth/authorize?" + url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"scope":                 {"sync media"},
-		"state":                 {"xyz"},
-		"code_challenge":        {challenge},
-		"code_challenge_method": {"S256"},
-	}.Encode()
-	code, hdr, _ := h.get(t, authURL)
-	if code != http.StatusFound {
-		t.Fatalf("authorize: %d loc=%q", code, hdr.Get("Location"))
-	}
-	if !strings.Contains(hdr.Get("Location"), "/auth?auth_request_id=") {
-		t.Fatalf("login redirect: %q", hdr.Get("Location"))
-	}
-
-	// Complete the login flow directly (the real login UI is the client
-	// passkey page, covered in passkey_test.go).
-	loginURL, _ := url.Parse(hdr.Get("Location"))
-	flowID := loginURL.Query().Get("auth_request_id")
-	if flowID == "" {
-		t.Fatalf("no auth_request_id in login redirect: %q", hdr.Get("Location"))
-	}
-	authCode, redirectURI, state, err := h.store.CompleteLoginFlow(context.Background(), uuid.MustParse(flowID), h.userID, []amr.Value{amr.Password})
+	stored, err := h.store.PasskeyCredentialByID(context.Background(), b64u(authn.credID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if redirectURI != "https://client.example/callback" || state != "xyz" || authCode == "" {
-		t.Fatalf("completion: code=%q redirect=%q state=%q", authCode, redirectURI, state)
-	}
 
 	// Reject the wrong verifier and accept the correct one.
-	code, _ = h.postForm(t, "/token", url.Values{
+	status, _ = h.postForm(t, "/token", url.Values{
 		"grant_type": {"authorization_code"}, "code": {authCode},
-		"redirect_uri": {"https://client.example/callback"}, "client_id": {"test-client"},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
 		"code_verifier": {"wrong"},
 	})
-	if code == 200 {
+	if status == 200 {
 		t.Fatal("bad verifier accepted")
 	}
-	code, tok := h.postForm(t, "/token", url.Values{
+	status, tok := h.postForm(t, "/token", url.Values{
 		"grant_type": {"authorization_code"}, "code": {authCode},
-		"redirect_uri": {"https://client.example/callback"}, "client_id": {"test-client"},
-		"code_verifier": {verifier},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {testPKCEVerifier},
 	})
-	if code != 200 || tok["access_token"] == nil || tok["refresh_token"] == nil {
-		t.Fatalf("token: %d %v", code, tok)
+	if status != 200 || tok["access_token"] == nil || tok["refresh_token"] == nil {
+		t.Fatalf("token: %d %v", status, tok)
 	}
-	if tok["account_id"] != h.userID.String() {
-		t.Fatalf("account_id=%v want %s", tok["account_id"], h.userID.String())
+	if tok["account_id"] != stored.AccountID.String() {
+		t.Fatalf("account_id=%v want %s", tok["account_id"], stored.AccountID.String())
+	}
+	if tok["scope"] != "sync media account" {
+		t.Fatalf("default scope = %v", tok["scope"])
+	}
+	amr, _ := tok["amr"].([]any)
+	if len(amr) != 1 || amr[0] != "webauthn" {
+		t.Fatalf("amr = %v", tok["amr"])
 	}
 	refresh1 := tok["refresh_token"].(string)
 
 	// Code cannot be redeemed twice.
-	code, _ = h.postForm(t, "/token", url.Values{
+	status, _ = h.postForm(t, "/token", url.Values{
 		"grant_type": {"authorization_code"}, "code": {authCode},
-		"redirect_uri": {"https://client.example/callback"}, "client_id": {"test-client"},
-		"code_verifier": {verifier},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {testPKCEVerifier},
 	})
-	if code == 200 {
+	if status == 200 {
 		t.Fatal("authorization code redeemed twice")
 	}
 
 	// Refresh rotation.
-	code, tok2 := h.postForm(t, "/token", url.Values{
+	status, tok2 := h.postForm(t, "/token", url.Values{
 		"grant_type": {"refresh_token"}, "refresh_token": {refresh1},
 	})
-	if code != 200 || tok2["refresh_token"] == nil || tok2["refresh_token"] == refresh1 {
-		t.Fatalf("refresh: %d %v", code, tok2)
+	if status != 200 || tok2["refresh_token"] == nil || tok2["refresh_token"] == refresh1 {
+		t.Fatalf("refresh: %d %v", status, tok2)
 	}
 	refresh2 := tok2["refresh_token"].(string)
 
 	// Revoke, then refresh must fail.
-	code, _ = h.postForm(t, "/token/revoke", url.Values{"token": {refresh2}})
-	if code != 204 {
-		t.Fatalf("revoke: %d", code)
+	status, _ = h.postForm(t, "/token/revoke", url.Values{"token": {refresh2}})
+	if status != 204 {
+		t.Fatalf("revoke: %d", status)
 	}
-	code, _ = h.postForm(t, "/token", url.Values{
+	status, _ = h.postForm(t, "/token", url.Values{
 		"grant_type": {"refresh_token"}, "refresh_token": {refresh2},
 	})
-	if code == 200 {
+	if status == 200 {
 		t.Fatal("revoked refresh token accepted")
 	}
 }
 
 func startSessionCode(t *testing.T, h *harness) (verifier, authCode string) {
 	t.Helper()
-	verifierBytes := make([]byte, 32)
-	for i := range verifierBytes {
-		verifierBytes[i] = byte(i + 1)
+	return h.createCompletedAttemptCode(t, "")
+}
+
+func TestSessionCodeRejectsWrongRedirectAndExpiredCode(t *testing.T) {
+	h := newHarness(t)
+	verifier, authCode := h.createCompletedAttemptCode(t, "")
+
+	status, out := h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {authCode},
+		"redirect_uri": {"https://other.example/callback"}, "client_id": {"test-client"},
+		"code_verifier": {verifier},
+	})
+	if status != 401 || out["error"] != "invalid_grant" {
+		t.Fatalf("wrong redirect_uri: %d %v", status, out)
 	}
-	verifier = base64.RawURLEncoding.EncodeToString(verifierBytes)
-	ch := sha256.Sum256([]byte(verifier))
-	authURL := "/auth/authorize?" + url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"state":                 {"xyz"},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(ch[:])},
-		"code_challenge_method": {"S256"},
-	}.Encode()
-	status, hdr, _ := h.get(t, authURL)
-	if status != http.StatusFound {
-		t.Fatalf("authorize: %d", status)
+	status, out = h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {authCode},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"other-client"},
+		"code_verifier": {verifier},
+	})
+	if status != 401 || out["error"] != "invalid_grant" {
+		t.Fatalf("wrong client_id: %d %v", status, out)
 	}
-	loc, err := url.Parse(hdr.Get("Location"))
+	status, tok := h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {authCode},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {verifier},
+	})
+	if status != 200 {
+		t.Fatalf("valid exchange after rejected attempts: %d %v", status, tok)
+	}
+
+	_, expiredCode := h.createCompletedAttemptCode(t, "")
+	h.now = h.now.Add(6 * time.Minute)
+	status, out = h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {expiredCode},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {verifier},
+	})
+	if status != 401 || out["error"] != "invalid_grant" {
+		t.Fatalf("expired code: %d %v", status, out)
+	}
+}
+
+func TestPruningExpiredAttemptsPreservesValidSessionCode(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	code, err := store.NewLoginCode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	flowID := loc.Query().Get("auth_request_id")
-	authCode, _, _, err = h.store.CompleteLoginFlow(context.Background(), uuid.MustParse(flowID), h.userID, []amr.Value{amr.Password})
-	if err != nil {
+	hash := store.HashToken(code)
+	nowMs := h.now.UnixMilli()
+	expiredAt := h.now.Add(-time.Minute).UnixMilli()
+	codeExpiresAt := h.now.Add(5 * time.Minute).UnixMilli()
+	scopes := []string{token.ScopeSync, token.ScopeMedia, token.ScopeAccount}
+	if err := h.store.CreateLoginAttempt(ctx, store.LoginAttempt{
+		ID: uuid.Must(uuid.NewV7()), Method: store.MethodPasskey,
+		RedirectURI: clientRedirectURI, AppState: "server-state", CodeChallenge: validTestChallenge,
+		Scopes: scopes, ScopeMode: store.ScopeModeDefault,
+		ExpiresAt: expiredAt, CreatedAt: expiredAt, AuthConsumedAt: &expiredAt,
+		AccountID: h.userID, AMR: []amr.Value{amr.WebAuthn}, CodeHash: &hash, CodeExpiresAt: &codeExpiresAt,
+		WebAuthnOperation: "login", WebAuthnCeremonyPayload: "{}",
+	}); err != nil {
 		t.Fatal(err)
 	}
-	return verifier, authCode
+	if err := h.store.CreateLoginAttempt(ctx, store.LoginAttempt{
+		ID: uuid.Must(uuid.NewV7()), Method: store.MethodPasskey,
+		RedirectURI: clientRedirectURI, AppState: "server-state", CodeChallenge: validTestChallenge,
+		Scopes: scopes, ScopeMode: store.ScopeModeDefault,
+		ExpiresAt: h.now.Add(10 * time.Minute).UnixMilli(), CreatedAt: nowMs,
+		WebAuthnOperation: "login", WebAuthnCeremonyPayload: "{}",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	status, tok := h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {code},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {testPKCEVerifier},
+	})
+	if status != 200 || tok["access_token"] == nil {
+		t.Fatalf("code from expired attempt was pruned: %d %v", status, tok)
+	}
 }
 
 func TestSessionRefreshGraceRetryAndReuse(t *testing.T) {
@@ -168,7 +186,7 @@ func TestSessionRefreshGraceRetryAndReuse(t *testing.T) {
 	verifier, authCode := startSessionCode(t, h)
 	status, tok := h.postForm(t, "/token", url.Values{
 		"grant_type": {"authorization_code"}, "code": {authCode},
-		"redirect_uri": {"https://client.example/callback"}, "client_id": {"test-client"},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
 		"code_verifier": {verifier},
 	})
 	if status != 200 || tok["refresh_token"] == nil || tok["scope"] != "sync media account" {
@@ -226,31 +244,16 @@ func TestSessionRefreshGraceRetryAndReuse(t *testing.T) {
 	}
 }
 
-func TestAuthorizeValidatesPKCEAndRejectsDynamicRedirects(t *testing.T) {
+func TestLoginStartValidatesPKCEAndRejectsDynamicRedirects(t *testing.T) {
 	h := newHarness(t)
-	validQuery := func() url.Values {
-		return url.Values{
-			"client_id":             {"test-client"},
-			"redirect_uri":          {"https://client.example/callback"},
-			"response_type":         {"code"},
-			"state":                 {"state"},
-			"code_challenge":        {validTestChallenge},
-			"code_challenge_method": {"S256"},
-		}
-	}
-	status, _, _ := h.get(t, "/auth/authorize?"+func() string {
-		q := validQuery()
-		q.Set("code_challenge", "too-short")
-		return q.Encode()
-	}())
+	status, _ := h.postJSON(t, "/auth/passkey/login/start", passkeyStartBody(clientRedirectURI, "too-short"))
 	if status != http.StatusBadRequest {
 		t.Fatalf("short challenge accepted: %d", status)
 	}
-	status, _, _ = h.get(t, "/auth/authorize?"+func() string {
-		q := validQuery()
-		q.Set("code_challenge", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA!")
-		return q.Encode()
-	}())
+	status, _ = h.postJSON(
+		t, "/auth/passkey/login/start",
+		passkeyStartBody(clientRedirectURI, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA!"),
+	)
 	if status != http.StatusBadRequest {
 		t.Fatalf("invalid challenge accepted: %d", status)
 	}
@@ -259,13 +262,13 @@ func TestAuthorizeValidatesPKCEAndRejectsDynamicRedirects(t *testing.T) {
 		"https://f218d22ed76d6a04bb64bf00a3441ee8908c5e7d.extensions.allizom.org",
 		"https://f218d22ed76d6a04bb64bf00a3441ee8908c5e7d.extensions.allizom.org/",
 	} {
-		status, _, _ := h.get(t, "/auth/authorize?"+func() string {
-			q := validQuery()
-			q.Set("redirect_uri", redirectURI)
-			return q.Encode()
-		}())
+		status, _ := h.postJSON(t, "/auth/passkey/login/start", passkeyStartBody(redirectURI, validTestChallenge))
 		if status != http.StatusBadRequest {
 			t.Fatalf("unconfigured extension redirect %q accepted: %d", redirectURI, status)
+		}
+		status, _ = h.postJSON(t, "/auth/passkey/register/start", passkeyStartBody(redirectURI, validTestChallenge))
+		if status != http.StatusBadRequest {
+			t.Fatalf("unconfigured registration redirect %q accepted: %d", redirectURI, status)
 		}
 	}
 }
@@ -278,7 +281,7 @@ func TestSessionRefreshPrunesOldUsedTokens(t *testing.T) {
 	verifier, authCode := startSessionCode(t, h)
 	status, tok := h.postForm(t, "/token", url.Values{
 		"grant_type": {"authorization_code"}, "code": {authCode},
-		"redirect_uri": {"https://client.example/callback"}, "client_id": {"test-client"},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
 		"code_verifier": {verifier},
 	})
 	if status != 200 {

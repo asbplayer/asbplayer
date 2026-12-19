@@ -17,7 +17,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/config"
 	"github.com/asbplayer/asbplayer/server/internal/httpx"
 	"github.com/asbplayer/asbplayer/server/internal/requestlog"
@@ -29,6 +28,7 @@ import (
 const (
 	oidcFlowTTL       = 10 * time.Minute
 	oidcLinkFinishTTL = 5 * time.Minute
+	sessionCodeTTL    = 5 * time.Minute
 	oidcClockSkew     = 60 * time.Second
 	oidcHTTPTimeout   = 10 * time.Second
 )
@@ -115,47 +115,23 @@ func (s *oidcService) callbackURL() string {
 	return strings.TrimRight(s.cfg.PublicURL, "/") + "/auth/oidc/callback"
 }
 
-func (s *oidcService) newFlow(ctx context.Context, provider *oidcProviderClient, mode store.FlowMode, authRequestID, accountID uuid.UUID) (string, error) {
-	state, err := randomURLToken(32)
-	if err != nil {
-		return "", err
+func (s *oidcService) validRedirectURI(raw string) bool {
+	for _, allowed := range s.cfg.SessionRedirectURIs {
+		if raw == allowed {
+			return true
+		}
 	}
-	nonce, err := randomURLToken(32)
-	if err != nil {
-		return "", err
-	}
-	verifier, err := randomURLToken(32)
-	if err != nil {
-		return "", err
-	}
-	now := s.now()
-	redirectURI := s.callbackURL()
-	flowID, err := uuid.NewV7()
-	if err != nil {
-		return "", err
-	}
-	flow := store.OIDCFlow{
-		ID: flowID, State: state, Provider: provider.cfg.ID,
-		Nonce: nonce, CodeVerifier: verifier, RedirectURI: redirectURI, Mode: mode,
-		AuthRequestID: authRequestID, AccountID: accountID,
-		ExpiresAt: now.Add(oidcFlowTTL).UnixMilli(), CreatedAt: now.UnixMilli(),
-	}
-	if err := s.store.CreateOIDCFlow(ctx, flow); err != nil {
-		return "", err
-	}
-	discovery, err := provider.discover(ctx)
-	if err != nil {
-		_ = s.store.DeleteOIDCFlow(ctx, flow.ID)
-		return "", err
-	}
+	return false
+}
+
+func (s *oidcService) providerAuthorizeURL(provider *oidcProviderClient, discovery *oidcDiscovery, callbackURI, state, nonce, verifier string) (string, error) {
 	authURL, err := url.Parse(discovery.AuthorizationEndpoint)
 	if err != nil {
-		_ = s.store.DeleteOIDCFlow(ctx, flow.ID)
 		return "", err
 	}
 	q := authURL.Query()
 	q.Set("client_id", provider.cfg.ClientID)
-	q.Set("redirect_uri", redirectURI)
+	q.Set("redirect_uri", callbackURI)
 	q.Set("response_type", "code")
 	q.Set("scope", strings.Join(provider.cfg.Scopes, " "))
 	q.Set("state", state)
@@ -168,22 +144,58 @@ func (s *oidcService) newFlow(ctx context.Context, provider *oidcProviderClient,
 	return authURL.String(), nil
 }
 
-func (s *oidcService) beginLogin(ctx context.Context, flowID uuid.UUID, providerID, flowVerifier string) (string, error) {
-	flow, err := s.store.GetPendingLoginFlow(ctx, flowID, s.now().UnixMilli())
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
-		}
-		return "", err
+func (s *oidcService) startLogin(ctx context.Context, providerID, redirectURI, codeChallenge string) (redirectURL, appState string, err error) {
+	if !s.validRedirectURI(redirectURI) {
+		return "", "", oidcError(http.StatusBadRequest, "invalid_request", "redirect_uri not allowed")
 	}
-	if !pkceValid(flowVerifier, flow.CodeChallenge) {
-		return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired auth_request_id")
+	if !validPKCEChallenge(codeChallenge) {
+		return "", "", oidcError(http.StatusBadRequest, "invalid_request", "invalid code_challenge")
 	}
 	provider, err := s.provider(providerID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return s.newFlow(ctx, provider, store.FlowModeLogin, flowID, uuid.Nil)
+	discovery, err := provider.discover(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	appState, err = randomURLToken(32)
+	if err != nil {
+		return "", "", err
+	}
+	providerState, err := randomURLToken(32)
+	if err != nil {
+		return "", "", err
+	}
+	nonce, err := randomURLToken(32)
+	if err != nil {
+		return "", "", err
+	}
+	verifier, err := randomURLToken(32)
+	if err != nil {
+		return "", "", err
+	}
+	callbackURI := s.callbackURL()
+	redirectURL, err = s.providerAuthorizeURL(provider, discovery, callbackURI, providerState, nonce, verifier)
+	if err != nil {
+		return "", "", err
+	}
+	attemptID, err := uuid.NewV7()
+	if err != nil {
+		return "", "", err
+	}
+	now := s.now()
+	attempt := store.LoginAttempt{
+		ID: attemptID, Method: provider.cfg.Kind, RedirectURI: redirectURI, AppState: appState,
+		CodeChallenge: codeChallenge, Scopes: append([]string(nil), defaultScopes...),
+		ScopeMode: store.ScopeModeDefault, ExpiresAt: now.Add(oidcFlowTTL).UnixMilli(),
+		CreatedAt: now.UnixMilli(), OIDCProvider: provider.cfg.ID, OIDCState: providerState,
+		OIDCNonce: nonce, OIDCCodeVerifier: verifier, OIDCCallbackURI: callbackURI,
+	}
+	if err := s.store.CreateLoginAttempt(ctx, attempt); err != nil {
+		return "", "", err
+	}
+	return redirectURL, appState, nil
 }
 
 func (s *oidcService) beginLink(ctx context.Context, accountID uuid.UUID, providerID string) (string, error) {
@@ -191,144 +203,170 @@ func (s *oidcService) beginLink(ctx context.Context, accountID uuid.UUID, provid
 	if err != nil {
 		return "", err
 	}
-	return s.newFlow(ctx, provider, store.FlowModeLink, uuid.Nil, accountID)
-}
-
-func (s *oidcService) callback(ctx context.Context, code, state, providerError, providerErrorDescription string) (location string, err error) {
-	authRequestID := uuid.Nil
-	defer func() {
-		if err != nil {
-			location = s.authErrorRedirect(authRequestID, err)
-		}
-	}()
-	if state == "" {
-		return "", oidcError(http.StatusBadRequest, "invalid_request", "state required")
-	}
-	now := s.now()
-	flow, err := s.store.ConsumeOIDCFlow(ctx, state, now.UnixMilli())
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired OIDC flow")
-		}
-		return "", err
-	}
-	authRequestID = flow.AuthRequestID
-	provider, err := s.provider(flow.Provider)
-	if err != nil {
-		return "", fmt.Errorf("unknown provider %q in stored OIDC flow", flow.Provider)
-	}
-	if providerError != "" {
-		desc := providerErrorDescription
-		switch providerError {
-		case "access_denied", "login_required", "interaction_required", "consent_required", "account_selection_required":
-			if desc == "" {
-				desc = "identity provider denied login"
-			}
-			return "", oidcError(http.StatusUnauthorized, "access_denied", desc)
-		default:
-			if desc == "" {
-				desc = "identity provider request failed"
-			}
-			return "", fmt.Errorf("%w: provider error %s: %s", errOIDCUpstream, providerError, desc)
-		}
-	}
-	if code == "" {
-		return "", oidcError(http.StatusBadRequest, "invalid_request", "code required")
-	}
 	discovery, err := provider.discover(ctx)
 	if err != nil {
 		return "", err
 	}
-	token, err := provider.exchangeCode(ctx, discovery, code, flow.RedirectURI, flow.CodeVerifier)
+	state, err := randomURLToken(32)
+	if err != nil {
+		return "", err
+	}
+	nonce, err := randomURLToken(32)
+	if err != nil {
+		return "", err
+	}
+	verifier, err := randomURLToken(32)
+	if err != nil {
+		return "", err
+	}
+	callbackURI := s.callbackURL()
+	authURL, err := s.providerAuthorizeURL(provider, discovery, callbackURI, state, nonce, verifier)
+	if err != nil {
+		return "", err
+	}
+	attemptID, err := uuid.NewV7()
+	if err != nil {
+		return "", err
+	}
+	now := s.now()
+	attempt := store.LinkAttempt{
+		ID: attemptID, Method: provider.cfg.Kind, AccountID: accountID,
+		ExpiresAt: now.Add(oidcFlowTTL).UnixMilli(), CreatedAt: now.UnixMilli(),
+		OIDCProvider: provider.cfg.ID, OIDCState: state, OIDCNonce: nonce,
+		OIDCCodeVerifier: verifier, OIDCCallbackURI: callbackURI,
+	}
+	if err := s.store.CreateLinkAttempt(ctx, attempt); err != nil {
+		return "", err
+	}
+	return authURL, nil
+}
+
+func oidcProviderCallbackError(providerError, desc string) error {
+	switch providerError {
+	case "access_denied", "login_required", "interaction_required", "consent_required", "account_selection_required":
+		if desc == "" {
+			desc = "identity provider denied login"
+		}
+		return oidcError(http.StatusUnauthorized, "access_denied", desc)
+	default:
+		if desc == "" {
+			desc = "identity provider request failed"
+		}
+		return fmt.Errorf("%w: provider error %s: %s", errOIDCUpstream, providerError, desc)
+	}
+}
+
+func (s *oidcService) verifyProviderResponse(ctx context.Context, providerID, code, providerError, providerDesc, redirectURI, verifier, nonce string, now time.Time) (kind, issuer, subject string, err error) {
+	provider, err := s.provider(providerID)
+	if err != nil {
+		return "", "", "", fmt.Errorf("unknown provider %q in stored attempt", providerID)
+	}
+	if providerError != "" {
+		return "", "", "", oidcProviderCallbackError(providerError, providerDesc)
+	}
+	if code == "" {
+		return "", "", "", oidcError(http.StatusBadRequest, "invalid_request", "code required")
+	}
+	discovery, err := provider.discover(ctx)
+	if err != nil {
+		return "", "", "", err
+	}
+	token, err := provider.exchangeCode(ctx, discovery, code, redirectURI, verifier)
 	if err != nil {
 		if errors.Is(err, errOIDCUpstream) {
-			return "", err
+			return "", "", "", err
 		}
-		return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token exchange failed", err)
+		return "", "", "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token exchange failed", err)
 	}
-	var subject string
 	if provider.cfg.Kind == "oauth2" {
 		subject, err = provider.userinfoSubject(ctx, token.AccessToken)
 		if err != nil {
 			if errors.Is(err, errOIDCUpstream) {
-				return "", err
+				return "", "", "", err
 			}
-			return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OAuth userinfo failed", err)
+			return "", "", "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OAuth userinfo failed", err)
 		}
 	} else {
-		subject, err = provider.verifyIDToken(ctx, discovery, token.IDToken, flow.Nonce, now)
+		subject, err = provider.verifyIDToken(ctx, discovery, token.IDToken, nonce, now)
 		if err != nil {
 			if errors.Is(err, errOIDCUpstream) {
-				return "", err
+				return "", "", "", err
 			}
-			return "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token verification failed", err)
+			return "", "", "", oidcErrorCause(http.StatusUnauthorized, "access_denied", "OIDC token verification failed", err)
 		}
 	}
-	switch flow.Mode {
-	case store.FlowModeLogin:
-		if _, err := s.store.GetPendingLoginFlow(ctx, flow.AuthRequestID, now.UnixMilli()); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
-			}
-			return "", err
-		}
-		newAccountID, err := uuid.NewV7()
-		if err != nil {
-			return "", err
-		}
-		methodID, err := uuid.NewV7()
-		if err != nil {
-			return "", err
-		}
-		accountID, err := s.store.ResolveOIDCIdentity(
-			ctx,
-			newAccountID,
-			methodID,
-			provider.cfg.Kind,
-			provider.cfg.Issuer,
-			subject,
-			now.UnixMilli(),
-		)
-		if err != nil {
-			return "", err
-		}
-		method := amr.OIDC
-		if provider.cfg.Kind == "oauth2" {
-			method = amr.OAuth2
-		}
-		authCode, redirectURI, redirectState, err := s.store.CompleteLoginFlow(
-			ctx, flow.AuthRequestID, accountID, []amr.Value{method},
-		)
-		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired login flow")
-			}
-			return "", err
-		}
-		return codeRedirect(redirectURI, authCode, redirectState), nil
-	case store.FlowModeLink:
-		if flow.AccountID == uuid.Nil {
-			return "", errors.New("corrupt OIDC link flow")
-		}
-		_, err := s.store.VerifyOIDCFlow(
-			ctx,
-			flow.ID,
-			provider.cfg.Kind,
-			provider.cfg.Issuer,
-			subject,
-			now.UnixMilli(),
-			now.Add(oidcLinkFinishTTL).UnixMilli(),
-		)
-		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired OIDC link flow")
-			}
-			return "", err
-		}
-		return s.pendingLinkRedirect(flow.ID), nil
-	default:
-		return "", errors.New("invalid OIDC flow mode")
+	return provider.cfg.Kind, provider.cfg.Issuer, subject, nil
+}
+
+func (s *oidcService) completeLoginCallback(ctx context.Context, attempt store.LoginAttempt, code, providerError, providerDesc string, now time.Time) (string, error) {
+	kind, issuer, subject, err := s.verifyProviderResponse(ctx, attempt.OIDCProvider, code, providerError, providerDesc, attempt.OIDCCallbackURI, attempt.OIDCCodeVerifier, attempt.OIDCNonce, now)
+	if err != nil {
+		return "", err
 	}
+	newAccountID, err := uuid.NewV7()
+	if err != nil {
+		return "", err
+	}
+	methodID, err := uuid.NewV7()
+	if err != nil {
+		return "", err
+	}
+	sessionCode, err := store.NewLoginCode()
+	if err != nil {
+		return "", err
+	}
+	codeExpiresAt := now.Add(sessionCodeTTL).UnixMilli()
+	if _, err := s.store.CompleteOIDCLoginAttempt(
+		ctx, attempt.ID, newAccountID, methodID, kind, issuer, subject,
+		store.HashToken(sessionCode), codeExpiresAt, now.UnixMilli(),
+	); err != nil {
+		return "", err
+	}
+	return codeRedirect(attempt.RedirectURI, sessionCode, attempt.AppState), nil
+}
+
+func (s *oidcService) completeLinkCallback(ctx context.Context, attempt store.LinkAttempt, code, providerError, providerDesc string, now time.Time) (string, error) {
+	kind, issuer, subject, err := s.verifyProviderResponse(ctx, attempt.OIDCProvider, code, providerError, providerDesc, attempt.OIDCCallbackURI, attempt.OIDCCodeVerifier, attempt.OIDCNonce, now)
+	if err != nil {
+		return "", err
+	}
+	if _, err := s.store.VerifyOIDCLinkAttempt(
+		ctx, attempt.ID, kind, issuer, subject, now.UnixMilli(),
+		now.Add(oidcLinkFinishTTL).UnixMilli(),
+	); err != nil {
+		return "", err
+	}
+	return s.pendingLinkRedirect(attempt.ID), nil
+}
+
+func (s *oidcService) callback(ctx context.Context, code, state, providerError, providerErrorDescription string) (location string, err error) {
+	if state == "" {
+		return "", oidcError(http.StatusBadRequest, "invalid_request", "state required")
+	}
+	now := s.now()
+	loginAttempt, loginErr := s.store.ConsumeOIDCLoginAttempt(ctx, state, now.UnixMilli())
+	if loginErr == nil {
+		location, err = s.completeLoginCallback(ctx, loginAttempt, code, providerError, providerErrorDescription, now)
+		if err != nil {
+			return s.clientErrorRedirect(loginAttempt.RedirectURI, loginAttempt.AppState, err), err
+		}
+		return location, nil
+	}
+	if !errors.Is(loginErr, store.ErrNotFound) {
+		return "", loginErr
+	}
+	linkAttempt, linkErr := s.store.ConsumeOIDCLinkAttempt(ctx, state, now.UnixMilli())
+	if linkErr != nil {
+		if errors.Is(linkErr, store.ErrNotFound) {
+			return "", oidcError(http.StatusBadRequest, "invalid_request", "unknown or expired OIDC flow")
+		}
+		return "", linkErr
+	}
+	location, err = s.completeLinkCallback(ctx, linkAttempt, code, providerError, providerErrorDescription, now)
+	if err != nil {
+		return s.authErrorRedirect(uuid.Nil, err), err
+	}
+	return location, nil
 }
 
 func (s *oidcService) pendingLinkRedirect(flowID uuid.UUID) string {
@@ -346,7 +384,30 @@ func (s *oidcService) pendingLinkRedirect(flowID uuid.UUID) string {
 	return u.String()
 }
 
-func (s *oidcService) authErrorRedirect(authRequestID uuid.UUID, err error) string {
+func oidcErrorCode(err error) (code, desc string) {
+	code, desc = "server_error", "OIDC request failed"
+	var apiErr *httpx.APIError
+	if errors.As(err, &apiErr) {
+		code, desc = apiErr.Code, apiErr.Desc
+	}
+	return code, desc
+}
+
+func (s *oidcService) clientErrorRedirect(redirectURI, appState string, err error) string {
+	u, parseErr := url.Parse(redirectURI)
+	if parseErr != nil {
+		return redirectURI
+	}
+	code, desc := oidcErrorCode(err)
+	q := u.Query()
+	q.Set("error", code)
+	q.Set("error_description", desc)
+	q.Set("state", appState)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func (s *oidcService) authErrorRedirect(_ uuid.UUID, err error) string {
 	base := s.cfg.ClientLoginURL
 	if base == "" {
 		base = "/auth"
@@ -355,15 +416,8 @@ func (s *oidcService) authErrorRedirect(authRequestID uuid.UUID, err error) stri
 	if parseErr != nil {
 		return base
 	}
+	code, desc := oidcErrorCode(err)
 	q := u.Query()
-	if authRequestID != uuid.Nil {
-		q.Set("auth_request_id", authRequestID.String())
-	}
-	code, desc := "server_error", "OIDC request failed"
-	var apiErr *httpx.APIError
-	if errors.As(err, &apiErr) {
-		code, desc = apiErr.Code, apiErr.Desc
-	}
 	q.Set("error", code)
 	q.Set("error_description", desc)
 	u.RawQuery = q.Encode()

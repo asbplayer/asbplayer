@@ -9,31 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func buildLoginFlow(id, clientID, redirectURI, state, codeChallenge, mode, userID, amr, scopes, scopeMode string, codeHash sql.NullString, expiresAt int64, consumedAt sql.NullInt64, createdAt int64) (LoginFlow, error) {
-	flowID, err := parseRequiredUUID(id)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	ownerID, err := parseOptionalUUID(userID)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	flowMode, err := parseFlowMode(mode)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	flowScopeMode, err := parseScopeMode(scopeMode)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	return LoginFlow{
-		ID: flowID, ClientID: clientID, RedirectURI: redirectURI, State: state,
-		CodeChallenge: codeChallenge, Mode: flowMode, UserID: ownerID,
-		AMR: splitAMR(amr), Scopes: splitSpace(scopes), ScopeMode: flowScopeMode, CodeHash: strPtr(codeHash),
-		ExpiresAt: expiresAt, ConsumedAt: intPtr(consumedAt), CreatedAt: createdAt,
-	}, nil
-}
-
 func buildSessionRefreshToken(id, familyID, tokenHash string, createdAt, expiresAt int64, usedAt sql.NullInt64, replacedBy sql.NullString, graceUntil sql.NullInt64) (SessionRefreshToken, error) {
 	tokenID, err := parseRequiredUUID(id)
 	if err != nil {
@@ -115,33 +90,6 @@ func buildAuthMethod(id, accountID, kind string, backupEligible, backupState sql
 		BackupEligible: int64ToBool(backupEligible), BackupState: int64ToBool(backupState),
 		Issuer: issuer, Sub: sub,
 		CreatedAt: createdAt, LastUsedAt: intPtr(lastUsedAt),
-	}, nil
-}
-
-func buildOIDCFlow(id, state, provider, nonce, codeVerifier, redirectURI, mode, authRequestID, accountID string, consumedAt, verifiedAt, completedAt sql.NullInt64, kind, issuer, sub string, expiresAt, createdAt int64) (OIDCFlow, error) {
-	flowID, err := parseRequiredUUID(id)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	requestID, err := parseOptionalUUID(authRequestID)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	ownerID, err := parseOptionalUUID(accountID)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	flowMode, err := parseFlowMode(mode)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	return OIDCFlow{
-		ID: flowID, State: state, Provider: provider, Nonce: nonce,
-		CodeVerifier: codeVerifier, RedirectURI: redirectURI, Mode: flowMode,
-		AuthRequestID: requestID, AccountID: ownerID,
-		ConsumedAt: intPtr(consumedAt), VerifiedAt: intPtr(verifiedAt),
-		CompletedAt: intPtr(completedAt), Kind: kind, Issuer: issuer, Sub: sub,
-		ExpiresAt: expiresAt, CreatedAt: createdAt,
 	}, nil
 }
 

@@ -44,19 +44,43 @@ components:
         account_id: { type: string }
         amr: { type: array, items: { type: string } }
         scope: { type: string }
-    PasskeyBeginResponse:
+    AuthStartRequest:
       type: object
-      required: [ceremony_id, login_options, register_options]
+      required: [redirect_uri, code_challenge]
       properties:
-        ceremony_id: { type: string }
-        login_options: { type: object, additionalProperties: true }
-        register_options: { type: object, additionalProperties: true }
-    PasskeyResult:
+        redirect_uri: { type: string }
+        code_challenge: { type: string }
+    OIDCStartRequest:
       type: object
-      required: [account_id]
+      required: [provider, redirect_uri, code_challenge]
       properties:
-        account_id: { type: string }
-        redirect: { type: string }
+        provider: { type: string }
+        redirect_uri: { type: string }
+        code_challenge: { type: string }
+    OIDCStartResponse:
+      type: object
+      required: [redirect_url, state]
+      properties:
+        redirect_url: { type: string }
+        state: { type: string }
+    PasskeyStartResponse:
+      type: object
+      required: [ceremony_id, options, state]
+      properties:
+        ceremony_id: { type: string, format: uuid }
+        options: { type: object, additionalProperties: true }
+        state: { type: string }
+    PasskeyFinishRequest:
+      type: object
+      required: [ceremony_id, credential]
+      properties:
+        ceremony_id: { type: string, format: uuid }
+        credential: { type: object, additionalProperties: true }
+    PasskeyFinishResponse:
+      type: object
+      required: [redirect_url]
+      properties:
+        redirect_url: { type: string }
     PasskeyLinkBeginResponse:
       type: object
       required: [ceremony_id, register_options]

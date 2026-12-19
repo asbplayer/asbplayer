@@ -1,12 +1,7 @@
 // Passkey ceremony helpers for the login page served by the web app.
 // The backend owns session/account storage; this module only ferries WebAuthn
 // options/credentials between navigator.credentials and the backend's
-// /auth/passkey/* endpoints.
-
-export interface CeremonyResult {
-    account_id: string;
-    redirect?: string;
-}
+// /auth/passkey/{login,register}/finish endpoints.
 
 function b64urlToBuffer(value: string): ArrayBuffer {
     const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -98,11 +93,11 @@ export function prepareRequestOptions(options: JsonRecord): PublicKeyCredentialR
     } as PublicKeyCredentialRequestOptions;
 }
 
-async function postJSON(url: string, body?: unknown): Promise<JsonRecord> {
+async function postJSON(url: string, body: unknown): Promise<JsonRecord> {
     const response = await fetch(url, {
         method: 'POST',
-        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => ({}))) as JsonRecord;
     if (!response.ok) {
@@ -111,58 +106,39 @@ async function postJSON(url: string, body?: unknown): Promise<JsonRecord> {
     return data;
 }
 
-export interface PasskeyBeginResponse {
-    ceremony_id: string;
-    login_options: JsonRecord;
-    register_options: JsonRecord;
-}
-
-export async function beginPasskey(
-    apiBase: string,
-    authRequestID: string,
-    flowVerifier: string
-): Promise<PasskeyBeginResponse> {
-    const query = new URLSearchParams({ auth_request_id: authRequestID, flow_verifier: flowVerifier });
-    return (await postJSON(`${apiBase}/auth/passkey/begin?${query}`)) as unknown as PasskeyBeginResponse;
-}
-
 async function finishPasskey(
     apiBase: string,
-    ceremonyID: string,
+    operation: 'login' | 'register',
+    ceremonyId: string,
     credential: PublicKeyCredential
-): Promise<CeremonyResult> {
-    return (await postJSON(
-        `${apiBase}/auth/passkey/finish?ceremony_id=${encodeURIComponent(ceremonyID)}`,
-        serializeCredential(credential)
-    )) as unknown as CeremonyResult;
-}
-
-export async function registerPasskey(
-    apiBase: string,
-    authRequestID: string,
-    flowVerifier: string
-): Promise<CeremonyResult> {
-    const begin = await beginPasskey(apiBase, authRequestID, flowVerifier);
-    const credential = await navigator.credentials.create({
-        publicKey: prepareCreationOptions(begin.register_options),
+): Promise<string> {
+    const data = await postJSON(`${apiBase}/auth/passkey/${operation}/finish`, {
+        ceremony_id: ceremonyId,
+        credential: serializeCredential(credential),
     });
-    if (!credential) {
-        throw new Error('credential creation was cancelled');
+    const redirectUrl = data.redirect_url;
+    if (typeof redirectUrl !== 'string' || !redirectUrl) {
+        throw new Error('Passkey finish response missing redirect_url');
     }
-    return finishPasskey(apiBase, begin.ceremony_id, credential as PublicKeyCredential);
+    return redirectUrl;
 }
 
-export async function loginPasskey(
-    apiBase: string,
-    authRequestID: string,
-    flowVerifier: string
-): Promise<CeremonyResult> {
-    const begin = await beginPasskey(apiBase, authRequestID, flowVerifier);
+export async function loginPasskey(apiBase: string, ceremonyId: string, options: JsonRecord): Promise<string> {
     const credential = await navigator.credentials.get({
-        publicKey: prepareRequestOptions(begin.login_options),
+        publicKey: prepareRequestOptions(options),
     });
     if (!credential) {
         throw new Error('credential request was cancelled');
     }
-    return finishPasskey(apiBase, begin.ceremony_id, credential as PublicKeyCredential);
+    return finishPasskey(apiBase, 'login', ceremonyId, credential as PublicKeyCredential);
+}
+
+export async function registerPasskey(apiBase: string, ceremonyId: string, options: JsonRecord): Promise<string> {
+    const credential = await navigator.credentials.create({
+        publicKey: prepareCreationOptions(options),
+    });
+    if (!credential) {
+        throw new Error('credential creation was cancelled');
+    }
+    return finishPasskey(apiBase, 'register', ceremonyId, credential as PublicKeyCredential);
 }

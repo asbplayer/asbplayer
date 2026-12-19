@@ -46,28 +46,18 @@ func authRequest(t *testing.T, h *harness, method, path, access string, body []b
 
 func registerPasskeyAccount(t *testing.T, h *harness, authn *softwareAuth) (accountID uuid.UUID, methodID uuid.UUID) {
 	t.Helper()
-	flowID := h.startLoginFlow(t)
-	code, begin := h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin: %d %v", code, begin)
-	}
-	options := beginOptions(t, begin, "register_options")
-	challenge, _ := options["challenge"].(string)
-	ceremonyID, _ := begin["ceremony_id"].(string)
-	code, fin := h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.attestation(challenge))
+	start := h.startPasskey(t, true)
+	code, fin := h.finishPasskey(t, true, start.ceremonyID, authn.attestation(start.challenge))
 	if code != 200 {
 		t.Fatalf("register finish: %d %v", code, fin)
 	}
-	accountIDText, _ := fin["account_id"].(string)
-	accountID, err := uuid.Parse(accountIDText)
-	if err != nil {
-		t.Fatalf("account_id %q: %v", accountIDText, err)
-	}
+	redirectURL, _ := fin["redirect_url"].(string)
+	parseCodeRedirect(t, redirectURL, start.state)
 	stored, err := h.store.PasskeyCredentialByID(context.Background(), b64u(authn.credID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return accountID, stored.MethodID
+	return stored.AccountID, stored.MethodID
 }
 
 func TestAccountAuthMethodsListLinkUnlink(t *testing.T) {

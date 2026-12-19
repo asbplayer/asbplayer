@@ -1,9 +1,6 @@
 package auth_test
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,9 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
-	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/auth"
 	"github.com/asbplayer/asbplayer/server/internal/config"
 	"github.com/asbplayer/asbplayer/server/internal/token"
@@ -22,36 +16,11 @@ import (
 
 func sessionAccessToken(t *testing.T, h *harness, scope string) (accessToken, refreshToken string) {
 	t.Helper()
-	verifier := base64.RawURLEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
-	challenge := sha256.Sum256([]byte(verifier))
-	query := url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"state":                 {"xyz"},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"code_challenge_method": {"S256"},
-	}
-	if scope != "" {
-		query.Set("scope", scope)
-	}
-	status, hdr, _ := h.get(t, "/auth/authorize?"+query.Encode())
-	if status != http.StatusFound {
-		t.Fatalf("authorize: %d", status)
-	}
-	loc, err := url.Parse(hdr.Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	flowID := loc.Query().Get("auth_request_id")
-	authCode, _, _, err := h.store.CompleteLoginFlow(context.Background(), uuid.MustParse(flowID), h.userID, []amr.Value{amr.WebAuthn})
-	if err != nil {
-		t.Fatal(err)
-	}
+	verifier, authCode := h.createCompletedAttemptCode(t, scope)
 	status, tok := h.postForm(t, "/token", url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {authCode},
-		"redirect_uri":  {"https://client.example/callback"},
+		"redirect_uri":  {clientRedirectURI},
 		"client_id":     {"test-client"},
 		"code_verifier": {verifier},
 	})

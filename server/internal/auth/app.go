@@ -85,7 +85,7 @@ func New(cfg config.Config, st Backend, signer *token.Signer, opts ...Option) (*
 		app.sessions = newSessionService(cfg, st, signer, now, clientScopes)
 	}
 	if sessionsEnabled && cfg.WebAuthnRPID != "" {
-		ps, err := newPasskeyService(cfg, st, st, now)
+		ps, err := newPasskeyService(cfg, st, now)
 		if err != nil {
 			return nil, fmt.Errorf("passkey: %w", err)
 		}

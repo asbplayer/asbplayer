@@ -10,41 +10,37 @@ import (
 )
 
 type Querier interface {
-	CompleteLoginFlow(ctx context.Context, arg CompleteLoginFlowParams) (int64, error)
-	CompleteOIDCLink(ctx context.Context, arg CompleteOIDCLinkParams) (OidcFlow, error)
-	ConsumeLoginFlow(ctx context.Context, arg ConsumeLoginFlowParams) (int64, error)
-	ConsumeOIDCFlowByState(ctx context.Context, arg ConsumeOIDCFlowByStateParams) (OidcFlow, error)
-	ConsumeWebauthnCeremony(ctx context.Context, id string) (ConsumeWebauthnCeremonyRow, error)
+	CompleteLoginAttempt(ctx context.Context, arg CompleteLoginAttemptParams) (LoginAttempt, error)
+	CompleteOIDCLinkAttempt(ctx context.Context, arg CompleteOIDCLinkAttemptParams) (LinkAttempt, error)
+	CompletePasskeyLinkAttempt(ctx context.Context, arg CompletePasskeyLinkAttemptParams) (LinkAttempt, error)
+	ConsumeLoginAttemptCode(ctx context.Context, arg ConsumeLoginAttemptCodeParams) (LoginAttempt, error)
+	ConsumeOIDCLinkAttemptByState(ctx context.Context, arg ConsumeOIDCLinkAttemptByStateParams) (LinkAttempt, error)
+	ConsumeOIDCLoginAttemptByState(ctx context.Context, arg ConsumeOIDCLoginAttemptByStateParams) (LoginAttempt, error)
+	ConsumePasskeyLinkAttempt(ctx context.Context, arg ConsumePasskeyLinkAttemptParams) (LinkAttempt, error)
+	ConsumePasskeyLoginAttempt(ctx context.Context, arg ConsumePasskeyLoginAttemptParams) (LoginAttempt, error)
 	DeleteAuthMethodIfNotLast(ctx context.Context, arg DeleteAuthMethodIfNotLastParams) (int64, error)
-	DeleteExpiredOIDCFlows(ctx context.Context, nowMs int64) error
-	DeleteExpiredWebauthnCeremonies(ctx context.Context, nowMs int64) error
-	DeleteOIDCFlow(ctx context.Context, id string) error
+	DeleteExpiredLinkAttempts(ctx context.Context, nowMs int64) error
+	DeleteExpiredLoginAttempts(ctx context.Context, nowMs int64) error
 	DeleteUnusedSessionRefreshToken(ctx context.Context, id string) (int64, error)
 	DeleteUsedSessionRefreshTokens(ctx context.Context, arg DeleteUsedSessionRefreshTokensParams) (int64, error)
-	DeleteWebauthnCeremony(ctx context.Context, id string) error
 	EnsureAccount(ctx context.Context, arg EnsureAccountParams) error
 	GetAuthMethodByCredentialID(ctx context.Context, credentialID sql.NullString) (AuthMethod, error)
 	GetAuthMethodByIDForAccount(ctx context.Context, arg GetAuthMethodByIDForAccountParams) (AuthMethod, error)
 	GetAuthMethodByIssuerSub(ctx context.Context, arg GetAuthMethodByIssuerSubParams) (AuthMethod, error)
 	GetKeyState(ctx context.Context) (string, error)
-	GetLoginFlowByCodeHash(ctx context.Context, codeHash sql.NullString) (LoginFlow, error)
-	GetLoginFlowByID(ctx context.Context, id string) (LoginFlow, error)
-	GetOIDCFlowByState(ctx context.Context, state string) (OidcFlow, error)
-	GetPendingLoginFlow(ctx context.Context, arg GetPendingLoginFlowParams) (LoginFlow, error)
+	GetLoginAttemptByCodeHash(ctx context.Context, codeHash sql.NullString) (LoginAttempt, error)
 	GetRefreshFamily(ctx context.Context, id string) (RefreshFamily, error)
 	GetSessionRefreshTokenByHash(ctx context.Context, tokenHash string) (SessionRefreshToken, error)
 	GetSessionRefreshTokenByID(ctx context.Context, id string) (SessionRefreshToken, error)
-	GetWebauthnCeremony(ctx context.Context, id string) (WebauthnCeremony, error)
 	InsertAccount(ctx context.Context, arg InsertAccountParams) error
 	InsertAuthMethod(ctx context.Context, arg InsertAuthMethodParams) error
 	InsertKeyStateIfAbsent(ctx context.Context, kid string) (int64, error)
-	InsertLoginFlow(ctx context.Context, arg InsertLoginFlowParams) error
-	InsertOIDCFlow(ctx context.Context, arg InsertOIDCFlowParams) error
+	InsertLinkAttempt(ctx context.Context, arg InsertLinkAttemptParams) error
+	InsertLoginAttempt(ctx context.Context, arg InsertLoginAttemptParams) error
 	InsertOIDCMethodIfAbsent(ctx context.Context, arg InsertOIDCMethodIfAbsentParams) (int64, error)
 	InsertPasskeyIfAbsent(ctx context.Context, arg InsertPasskeyIfAbsentParams) (int64, error)
 	InsertRefreshFamily(ctx context.Context, arg InsertRefreshFamilyParams) error
 	InsertSessionRefreshToken(ctx context.Context, arg InsertSessionRefreshTokenParams) error
-	InsertWebauthnCeremony(ctx context.Context, arg InsertWebauthnCeremonyParams) error
 	ListAuthMethodsByAccount(ctx context.Context, accountID string) ([]AuthMethod, error)
 	ReplaceSessionRefreshSuccessor(ctx context.Context, arg ReplaceSessionRefreshSuccessorParams) (int64, error)
 	RevokeAccountRefreshFamilies(ctx context.Context, arg RevokeAccountRefreshFamiliesParams) error
@@ -55,7 +51,7 @@ type Querier interface {
 	UpdateAuthMethodLogin(ctx context.Context, arg UpdateAuthMethodLoginParams) (int64, error)
 	UpdateKeyState(ctx context.Context, kid string) error
 	UpdateRefreshFamilyExpires(ctx context.Context, arg UpdateRefreshFamilyExpiresParams) error
-	VerifyOIDCFlow(ctx context.Context, arg VerifyOIDCFlowParams) (OidcFlow, error)
+	VerifyOIDCLinkAttempt(ctx context.Context, arg VerifyOIDCLinkAttemptParams) (LinkAttempt, error)
 }
 
 var _ Querier = (*Queries)(nil)

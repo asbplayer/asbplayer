@@ -14,6 +14,7 @@ import AccountStatus from '@project/common/ui/components/AccountStatus';
 import { oidcProviders } from '@project/common/ui/components/oidc-providers';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import { useAuthState } from '@project/common/app/ui/hooks/use-auth-state';
+import { extensionAuthFlowQueryParam, extensionAuthFlowValue } from '@project/common/util/auth-url';
 import { useAppSetting } from '@project/client/src/hooks/use-app-settings';
 
 interface Props {
@@ -75,14 +76,12 @@ const OidcLinkCompletion: React.FC<{ extension: ChromeExtension; linkFlowId: str
 
 const Auth: React.FC<Props> = ({ extension }) => {
     const { authState, apply: applyAuthState, busy, error, run: runAuth, invalidate: invalidateAuth } = useAuthState();
-    const [passkeyBusy, setPasskeyBusy] = useState(false);
-    const [passkeyError, setPasskeyError] = useState('');
-    const [flowVerifier, setFlowVerifier] = useState<string | null>();
-    const [flowVerifierError, setFlowVerifierError] = useState('');
+    const [loginBusy, setLoginBusy] = useState(false);
+    const [loginError, setLoginError] = useState('');
     const backendUrl = useAppSetting(extension, 'streamingBackendUrl');
     const apiBase = backendUrl?.trim().replace(/\/+$/, '');
     const searchParams = new URLSearchParams(window.location.search);
-    const authRequestId = searchParams.get('auth_request_id') ?? '';
+    const loginFlow = searchParams.get(extensionAuthFlowQueryParam) === extensionAuthFlowValue;
     const linkFlowId = searchParams.get('link_flow_id') ?? '';
     const urlError = searchParams.get('error_description') || searchParams.get('error') || '';
     const accountActions = useMemo(
@@ -99,30 +98,7 @@ const Auth: React.FC<Props> = ({ extension }) => {
     );
 
     useEffect(() => {
-        if (!authRequestId || !extension.installed) {
-            return;
-        }
-        let active = true;
-        setFlowVerifier(undefined);
-        setFlowVerifierError('');
-        void extension.getPendingLoginVerifier().then(
-            (verifier) => {
-                if (active) setFlowVerifier(verifier);
-            },
-            (e) => {
-                if (active) {
-                    setFlowVerifier(null);
-                    setFlowVerifierError(e instanceof Error ? e.message : String(e));
-                }
-            }
-        );
-        return () => {
-            active = false;
-        };
-    }, [extension, authRequestId]);
-
-    useEffect(() => {
-        if (authRequestId || linkFlowId || !extension.installed) {
+        if (loginFlow || linkFlowId || !extension.installed) {
             return;
         }
         void runAuth(() => extension.getAuthState());
@@ -135,20 +111,17 @@ const Auth: React.FC<Props> = ({ extension }) => {
             invalidateAuth();
             unsubscribe();
         };
-    }, [extension, authRequestId, linkFlowId, runAuth, invalidateAuth, applyAuthState]);
+    }, [extension, loginFlow, linkFlowId, runAuth, invalidateAuth, applyAuthState]);
 
-    const run = async (fn: () => Promise<{ redirect?: string }>) => {
-        setPasskeyBusy(true);
-        setPasskeyError('');
+    const runLogin = async (fn: () => Promise<void>) => {
+        setLoginBusy(true);
+        setLoginError('');
         try {
-            const result = await fn();
-            if (result.redirect) {
-                window.location.href = result.redirect;
-            }
+            await fn();
         } catch (e) {
-            setPasskeyError(e instanceof Error ? e.message : String(e));
+            setLoginError(e instanceof Error ? e.message : String(e));
         } finally {
-            setPasskeyBusy(false);
+            setLoginBusy(false);
         }
     };
 
@@ -164,19 +137,9 @@ const Auth: React.FC<Props> = ({ extension }) => {
         ) : (
             <Typography>Install the asbplayer extension to finish linking.</Typography>
         );
-    } else if (authRequestId) {
+    } else if (loginFlow) {
         if (!extension.installed) {
             content = <Typography>Install the asbplayer extension to sign in.</Typography>;
-        } else if (flowVerifier === undefined) {
-            content = (
-                <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-                    <CircularProgress size={24} />
-                </Box>
-            );
-        } else if (flowVerifier === null) {
-            content = (
-                <Alert severity="error">{flowVerifierError || 'Start sign-in from the asbplayer extension.'}</Alert>
-            );
         } else {
             content = (
                 <>
@@ -185,38 +148,50 @@ const Auth: React.FC<Props> = ({ extension }) => {
                         <Button
                             variant="contained"
                             fullWidth
-                            disabled={passkeyBusy}
-                            onClick={() => void run(() => loginPasskey(apiBase, authRequestId, flowVerifier))}
+                            disabled={loginBusy}
+                            onClick={() =>
+                                void runLogin(async () => {
+                                    const start = await extension.startPasskeyLogin();
+                                    window.location.href = await loginPasskey(apiBase, start.ceremonyId, start.options);
+                                })
+                            }
                         >
                             Sign in with passkey
                         </Button>
                         <Button
                             variant="outlined"
                             fullWidth
-                            disabled={passkeyBusy}
-                            onClick={() => void run(() => registerPasskey(apiBase, authRequestId, flowVerifier))}
+                            disabled={loginBusy}
+                            onClick={() =>
+                                void runLogin(async () => {
+                                    const start = await extension.startPasskeyRegistration();
+                                    window.location.href = await registerPasskey(
+                                        apiBase,
+                                        start.ceremonyId,
+                                        start.options
+                                    );
+                                })
+                            }
                         >
                             Create account with passkey
                         </Button>
                         {oidcProviders.map((provider) => (
-                            <Box
+                            <Button
                                 key={provider.id}
-                                component="form"
-                                method="post"
-                                action={`${apiBase}/auth/oidc/begin?${new URLSearchParams({
-                                    auth_request_id: authRequestId,
-                                    provider: provider.id,
-                                    flow_verifier: flowVerifier,
-                                }).toString()}`}
-                                sx={{ width: '100%' }}
+                                variant="outlined"
+                                fullWidth
+                                disabled={loginBusy}
+                                onClick={() =>
+                                    void runLogin(async () => {
+                                        window.location.href = await extension.startOidcLogin(provider.id);
+                                    })
+                                }
                             >
-                                <Button type="submit" variant="outlined" fullWidth disabled={passkeyBusy}>
-                                    Continue with {provider.name}
-                                </Button>
-                            </Box>
+                                Continue with {provider.name}
+                            </Button>
                         ))}
                     </Stack>
-                    {passkeyError ? <Alert severity="error">{passkeyError}</Alert> : null}
+                    {loginError ? <Alert severity="error">{loginError}</Alert> : null}
                 </>
             );
         }

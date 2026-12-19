@@ -1,31 +1,120 @@
 openapi: 3.1.0
 info:
   title: asbplayer backend session API
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: https://api.asbplayer.dev
 security:
   - bearer: []
 paths:
-  /auth/authorize:
-    get:
-      operationId: authorize
+  /auth/oidc/start:
+    post:
+      operationId: startOidcLogin
       tags: [session]
-      summary: Start a session login flow
+      summary: Start an OIDC login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/OIDCStartRequest' }
+      responses:
+        '200':
+          description: Provider authorization URL and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/OIDCStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/oidc/callback:
+    get:
+      operationId: oidcCallback
+      tags: [session]
+      summary: Complete an OIDC login or account link
       parameters:
-        - { name: client_id, in: query, required: true, schema: { type: string } }
-        - { name: redirect_uri, in: query, required: true, schema: { type: string } }
-        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
-        - { name: scope, in: query, required: false, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
         - { name: state, in: query, required: false, schema: { type: string } }
-        - { name: code_challenge, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge_method, in: query, required: true, schema: { type: string, enum: [S256] } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+        - { name: error_description, in: query, required: false, schema: { type: string } }
       responses:
         '302':
-          description: Redirect to the client login page or extension callback
+          description: Redirect to the client callback or client account page
           headers:
             Location: { required: true, schema: { type: string } }
         '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/login/start:
+    post:
+      operationId: startPasskeyLogin
+      tags: [session]
+      summary: Start a passkey login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/AuthStartRequest' }
+      responses:
+        '200':
+          description: WebAuthn request options, ceremony ID, and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/login/finish:
+    post:
+      operationId: finishPasskeyLogin
+      tags: [session]
+      summary: Finish a passkey login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishRequest' }
+      responses:
+        '200':
+          description: Client redirect with session code and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/register/start:
+    post:
+      operationId: startPasskeyRegistration
+      tags: [session]
+      summary: Start a passkey registration login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/AuthStartRequest' }
+      responses:
+        '200':
+          description: WebAuthn creation options, ceremony ID, and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/register/finish:
+    post:
+      operationId: finishPasskeyRegistration
+      tags: [session]
+      summary: Finish a passkey registration login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishRequest' }
+      responses:
+        '200':
+          description: Client redirect with session code and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
         '500': { $ref: './common.yaml#/components/responses/InternalError' }
   /token:
     post:
@@ -75,79 +164,6 @@ paths:
                 refresh_token: { type: string }
       responses:
         '204': { description: Revoked (idempotent) }
-  /auth/passkey/begin:
-    post:
-      operationId: passkeyBegin
-      tags: [session]
-      summary: Begin passkey login or registration
-      parameters:
-        - { name: auth_request_id, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: flow_verifier, in: query, required: true, schema: { type: string } }
-      responses:
-        '200':
-          description: WebAuthn options for existing passkey login and new passkey registration
-          content:
-            application/json:
-              schema: { $ref: './common.yaml#/components/schemas/PasskeyBeginResponse' }
-        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
-        '500': { $ref: './common.yaml#/components/responses/InternalError' }
-  /auth/passkey/finish:
-    post:
-      operationId: passkeyFinish
-      tags: [session]
-      summary: Finish passkey login or registration
-      parameters:
-        - { name: ceremony_id, in: query, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, additionalProperties: true }
-      responses:
-        '200':
-          description: Account and client redirect
-          content:
-            application/json:
-              schema: { $ref: './common.yaml#/components/schemas/PasskeyResult' }
-        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '500': { $ref: './common.yaml#/components/responses/InternalError' }
-  /auth/oidc/begin:
-    post:
-      operationId: beginOidcLogin
-      tags: [session]
-      summary: Start external OIDC login for a login flow
-      parameters:
-        - { name: auth_request_id, in: query, required: true, schema: { type: string, format: uuid } }
-        - { name: provider, in: query, required: true, schema: { type: string } }
-        - { name: flow_verifier, in: query, required: true, schema: { type: string } }
-      responses:
-        '302':
-          description: Redirect to external identity provider
-          headers:
-            Location: { required: true, schema: { type: string } }
-        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '500': { $ref: './common.yaml#/components/responses/InternalError' }
-  /auth/oidc/callback:
-    get:
-      operationId: oidcCallback
-      tags: [session]
-      summary: Complete an OIDC login or account link
-      parameters:
-        - { name: code, in: query, required: false, schema: { type: string } }
-        - { name: state, in: query, required: false, schema: { type: string } }
-        - { name: error, in: query, required: false, schema: { type: string } }
-        - { name: error_description, in: query, required: false, schema: { type: string } }
-      responses:
-        '302':
-          description: Redirect to extension callback or client login page
-          headers:
-            Location: { required: true, schema: { type: string } }
-        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '409': { $ref: './common.yaml#/components/responses/Conflict' }
-        '500': { $ref: './common.yaml#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearer:
