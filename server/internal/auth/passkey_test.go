@@ -478,7 +478,7 @@ func TestPasskeyFinishOversizedBodyIs413(t *testing.T) {
 
 func TestPasskeyUnavailableWithoutSessions(t *testing.T) {
 	h := newHarnessWithConfig(t, func(cfg *config.Config) {
-		cfg.SessionRedirectURIs = nil
+		cfg.AuthRedirectURIs = nil
 	})
 	for _, path := range []string{"/auth/passkey/login/start", "/auth/passkey/register/start"} {
 		code, body := h.postJSON(t, path, passkeyStartBody(clientRedirectURI, validTestChallenge))

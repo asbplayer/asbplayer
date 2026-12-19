@@ -116,7 +116,7 @@ func (s *oidcService) callbackURL() string {
 }
 
 func (s *oidcService) validRedirectURI(raw string) bool {
-	for _, allowed := range s.cfg.SessionRedirectURIs {
+	for _, allowed := range s.cfg.AuthRedirectURIs {
 		if raw == allowed {
 			return true
 		}
@@ -198,7 +198,10 @@ func (s *oidcService) startLogin(ctx context.Context, providerID, redirectURI, c
 	return redirectURL, appState, nil
 }
 
-func (s *oidcService) beginLink(ctx context.Context, accountID uuid.UUID, providerID string) (string, error) {
+func (s *oidcService) beginLink(ctx context.Context, accountID uuid.UUID, providerID, redirectURI string) (string, error) {
+	if !s.validRedirectURI(redirectURI) {
+		return "", oidcError(http.StatusBadRequest, "invalid_request", "redirect_uri not allowed")
+	}
 	provider, err := s.provider(providerID)
 	if err != nil {
 		return "", err
@@ -233,7 +236,7 @@ func (s *oidcService) beginLink(ctx context.Context, accountID uuid.UUID, provid
 		ID: attemptID, Method: provider.cfg.Kind, AccountID: accountID,
 		ExpiresAt: now.Add(oidcFlowTTL).UnixMilli(), CreatedAt: now.UnixMilli(),
 		OIDCProvider: provider.cfg.ID, OIDCState: state, OIDCNonce: nonce,
-		OIDCCodeVerifier: verifier, OIDCCallbackURI: callbackURI,
+		OIDCCodeVerifier: verifier, OIDCCallbackURI: callbackURI, OIDCRedirectURI: redirectURI,
 	}
 	if err := s.store.CreateLinkAttempt(ctx, attempt); err != nil {
 		return "", err
@@ -336,7 +339,7 @@ func (s *oidcService) completeLinkCallback(ctx context.Context, attempt store.Li
 	); err != nil {
 		return "", err
 	}
-	return s.pendingLinkRedirect(attempt.ID), nil
+	return s.pendingLinkRedirect(attempt.OIDCRedirectURI, attempt.ID), nil
 }
 
 func (s *oidcService) callback(ctx context.Context, code, state, providerError, providerErrorDescription string) (location string, err error) {
@@ -364,19 +367,15 @@ func (s *oidcService) callback(ctx context.Context, code, state, providerError, 
 	}
 	location, err = s.completeLinkCallback(ctx, linkAttempt, code, providerError, providerErrorDescription, now)
 	if err != nil {
-		return s.authErrorRedirect(uuid.Nil, err), err
+		return s.clientErrorRedirect(linkAttempt.OIDCRedirectURI, "", err), err
 	}
 	return location, nil
 }
 
-func (s *oidcService) pendingLinkRedirect(flowID uuid.UUID) string {
-	base := s.cfg.ClientLoginURL
-	if base == "" {
-		base = "/auth"
-	}
-	u, parseErr := url.Parse(base)
+func (s *oidcService) pendingLinkRedirect(redirectURI string, flowID uuid.UUID) string {
+	u, parseErr := url.Parse(redirectURI)
 	if parseErr != nil {
-		return base
+		return redirectURI
 	}
 	q := u.Query()
 	q.Set("link_flow_id", flowID.String())
@@ -402,24 +401,9 @@ func (s *oidcService) clientErrorRedirect(redirectURI, appState string, err erro
 	q := u.Query()
 	q.Set("error", code)
 	q.Set("error_description", desc)
-	q.Set("state", appState)
-	u.RawQuery = q.Encode()
-	return u.String()
-}
-
-func (s *oidcService) authErrorRedirect(_ uuid.UUID, err error) string {
-	base := s.cfg.ClientLoginURL
-	if base == "" {
-		base = "/auth"
+	if appState != "" {
+		q.Set("state", appState)
 	}
-	u, parseErr := url.Parse(base)
-	if parseErr != nil {
-		return base
-	}
-	code, desc := oidcErrorCode(err)
-	q := u.Query()
-	q.Set("error", code)
-	q.Set("error_description", desc)
 	u.RawQuery = q.Encode()
 	return u.String()
 }

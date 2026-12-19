@@ -89,7 +89,8 @@ func linkAttemptFromPg(r pgdb.LinkAttempt) (LinkAttempt, error) {
 		CreatedAt: r.CreatedAt, AuthConsumedAt: intPtr(r.AuthConsumedAt), CompletedAt: intPtr(r.CompletedAt),
 		OIDCProvider: r.OidcProvider.String, OIDCState: r.OidcState.String, OIDCNonce: r.OidcNonce.String,
 		OIDCCodeVerifier: r.OidcCodeVerifier.String, OIDCCallbackURI: r.OidcCallbackUri.String,
-		OIDCVerifiedAt: intPtr(r.OidcVerifiedAt), OIDCKind: r.OidcKind.String,
+		OIDCRedirectURI: r.OidcRedirectUri.String,
+		OIDCVerifiedAt:  intPtr(r.OidcVerifiedAt), OIDCKind: r.OidcKind.String,
 		OIDCIssuer: r.OidcIssuer.String, OIDCSub: r.OidcSub.String,
 		WebAuthnCeremonyPayload: r.WebauthnCeremonyPayload.String,
 	}, nil
@@ -185,7 +186,8 @@ func (d postgresDialect) insertLinkAttempt(ctx context.Context, a LinkAttempt) e
 		CompletedAt: nullInt(a.CompletedAt), OidcProvider: nullableString(a.OIDCProvider),
 		OidcState: nullableString(a.OIDCState), OidcNonce: nullableString(a.OIDCNonce),
 		OidcCodeVerifier: nullableString(a.OIDCCodeVerifier), OidcCallbackUri: nullableString(a.OIDCCallbackURI),
-		OidcVerifiedAt: nullInt(a.OIDCVerifiedAt), OidcKind: nullableString(a.OIDCKind),
+		OidcRedirectUri: nullableString(a.OIDCRedirectURI),
+		OidcVerifiedAt:  nullInt(a.OIDCVerifiedAt), OidcKind: nullableString(a.OIDCKind),
 		OidcIssuer: nullableString(a.OIDCIssuer), OidcSub: nullableString(a.OIDCSub),
 		WebauthnCeremonyPayload: nullableString(a.WebAuthnCeremonyPayload),
 	})

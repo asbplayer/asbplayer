@@ -80,7 +80,7 @@ func New(cfg config.Config, st Backend, signer *token.Signer, opts ...Option) (*
 		verifier: token.NewVerifier(signer, cfg.PublicURL, now), store: st, now: now,
 		clientScopes: clientScopes,
 	}
-	sessionsEnabled := len(cfg.SessionRedirectURIs) > 0
+	sessionsEnabled := len(cfg.AuthRedirectURIs) > 0
 	if sessionsEnabled {
 		app.sessions = newSessionService(cfg, st, signer, now, clientScopes)
 	}

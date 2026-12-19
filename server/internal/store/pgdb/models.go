@@ -49,6 +49,7 @@ type LinkAttempt struct {
 	OidcNonce               sql.NullString
 	OidcCodeVerifier        sql.NullString
 	OidcCallbackUri         sql.NullString
+	OidcRedirectUri         sql.NullString
 	OidcVerifiedAt          sql.NullInt64
 	OidcKind                sql.NullString
 	OidcIssuer              sql.NullString

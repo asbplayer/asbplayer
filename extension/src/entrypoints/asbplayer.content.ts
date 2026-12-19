@@ -383,8 +383,6 @@ export default defineContentScript({
                         case 'auth-login-oidc-start':
                         case 'auth-login-passkey-start':
                         case 'auth-login-passkey-register-start': {
-                            // Reject cross-origin frames, synthetic events, and
-                            // unauthorized senders, matching clipboard writes.
                             if (
                                 command.sender !== 'asbplayerv2' ||
                                 !event.isTrusted ||

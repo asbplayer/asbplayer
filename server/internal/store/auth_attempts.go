@@ -58,6 +58,7 @@ type LinkAttempt struct {
 	OIDCNonce               string
 	OIDCCodeVerifier        string
 	OIDCCallbackURI         string
+	OIDCRedirectURI         string
 	OIDCVerifiedAt          *int64
 	OIDCKind                string
 	OIDCIssuer              string
@@ -259,33 +260,18 @@ func (s *SQLStore) CompleteOIDCLinkAttempt(ctx context.Context, id, accountID, m
 	if err != nil {
 		return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: insert method: %w", err)
 	}
-	var method AuthMethod
-	if n > 0 {
-		lastUsed := nowMs
-		method = AuthMethod{
-			ID: methodID, AccountID: accountID, Kind: attempt.OIDCKind,
-			Issuer: attempt.OIDCIssuer, Sub: attempt.OIDCSub,
-			CreatedAt: nowMs, LastUsedAt: &lastUsed,
-		}
-	} else {
-		existing, err := s.dialect.authMethodByIssuerSub(ctx, tx, attempt.OIDCIssuer, attempt.OIDCSub)
-		if err != nil {
-			return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: lookup identity: %w", err)
-		}
-		if existing.AccountID != accountID {
-			return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: %w", ErrConflict)
-		}
-		if err := s.dialect.updateAuthMethodLastUsed(ctx, tx, existing.ID, nowMs); err != nil {
-			return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: update last used: %w", err)
-		}
-		lastUsed := nowMs
-		existing.LastUsedAt = &lastUsed
-		method = existing
+	if n == 0 {
+		return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: %w", ErrConflict)
 	}
 	if err := tx.Commit(); err != nil {
 		return AuthMethod{}, fmt.Errorf("complete OIDC link attempt: commit: %w", err)
 	}
-	return method, nil
+	lastUsed := nowMs
+	return AuthMethod{
+		ID: methodID, AccountID: accountID, Kind: attempt.OIDCKind,
+		Issuer: attempt.OIDCIssuer, Sub: attempt.OIDCSub,
+		CreatedAt: nowMs, LastUsedAt: &lastUsed,
+	}, nil
 }
 
 func (s *SQLStore) ConsumePasskeyLinkAttempt(ctx context.Context, id, accountID uuid.UUID, nowMs int64) (LinkAttempt, error) {

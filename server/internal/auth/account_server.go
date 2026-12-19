@@ -190,7 +190,14 @@ func (a *accountHandler) BeginLinkOidc(ctx context.Context, request httpapi.Begi
 			},
 		}, nil
 	}
-	authorizeURL, err := a.oidc.beginLink(ctx, principal.AccountID, request.Params.Provider)
+	if request.Body == nil {
+		return httpapi.BeginLinkOidc400JSONResponse{
+			BadRequestJSONResponse: common.BadRequestJSONResponse{
+				Error: "invalid_request", ErrorDescription: errorResponse("provider and redirect_uri required"),
+			},
+		}, nil
+	}
+	authorizeURL, err := a.oidc.beginLink(ctx, principal.AccountID, request.Body.Provider, request.Body.RedirectUri)
 	if err != nil {
 		var apiErr *httpx.APIError
 		if errors.As(err, &apiErr) {
@@ -264,7 +271,7 @@ func (a *accountHandler) FinishLinkOidc(ctx context.Context, request httpapi.Fin
 	case errors.Is(err, store.ErrConflict):
 		return httpapi.FinishLinkOidc409JSONResponse{
 			ConflictJSONResponse: common.ConflictJSONResponse{
-				Error: "identity_conflict", ErrorDescription: errorResponse("identity is already linked to another account"),
+				Error: "identity_conflict", ErrorDescription: errorResponse("identity is already linked"),
 			},
 		}, nil
 	default:

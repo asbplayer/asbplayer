@@ -56,15 +56,15 @@ WHERE expires_at < sqlc.arg('now_ms')
 INSERT INTO link_attempt (
     id, method, account_id, expires_at, created_at, auth_consumed_at, completed_at,
     oidc_provider, oidc_state, oidc_nonce, oidc_code_verifier, oidc_callback_uri,
-    oidc_verified_at, oidc_kind, oidc_issuer, oidc_sub, webauthn_ceremony_payload
+    oidc_redirect_uri, oidc_verified_at, oidc_kind, oidc_issuer, oidc_sub, webauthn_ceremony_payload
 )
 VALUES (
     sqlc.arg('id'), sqlc.arg('method'), sqlc.arg('account_id'), sqlc.arg('expires_at'),
     sqlc.arg('created_at'), sqlc.arg('auth_consumed_at'), sqlc.arg('completed_at'),
     sqlc.arg('oidc_provider'), sqlc.arg('oidc_state'), sqlc.arg('oidc_nonce'),
-    sqlc.arg('oidc_code_verifier'), sqlc.arg('oidc_callback_uri'), sqlc.arg('oidc_verified_at'),
-    sqlc.arg('oidc_kind'), sqlc.arg('oidc_issuer'), sqlc.arg('oidc_sub'),
-    sqlc.arg('webauthn_ceremony_payload')
+    sqlc.arg('oidc_code_verifier'), sqlc.arg('oidc_callback_uri'), sqlc.arg('oidc_redirect_uri'),
+    sqlc.arg('oidc_verified_at'), sqlc.arg('oidc_kind'), sqlc.arg('oidc_issuer'),
+    sqlc.arg('oidc_sub'), sqlc.arg('webauthn_ceremony_payload')
 );
 
 -- name: ConsumeOIDCLinkAttemptByState :one

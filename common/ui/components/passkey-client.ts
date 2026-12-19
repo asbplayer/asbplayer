@@ -3,15 +3,12 @@
 // options/credentials between navigator.credentials and the backend's
 // /auth/passkey/{login,register}/finish endpoints.
 
+import { base64ToBuffer, uint8ArrayToBase64 } from '@project/common/util/base64';
+
 function b64urlToBuffer(value: string): ArrayBuffer {
     const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    const binary = atob(padded);
-    const buffer = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-        buffer[i] = binary.charCodeAt(i);
-    }
-    return buffer.buffer;
+    return base64ToBuffer(padded).buffer;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -23,11 +20,7 @@ function bufferToBase64Url(value: ArrayBuffer | ArrayBufferView | null | undefin
     const bytes = ArrayBuffer.isView(value)
         ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
         : new Uint8Array(value);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return uint8ArrayToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 // Serialize the credential from its response fields instead of relying on

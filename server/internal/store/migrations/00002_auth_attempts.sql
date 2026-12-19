@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS link_attempt (
     oidc_nonce                    TEXT,
     oidc_code_verifier            TEXT,
     oidc_callback_uri             TEXT,
+    oidc_redirect_uri             TEXT,
     oidc_verified_at              BIGINT,
     oidc_kind                     TEXT,
     oidc_issuer                   TEXT,
@@ -85,6 +86,7 @@ CREATE TABLE IF NOT EXISTS link_attempt (
             AND oidc_nonce IS NOT NULL
             AND oidc_code_verifier IS NOT NULL
             AND oidc_callback_uri IS NOT NULL
+            AND oidc_redirect_uri IS NOT NULL
             AND webauthn_ceremony_payload IS NULL)
         OR
         (method = 'passkey'
@@ -93,6 +95,7 @@ CREATE TABLE IF NOT EXISTS link_attempt (
             AND oidc_nonce IS NULL
             AND oidc_code_verifier IS NULL
             AND oidc_callback_uri IS NULL
+            AND oidc_redirect_uri IS NULL
             AND webauthn_ceremony_payload IS NOT NULL)
     ),
     CHECK (

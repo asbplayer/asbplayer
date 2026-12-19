@@ -155,17 +155,16 @@ func newHarnessWithStore(t *testing.T, configure func(*config.Config), wrapStore
 	}
 	h := &harness{store: backend, userID: uuid.Must(uuid.NewV7()), now: time.Now()}
 	cfg := config.Config{
-		PublicURL:           "http://localhost:8080",
-		ListenAddr:          ":0",
-		WebAuthnRPID:        "localhost",
-		WebAuthnOrigins:     []string{"http://localhost:8080"},
-		AccessTTL:           15 * time.Minute,
-		RefreshIdle:         180 * 24 * time.Hour,
-		GraceWindow:         60 * time.Second,
-		RefreshRetention:    24 * time.Hour,
-		SessionClientID:     "test-client",
-		SessionRedirectURIs: []string{clientRedirectURI},
-		ClientLoginURL:      "http://localhost:8080/auth",
+		PublicURL:        "http://localhost:8080",
+		ListenAddr:       ":0",
+		WebAuthnRPID:     "localhost",
+		WebAuthnOrigins:  []string{"http://localhost:8080"},
+		AccessTTL:        15 * time.Minute,
+		RefreshIdle:      180 * 24 * time.Hour,
+		GraceWindow:      60 * time.Second,
+		RefreshRetention: 24 * time.Hour,
+		SessionClientID:  "test-client",
+		AuthRedirectURIs: []string{clientRedirectURI, "http://localhost:8080/auth"},
 	}
 	if configure != nil {
 		configure(&cfg)

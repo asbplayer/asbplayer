@@ -401,10 +401,15 @@ export class AuthService {
         if (existing) {
             return existing;
         }
-        const promise = this.requestBackend<{ authorize_url: string }>(
-            `/account/auth-methods/oidc/begin?provider=${encodeURIComponent(providerId)}`,
-            { method: 'POST' }
-        ).then((response) => response.authorize_url);
+        const promise = (async () => {
+            const appUrl = await this.appUrlValue();
+            const response = await this.requestBackend<{ authorize_url: string }>('/account/auth-methods/oidc/begin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ provider: providerId, redirect_uri: authPageUrl(appUrl) }),
+            });
+            return response.authorize_url;
+        })();
         this.oidcLinkPromises.set(providerId, promise);
         const clear = () => {
             if (this.oidcLinkPromises.get(providerId) === promise) {
