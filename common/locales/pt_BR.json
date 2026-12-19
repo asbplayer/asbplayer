@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "URL do aplicativo",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Carregar automaticamente legendas detectadas",
             "autoLoadDetectedSubsFailure": "Prompt sobre falha de carregamento automático de legendas",
             "cleanScreenshot": "Limpar captura de tela ao minerar",

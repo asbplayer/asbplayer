@@ -381,6 +381,7 @@ export const settingsSchema = z
         subtitlesWidth: z.number(),
         subtitlesWidthUnit: z.enum(subtitlesWidthUnits),
         streamingAppUrl: z.string(),
+        streamingBackendUrl: z.string(),
         streamingDisplaySubtitles: z.boolean(),
         streamingRecordMedia: z.boolean(),
         streamingTakeScreenshot: z.boolean(),
