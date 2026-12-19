@@ -59,18 +59,13 @@ func TestLoadSessionConfig(t *testing.T) {
 	setRequiredEnv(t)
 	t.Setenv("PUBLIC_URL", "https://api.example.com")
 	t.Setenv("SESSION_CLIENT_ID", "client-1")
-	t.Setenv("SESSION_REDIRECT_URIS", "https://a.example/cb, https://b.example/cb")
-	t.Setenv("CLIENT_LOGIN_URL", "https://app.example/auth")
+	t.Setenv("AUTH_REDIRECT_URIS", "https://a.example/cb, https://b.example/cb")
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.SessionClientID != "client-1" || len(cfg.SessionRedirectURIs) != 2 {
-		t.Fatalf("session config: id=%q redirects=%v", cfg.SessionClientID, cfg.SessionRedirectURIs)
-	}
-	t.Setenv("CLIENT_LOGIN_URL", "")
-	if _, err := config.Load(); err == nil {
-		t.Fatal("missing CLIENT_LOGIN_URL accepted with SESSION_REDIRECT_URIS")
+	if cfg.SessionClientID != "client-1" || len(cfg.AuthRedirectURIs) != 2 {
+		t.Fatalf("session config: id=%q redirects=%v", cfg.SessionClientID, cfg.AuthRedirectURIs)
 	}
 }
 
@@ -190,8 +185,8 @@ func TestLoadProductionConfigMatrix(t *testing.T) {
 	t.Setenv("WEBAUTHN_ORIGINS", "https://app.asbplayer.dev")
 	t.Setenv("CORS_ORIGINS", "https://app.asbplayer.dev,chrome-extension://hkledmpjpaehamkiehglnbelcpdflcab")
 	t.Setenv("SESSION_CLIENT_ID", "asbplayer-extension")
-	t.Setenv("SESSION_REDIRECT_URIS", chromeRedirect+", "+firefoxRedirect)
-	t.Setenv("CLIENT_LOGIN_URL", "https://app.asbplayer.dev/auth")
+	const appRedirect = "https://app.asbplayer.dev/auth"
+	t.Setenv("AUTH_REDIRECT_URIS", chromeRedirect+", "+firefoxRedirect+", "+appRedirect)
 	t.Setenv("ACCESS_TOKEN_TTL", "15m")
 	t.Setenv("REFRESH_IDLE_EXPIRY", "4320h")
 	t.Setenv("REFRESH_GRACE_WINDOW", "60s")
@@ -202,8 +197,8 @@ func TestLoadProductionConfigMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.PublicURL != "https://api.asbplayer.dev" || cfg.WebAuthnRPID != "asbplayer.dev" ||
-		len(cfg.SessionRedirectURIs) != 2 || cfg.SessionRedirectURIs[0] != chromeRedirect ||
-		cfg.SessionRedirectURIs[1] != firefoxRedirect || cfg.ClientLoginURL != "https://app.asbplayer.dev/auth" {
+		len(cfg.AuthRedirectURIs) != 3 || cfg.AuthRedirectURIs[0] != chromeRedirect ||
+		cfg.AuthRedirectURIs[1] != firefoxRedirect || cfg.AuthRedirectURIs[2] != appRedirect {
 		t.Fatalf("production config = %+v", cfg)
 	}
 	if len(cfg.WebAuthnOrigins) != 1 || cfg.WebAuthnOrigins[0] != "https://app.asbplayer.dev" ||
@@ -222,10 +217,9 @@ func TestLoadRejectsMalformedOriginsAndRedirects(t *testing.T) {
 	}{
 		{name: "webauthn origin path", env: "WEBAUTHN_ORIGINS", val: "https://app.example.com/auth"},
 		{name: "webauthn origin http remote", env: "WEBAUTHN_ORIGINS", val: "http://app.example.com"},
-		{name: "client login non-http", env: "CLIENT_LOGIN_URL", val: "javascript:alert(1)"},
-		{name: "redirect javascript", env: "SESSION_REDIRECT_URIS", val: "javascript:alert(1)"},
-		{name: "redirect fragment", env: "SESSION_REDIRECT_URIS", val: "https://client.example/callback#fragment"},
-		{name: "redirect empty host", env: "SESSION_REDIRECT_URIS", val: "https:///callback"},
+		{name: "redirect javascript", env: "AUTH_REDIRECT_URIS", val: "javascript:alert(1)"},
+		{name: "redirect fragment", env: "AUTH_REDIRECT_URIS", val: "https://client.example/callback#fragment"},
+		{name: "redirect empty host", env: "AUTH_REDIRECT_URIS", val: "https:///callback"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.env, tc.val)

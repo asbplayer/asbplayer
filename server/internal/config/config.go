@@ -24,15 +24,11 @@ type Config struct {
 	// SigningKeyPEM supplies the ES384 signing key directly. Replicas must
 	// share the same key.
 	SigningKeyPEM Secret
-	// SessionClientID/SessionRedirectURIs configure the single static client
+	// SessionClientID and AuthRedirectURIs configure the single static client
 	// of the session protocol. Empty redirects disable the session endpoints.
-	SessionClientID     string
-	SessionRedirectURIs []string
-	// ClientLoginURL is the web client's account page URL, used when
-	// completing an OIDC account link (e.g. https://app.asbplayer.dev/auth).
-	// Required whenever SessionRedirectURIs is set.
-	ClientLoginURL string
-	AllowKeyChange bool
+	SessionClientID  string
+	AuthRedirectURIs []string
+	AllowKeyChange   bool
 
 	// WebAuthnRPID is the passkey relying-party ID. It defaults to the PublicURL
 	// registrable domain, which assumes the web app shares that domain.
@@ -80,17 +76,13 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg := Config{
-		PublicURL:           strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
-		ListenAddr:          env("LISTEN_ADDR", ":8080"),
-		DatabaseURL:         DatabaseURL(env("DATABASE_URL", "")),
-		SigningKeyPEM:       Secret(os.Getenv("JWT_SIGNING_KEY_PEM")),
-		SessionClientID:     env("SESSION_CLIENT_ID", "asbplayer-extension"),
-		SessionRedirectURIs: splitList(env("SESSION_REDIRECT_URIS", "")),
-		ClientLoginURL:      env("CLIENT_LOGIN_URL", ""),
-		AllowKeyChange:      env("ALLOW_KEY_CHANGE", "") == "true",
-	}
-	if len(cfg.SessionRedirectURIs) > 0 && cfg.ClientLoginURL == "" {
-		return cfg, fmt.Errorf("CLIENT_LOGIN_URL must be set when SESSION_REDIRECT_URIS is set")
+		PublicURL:        strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
+		ListenAddr:       env("LISTEN_ADDR", ":8080"),
+		DatabaseURL:      DatabaseURL(env("DATABASE_URL", "")),
+		SigningKeyPEM:    Secret(os.Getenv("JWT_SIGNING_KEY_PEM")),
+		SessionClientID:  env("SESSION_CLIENT_ID", "asbplayer-extension"),
+		AuthRedirectURIs: splitList(env("AUTH_REDIRECT_URIS", "")),
+		AllowKeyChange:   env("ALLOW_KEY_CHANGE", "") == "true",
 	}
 	if cfg.DatabaseURL == "" {
 		return cfg, fmt.Errorf("DATABASE_URL is required")
@@ -111,12 +103,9 @@ func Load() (Config, error) {
 	if u.Path != "" && u.Path != "/" {
 		return cfg, fmt.Errorf("PUBLIC_URL must not contain a path")
 	}
-	if cfg.ClientLoginURL != "" && !validLoginURL(cfg.ClientLoginURL) {
-		return cfg, fmt.Errorf("CLIENT_LOGIN_URL %q is not a valid absolute http(s) URL", cfg.ClientLoginURL)
-	}
-	for _, redirect := range cfg.SessionRedirectURIs {
-		if !validSessionRedirectURI(redirect) {
-			return cfg, fmt.Errorf("SESSION_REDIRECT_URIS contains invalid URI %q", redirect)
+	for _, redirect := range cfg.AuthRedirectURIs {
+		if !validAuthRedirectURI(redirect) {
+			return cfg, fmt.Errorf("AUTH_REDIRECT_URIS contains invalid URI %q", redirect)
 		}
 	}
 	cfg.WebAuthnRPID = env("WEBAUTHN_RP_ID", defaultWebAuthnRPID(u.Hostname()))
@@ -178,21 +167,7 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-func validLoginURL(raw string) bool {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
-		return false
-	}
-	if u.Scheme != "https" && u.Scheme != "http" {
-		return false
-	}
-	if u.Scheme == "http" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" {
-		return false
-	}
-	return true
-}
-
-func validSessionRedirectURI(raw string) bool {
+func validAuthRedirectURI(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
 		return false

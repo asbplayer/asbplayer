@@ -17,9 +17,10 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
-// BeginLinkOidcParams defines parameters for BeginLinkOidc.
-type BeginLinkOidcParams struct {
-	Provider string `form:"provider" json:"provider"`
+// BeginLinkOidcJSONBody defines body for BeginLinkOidc for application/json ContentType.
+type BeginLinkOidcJSONBody struct {
+	Provider    string `json:"provider"`
+	RedirectUri string `json:"redirect_uri"`
 }
 
 // FinishLinkOidcJSONBody defines body for FinishLinkOidc for application/json ContentType.
@@ -35,6 +36,9 @@ type FinishLinkPasskeyParams struct {
 	CeremonyId openapi_types.UUID `form:"ceremony_id" json:"ceremony_id"`
 }
 
+// BeginLinkOidcJSONRequestBody defines body for BeginLinkOidc for application/json ContentType.
+type BeginLinkOidcJSONRequestBody BeginLinkOidcJSONBody
+
 // FinishLinkOidcJSONRequestBody defines body for FinishLinkOidc for application/json ContentType.
 type FinishLinkOidcJSONRequestBody FinishLinkOidcJSONBody
 
@@ -48,7 +52,7 @@ type ServerInterface interface {
 	ListAuthMethods(w http.ResponseWriter, r *http.Request)
 	// BeginLinkOidc Begin linking an OIDC identity to the authenticated account
 	// (POST /account/auth-methods/oidc/begin)
-	BeginLinkOidc(w http.ResponseWriter, r *http.Request, params BeginLinkOidcParams)
+	BeginLinkOidc(w http.ResponseWriter, r *http.Request)
 	// FinishLinkOidc Finish linking an OIDC identity from the account that started it
 	// (POST /account/auth-methods/oidc/finish)
 	FinishLinkOidc(w http.ResponseWriter, r *http.Request)
@@ -95,27 +99,8 @@ func (siw *ServerInterfaceWrapper) ListAuthMethods(w http.ResponseWriter, r *htt
 // BeginLinkOidc operation middleware
 func (siw *ServerInterfaceWrapper) BeginLinkOidc(w http.ResponseWriter, r *http.Request) {
 
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params BeginLinkOidcParams
-
-	// ------------- Required query parameter "provider" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "provider", r.URL.Query(), &params.Provider, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "provider"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.BeginLinkOidc(w, r, params)
+		siw.Handler.BeginLinkOidc(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -412,7 +397,7 @@ func (response ListAuthMethods401JSONResponse) VisitListAuthMethodsResponse(w ht
 }
 
 type BeginLinkOidcRequestObject struct {
-	Params BeginLinkOidcParams
+	Body *BeginLinkOidcJSONRequestBody
 }
 
 type BeginLinkOidcResponseObject interface {
@@ -1024,10 +1009,15 @@ func (sh *strictHandler) ListAuthMethods(w http.ResponseWriter, r *http.Request)
 }
 
 // BeginLinkOidc operation middleware
-func (sh *strictHandler) BeginLinkOidc(w http.ResponseWriter, r *http.Request, params BeginLinkOidcParams) {
+func (sh *strictHandler) BeginLinkOidc(w http.ResponseWriter, r *http.Request) {
 	var request BeginLinkOidcRequestObject
 
-	request.Params = params
+	var body BeginLinkOidcJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.BeginLinkOidc(ctx, request.(BeginLinkOidcRequestObject))

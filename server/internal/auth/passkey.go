@@ -34,7 +34,7 @@ func newPasskeyService(cfg config.Config, st store.PasskeyStore, now func() time
 	if err != nil {
 		return nil, err
 	}
-	return &passkeyService{wa: wa, store: st, redirectURIs: append([]string(nil), cfg.SessionRedirectURIs...), now: now}, nil
+	return &passkeyService{wa: wa, store: st, redirectURIs: append([]string(nil), cfg.AuthRedirectURIs...), now: now}, nil
 }
 
 var (

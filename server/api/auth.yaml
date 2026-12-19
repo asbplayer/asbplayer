@@ -100,8 +100,16 @@ paths:
       operationId: beginLinkOidc
       tags: [auth]
       summary: Begin linking an OIDC identity to the authenticated account
-      parameters:
-        - { name: provider, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, redirect_uri]
+              properties:
+                provider: { type: string }
+                redirect_uri: { type: string }
       responses:
         '200':
           description: Authorization URL

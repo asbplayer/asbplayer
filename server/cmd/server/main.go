@@ -39,8 +39,6 @@ func run(migrateOnly bool) error {
 		return err
 	}
 	slog.Info("server configuration", "config", cfg)
-	// The process is stateless when using a shared database and signing
-	// material, and can run as multiple replicas behind a load balancer.
 	st, err := store.OpenPostgres(cfg.DatabaseURL.Reveal())
 	if err != nil {
 		return err

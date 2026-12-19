@@ -101,11 +101,11 @@ func (s *sessionServer) OidcCallback(w http.ResponseWriter, r *http.Request, par
 		requestlog.RecordError(r.Context(), err)
 	}
 	if location == "" {
-		if err != nil {
-			writeOIDCError(w, r, err)
-			return
+		if err == nil {
+			err = errors.New("OIDC callback produced no redirect")
 		}
-		location = s.oidc.authErrorRedirect(uuid.Nil, err)
+		writeOIDCError(w, r, err)
+		return
 	}
 	w.Header().Set("Location", location)
 	w.WriteHeader(http.StatusFound)

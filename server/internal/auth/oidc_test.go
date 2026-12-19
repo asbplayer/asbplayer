@@ -341,7 +341,13 @@ func finishOIDCLink(t *testing.T, h *harness, linkFlowID, access string) (int, [
 
 func beginOIDCLink(t *testing.T, h *harness, idp *fakeIDP, access string) (state, linkFlowID string) {
 	t.Helper()
-	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin?provider=google", access, nil)
+	beginBody, err := json.Marshal(map[string]string{
+		"provider": "google", "redirect_uri": "http://localhost:8080/auth",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin", access, beginBody)
 	if status != 200 {
 		t.Fatalf("begin link: %d %s", status, body)
 	}
@@ -384,11 +390,22 @@ func TestOIDCAccountLinkAndConflict(t *testing.T) {
 	access, _ := sessionAccessToken(t, h, "")
 	idp.setSubject("link-subject")
 
+	badBody, err := json.Marshal(map[string]string{
+		"provider": "google", "redirect_uri": "https://evil.example/cb",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin", access, badBody)
+	if status != http.StatusBadRequest || !jsonContains(body, "invalid_request") {
+		t.Fatalf("unapproved link redirect: %d %s", status, body)
+	}
+
 	state, linkFlowID := beginOIDCLink(t, h, idp, access)
 
 	// The callback only records the verified identity. The account that
 	// started the flow finishes the link with its own session.
-	status, body := authRequest(t, h, http.MethodGet, "/account/auth-methods", access, nil)
+	status, body = authRequest(t, h, http.MethodGet, "/account/auth-methods", access, nil)
 	if status != 200 {
 		t.Fatalf("list before link finish: %d %s", status, body)
 	}
@@ -445,18 +462,18 @@ func TestOIDCAccountLinkAndConflict(t *testing.T) {
 		http.StatusBadRequest, "invalid_request",
 	)
 
-	// Re-linking the same identity to the same account is idempotent.
+	// Re-linking the same identity to the same account also conflicts.
 	_, duplicateFlowID := beginOIDCLink(t, h, idp, access)
 	status, body = finishOIDCLink(t, h, duplicateFlowID, access)
-	if status != 200 {
-		t.Fatalf("idempotent relink: %d %s", status, body)
+	if status != 409 || !jsonContains(body, "identity_conflict") {
+		t.Fatalf("duplicate relink: %d %s", status, body)
 	}
 	methods, err := h.store.ListAuthMethods(t.Context(), accountID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(methods) != 2 {
-		t.Fatalf("idempotent relink changed methods: %+v", methods)
+		t.Fatalf("duplicate relink changed methods: %+v", methods)
 	}
 
 	// The same identity cannot be linked to a different account, and a pending
@@ -506,7 +523,13 @@ func TestOIDCLinkCallbackErrorRedirectsToAccountPage(t *testing.T) {
 	h.userID = accountID
 	access, _ := sessionAccessToken(t, h, "")
 
-	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin?provider=google", access, nil)
+	beginBody, err := json.Marshal(map[string]string{
+		"provider": "google", "redirect_uri": "http://localhost:8080/auth",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin", access, beginBody)
 	if status != 200 {
 		t.Fatalf("begin link: %d %s", status, body)
 	}

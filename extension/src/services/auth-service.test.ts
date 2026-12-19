@@ -407,8 +407,14 @@ describe('AuthService', () => {
 
         expect(await auth.beginLinkOidc('google')).toBe('https://idp.example/authorize?x=1');
         expect(fetchMock).toHaveBeenCalledWith(
-            'https://api.example/account/auth-methods/oidc/begin?provider=google',
-            expect.anything()
+            'https://api.example/account/auth-methods/oidc/begin',
+            expect.objectContaining({
+                method: 'POST',
+                body: JSON.stringify({
+                    provider: 'google',
+                    redirect_uri: 'https://app.asbplayer.dev/auth',
+                }),
+            })
         );
     });
 
@@ -697,8 +703,8 @@ describe('AuthService', () => {
             },
         });
         const resolvers = new Map<string, (url: string) => void>();
-        const fetchMock = vi.fn((input: RequestInfo | URL) => {
-            const provider = new URL(String(input)).searchParams.get('provider')!;
+        const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+            const provider = JSON.parse(String(init?.body)).provider;
             return new Promise<Response>((resolve) => {
                 resolvers.set(provider, (url) =>
                     resolve(
