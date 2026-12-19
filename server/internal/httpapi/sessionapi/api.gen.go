@@ -10,39 +10,9 @@ import (
 	"fmt"
 	"net/http"
 
+	externalRef0 "github.com/asbplayer/asbplayer/server/internal/httpapi/common"
 	"github.com/oapi-codegen/runtime"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-// Defines values for AuthorizeParamsResponseType.
-const (
-	Code AuthorizeParamsResponseType = "code"
-)
-
-// Valid indicates whether the value is a known member of the AuthorizeParamsResponseType enum.
-func (e AuthorizeParamsResponseType) Valid() bool {
-	switch e {
-	case Code:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AuthorizeParamsCodeChallengeMethod.
-const (
-	S256 AuthorizeParamsCodeChallengeMethod = "S256"
-)
-
-// Valid indicates whether the value is a known member of the AuthorizeParamsCodeChallengeMethod enum.
-func (e AuthorizeParamsCodeChallengeMethod) Valid() bool {
-	switch e {
-	case S256:
-		return true
-	default:
-		return false
-	}
-}
 
 // Defines values for TokenFormdataBodyGrantType.
 const (
@@ -62,50 +32,12 @@ func (e TokenFormdataBodyGrantType) Valid() bool {
 	}
 }
 
-// AuthorizeParams defines parameters for Authorize.
-type AuthorizeParams struct {
-	ClientId            string                             `form:"client_id" json:"client_id"`
-	RedirectUri         string                             `form:"redirect_uri" json:"redirect_uri"`
-	ResponseType        AuthorizeParamsResponseType        `form:"response_type" json:"response_type"`
-	Scope               *string                            `form:"scope,omitempty" json:"scope,omitempty"`
-	State               *string                            `form:"state,omitempty" json:"state,omitempty"`
-	CodeChallenge       string                             `form:"code_challenge" json:"code_challenge"`
-	CodeChallengeMethod AuthorizeParamsCodeChallengeMethod `form:"code_challenge_method" json:"code_challenge_method"`
-}
-
-// AuthorizeParamsResponseType defines parameters for Authorize.
-type AuthorizeParamsResponseType string
-
-// AuthorizeParamsCodeChallengeMethod defines parameters for Authorize.
-type AuthorizeParamsCodeChallengeMethod string
-
-// BeginOidcLoginParams defines parameters for BeginOidcLogin.
-type BeginOidcLoginParams struct {
-	AuthRequestId openapi_types.UUID `form:"auth_request_id" json:"auth_request_id"`
-	Provider      string             `form:"provider" json:"provider"`
-	FlowVerifier  string             `form:"flow_verifier" json:"flow_verifier"`
-}
-
 // OidcCallbackParams defines parameters for OidcCallback.
 type OidcCallbackParams struct {
 	Code             *string `form:"code,omitempty" json:"code,omitempty"`
 	State            *string `form:"state,omitempty" json:"state,omitempty"`
 	Error            *string `form:"error,omitempty" json:"error,omitempty"`
 	ErrorDescription *string `form:"error_description,omitempty" json:"error_description,omitempty"`
-}
-
-// PasskeyBeginParams defines parameters for PasskeyBegin.
-type PasskeyBeginParams struct {
-	AuthRequestId openapi_types.UUID `form:"auth_request_id" json:"auth_request_id"`
-	FlowVerifier  string             `form:"flow_verifier" json:"flow_verifier"`
-}
-
-// PasskeyFinishJSONBody defines body for PasskeyFinish for application/json ContentType.
-type PasskeyFinishJSONBody map[string]any
-
-// PasskeyFinishParams defines parameters for PasskeyFinish.
-type PasskeyFinishParams struct {
-	CeremonyId openapi_types.UUID `form:"ceremony_id" json:"ceremony_id"`
 }
 
 // TokenFormdataBody defines body for Token for application/x-www-form-urlencoded ContentType.
@@ -127,8 +59,20 @@ type RevokeTokenFormdataBody struct {
 	Token        *string `form:"token,omitempty" json:"token,omitempty"`
 }
 
-// PasskeyFinishJSONRequestBody defines body for PasskeyFinish for application/json ContentType.
-type PasskeyFinishJSONRequestBody PasskeyFinishJSONBody
+// StartOidcLoginJSONRequestBody defines body for StartOidcLogin for application/json ContentType.
+type StartOidcLoginJSONRequestBody = externalRef0.OIDCStartRequest
+
+// FinishPasskeyLoginJSONRequestBody defines body for FinishPasskeyLogin for application/json ContentType.
+type FinishPasskeyLoginJSONRequestBody = externalRef0.PasskeyFinishRequest
+
+// StartPasskeyLoginJSONRequestBody defines body for StartPasskeyLogin for application/json ContentType.
+type StartPasskeyLoginJSONRequestBody = externalRef0.AuthStartRequest
+
+// FinishPasskeyRegistrationJSONRequestBody defines body for FinishPasskeyRegistration for application/json ContentType.
+type FinishPasskeyRegistrationJSONRequestBody = externalRef0.PasskeyFinishRequest
+
+// StartPasskeyRegistrationJSONRequestBody defines body for StartPasskeyRegistration for application/json ContentType.
+type StartPasskeyRegistrationJSONRequestBody = externalRef0.AuthStartRequest
 
 // TokenFormdataRequestBody defines body for Token for application/x-www-form-urlencoded ContentType.
 type TokenFormdataRequestBody TokenFormdataBody
@@ -138,21 +82,24 @@ type RevokeTokenFormdataRequestBody RevokeTokenFormdataBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// Authorize Start a session login flow
-	// (GET /auth/authorize)
-	Authorize(w http.ResponseWriter, r *http.Request, params AuthorizeParams)
-	// BeginOidcLogin Start external OIDC login for a login flow
-	// (POST /auth/oidc/begin)
-	BeginOidcLogin(w http.ResponseWriter, r *http.Request, params BeginOidcLoginParams)
 	// OidcCallback Complete an OIDC login or account link
 	// (GET /auth/oidc/callback)
 	OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams)
-	// PasskeyBegin Begin passkey login or registration
-	// (POST /auth/passkey/begin)
-	PasskeyBegin(w http.ResponseWriter, r *http.Request, params PasskeyBeginParams)
-	// PasskeyFinish Finish passkey login or registration
-	// (POST /auth/passkey/finish)
-	PasskeyFinish(w http.ResponseWriter, r *http.Request, params PasskeyFinishParams)
+	// StartOidcLogin Start an OIDC login attempt
+	// (POST /auth/oidc/start)
+	StartOidcLogin(w http.ResponseWriter, r *http.Request)
+	// FinishPasskeyLogin Finish a passkey login attempt
+	// (POST /auth/passkey/login/finish)
+	FinishPasskeyLogin(w http.ResponseWriter, r *http.Request)
+	// StartPasskeyLogin Start a passkey login attempt
+	// (POST /auth/passkey/login/start)
+	StartPasskeyLogin(w http.ResponseWriter, r *http.Request)
+	// FinishPasskeyRegistration Finish a passkey registration login attempt
+	// (POST /auth/passkey/register/finish)
+	FinishPasskeyRegistration(w http.ResponseWriter, r *http.Request)
+	// StartPasskeyRegistration Start a passkey registration login attempt
+	// (POST /auth/passkey/register/start)
+	StartPasskeyRegistration(w http.ResponseWriter, r *http.Request)
 	// Token Exchange an authorization code or rotate a refresh token
 	// (POST /token)
 	Token(w http.ResponseWriter, r *http.Request)
@@ -169,176 +116,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
-
-// Authorize operation middleware
-func (siw *ServerInterfaceWrapper) Authorize(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params AuthorizeParams
-
-	// ------------- Required query parameter "client_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "client_id", r.URL.Query(), &params.ClientId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "client_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "client_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "redirect_uri" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "redirect_uri", r.URL.Query(), &params.RedirectUri, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "redirect_uri"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "redirect_uri", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "response_type" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "response_type", r.URL.Query(), &params.ResponseType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "response_type"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "response_type", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "scope" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "code_challenge" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "code_challenge", r.URL.Query(), &params.CodeChallenge, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "code_challenge_method" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "code_challenge_method", r.URL.Query(), &params.CodeChallengeMethod, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code_challenge_method"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code_challenge_method", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Authorize(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// BeginOidcLogin operation middleware
-func (siw *ServerInterfaceWrapper) BeginOidcLogin(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params BeginOidcLoginParams
-
-	// ------------- Required query parameter "auth_request_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "auth_request_id", r.URL.Query(), &params.AuthRequestId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "auth_request_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "auth_request_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "provider" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "provider", r.URL.Query(), &params.Provider, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "provider"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "flow_verifier" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "flow_verifier", r.URL.Query(), &params.FlowVerifier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "flow_verifier"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "flow_verifier", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.BeginOidcLogin(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
 
 // OidcCallback operation middleware
 func (siw *ServerInterfaceWrapper) OidcCallback(w http.ResponseWriter, r *http.Request) {
@@ -412,43 +189,11 @@ func (siw *ServerInterfaceWrapper) OidcCallback(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// PasskeyBegin operation middleware
-func (siw *ServerInterfaceWrapper) PasskeyBegin(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params PasskeyBeginParams
-
-	// ------------- Required query parameter "auth_request_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "auth_request_id", r.URL.Query(), &params.AuthRequestId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "auth_request_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "auth_request_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "flow_verifier" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "flow_verifier", r.URL.Query(), &params.FlowVerifier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "flow_verifier"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "flow_verifier", Err: err})
-		}
-		return
-	}
+// StartOidcLogin operation middleware
+func (siw *ServerInterfaceWrapper) StartOidcLogin(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PasskeyBegin(w, r, params)
+		siw.Handler.StartOidcLogin(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -458,30 +203,53 @@ func (siw *ServerInterfaceWrapper) PasskeyBegin(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// PasskeyFinish operation middleware
-func (siw *ServerInterfaceWrapper) PasskeyFinish(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params PasskeyFinishParams
-
-	// ------------- Required query parameter "ceremony_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "ceremony_id", r.URL.Query(), &params.CeremonyId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ceremony_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ceremony_id", Err: err})
-		}
-		return
-	}
+// FinishPasskeyLogin operation middleware
+func (siw *ServerInterfaceWrapper) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PasskeyFinish(w, r, params)
+		siw.Handler.FinishPasskeyLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartPasskeyLogin operation middleware
+func (siw *ServerInterfaceWrapper) StartPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartPasskeyLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishPasskeyRegistration operation middleware
+func (siw *ServerInterfaceWrapper) FinishPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishPasskeyRegistration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartPasskeyRegistration operation middleware
+func (siw *ServerInterfaceWrapper) StartPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartPasskeyRegistration(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -639,13 +407,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/authorize", wrapper.Authorize)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/start", wrapper.StartOidcLogin)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/login/start", wrapper.StartPasskeyLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/login/finish", wrapper.FinishPasskeyLogin)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/register/start", wrapper.StartPasskeyRegistration)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/register/finish", wrapper.FinishPasskeyRegistration)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/token", wrapper.Token)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/token/revoke", wrapper.RevokeToken)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/begin", wrapper.PasskeyBegin)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/finish", wrapper.PasskeyFinish)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/begin", wrapper.BeginOidcLogin)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
 
 	return m
 }

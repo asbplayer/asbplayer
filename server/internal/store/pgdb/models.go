@@ -36,41 +36,50 @@ type KeyState struct {
 	Kid string
 }
 
-type LoginFlow struct {
-	ID            string
-	ClientID      string
-	RedirectUri   string
-	State         string
-	CodeChallenge string
-	Mode          string
-	UserID        string
-	Amr           string
-	Scopes        string
-	ScopeMode     string
-	CodeHash      sql.NullString
-	ExpiresAt     int64
-	ConsumedAt    sql.NullInt64
-	CreatedAt     int64
+type LinkAttempt struct {
+	ID                      string
+	Method                  string
+	AccountID               string
+	ExpiresAt               int64
+	CreatedAt               int64
+	AuthConsumedAt          sql.NullInt64
+	CompletedAt             sql.NullInt64
+	OidcProvider            sql.NullString
+	OidcState               sql.NullString
+	OidcNonce               sql.NullString
+	OidcCodeVerifier        sql.NullString
+	OidcCallbackUri         sql.NullString
+	OidcVerifiedAt          sql.NullInt64
+	OidcKind                sql.NullString
+	OidcIssuer              sql.NullString
+	OidcSub                 sql.NullString
+	WebauthnCeremonyPayload sql.NullString
 }
 
-type OidcFlow struct {
-	ID            string
-	State         string
-	Provider      string
-	Nonce         string
-	CodeVerifier  string
-	RedirectUri   string
-	Mode          string
-	AuthRequestID string
-	AccountID     string
-	ConsumedAt    sql.NullInt64
-	VerifiedAt    sql.NullInt64
-	CompletedAt   sql.NullInt64
-	Kind          string
-	Issuer        string
-	Sub           string
-	ExpiresAt     int64
-	CreatedAt     int64
+type LoginAttempt struct {
+	ID                        string
+	Method                    string
+	RedirectUri               string
+	AppState                  string
+	CodeChallenge             string
+	Scopes                    string
+	ScopeMode                 string
+	ExpiresAt                 int64
+	CreatedAt                 int64
+	AuthConsumedAt            sql.NullInt64
+	AccountID                 sql.NullString
+	Amr                       string
+	CodeHash                  sql.NullString
+	CodeExpiresAt             sql.NullInt64
+	CodeConsumedAt            sql.NullInt64
+	OidcProvider              sql.NullString
+	OidcState                 sql.NullString
+	OidcNonce                 sql.NullString
+	OidcCodeVerifier          sql.NullString
+	OidcCallbackUri           sql.NullString
+	WebauthnOperation         sql.NullString
+	WebauthnProposedAccountID sql.NullString
+	WebauthnCeremonyPayload   sql.NullString
 }
 
 type RefreshFamily struct {
@@ -94,14 +103,4 @@ type SessionRefreshToken struct {
 	UsedAt     sql.NullInt64
 	ReplacedBy sql.NullString
 	GraceUntil sql.NullInt64
-}
-
-type WebauthnCeremony struct {
-	ID            string
-	Kind          string
-	AuthRequestID string
-	UserID        string
-	Payload       string
-	ExpiresAt     int64
-	CreatedAt     int64
 }

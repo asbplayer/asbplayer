@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -22,7 +21,7 @@ import (
 )
 
 // sessionService implements the authorization-code + PKCE session layer:
-// GET /auth/authorize, POST /token and POST /token/revoke.
+// start endpoints, POST /token and POST /token/revoke.
 type sessionService struct {
 	cfg          config.Config
 	store        store.SessionStore
@@ -39,10 +38,6 @@ func newSessionService(cfg config.Config, st store.SessionStore, signer *token.S
 		now:          now,
 		clientScopes: clientScopes,
 	}
-}
-
-var allowedScopes = map[string]bool{
-	token.ScopeSync: true, token.ScopeMedia: true, token.ScopeAccount: true,
 }
 
 // defaultScopes is the full first-party client grant used when the login
@@ -80,87 +75,8 @@ func hasScope(scopes []string, required string) bool {
 	return false
 }
 
-func requestedScopes(raw string) ([]string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return append([]string(nil), defaultScopes...), nil
-	}
-	out := []string{}
-	seen := make(map[string]bool)
-	for _, scope := range strings.Fields(raw) {
-		if !allowedScopes[scope] {
-			return nil, fmt.Errorf("unknown scope %q", scope)
-		}
-		if seen[scope] {
-			continue
-		}
-		seen[scope] = true
-		out = append(out, scope)
-	}
-	if len(out) == 0 {
-		return nil, errors.New("at least one scope is required")
-	}
-	return out, nil
-}
-
 func scopeString(scopes []string) string {
 	return strings.Join(scopes, " ")
-}
-
-// authorizeHandler implements GET /auth/authorize for the single static
-// public client: validates client/redirect/PKCE, creates a login flow, and
-// redirects the browser to the client login page.
-func (s *sessionService) authorizeHandler(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	clientID := q.Get("client_id")
-	redirectURI := q.Get("redirect_uri")
-	challenge := q.Get("code_challenge")
-	if clientID != s.cfg.SessionClientID || q.Get("response_type") != "code" ||
-		!validPKCEChallenge(challenge) || q.Get("code_challenge_method") != "S256" {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "invalid authorize request")
-		return
-	}
-	allowed := false
-	for _, u := range s.cfg.SessionRedirectURIs {
-		if u == redirectURI {
-			allowed = true
-			break
-		}
-	}
-	if !allowed {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "redirect_uri not allowed")
-		return
-	}
-	rawScope := strings.TrimSpace(q.Get("scope"))
-	scopes, err := requestedScopes(rawScope)
-	if err != nil {
-		httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_scope", "invalid scope")
-		return
-	}
-	scopeMode := store.ScopeModeDefault
-	if rawScope != "" {
-		scopeMode = store.ScopeModeExplicit
-	}
-	now := s.now()
-	flowID, err := uuid.NewV7()
-	if err != nil {
-		httpx.WriteJSONError(w, http.StatusInternalServerError, "server_error", "create login flow failed")
-		return
-	}
-	flow := store.LoginFlow{
-		ID: flowID, ClientID: clientID, RedirectURI: redirectURI,
-		State: q.Get("state"), CodeChallenge: challenge, Mode: store.FlowModeLogin,
-		Scopes: scopes, ScopeMode: scopeMode,
-		ExpiresAt: now.Add(10 * time.Minute).UnixMilli(), CreatedAt: now.UnixMilli(),
-	}
-	if err := s.store.CreateLoginFlow(r.Context(), flow); err != nil {
-		httpx.WriteJSONError(w, http.StatusInternalServerError, "server_error", "create login flow failed")
-		return
-	}
-	sep := "?"
-	if strings.Contains(s.cfg.ClientLoginURL, "?") {
-		sep = "&"
-	}
-	http.Redirect(w, r, s.cfg.ClientLoginURL+sep+"auth_request_id="+flow.ID.String(), http.StatusFound)
 }
 
 type sessionTokenPair struct {
@@ -232,25 +148,26 @@ func (s *sessionService) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		return
 	}
-	flow, err := s.store.GetLoginFlowByCodeHash(ctx, store.HashToken(code))
+	attempt, err := s.store.GetLoginAttemptByCodeHash(ctx, store.HashToken(code))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "login flow lookup failed")
+			httpx.WriteJSONError(w, 500, "server_error", "login attempt lookup failed")
 		}
 		return
 	}
-	if flow.ConsumedAt != nil || flow.UserID == uuid.Nil || flow.ExpiresAt <= s.now().UnixMilli() {
+	if attempt.CodeConsumedAt != nil || attempt.CodeExpiresAt == nil ||
+		*attempt.CodeExpiresAt <= s.now().UnixMilli() || attempt.AccountID == uuid.Nil {
 		httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		return
 	}
-	if r.Form.Get("redirect_uri") != flow.RedirectURI ||
-		!pkceValid(r.Form.Get("code_verifier"), flow.CodeChallenge) {
+	if r.Form.Get("redirect_uri") != attempt.RedirectURI ||
+		!pkceValid(r.Form.Get("code_verifier"), attempt.CodeChallenge) {
 		httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		return
 	}
-	if cid := r.Form.Get("client_id"); cid != "" && cid != flow.ClientID {
+	if cid := r.Form.Get("client_id"); cid != "" && cid != s.cfg.SessionClientID {
 		httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		return
 	}
@@ -260,7 +177,7 @@ func (s *sessionService) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSONError(w, 500, "server_error", "token generation failed")
 		return
 	}
-	familyScope := scopeString(flow.Scopes)
+	familyScope := scopeString(attempt.Scopes)
 	familyID, err := uuid.NewV7()
 	if err != nil {
 		httpx.WriteJSONError(w, 500, "server_error", "token generation failed")
@@ -272,8 +189,8 @@ func (s *sessionService) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fam := store.RefreshFamily{
-		ID: familyID, AccountID: flow.UserID, ClientID: flow.ClientID, AMR: flow.AMR,
-		Scope: familyScope, ScopeMode: flow.ScopeMode, CreatedAt: now.UnixMilli(),
+		ID: familyID, AccountID: attempt.AccountID, ClientID: s.cfg.SessionClientID, AMR: attempt.AMR,
+		Scope: familyScope, ScopeMode: attempt.ScopeMode, CreatedAt: now.UnixMilli(),
 		ExpiresAt: now.Add(s.cfg.RefreshIdle).UnixMilli(),
 	}
 	scopes, ok := effectiveScopes(s.clientScopes, fam)
@@ -286,22 +203,22 @@ func (s *sessionService) exchangeCode(w http.ResponseWriter, r *http.Request) {
 		ID: tokenID, FamilyID: fam.ID, TokenHash: store.HashToken(refreshPlain),
 		CreatedAt: now.UnixMilli(), ExpiresAt: fam.ExpiresAt,
 	}
-	if _, err := s.store.RedeemLoginFlow(ctx, store.HashToken(code), fam, tok); err != nil {
+	if _, err := s.store.RedeemLoginCode(ctx, store.HashToken(code), fam, tok); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			httpx.WriteJSONError(w, errInvalidGrant.Status, errInvalidGrant.Code, errInvalidGrant.Desc)
 		} else {
-			httpx.WriteJSONError(w, 500, "server_error", "redeem login flow failed")
+			httpx.WriteJSONError(w, 500, "server_error", "redeem login code failed")
 		}
 		return
 	}
-	access, err := s.tokens.mintAccess(fam.ClientID, flow.UserID, fam.ID, flow.AMR, scope)
+	access, err := s.tokens.mintAccess(s.cfg.SessionClientID, attempt.AccountID, fam.ID, attempt.AMR, scope)
 	if err != nil {
 		httpx.WriteJSONError(w, 500, "server_error", "token signing failed")
 		return
 	}
 	writeSessionPair(w, sessionTokenPair{
 		AccessToken: access, TokenType: "Bearer", ExpiresIn: int64(s.cfg.AccessTTL.Seconds()),
-		RefreshToken: refreshPlain, AccountID: flow.UserID.String(), AMR: flow.AMR, Scope: scope,
+		RefreshToken: refreshPlain, AccountID: attempt.AccountID.String(), AMR: attempt.AMR, Scope: scope,
 	})
 }
 

@@ -6,6 +6,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import type { AuthGetStateMessage, AuthStartLoginMessage, AuthState, Command } from '@project/common';
 import { SettingsProvider } from '@project/common/settings';
+import { authPageUrl } from '@project/common/util/auth-url';
 import AccountStatus from '@project/common/ui/components/AccountStatus';
 import { useAuthState } from '@project/common/app/ui/hooks/use-auth-state';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
@@ -24,8 +25,7 @@ const Auth = () => {
             if (!appUrl) {
                 throw new Error('No app URL is configured');
             }
-            const baseUrl = appUrl.endsWith('/') ? appUrl : `${appUrl}/`;
-            await browser.tabs.create({ url: new URL('auth', baseUrl).toString(), active: true });
+            await browser.tabs.create({ url: authPageUrl(appUrl), active: true });
         } catch (e) {
             setAccountSettingsError(e instanceof Error ? e.message : String(e));
         }

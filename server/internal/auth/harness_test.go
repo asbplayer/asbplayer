@@ -9,16 +9,30 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/auth"
 	"github.com/asbplayer/asbplayer/server/internal/config"
+	"github.com/asbplayer/asbplayer/server/internal/store"
 	"github.com/asbplayer/asbplayer/server/internal/testsupport"
 	"github.com/asbplayer/asbplayer/server/internal/token"
 )
+
+const clientRedirectURI = "https://client.example/callback"
+
+// testPKCEVerifier is the verifier whose S256 challenge the start requests
+// register, so tests that complete a login attempt can present it.
+const testPKCEVerifier = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+var validTestChallenge = func() string {
+	sum := sha256.Sum256([]byte(testPKCEVerifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}()
 
 // harness hides backend selection, signing material, config, and HTTP server
 // wiring so tests only exercise the auth scenarios.
@@ -31,26 +45,85 @@ type harness struct {
 	now     time.Time
 }
 
-// testPKCEVerifier is the verifier whose S256 challenge startLoginFlow
-// registers, so tests that complete a login flow can present it.
-const testPKCEVerifier = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-
-var validTestChallenge = func() string {
-	sum := sha256.Sum256([]byte(testPKCEVerifier))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
-}()
-
-func passkeyBeginPath(flowID string) string {
-	q := url.Values{"auth_request_id": {flowID}, "flow_verifier": {testPKCEVerifier}}
-	return "/auth/passkey/begin?" + q.Encode()
+func jsonBody(t *testing.T, v any) []byte {
+	t.Helper()
+	body, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
 }
 
-func oidcStartValues(flowID, provider, verifier string) url.Values {
-	return url.Values{
-		"auth_request_id": {flowID},
-		"provider":        {provider},
-		"flow_verifier":   {verifier},
+func passkeyStartBody(redirectURI, challenge string) []byte {
+	body, err := json.Marshal(map[string]string{
+		"redirect_uri": redirectURI, "code_challenge": challenge,
+	})
+	if err != nil {
+		panic(err)
 	}
+	return body
+}
+
+func passkeyFinishBody(ceremonyID string, credential []byte) []byte {
+	body, err := json.Marshal(map[string]any{
+		"ceremony_id": ceremonyID, "credential": json.RawMessage(credential),
+	})
+	if err != nil {
+		panic(err)
+	}
+	return body
+}
+
+type passkeyStart struct {
+	ceremonyID string
+	challenge  string
+	state      string
+}
+
+func (h *harness) startPasskey(t *testing.T, register bool) passkeyStart {
+	t.Helper()
+	path := "/auth/passkey/login/start"
+	if register {
+		path = "/auth/passkey/register/start"
+	}
+	status, resp := h.postJSON(t, path, passkeyStartBody(clientRedirectURI, validTestChallenge))
+	if status != 200 {
+		t.Fatalf("passkey start %s: %d %v", path, status, resp)
+	}
+	options, ok := resp["options"].(map[string]any)
+	if !ok {
+		t.Fatalf("passkey start missing options: %v", resp)
+	}
+	opts := unwrapOptions(t, options)
+	challenge, _ := opts["challenge"].(string)
+	ceremonyID, _ := resp["ceremony_id"].(string)
+	state, _ := resp["state"].(string)
+	if challenge == "" || ceremonyID == "" || state == "" {
+		t.Fatalf("passkey start response: %v", resp)
+	}
+	return passkeyStart{ceremonyID: ceremonyID, challenge: challenge, state: state}
+}
+
+func (h *harness) finishPasskey(t *testing.T, register bool, ceremonyID string, credential []byte) (int, map[string]any) {
+	t.Helper()
+	path := "/auth/passkey/login/finish"
+	if register {
+		path = "/auth/passkey/register/finish"
+	}
+	return h.postJSON(t, path, passkeyFinishBody(ceremonyID, credential))
+}
+
+func parseCodeRedirect(t *testing.T, raw, wantState string) string {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse redirect %q: %v", raw, err)
+	}
+	code := u.Query().Get("code")
+	if code == "" || u.Query().Get("state") != wantState {
+		t.Fatalf("redirect %q, want state %q", raw, wantState)
+	}
+	return code
 }
 
 func newHarness(t *testing.T) *harness {
@@ -91,7 +164,7 @@ func newHarnessWithStore(t *testing.T, configure func(*config.Config), wrapStore
 		GraceWindow:         60 * time.Second,
 		RefreshRetention:    24 * time.Hour,
 		SessionClientID:     "test-client",
-		SessionRedirectURIs: []string{"https://client.example/callback"},
+		SessionRedirectURIs: []string{clientRedirectURI},
 		ClientLoginURL:      "http://localhost:8080/auth",
 	}
 	if configure != nil {
@@ -156,30 +229,35 @@ func (h *harness) postForm(t *testing.T, path string, form url.Values) (int, map
 	return resp.StatusCode, out
 }
 
-// startLoginFlow creates a session login flow through the public authorize
-// endpoint and returns its authRequestID.
-func (h *harness) startLoginFlow(t *testing.T) string {
+// createCompletedAttemptCode inserts a completed passkey login attempt so
+// tests that need an account session can redeem its code through /token.
+func (h *harness) createCompletedAttemptCode(t *testing.T, scope string) (verifier, code string) {
 	t.Helper()
-	q := url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"scope":                 {"sync"},
-		"state":                 {"test-state"},
-		"code_challenge":        {validTestChallenge},
-		"code_challenge_method": {"S256"},
-	}
-	status, hdr, _ := h.get(t, "/auth/authorize?"+q.Encode())
-	if status != http.StatusFound {
-		t.Fatalf("authorize: %d", status)
-	}
-	loc, err := url.Parse(hdr.Get("Location"))
+	verifier = testPKCEVerifier
+	code, err := store.NewLoginCode()
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := loc.Query().Get("auth_request_id")
-	if id == "" {
-		t.Fatalf("no auth_request_id in %q", hdr.Get("Location"))
+	codeHash := store.HashToken(code)
+	nowMs := h.now.UnixMilli()
+	codeExpiresAt := h.now.Add(5 * time.Minute).UnixMilli()
+	attempt := store.LoginAttempt{
+		ID: uuid.Must(uuid.NewV7()), Method: store.MethodPasskey,
+		RedirectURI: clientRedirectURI, AppState: "server-state", CodeChallenge: validTestChallenge,
+		ExpiresAt: h.now.Add(10 * time.Minute).UnixMilli(), CreatedAt: nowMs,
+		AuthConsumedAt: &nowMs, AccountID: h.userID, AMR: []amr.Value{amr.WebAuthn},
+		CodeHash: &codeHash, CodeExpiresAt: &codeExpiresAt,
+		WebAuthnOperation: "login", WebAuthnCeremonyPayload: "{}",
 	}
-	return id
+	if scope == "" {
+		attempt.Scopes = []string{token.ScopeSync, token.ScopeMedia, token.ScopeAccount}
+		attempt.ScopeMode = store.ScopeModeDefault
+	} else {
+		attempt.Scopes = strings.Fields(scope)
+		attempt.ScopeMode = store.ScopeModeExplicit
+	}
+	if err := h.store.CreateLoginAttempt(t.Context(), attempt); err != nil {
+		t.Fatal(err)
+	}
+	return verifier, code
 }

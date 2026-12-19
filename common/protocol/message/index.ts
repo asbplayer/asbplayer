@@ -1384,6 +1384,11 @@ export interface PasskeyLinkBeginResponse {
     readonly registerOptions: Record<string, unknown>;
 }
 
+export interface PasskeyCeremonyStartResponse {
+    readonly ceremonyId: string;
+    readonly options: Record<string, unknown>;
+}
+
 export interface AuthGetStateMessage extends MessageWithId {
     readonly command: 'auth-get-state';
 }
@@ -1429,8 +1434,17 @@ export interface AuthLinkOidcFinishMessage extends MessageWithId {
     readonly linkFlowId: string;
 }
 
-export interface AuthLoginVerifierMessage extends MessageWithId {
-    readonly command: 'auth-login-verifier';
+export interface AuthLoginOidcStartMessage extends MessageWithId {
+    readonly command: 'auth-login-oidc-start';
+    readonly provider: string;
+}
+
+export interface AuthLoginPasskeyStartMessage extends MessageWithId {
+    readonly command: 'auth-login-passkey-start';
+}
+
+export interface AuthLoginPasskeyRegisterStartMessage extends MessageWithId {
+    readonly command: 'auth-login-passkey-register-start';
 }
 
 export interface AuthStateMessage extends Message {

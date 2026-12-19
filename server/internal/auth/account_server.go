@@ -245,7 +245,7 @@ func (a *accountHandler) FinishLinkOidc(ctx context.Context, request httpapi.Fin
 	if err != nil {
 		return nil, err
 	}
-	method, err := a.store.CompleteOIDCLink(
+	method, err := a.store.CompleteOIDCLinkAttempt(
 		ctx,
 		request.Body.LinkFlowId,
 		principal.AccountID,

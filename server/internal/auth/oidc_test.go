@@ -4,13 +4,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -192,77 +189,40 @@ func oidcFailingHarness(t *testing.T, idp *fakeIDP) (*harness, *failingPasskeySt
 	return h, failing
 }
 
-func startOIDCLoginFlow(t *testing.T, h *harness) (flowID, verifier string) {
+func startOIDCLogin(t *testing.T, h *harness, provider string) (authURL *url.URL, appState string) {
 	t.Helper()
-	verifierBytes := make([]byte, 32)
-	for i := range verifierBytes {
-		verifierBytes[i] = byte(i + 20)
+	status, body := h.postJSON(t, "/auth/oidc/start", jsonBody(t, map[string]string{
+		"provider": provider, "redirect_uri": clientRedirectURI, "code_challenge": validTestChallenge,
+	}))
+	if status != 200 {
+		t.Fatalf("OIDC start: %d %v", status, body)
 	}
-	verifier = base64.RawURLEncoding.EncodeToString(verifierBytes)
-	challenge := sha256.Sum256([]byte(verifier))
-	status, hdr, _ := h.get(t, "/auth/authorize?"+url.Values{
-		"client_id":             {"test-client"},
-		"redirect_uri":          {"https://client.example/callback"},
-		"response_type":         {"code"},
-		"scope":                 {"sync"},
-		"state":                 {"test-state"},
-		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
-		"code_challenge_method": {"S256"},
-	}.Encode())
-	if status != http.StatusFound {
-		t.Fatalf("authorize: %d", status)
+	redirectRaw, _ := body["redirect_url"].(string)
+	appState, _ = body["state"].(string)
+	if redirectRaw == "" || appState == "" {
+		t.Fatalf("OIDC start response: %v", body)
 	}
-	loc, err := url.Parse(hdr.Get("Location"))
+	parsed, err := url.Parse(redirectRaw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	flowID = loc.Query().Get("auth_request_id")
-	if flowID == "" {
-		t.Fatalf("no auth_request_id: %q", hdr.Get("Location"))
-	}
-	return flowID, verifier
+	return parsed, appState
 }
 
-func postOIDC(t *testing.T, h *harness, path, access string) (int, string, []byte) {
-	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, h.srv.URL+path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if access != "" {
-		req.Header.Set("Authorization", "Bearer "+access)
-	}
-	resp, err := h.client().Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	var body strings.Builder
-	buf := make([]byte, 4096)
-	for {
-		n, rerr := resp.Body.Read(buf)
-		body.Write(buf[:n])
-		if rerr != nil {
-			break
-		}
-	}
-	return resp.StatusCode, resp.Header.Get("Location"), []byte(body.String())
-}
-
-func exchangeOIDCCode(t *testing.T, h *harness, callbackLocation, verifier string) map[string]any {
+func exchangeOIDCCode(t *testing.T, h *harness, callbackLocation, verifier, wantState string) map[string]any {
 	t.Helper()
 	loc, err := url.Parse(callbackLocation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	code := loc.Query().Get("code")
-	if code == "" || loc.Query().Get("state") != "test-state" {
+	if loc.Scheme != "https" || loc.Host != "client.example" || loc.Path != "/callback" {
 		t.Fatalf("callback location = %q", callbackLocation)
 	}
+	code := parseCodeRedirect(t, callbackLocation, wantState)
 	status, tok := h.postForm(t, "/token", url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
-		"redirect_uri":  {"https://client.example/callback"},
+		"redirect_uri":  {clientRedirectURI},
 		"client_id":     {"test-client"},
 		"code_verifier": {verifier},
 	})
@@ -272,35 +232,64 @@ func exchangeOIDCCode(t *testing.T, h *harness, callbackLocation, verifier strin
 	return tok
 }
 
+func expectCallbackJSONError(t *testing.T, h *harness, path string, wantStatus int, wantError string) {
+	t.Helper()
+	status, hdr, body := h.get(t, path)
+	if status != wantStatus {
+		t.Fatalf("callback error status: %d %s", status, body)
+	}
+	if hdr.Get("Location") != "" {
+		t.Fatalf("callback JSON error redirected to %q", hdr.Get("Location"))
+	}
+	var out map[string]any
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("callback error body: %s", body)
+	}
+	if out["error"] != wantError {
+		t.Fatalf("callback error = %v, want %s (%s)", out["error"], wantError, body)
+	}
+}
+
+func expectClientCallbackError(t *testing.T, h *harness, path, wantError, wantState string) {
+	t.Helper()
+	status, hdr, body := h.get(t, path)
+	if status != http.StatusFound {
+		t.Fatalf("callback error status: %d %s", status, body)
+	}
+	raw := hdr.Get("Location")
+	loc, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := loc.Query()
+	if loc.Scheme != "https" || loc.Host != "client.example" || loc.Path != "/callback" ||
+		q.Get("error") != wantError || q.Get("error_description") == "" || q.Get("state") != wantState {
+		t.Fatalf("client callback error redirect = %q, want error=%s state=%s", raw, wantError, wantState)
+	}
+}
+
 func TestOIDCLoginCreatesAndReusesAccount(t *testing.T) {
 	idp := newFakeIDP(t)
 	h := oidcHarness(t, idp)
 
-	startOIDCLogin := func() (accountID string) {
-		flowID, verifier := startOIDCLoginFlow(t, h)
-		status, location, body := postOIDC(
-			t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-		)
-		if status != http.StatusFound {
-			t.Fatalf("OIDC start: %d %s", status, body)
-		}
-		authURL, err := url.Parse(location)
-		if err != nil {
-			t.Fatal(err)
-		}
+	startOIDCLogin := func() (accountID, providerState string) {
+		authURL, appState := startOIDCLogin(t, h, "google")
 		if authURL.Path != "/authorize" || authURL.Query().Get("client_id") != idp.clientID ||
 			authURL.Query().Get("response_type") != "code" ||
 			authURL.Query().Get("code_challenge_method") != "S256" ||
-			authURL.Query().Get("code_challenge") == "" {
-			t.Fatalf("authorize URL = %q", location)
+			authURL.Query().Get("code_challenge") == "" || authURL.Query().Get("nonce") == "" {
+			t.Fatalf("authorize URL = %q", authURL.String())
 		}
-		state := authURL.Query().Get("state")
+		providerState = authURL.Query().Get("state")
+		if providerState == "" || providerState == appState {
+			t.Fatalf("provider state = %q, app state = %q", providerState, appState)
+		}
 		idp.setNonce(authURL.Query().Get("nonce"))
-		status, hdr, body := h.get(t, "/auth/oidc/callback?code=oidc-code&state="+url.QueryEscape(state))
+		status, hdr, body := h.get(t, "/auth/oidc/callback?code=oidc-code&state="+url.QueryEscape(providerState))
 		if status != http.StatusFound {
 			t.Fatalf("OIDC callback: %d %s", status, body)
 		}
-		tok := exchangeOIDCCode(t, h, hdr.Get("Location"), verifier)
+		tok := exchangeOIDCCode(t, h, hdr.Get("Location"), testPKCEVerifier, appState)
 		amr, _ := tok["amr"].([]any)
 		if len(amr) != 1 || amr[0] != "oidc" {
 			t.Fatalf("amr = %v", tok["amr"])
@@ -309,10 +298,10 @@ func TestOIDCLoginCreatesAndReusesAccount(t *testing.T) {
 		if accountID == "" {
 			t.Fatalf("account_id missing: %v", tok)
 		}
-		return accountID
+		return accountID, providerState
 	}
 
-	firstAccount := startOIDCLogin()
+	firstAccount, firstProviderState := startOIDCLogin()
 	methods, err := h.store.ListAuthMethods(t.Context(), uuid.MustParse(firstAccount))
 	if err != nil {
 		t.Fatal(err)
@@ -329,8 +318,14 @@ func TestOIDCLoginCreatesAndReusesAccount(t *testing.T) {
 		t.Fatalf("token form = %v", tokenForm)
 	}
 
+	// The provider state is single use after a successful login.
+	expectCallbackJSONError(
+		t, h, "/auth/oidc/callback?code=replay&state="+url.QueryEscape(firstProviderState),
+		http.StatusBadRequest, "invalid_request",
+	)
+
 	// Signing in again with the same (issuer, sub) reuses the account.
-	if second := startOIDCLogin(); second != firstAccount {
+	if second, _ := startOIDCLogin(); second != firstAccount {
 		t.Fatalf("second login account = %q, want %q", second, firstAccount)
 	}
 }
@@ -445,8 +440,9 @@ func TestOIDCAccountLinkAndConflict(t *testing.T) {
 	if status != 404 {
 		t.Fatalf("replayed finish: %d %s", status, body)
 	}
-	expectCallbackError(
-		t, h, "/auth/oidc/callback?code=replay&state="+url.QueryEscape(state), "invalid_request", "",
+	expectCallbackJSONError(
+		t, h, "/auth/oidc/callback?code=replay&state="+url.QueryEscape(state),
+		http.StatusBadRequest, "invalid_request",
 	)
 
 	// Re-linking the same identity to the same account is idempotent.
@@ -477,7 +473,7 @@ func TestOIDCAccountLinkAndConflict(t *testing.T) {
 	if status != 409 {
 		t.Fatalf("link conflict: %d %s", status, body)
 	}
-	if !strings.Contains(string(body), "identity_conflict") {
+	if string(body) == "" || !jsonContains(body, "identity_conflict") {
 		t.Fatalf("link conflict body: %s", body)
 	}
 
@@ -494,56 +490,78 @@ func TestOIDCAccountLinkAndConflict(t *testing.T) {
 	}
 }
 
-func expectCallbackError(t *testing.T, h *harness, path, code, authRequestID string) {
-	t.Helper()
-	status, hdr, body := h.get(t, path)
+func jsonContains(body []byte, needle string) bool {
+	var out map[string]any
+	if err := json.Unmarshal(body, &out); err != nil {
+		return false
+	}
+	s, _ := out["error"].(string)
+	return s == needle
+}
+
+func TestOIDCLinkCallbackErrorRedirectsToAccountPage(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+	accountID, _ := registerPasskeyAccount(t, h, newSoftwareAuth(t))
+	h.userID = accountID
+	access, _ := sessionAccessToken(t, h, "")
+
+	status, body := authRequest(t, h, http.MethodPost, "/account/auth-methods/oidc/begin?provider=google", access, nil)
+	if status != 200 {
+		t.Fatalf("begin link: %d %s", status, body)
+	}
+	var begin struct {
+		AuthorizeURL string `json:"authorize_url"`
+	}
+	if err := json.Unmarshal(body, &begin); err != nil {
+		t.Fatal(err)
+	}
+	authURL, err := url.Parse(begin.AuthorizeURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := authURL.Query().Get("state")
+	status, hdr, body := h.get(t, "/auth/oidc/callback?error=access_denied&state="+url.QueryEscape(state))
 	if status != http.StatusFound {
-		t.Fatalf("callback error status: %d %s", status, body)
+		t.Fatalf("link callback error status: %d %s", status, body)
 	}
 	loc, err := url.Parse(hdr.Get("Location"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := loc.Query()
-	if loc.Path != "/auth" || q.Get("error") != code || q.Get("error_description") == "" {
-		t.Fatalf("callback error redirect = %q", hdr.Get("Location"))
+	if loc.Path != "/auth" || loc.Query().Get("error") != "access_denied" ||
+		loc.Query().Get("error_description") == "" {
+		t.Fatalf("link callback error redirect = %q", hdr.Get("Location"))
 	}
-	if authRequestID != "" && q.Get("auth_request_id") != authRequestID {
-		t.Fatalf("callback error auth_request_id = %q, want %q", q.Get("auth_request_id"), authRequestID)
-	}
+	expectCallbackJSONError(
+		t, h, "/auth/oidc/callback?code=replay&state="+url.QueryEscape(state),
+		http.StatusBadRequest, "invalid_request",
+	)
 }
 
 func expectOIDCCallbackServerError(t *testing.T, h *harness, idp *fakeIDP, beforeCallback func()) {
 	t.Helper()
-	flowID, verifier := startOIDCLoginFlow(t, h)
-	status, location, body := postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusFound {
-		t.Fatalf("start: %d %s", status, body)
-	}
-	authURL, _ := url.Parse(location)
+	authURL, appState := startOIDCLogin(t, h, "google")
 	idp.setNonce(authURL.Query().Get("nonce"))
 	if beforeCallback != nil {
 		beforeCallback()
 	}
-	expectCallbackError(
+	expectClientCallbackError(
 		t, h,
 		"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
-		"server_error", flowID,
+		"server_error", appState,
 	)
 }
 
-func TestOIDCBeginLoginStoreFailureIs500(t *testing.T) {
+func TestOIDCStartStoreFailureIs500(t *testing.T) {
 	idp := newFakeIDP(t)
 	h, failing := oidcFailingHarness(t, idp)
-	flowID, verifier := startOIDCLoginFlow(t, h)
-	failing.failPendingLoginFlow = true
-	status, _, body := postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusInternalServerError || !strings.Contains(string(body), "server_error") {
-		t.Fatalf("begin with failing store: %d %s", status, body)
+	failing.failCreateLoginAttempt = true
+	status, body := h.postJSON(t, "/auth/oidc/start", jsonBody(t, map[string]string{
+		"provider": "google", "redirect_uri": clientRedirectURI, "code_challenge": validTestChallenge,
+	}))
+	if status != http.StatusInternalServerError || body["error"] != "server_error" {
+		t.Fatalf("start with failing store: %d %v", status, body)
 	}
 }
 
@@ -568,15 +586,31 @@ func TestOIDCCallbackUpstreamFailuresAreServerError(t *testing.T) {
 		h := oidcHarness(t, idp)
 		expectOIDCCallbackServerError(t, h, idp, func() { idp.setJWKSStatus(http.StatusInternalServerError) })
 	})
-	t.Run("pending login flow lookup fails", func(t *testing.T) {
+	t.Run("complete login attempt fails", func(t *testing.T) {
 		idp := newFakeIDP(t)
 		h, failing := oidcFailingHarness(t, idp)
-		expectOIDCCallbackServerError(t, h, idp, func() { failing.failPendingLoginFlow = true })
+		failing.failCompleteOIDCLoginAttempt = true
+		expectOIDCCallbackClientError := func() {
+			authURL, appState := startOIDCLogin(t, h, "google")
+			idp.setNonce(authURL.Query().Get("nonce"))
+			expectClientCallbackError(
+				t, h,
+				"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+				"server_error", appState,
+			)
+		}
+		expectOIDCCallbackClientError()
 	})
-	t.Run("complete login flow fails", func(t *testing.T) {
+	t.Run("pending login attempt lookup fails", func(t *testing.T) {
 		idp := newFakeIDP(t)
 		h, failing := oidcFailingHarness(t, idp)
-		expectOIDCCallbackServerError(t, h, idp, func() { failing.failCompleteLoginFlow = true })
+		failing.failConsumeOIDCLoginAttempt = true
+		authURL, _ := startOIDCLogin(t, h, "google")
+		expectCallbackJSONError(
+			t, h,
+			"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+			http.StatusInternalServerError, "server_error",
+		)
 	})
 }
 
@@ -641,23 +675,11 @@ func TestOAuth2ProvidersLogin(t *testing.T) {
 					UserinfoEndpoint:      idp.server.URL + "/userinfo",
 				}}
 			})
-			flowID, verifier := startOIDCLoginFlow(t, h)
-			status, location, body := postOIDC(
-				t, h,
-				"/auth/oidc/begin?"+oidcStartValues(flowID, tc.id, verifier).Encode(),
-				"",
-			)
-			if status != http.StatusFound {
-				t.Fatalf("start: %d %s", status, body)
-			}
-			authURL, err := url.Parse(location)
-			if err != nil {
-				t.Fatal(err)
-			}
+			authURL, appState := startOIDCLogin(t, h, tc.id)
 			if authURL.Path != "/authorize" || authURL.Query().Get("client_id") != tc.id+"-client" ||
 				authURL.Query().Get("scope") != tc.scope || authURL.Query().Get("nonce") != "" ||
 				authURL.Query().Get("code_challenge") != "" {
-				t.Fatalf("authorize URL = %q", location)
+				t.Fatalf("authorize URL = %q", authURL.String())
 			}
 			status, hdr, body := h.get(
 				t, "/auth/oidc/callback?code=oauth-code&state="+url.QueryEscape(authURL.Query().Get("state")),
@@ -665,7 +687,7 @@ func TestOAuth2ProvidersLogin(t *testing.T) {
 			if status != http.StatusFound {
 				t.Fatalf("callback: %d %s", status, body)
 			}
-			tok := exchangeOIDCCode(t, h, hdr.Get("Location"), verifier)
+			tok := exchangeOIDCCode(t, h, hdr.Get("Location"), testPKCEVerifier, appState)
 			accountID, _ := tok["account_id"].(string)
 			if accountID == "" {
 				t.Fatalf("token = %v", tok)
@@ -689,99 +711,85 @@ func TestOAuth2ProvidersLogin(t *testing.T) {
 	}
 }
 
+func TestOIDCStartErrors(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+	for _, tc := range []struct {
+		name string
+		body map[string]string
+	}{
+		{
+			name: "unknown provider",
+			body: map[string]string{"provider": "unknown", "redirect_uri": clientRedirectURI, "code_challenge": validTestChallenge},
+		},
+		{
+			name: "disallowed redirect",
+			body: map[string]string{"provider": "google", "redirect_uri": "https://evil.example/callback", "code_challenge": validTestChallenge},
+		},
+		{
+			name: "short challenge",
+			body: map[string]string{"provider": "google", "redirect_uri": clientRedirectURI, "code_challenge": "too-short"},
+		},
+		{
+			name: "invalid challenge",
+			body: map[string]string{"provider": "google", "redirect_uri": clientRedirectURI, "code_challenge": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA!"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status, body := h.postJSON(t, "/auth/oidc/start", jsonBody(t, tc.body))
+			if status != http.StatusBadRequest || body["error"] != "invalid_request" {
+				t.Fatalf("start %s: %d %v", tc.name, status, body)
+			}
+		})
+	}
+}
+
 func TestOIDCCallbackErrors(t *testing.T) {
 	idp := newFakeIDP(t)
 	h := oidcHarness(t, idp)
 
 	// Unknown state.
-	expectCallbackError(t, h, "/auth/oidc/callback?code=x&state=unknown", "invalid_request", "")
+	expectCallbackJSONError(t, h, "/auth/oidc/callback?code=x&state=unknown", http.StatusBadRequest, "invalid_request")
 
-	// Provider error with a valid state.
-	flowID, verifier := startOIDCLoginFlow(t, h)
-	status, location, body := postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusFound {
-		t.Fatalf("start: %d %s", status, body)
-	}
-	authURL, _ := url.Parse(location)
+	// Provider error with a valid state redirects to the client with app state.
+	authURL, appState := startOIDCLogin(t, h, "google")
 	state := authURL.Query().Get("state")
-	expectCallbackError(
-		t, h, "/auth/oidc/callback?error=access_denied&state="+url.QueryEscape(state), "access_denied", flowID,
+	expectClientCallbackError(
+		t, h, "/auth/oidc/callback?error=access_denied&state="+url.QueryEscape(state),
+		"access_denied", appState,
 	)
 	// State was consumed.
-	expectCallbackError(
-		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state), "invalid_request", "",
+	expectCallbackJSONError(
+		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state),
+		http.StatusBadRequest, "invalid_request",
 	)
 
 	// Provider-side failures are not user denials.
-	flowID, verifier = startOIDCLoginFlow(t, h)
-	status, location, body = postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusFound {
-		t.Fatalf("start: %d %s", status, body)
-	}
-	authURL, _ = url.Parse(location)
-	expectCallbackError(
+	authURL, appState = startOIDCLogin(t, h, "google")
+	expectClientCallbackError(
 		t, h,
 		"/auth/oidc/callback?error=server_error&state="+url.QueryEscape(authURL.Query().Get("state")),
-		"server_error", flowID,
+		"server_error", appState,
 	)
 
 	// Rejected authorization codes remain access_denied.
-	flowID, verifier = startOIDCLoginFlow(t, h)
-	status, location, body = postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusFound {
-		t.Fatalf("start: %d %s", status, body)
-	}
-	authURL, _ = url.Parse(location)
+	authURL, appState = startOIDCLogin(t, h, "google")
 	idp.setTokenStatus(http.StatusBadRequest)
-	expectCallbackError(
+	expectClientCallbackError(
 		t, h,
 		"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
-		"access_denied", flowID,
+		"access_denied", appState,
 	)
 	idp.setTokenStatus(0)
 
 	// Invalid nonce consumes state and fails verification.
-	flowID, verifier = startOIDCLoginFlow(t, h)
-	status, location, _ = postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-	)
-	if status != http.StatusFound {
-		t.Fatalf("start: %d", status)
-	}
-	authURL, _ = url.Parse(location)
+	authURL, appState = startOIDCLogin(t, h, "google")
 	state = authURL.Query().Get("state")
 	idp.setNonce("wrong-nonce")
-	expectCallbackError(
-		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state), "access_denied", flowID,
+	expectClientCallbackError(
+		t, h, "/auth/oidc/callback?code=x&state="+url.QueryEscape(state),
+		"access_denied", appState,
 	)
-
-	// Unknown provider at start.
-	flowID, verifier = startOIDCLoginFlow(t, h)
-	status, _, body = postOIDC(
-		t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "unknown", verifier).Encode(), "",
-	)
-	if status != http.StatusBadRequest || !strings.Contains(string(body), "invalid_request") {
-		t.Fatalf("unknown provider: %d %s", status, body)
-	}
-
-	// A flow can only be started with the verifier that owns its challenge.
-	flowID, verifier = startOIDCLoginFlow(t, h)
-	status, _, body = postOIDC(
-		t, h,
-		"/auth/oidc/begin?"+url.Values{
-			"auth_request_id": {flowID}, "provider": {"google"}, "flow_verifier": {strings.Repeat("b", 43)},
-		}.Encode(),
-		"",
-	)
-	if status != http.StatusBadRequest || !strings.Contains(string(body), "invalid_request") {
-		t.Fatalf("wrong flow verifier: %d %s", status, body)
-	}
 
 	// Wrong audience and expired ID token are rejected.
 	for _, tc := range []struct {
@@ -792,21 +800,26 @@ func TestOIDCCallbackErrors(t *testing.T) {
 		{name: "expired token", setup: func() { idp.setAudience(idp.clientID); idp.setExpiresIn(-2 * time.Hour) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			flowID, verifier := startOIDCLoginFlow(t, h)
-			status, location, body := postOIDC(
-				t, h, "/auth/oidc/begin?"+oidcStartValues(flowID, "google", verifier).Encode(), "",
-			)
-			if status != http.StatusFound {
-				t.Fatalf("start: %d %s", status, body)
-			}
-			authURL, _ := url.Parse(location)
+			authURL, appState := startOIDCLogin(t, h, "google")
 			idp.setNonce(authURL.Query().Get("nonce"))
 			tc.setup()
-			expectCallbackError(
+			expectClientCallbackError(
 				t, h,
 				"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
-				"access_denied", flowID,
+				"access_denied", appState,
 			)
 		})
 	}
+}
+
+func TestOIDCExpiredAttemptRejected(t *testing.T) {
+	idp := newFakeIDP(t)
+	h := oidcHarness(t, idp)
+	authURL, _ := startOIDCLogin(t, h, "google")
+	h.now = h.now.Add(11 * time.Minute)
+	expectCallbackJSONError(
+		t, h,
+		"/auth/oidc/callback?code=x&state="+url.QueryEscape(authURL.Query().Get("state")),
+		http.StatusBadRequest, "invalid_request",
+	)
 }

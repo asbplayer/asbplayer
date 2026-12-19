@@ -75,7 +75,10 @@ import type {
     AuthLogoutEverywhereMessage,
     AuthLinkOidcBeginMessage,
     AuthLinkOidcFinishMessage,
-    AuthLoginVerifierMessage,
+    AuthLoginOidcStartMessage,
+    AuthLoginPasskeyStartMessage,
+    AuthLoginPasskeyRegisterStartMessage,
+    PasskeyCeremonyStartResponse,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
@@ -873,17 +876,47 @@ export default class ChromeExtension {
         });
     }
 
-    getPendingLoginVerifier(): Promise<string | null> {
+    startOidcLogin(provider: string): Promise<string> {
         const messageId = uuidv4();
-        const command: AsbPlayerCommand<AuthLoginVerifierMessage> = {
+        const command: AsbPlayerCommand<AuthLoginOidcStartMessage> = {
             sender: 'asbplayerv2',
-            message: { command: 'auth-login-verifier', messageId },
+            message: { command: 'auth-login-oidc-start', provider, messageId },
         };
         window.postMessage(command);
-        return this._createResponsePromise<string | null | { error: string }>(messageId, 10000).then((response) => {
-            if (response && typeof response === 'object' && 'error' in response) throw new Error(response.error);
+        return this._createResponsePromise<string | { error: string }>(messageId, 10000).then((response) => {
+            if (typeof response !== 'string') throw new Error(response?.error ?? 'OIDC sign-in failed');
             return response;
         });
+    }
+
+    startPasskeyLogin(): Promise<PasskeyCeremonyStartResponse> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLoginPasskeyStartMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-login-passkey-start', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<PasskeyCeremonyStartResponse | { error: string }>(messageId, 10000).then(
+            (response) => {
+                if ('error' in response) throw new Error(response.error);
+                return response;
+            }
+        );
+    }
+
+    startPasskeyRegistration(): Promise<PasskeyCeremonyStartResponse> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLoginPasskeyRegisterStartMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-login-passkey-register-start', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<PasskeyCeremonyStartResponse | { error: string }>(messageId, 10000).then(
+            (response) => {
+                if ('error' in response) throw new Error(response.error);
+                return response;
+            }
+        );
     }
 
     finishLinkOidc(linkFlowId: string): Promise<AuthMethod> {

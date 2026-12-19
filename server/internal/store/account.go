@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -31,7 +30,6 @@ type AuthMethod struct {
 // AccountStore manages auth methods attached to an account.
 type AccountStore interface {
 	ListAuthMethods(ctx context.Context, accountID uuid.UUID) ([]AuthMethod, error)
-	AddPasskeyCredential(ctx context.Context, accountID uuid.UUID, cred StoredCredential) (AuthMethod, error)
 	// DeleteAuthMethod removes one method. ErrLastAuthMethod means it is the
 	// account's only remaining sign-in method.
 	DeleteAuthMethod(ctx context.Context, accountID, methodID uuid.UUID) error
@@ -43,31 +41,6 @@ func (s *SQLStore) ListAuthMethods(ctx context.Context, accountID uuid.UUID) ([]
 		return nil, fmt.Errorf("list auth methods: %w", err)
 	}
 	return methods, nil
-}
-
-func (s *SQLStore) AddPasskeyCredential(ctx context.Context, accountID uuid.UUID, cred StoredCredential) (AuthMethod, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return AuthMethod{}, fmt.Errorf("add passkey credential: begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-	now := time.Now().UnixMilli()
-	n, err := s.dialect.insertPasskeyIfAbsent(ctx, tx, accountID, cred, now)
-	if err != nil {
-		return AuthMethod{}, fmt.Errorf("add passkey credential: insert: %w", err)
-	}
-	if n == 0 {
-		return AuthMethod{}, ErrConflict
-	}
-	if err := tx.Commit(); err != nil {
-		return AuthMethod{}, fmt.Errorf("add passkey credential: commit: %w", err)
-	}
-	lastUsed := now
-	return AuthMethod{
-		ID: cred.MethodID, AccountID: accountID, Kind: "passkey",
-		BackupEligible: cred.BackupEligible, BackupState: cred.BackupState,
-		CreatedAt: now, LastUsedAt: &lastUsed,
-	}, nil
 }
 
 func (s *SQLStore) DeleteAuthMethod(ctx context.Context, accountID, methodID uuid.UUID) error {

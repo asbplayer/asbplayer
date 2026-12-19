@@ -34,12 +34,6 @@ func (a *App) RequireScope(scope string) func(http.Handler) http.Handler {
 	return a.requireScopes([]string{scope})
 }
 
-// RequireScopes verifies a bearer access token and requires every listed
-// scope.
-func (a *App) RequireScopes(scopes ...string) func(http.Handler) http.Handler {
-	return a.requireScopes(scopes)
-}
-
 func (a *App) requireScopes(requiredScopes []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

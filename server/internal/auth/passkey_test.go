@@ -22,7 +22,6 @@ import (
 	"github.com/fxamacker/cbor/v2"
 	"github.com/google/uuid"
 
-	"github.com/asbplayer/asbplayer/server/internal/amr"
 	"github.com/asbplayer/asbplayer/server/internal/auth"
 	"github.com/asbplayer/asbplayer/server/internal/config"
 	"github.com/asbplayer/asbplayer/server/internal/store"
@@ -145,40 +144,28 @@ func unwrapOptions(t *testing.T, opts map[string]any) map[string]any {
 	return opts
 }
 
-func beginOptions(t *testing.T, begin map[string]any, field string) map[string]any {
-	t.Helper()
-	opts, ok := begin[field].(map[string]any)
-	if !ok {
-		t.Fatalf("begin missing %s: %v", field, begin)
-	}
-	return unwrapOptions(t, opts)
-}
-
 func TestPasskeyRegisterAndLogin(t *testing.T) {
 	h := newHarness(t)
 	st := h.store
 	authn := newSoftwareAuth(t)
 
-	// Register.
-	flowID := h.startLoginFlow(t)
-	code, begin := h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin: %d %v", code, begin)
-	}
-	options := beginOptions(t, begin, "register_options")
-	challenge, _ := options["challenge"].(string)
-	ceremonyID, _ := begin["ceremony_id"].(string)
-	if challenge == "" || ceremonyID == "" {
-		t.Fatalf("begin response: %v", begin)
-	}
-	code, fin := h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.attestation(challenge))
+	// Register through the registration endpoints.
+	start := h.startPasskey(t, true)
+	code, fin := h.finishPasskey(t, true, start.ceremonyID, authn.attestation(start.challenge))
 	if code != 200 {
 		t.Fatalf("register finish: %d %v", code, fin)
 	}
-	accountID, _ := fin["account_id"].(string)
-	if fin["redirect"] == nil || fin["redirect"] == "" {
-		t.Fatalf("register finish missing redirect: %v", fin)
+	redirectURL, _ := fin["redirect_url"].(string)
+	registerCode := parseCodeRedirect(t, redirectURL, start.state)
+	status, tok := h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {registerCode},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {testPKCEVerifier},
+	})
+	if status != 200 {
+		t.Fatalf("register code exchange: %d %v", status, tok)
 	}
+	accountID, _ := tok["account_id"].(string)
 	uid, err := uuid.Parse(accountID)
 	if err != nil {
 		t.Fatalf("account_id %q: %v", accountID, err)
@@ -190,21 +177,21 @@ func TestPasskeyRegisterAndLogin(t *testing.T) {
 		t.Fatalf("stored credential: %+v err=%v", stored, err)
 	}
 
-	// Login.
-	flowID = h.startLoginFlow(t)
-	code, begin = h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin: %d %v", code, begin)
-	}
-	options = beginOptions(t, begin, "login_options")
-	challenge, _ = options["challenge"].(string)
-	ceremonyID, _ = begin["ceremony_id"].(string)
-	code, fin = h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.assertion(challenge, uid[:], 1))
+	// Login through the login endpoints.
+	start = h.startPasskey(t, false)
+	code, fin = h.finishPasskey(t, false, start.ceremonyID, authn.assertion(start.challenge, uid[:], 1))
 	if code != 200 {
 		t.Fatalf("login finish: %d %v", code, fin)
 	}
-	if fin["account_id"] != accountID || fin["redirect"] == nil || fin["redirect"] == "" {
-		t.Fatalf("login result: %v", fin)
+	redirectURL, _ = fin["redirect_url"].(string)
+	loginCode := parseCodeRedirect(t, redirectURL, start.state)
+	status, tok = h.postForm(t, "/token", url.Values{
+		"grant_type": {"authorization_code"}, "code": {loginCode},
+		"redirect_uri": {clientRedirectURI}, "client_id": {"test-client"},
+		"code_verifier": {testPKCEVerifier},
+	})
+	if status != 200 || tok["account_id"] != accountID {
+		t.Fatalf("login code exchange: %d %v", status, tok)
 	}
 	updated, err := st.PasskeyCredentialByID(context.Background(), b64u(authn.credID))
 	if err != nil || updated.SignCount != 1 {
@@ -212,66 +199,57 @@ func TestPasskeyRegisterAndLogin(t *testing.T) {
 	}
 
 	// Unknown credential assertion fails.
-	flowID = h.startLoginFlow(t)
-	code, begin = h.postJSON(t, passkeyBeginPath(flowID), nil)
-	options = beginOptions(t, begin, "login_options")
-	challenge, _ = options["challenge"].(string)
-	ceremonyID, _ = begin["ceremony_id"].(string)
+	start = h.startPasskey(t, false)
 	unknown := newSoftwareAuth(t)
-	code, body := h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, unknown.assertion(challenge, uid[:], 0))
+	code, body := h.finishPasskey(t, false, start.ceremonyID, unknown.assertion(start.challenge, uid[:], 0))
 	if code != 401 || body["error"] != "access_denied" {
 		t.Fatalf("unknown credential login: %d %v", code, body)
 	}
 
 	// A failed finish consumes the ceremony: retrying it must fail.
-	flowID = h.startLoginFlow(t)
-	code, begin = h.postJSON(t, passkeyBeginPath(flowID), nil)
-	options = beginOptions(t, begin, "login_options")
-	challenge, _ = options["challenge"].(string)
-	ceremonyID, _ = begin["ceremony_id"].(string)
-	code, body = h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, []byte(`{"id":"bogus"}`))
+	start = h.startPasskey(t, false)
+	code, body = h.finishPasskey(t, false, start.ceremonyID, []byte(`{"id":"bogus"}`))
 	if code != 401 || body["error"] != "access_denied" {
 		t.Fatalf("bogus login finish: %d %v", code, body)
 	}
-	code, _ = h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.assertion(challenge, uid[:], 5))
+	code, _ = h.finishPasskey(t, false, start.ceremonyID, authn.assertion(start.challenge, uid[:], 5))
 	if code != 400 {
 		t.Fatalf("consumed ceremony accepted: %d", code)
 	}
 
 	// Second login with a fresh ceremony and higher sign count succeeds.
-	flowID = h.startLoginFlow(t)
-	code, begin = h.postJSON(t, passkeyBeginPath(flowID), nil)
-	options = beginOptions(t, begin, "login_options")
-	challenge, _ = options["challenge"].(string)
-	ceremonyID, _ = begin["ceremony_id"].(string)
-	code, fin = h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.assertion(challenge, uid[:], 2))
+	start = h.startPasskey(t, false)
+	code, fin = h.finishPasskey(t, false, start.ceremonyID, authn.assertion(start.challenge, uid[:], 2))
 	if code != 200 {
 		t.Fatalf("second login finish: %d %v", code, fin)
 	}
+	redirectURL, _ = fin["redirect_url"].(string)
+	parseCodeRedirect(t, redirectURL, start.state)
+
+	// Login and registration ceremonies are not interchangeable.
+	start = h.startPasskey(t, true)
+	code, body = h.finishPasskey(t, false, start.ceremonyID, authn.assertion(start.challenge, uid[:], 3))
+	if code != 400 || body["error"] != "invalid_request" {
+		t.Fatalf("register ceremony finished as login: %d %v", code, body)
+	}
 }
 
-func TestPasskeyBeginRequiresLoginFlow(t *testing.T) {
+func TestPasskeyStartRejectsMalformedRequests(t *testing.T) {
 	h := newHarness(t)
-	code, _ := h.postJSON(t, "/auth/passkey/begin", nil)
-	if code != 400 {
-		t.Fatalf("begin without auth_request_id: %d", code)
+	for _, path := range []string{"/auth/passkey/login/start", "/auth/passkey/register/start"} {
+		code, _ := h.postJSON(t, path, nil)
+		if code != 400 {
+			t.Fatalf("%s without body: %d", path, code)
+		}
+		code, _ = h.postJSON(t, path, []byte(`{`))
+		if code != 400 {
+			t.Fatalf("%s with malformed JSON: %d", path, code)
+		}
 	}
-	code, _ = h.postJSON(t, "/auth/passkey/begin?auth_request_id="+url.QueryEscape("x")+"&flow_verifier=", nil)
-	if code != 400 {
-		t.Fatalf("begin with empty flow_verifier: %d", code)
-	}
-	flowID := h.startLoginFlow(t)
-	code, _ = h.postJSON(
-		t,
-		"/auth/passkey/begin?"+url.Values{"auth_request_id": {flowID}, "flow_verifier": {strings.Repeat("b", 43)}}.Encode(),
-		nil,
-	)
-	if code != 400 {
-		t.Fatalf("begin with wrong flow_verifier: %d", code)
-	}
-	code, _ = h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin with matching flow_verifier: %d", code)
+	login := h.startPasskey(t, false)
+	register := h.startPasskey(t, true)
+	if login.state == register.state {
+		t.Fatal("login and registration attempts share app state")
 	}
 }
 
@@ -279,14 +257,19 @@ var errForcedStoreFailure = errors.New("forced store failure")
 
 type failingPasskeyStore struct {
 	auth.Backend
-	failListCredentials       bool
-	failPasskeyCredentialByID bool
-	failPendingLoginFlow      bool
-	failCompleteLoginFlow     bool
-	failConsumeCeremony       bool
-	failSessionTokenByHash    bool
-	failRevokeFamily          bool
-	unknownRotateResult       bool
+	failListCredentials                    bool
+	failPasskeyCredentialByID              bool
+	failCreateLoginAttempt                 bool
+	failConsumeOIDCLoginAttempt            bool
+	failCompleteOIDCLoginAttempt           bool
+	failConsumePasskeyLoginAttempt         bool
+	failCompletePasskeyLoginAttempt        bool
+	failCompletePasskeyRegistrationAttempt bool
+	failConsumePasskeyLinkAttempt          bool
+	failCompletePasskeyLinkAttempt         bool
+	failSessionTokenByHash                 bool
+	failRevokeFamily                       bool
+	unknownRotateResult                    bool
 }
 
 func newFailingHarness(t *testing.T, configure func(*config.Config)) (*harness, *failingPasskeyStore) {
@@ -313,25 +296,60 @@ func (s *failingPasskeyStore) PasskeyCredentialByID(ctx context.Context, credent
 	return s.Backend.PasskeyCredentialByID(ctx, credentialID)
 }
 
-func (s *failingPasskeyStore) GetPendingLoginFlow(ctx context.Context, id uuid.UUID, nowMs int64) (store.LoginFlow, error) {
-	if s.failPendingLoginFlow {
-		return store.LoginFlow{}, errForcedStoreFailure
+func (s *failingPasskeyStore) CreateLoginAttempt(ctx context.Context, attempt store.LoginAttempt) error {
+	if s.failCreateLoginAttempt {
+		return errForcedStoreFailure
 	}
-	return s.Backend.GetPendingLoginFlow(ctx, id, nowMs)
+	return s.Backend.CreateLoginAttempt(ctx, attempt)
 }
 
-func (s *failingPasskeyStore) CompleteLoginFlow(ctx context.Context, id, userID uuid.UUID, methods []amr.Value) (string, string, string, error) {
-	if s.failCompleteLoginFlow {
-		return "", "", "", errForcedStoreFailure
+func (s *failingPasskeyStore) ConsumeOIDCLoginAttempt(ctx context.Context, state string, nowMs int64) (store.LoginAttempt, error) {
+	if s.failConsumeOIDCLoginAttempt {
+		return store.LoginAttempt{}, errForcedStoreFailure
 	}
-	return s.Backend.CompleteLoginFlow(ctx, id, userID, methods)
+	return s.Backend.ConsumeOIDCLoginAttempt(ctx, state, nowMs)
 }
 
-func (s *failingPasskeyStore) ConsumeWebauthnCeremony(ctx context.Context, id uuid.UUID) (string, uuid.UUID, uuid.UUID, int64, error) {
-	if s.failConsumeCeremony {
-		return "", uuid.Nil, uuid.Nil, 0, errForcedStoreFailure
+func (s *failingPasskeyStore) CompleteOIDCLoginAttempt(ctx context.Context, attemptID, newAccountID, methodID uuid.UUID, kind, issuer, sub, codeHash string, codeExpiresAt, nowMs int64) (uuid.UUID, error) {
+	if s.failCompleteOIDCLoginAttempt {
+		return uuid.Nil, errForcedStoreFailure
 	}
-	return s.Backend.ConsumeWebauthnCeremony(ctx, id)
+	return s.Backend.CompleteOIDCLoginAttempt(ctx, attemptID, newAccountID, methodID, kind, issuer, sub, codeHash, codeExpiresAt, nowMs)
+}
+
+func (s *failingPasskeyStore) ConsumePasskeyLoginAttempt(ctx context.Context, id uuid.UUID, operation string, nowMs int64) (store.LoginAttempt, error) {
+	if s.failConsumePasskeyLoginAttempt {
+		return store.LoginAttempt{}, errForcedStoreFailure
+	}
+	return s.Backend.ConsumePasskeyLoginAttempt(ctx, id, operation, nowMs)
+}
+
+func (s *failingPasskeyStore) CompletePasskeyLoginAttempt(ctx context.Context, attemptID, accountID uuid.UUID, credentialID string, signCount uint32, backupEligible, backupState bool, lastUsedMs int64, codeHash string, codeExpiresAt int64) error {
+	if s.failCompletePasskeyLoginAttempt {
+		return errForcedStoreFailure
+	}
+	return s.Backend.CompletePasskeyLoginAttempt(ctx, attemptID, accountID, credentialID, signCount, backupEligible, backupState, lastUsedMs, codeHash, codeExpiresAt)
+}
+
+func (s *failingPasskeyStore) CompletePasskeyRegistrationAttempt(ctx context.Context, attemptID, accountID uuid.UUID, cred store.StoredCredential, codeHash string, codeExpiresAt, nowMs int64) error {
+	if s.failCompletePasskeyRegistrationAttempt {
+		return errForcedStoreFailure
+	}
+	return s.Backend.CompletePasskeyRegistrationAttempt(ctx, attemptID, accountID, cred, codeHash, codeExpiresAt, nowMs)
+}
+
+func (s *failingPasskeyStore) ConsumePasskeyLinkAttempt(ctx context.Context, id, accountID uuid.UUID, nowMs int64) (store.LinkAttempt, error) {
+	if s.failConsumePasskeyLinkAttempt {
+		return store.LinkAttempt{}, errForcedStoreFailure
+	}
+	return s.Backend.ConsumePasskeyLinkAttempt(ctx, id, accountID, nowMs)
+}
+
+func (s *failingPasskeyStore) CompletePasskeyLinkAttempt(ctx context.Context, id, accountID uuid.UUID, cred store.StoredCredential, nowMs int64) (store.AuthMethod, error) {
+	if s.failCompletePasskeyLinkAttempt {
+		return store.AuthMethod{}, errForcedStoreFailure
+	}
+	return s.Backend.CompletePasskeyLinkAttempt(ctx, id, accountID, cred, nowMs)
 }
 
 func (s *failingPasskeyStore) SessionTokenByHash(ctx context.Context, hash string) (store.SessionRefreshToken, error) {
@@ -355,14 +373,15 @@ func (s *failingPasskeyStore) RotateSessionRefresh(ctx context.Context, oldHash 
 	return s.Backend.RotateSessionRefresh(ctx, oldHash, next, graceUntil, pruneBeforeMs, now)
 }
 
-func TestPasskeyBeginStoreFailureIs500(t *testing.T) {
+func TestPasskeyStartStoreFailureIs500(t *testing.T) {
 	h := newHarnessWithStore(t, nil, func(backend auth.Backend) auth.Backend {
-		return &failingPasskeyStore{Backend: backend, failPendingLoginFlow: true}
+		return &failingPasskeyStore{Backend: backend, failCreateLoginAttempt: true}
 	})
-	flowID := h.startLoginFlow(t)
-	code, body := h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 500 || body["error"] != "server_error" {
-		t.Fatalf("begin with failing store: %d %v", code, body)
+	for _, path := range []string{"/auth/passkey/login/start", "/auth/passkey/register/start"} {
+		code, body := h.postJSON(t, path, passkeyStartBody(clientRedirectURI, validTestChallenge))
+		if code != 500 || body["error"] != "server_error" {
+			t.Fatalf("%s with failing store: %d %v", path, code, body)
+		}
 	}
 }
 
@@ -373,6 +392,8 @@ func TestPasskeyLoginStoreFailuresAre500(t *testing.T) {
 	}{
 		{name: "credential lookup", setup: func(s *failingPasskeyStore) { s.failPasskeyCredentialByID = true }},
 		{name: "credential load", setup: func(s *failingPasskeyStore) { s.failListCredentials = true }},
+		{name: "consume attempt", setup: func(s *failingPasskeyStore) { s.failConsumePasskeyLoginAttempt = true }},
+		{name: "complete attempt", setup: func(s *failingPasskeyStore) { s.failCompletePasskeyLoginAttempt = true }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			failing := &failingPasskeyStore{}
@@ -384,15 +405,10 @@ func TestPasskeyLoginStoreFailuresAre500(t *testing.T) {
 			accountID, _ := registerPasskeyAccount(t, h, authn)
 			tc.setup(failing)
 
-			flowID := h.startLoginFlow(t)
-			code, begin := h.postJSON(t, passkeyBeginPath(flowID), nil)
-			if code != 200 {
-				t.Fatalf("begin: %d %v", code, begin)
-			}
-			options := beginOptions(t, begin, "login_options")
-			challenge, _ := options["challenge"].(string)
-			ceremonyID, _ := begin["ceremony_id"].(string)
-			code, body := h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.assertion(challenge, accountID[:], 1))
+			start := h.startPasskey(t, false)
+			code, body := h.finishPasskey(
+				t, false, start.ceremonyID, authn.assertion(start.challenge, accountID[:], 1),
+			)
 			if code != 500 || body["error"] != "server_error" {
 				t.Fatalf("login with failing store: %d %v", code, body)
 			}
@@ -400,22 +416,15 @@ func TestPasskeyLoginStoreFailuresAre500(t *testing.T) {
 	}
 }
 
-func TestPasskeyCompleteLoginFlowFailureIs500(t *testing.T) {
+func TestPasskeyRegistrationCompleteFailureIs500(t *testing.T) {
 	h := newHarnessWithStore(t, nil, func(backend auth.Backend) auth.Backend {
-		return &failingPasskeyStore{Backend: backend, failCompleteLoginFlow: true}
+		return &failingPasskeyStore{Backend: backend, failCompletePasskeyRegistrationAttempt: true}
 	})
 	authn := newSoftwareAuth(t)
-	flowID := h.startLoginFlow(t)
-	code, begin := h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin: %d %v", code, begin)
-	}
-	options := beginOptions(t, begin, "register_options")
-	challenge, _ := options["challenge"].(string)
-	ceremonyID, _ := begin["ceremony_id"].(string)
-	code, body := h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, authn.attestation(challenge))
+	start := h.startPasskey(t, true)
+	code, body := h.finishPasskey(t, true, start.ceremonyID, authn.attestation(start.challenge))
 	if code != 500 || body["error"] != "server_error" {
-		t.Fatalf("register with failing login completion: %d %v", code, body)
+		t.Fatalf("register with failing completion: %d %v", code, body)
 	}
 }
 
@@ -435,26 +444,33 @@ func TestPasskeyLinkFinishStoreFailureIs500(t *testing.T) {
 	if err := json.Unmarshal(body, &begin); err != nil {
 		t.Fatal(err)
 	}
-	failing.failConsumeCeremony = true
+	failing.failConsumePasskeyLinkAttempt = true
 	code, _ = authRequest(
 		t, h, http.MethodPost,
 		"/account/auth-methods/passkey/finish?ceremony_id="+url.QueryEscape(begin.CeremonyID),
 		access, []byte(`{}`),
 	)
 	if code != 500 {
-		t.Fatalf("link finish with failing ceremony store: %d", code)
+		t.Fatalf("link finish with failing attempt store: %d", code)
+	}
+}
+
+func TestPasskeyExpiredAttemptRejected(t *testing.T) {
+	h := newHarness(t)
+	authn := newSoftwareAuth(t)
+	start := h.startPasskey(t, true)
+	h.now = h.now.Add(11 * time.Minute)
+	code, body := h.finishPasskey(t, true, start.ceremonyID, authn.attestation(start.challenge))
+	if code != 400 || body["error"] != "invalid_request" {
+		t.Fatalf("expired passkey attempt: %d %v", code, body)
 	}
 }
 
 func TestPasskeyFinishOversizedBodyIs413(t *testing.T) {
 	h := newHarness(t)
-	flowID := h.startLoginFlow(t)
-	code, begin := h.postJSON(t, passkeyBeginPath(flowID), nil)
-	if code != 200 {
-		t.Fatalf("begin: %d %v", code, begin)
-	}
-	ceremonyID, _ := begin["ceremony_id"].(string)
-	code, _ = h.postJSON(t, "/auth/passkey/finish?ceremony_id="+ceremonyID, []byte(strings.Repeat("a", (1<<20)+1)))
+	code, _ := h.postJSON(
+		t, "/auth/passkey/login/finish", []byte(strings.Repeat("a", (1<<20)+1)),
+	)
 	if code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized passkey body: %d", code)
 	}
@@ -464,8 +480,14 @@ func TestPasskeyUnavailableWithoutSessions(t *testing.T) {
 	h := newHarnessWithConfig(t, func(cfg *config.Config) {
 		cfg.SessionRedirectURIs = nil
 	})
-	code, body := h.postJSON(t, passkeyBeginPath(uuid.Must(uuid.NewV7()).String()), nil)
+	for _, path := range []string{"/auth/passkey/login/start", "/auth/passkey/register/start"} {
+		code, body := h.postJSON(t, path, passkeyStartBody(clientRedirectURI, validTestChallenge))
+		if code != http.StatusNotImplemented || body["error"] != "not_configured" {
+			t.Fatalf("%s without sessions: %d %v", path, code, body)
+		}
+	}
+	code, body := h.postJSON(t, "/auth/passkey/login/finish", []byte(`{}`))
 	if code != http.StatusNotImplemented || body["error"] != "not_configured" {
-		t.Fatalf("passkey without sessions: %d %v", code, body)
+		t.Fatalf("passkey finish without sessions: %d %v", code, body)
 	}
 }

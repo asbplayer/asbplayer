@@ -57,7 +57,7 @@ func TestComposedRoutes(t *testing.T) {
 	}
 
 	// The login page on the web client origin can call passkey endpoints.
-	req := httptest.NewRequest("OPTIONS", "/auth/passkey/begin", nil)
+	req := httptest.NewRequest("OPTIONS", "/auth/passkey/login/start", nil)
 	req.Header.Set("Origin", "http://localhost:5173")
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	rec = httptest.NewRecorder()

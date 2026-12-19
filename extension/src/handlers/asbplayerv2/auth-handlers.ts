@@ -3,6 +3,7 @@ import type {
     AuthLinkOidcBeginMessage,
     AuthLinkOidcFinishMessage,
     AuthLinkPasskeyFinishMessage,
+    AuthLoginOidcStartMessage,
     AuthMethod,
     AuthState,
     Command,
@@ -197,18 +198,55 @@ export class AuthLinkOidcFinishHandler {
     }
 }
 
-export class AuthLoginVerifierHandler {
+export class AuthLoginOidcStartHandler {
     readonly sender = 'asbplayerv2';
-    readonly command = 'auth-login-verifier';
+    readonly command = 'auth-login-oidc-start';
+
+    constructor(private readonly _auth: AuthService) {}
+
+    handle(
+        command: Command<Message>,
+        _sender: Browser.runtime.MessageSender,
+        sendResponse: (response: string | { asbplayerError: string }) => void
+    ) {
+        const { provider } = command.message as AuthLoginOidcStartMessage;
+        void this._auth.startOidcLogin(provider).then(sendResponse, (error) => sendResponse(errorReply(error)));
+        return true;
+    }
+}
+
+export class AuthLoginPasskeyStartHandler {
+    readonly sender = 'asbplayerv2';
+    readonly command = 'auth-login-passkey-start';
 
     constructor(private readonly _auth: AuthService) {}
 
     handle(
         _command: Command<Message>,
         _sender: Browser.runtime.MessageSender,
-        sendResponse: (response: string | null | { asbplayerError: string }) => void
+        sendResponse: (
+            response: { ceremonyId: string; options: Record<string, unknown> } | { asbplayerError: string }
+        ) => void
     ) {
-        void this._auth.getPendingLoginVerifier().then(sendResponse, (error) => sendResponse(errorReply(error)));
+        void this._auth.startPasskeyLogin().then(sendResponse, (error) => sendResponse(errorReply(error)));
+        return true;
+    }
+}
+
+export class AuthLoginPasskeyRegisterStartHandler {
+    readonly sender = 'asbplayerv2';
+    readonly command = 'auth-login-passkey-register-start';
+
+    constructor(private readonly _auth: AuthService) {}
+
+    handle(
+        _command: Command<Message>,
+        _sender: Browser.runtime.MessageSender,
+        sendResponse: (
+            response: { ceremonyId: string; options: Record<string, unknown> } | { asbplayerError: string }
+        ) => void
+    ) {
+        void this._auth.startPasskeyRegistration().then(sendResponse, (error) => sendResponse(errorReply(error)));
         return true;
     }
 }

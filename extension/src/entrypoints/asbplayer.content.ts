@@ -380,7 +380,9 @@ export default defineContentScript({
                         case 'auth-logout-everywhere':
                         case 'auth-link-oidc-begin':
                         case 'auth-link-oidc-finish':
-                        case 'auth-login-verifier': {
+                        case 'auth-login-oidc-start':
+                        case 'auth-login-passkey-start':
+                        case 'auth-login-passkey-register-start': {
                             // Reject cross-origin frames, synthetic events, and
                             // unauthorized senders, matching clipboard writes.
                             if (

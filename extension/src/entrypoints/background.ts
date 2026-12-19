@@ -118,12 +118,15 @@ import {
     AuthLinkOidcBeginHandler,
     AuthLinkOidcFinishHandler,
     AuthLinkPasskeyBeginHandler,
-    AuthLoginVerifierHandler,
+    AuthLoginOidcStartHandler,
+    AuthLoginPasskeyRegisterStartHandler,
+    AuthLoginPasskeyStartHandler,
     AuthLinkPasskeyFinishHandler,
     AuthLogoutEverywhereHandler,
     AuthLogoutHandler,
     AuthStartLoginHandler,
 } from '@/handlers/asbplayerv2/auth-handlers';
+import { authPageUrl } from '@project/common/util/auth-url';
 
 export default defineBackground(() => {
     const logStore = new SessionLogStorage();
@@ -135,7 +138,12 @@ export default defineBackground(() => {
     }
 
     const settings = new SettingsProvider(new ExtensionSettingsStorage());
-    const authService = new AuthService(undefined, () => settings.getSingle('streamingBackendUrl'));
+    const authService = new AuthService(
+        undefined,
+        () => settings.getSingle('streamingBackendUrl'),
+        Date.now,
+        () => settings.getSingle('streamingAppUrl')
+    );
 
     const startListener = async () => {
         await primeLocalization(await settings.getSingle('language'));
@@ -284,8 +292,7 @@ export default defineBackground(() => {
         new AuthGetStateHandler(authService),
         new AuthStartLoginHandler(authService, async () => {
             const appUrl = await settings.getSingle('streamingAppUrl');
-            const baseUrl = appUrl.endsWith('/') ? appUrl : `${appUrl}/`;
-            await browser.tabs.create({ url: new URL('auth', baseUrl).toString(), active: true });
+            await browser.tabs.create({ url: authPageUrl(appUrl), active: true });
         }),
         new AuthLogoutHandler(authService),
         new AuthGetMethodsHandler(authService),
@@ -295,7 +302,9 @@ export default defineBackground(() => {
         new AuthLogoutEverywhereHandler(authService),
         new AuthLinkOidcBeginHandler(authService),
         new AuthLinkOidcFinishHandler(authService),
-        new AuthLoginVerifierHandler(authService),
+        new AuthLoginOidcStartHandler(authService),
+        new AuthLoginPasskeyStartHandler(authService),
+        new AuthLoginPasskeyRegisterStartHandler(authService),
     ];
 
     browser.runtime.onMessage.addListener(createCommandDispatcher(handlers));

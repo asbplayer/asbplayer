@@ -16,25 +16,6 @@ import (
 	"github.com/asbplayer/asbplayer/server/internal/amr"
 )
 
-// LoginFlow is one authorization-code flow: created by /auth/authorize,
-// completed by the login UI, redeemed for a session at /token.
-type LoginFlow struct {
-	ID            uuid.UUID
-	ClientID      string
-	RedirectURI   string
-	State         string
-	CodeChallenge string
-	Mode          FlowMode
-	UserID        uuid.UUID
-	AMR           []amr.Value
-	Scopes        []string
-	ScopeMode     ScopeMode
-	CodeHash      *string
-	ExpiresAt     int64
-	ConsumedAt    *int64
-	CreatedAt     int64
-}
-
 // RefreshFamily is a rotating refresh-token family for one account session.
 type RefreshFamily struct {
 	ID        uuid.UUID
@@ -92,15 +73,10 @@ type SessionRotateOutcome struct {
 
 // SessionStore is the persistence port for the session layer.
 type SessionStore interface {
-	CreateLoginFlow(ctx context.Context, f LoginFlow) error
-	GetPendingLoginFlow(ctx context.Context, id uuid.UUID, nowMs int64) (LoginFlow, error)
-	GetLoginFlowByCodeHash(ctx context.Context, codeHash string) (LoginFlow, error)
-	// CompleteLoginFlow marks the flow authenticated, stores the one-time
-	// code hash, and returns the plaintext code + redirect target.
-	CompleteLoginFlow(ctx context.Context, id, userID uuid.UUID, methods []amr.Value) (code, redirectURI, state string, err error)
-	// RedeemLoginFlow atomically consumes the flow by code hash and inserts
-	// the initial family + refresh token.
-	RedeemLoginFlow(ctx context.Context, codeHash string, family RefreshFamily, tok SessionRefreshToken) (LoginFlow, error)
+	GetLoginAttemptByCodeHash(ctx context.Context, codeHash string) (LoginAttempt, error)
+	// RedeemLoginCode atomically consumes the login attempt's session code and
+	// inserts the initial family and refresh token.
+	RedeemLoginCode(ctx context.Context, codeHash string, family RefreshFamily, tok SessionRefreshToken) (LoginAttempt, error)
 	SessionTokenByHash(ctx context.Context, hash string) (SessionRefreshToken, error)
 	RefreshFamilyByID(ctx context.Context, id uuid.UUID) (RefreshFamily, error)
 	RotateSessionRefresh(ctx context.Context, oldHash string, next SessionRefreshToken, graceUntil, pruneBeforeMs int64, now time.Time) (SessionRotateOutcome, error)
@@ -134,96 +110,6 @@ func splitAMR(v string) []amr.Value {
 		out[i] = amr.Value(method)
 	}
 	return out
-}
-
-func (s *SQLStore) CreateLoginFlow(ctx context.Context, f LoginFlow) error {
-	if err := s.dialect.createLoginFlow(ctx, f); err != nil {
-		return fmt.Errorf("create login flow: %w", err)
-	}
-	return nil
-}
-
-func (s *SQLStore) getFlowByID(ctx context.Context, tx *sql.Tx, id uuid.UUID) (LoginFlow, error) {
-	flow, err := s.dialect.loginFlowByID(ctx, tx, id)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("get login flow: %w", err)
-	}
-	return flow, nil
-}
-
-func (s *SQLStore) GetPendingLoginFlow(ctx context.Context, id uuid.UUID, nowMs int64) (LoginFlow, error) {
-	flow, err := s.dialect.pendingLoginFlow(ctx, nil, id, nowMs)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("get pending login flow: %w", err)
-	}
-	return flow, nil
-}
-
-func (s *SQLStore) GetLoginFlowByCodeHash(ctx context.Context, codeHash string) (LoginFlow, error) {
-	flow, err := s.dialect.loginFlowByCodeHash(ctx, nil, codeHash)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("get login flow by code hash: %w", err)
-	}
-	return flow, nil
-}
-
-func (s *SQLStore) CompleteLoginFlow(ctx context.Context, id, userID uuid.UUID, methods []amr.Value) (string, string, string, error) {
-	flow, err := s.getFlowByID(ctx, nil, id)
-	if err != nil {
-		return "", "", "", err
-	}
-	code, err := NewLoginCode()
-	if err != nil {
-		return "", "", "", fmt.Errorf("complete login flow: generate code: %w", err)
-	}
-	hash := HashToken(code)
-	n, err := s.dialect.completeLoginFlow(ctx, nil, id, userID, joinAMR(methods), hash, time.Now().UnixMilli())
-	if err != nil {
-		return "", "", "", fmt.Errorf("complete login flow: update: %w", err)
-	}
-	if n == 0 {
-		return "", "", "", ErrNotFound
-	}
-	return code, flow.RedirectURI, flow.State, nil
-}
-
-func (s *SQLStore) RedeemLoginFlow(ctx context.Context, codeHash string, family RefreshFamily, tok SessionRefreshToken) (LoginFlow, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-	flow, err := s.dialect.loginFlowByCodeHash(ctx, tx, codeHash)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: lookup: %w", err)
-	}
-	nowMs := time.Now().UnixMilli()
-	if flow.ConsumedAt != nil || flow.ExpiresAt <= nowMs || flow.UserID == uuid.Nil {
-		return LoginFlow{}, ErrNotFound
-	}
-	n, err := s.dialect.consumeLoginFlow(ctx, tx, flow.ID, codeHash, flow.UserID, nowMs)
-	if err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: consume: %w", err)
-	}
-	if n == 0 {
-		return LoginFlow{}, ErrNotFound
-	}
-	// Ensure the account row exists. Login completion creates the account
-	// for federated logins, and passkey registration already inserted it.
-	family.AccountID = flow.UserID
-	if err := s.dialect.ensureAccount(ctx, tx, flow.UserID, nowMs); err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: ensure account: %w", err)
-	}
-	if err := s.dialect.touchAccount(ctx, tx, flow.UserID, nowMs); err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: touch account: %w", err)
-	}
-	if err := s.insertSessionFamilyToken(ctx, tx, family, tok); err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: insert session: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return LoginFlow{}, fmt.Errorf("redeem login flow: commit: %w", err)
-	}
-	return flow, nil
 }
 
 func (s *SQLStore) insertSessionFamilyToken(ctx context.Context, tx *sql.Tx, fam RefreshFamily, tok SessionRefreshToken) error {
@@ -419,10 +305,3 @@ func (s *SQLStore) RevokeRefreshFamily(ctx context.Context, familyID uuid.UUID, 
 }
 
 var _ SessionStore = (*SQLStore)(nil)
-
-func strVal(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}

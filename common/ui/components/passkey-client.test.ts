@@ -53,24 +53,9 @@ afterEach(() => {
 const jsonResponse = (body: unknown) =>
     new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-const beginResponse = {
-    ceremony_id: 'ceremony-1',
-    login_options: { publicKey: { challenge: b64url(new Uint8Array([1])), allowCredentials: [] } },
-    register_options: {
-        publicKey: {
-            challenge: b64url(new Uint8Array([2])),
-            user: { id: b64url(new Uint8Array([3])), name: 'u', displayName: 'u' },
-            rp: { id: 'asbplayer.dev', name: 'asbplayer' },
-        },
-    },
-};
-
-describe('unified passkey endpoints', () => {
-    it('login begins once and finishes the assertion', async () => {
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(beginResponse))
-            .mockResolvedValueOnce(jsonResponse({ account_id: 'acct', redirect: 'https://ext/cb' }));
+describe('passkey finish endpoints', () => {
+    it('login requests an assertion and posts it to the login finish endpoint', async () => {
+        const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ redirect_url: 'https://ext/cb' }));
         vi.stubGlobal('fetch', fetchMock);
         const toJSON = vi.fn(() => ({ response: {} }));
         const credential = {
@@ -89,33 +74,42 @@ describe('unified passkey endpoints', () => {
         };
         const get = vi.fn().mockResolvedValue(credential);
         vi.stubGlobal('navigator', { credentials: { get, create: vi.fn() } });
+        const options = {
+            publicKey: { challenge: b64url(new Uint8Array([1])), allowCredentials: [] },
+        };
 
-        const result = await loginPasskey('https://api.test', 'flow-1', 'verifier-1');
+        const redirectUrl = await loginPasskey('https://api.test', 'ceremony-1', options);
 
-        expect(result).toEqual({ account_id: 'acct', redirect: 'https://ext/cb' });
-        expect(fetchMock.mock.calls[0][0]).toBe(
-            'https://api.test/auth/passkey/begin?auth_request_id=flow-1&flow_verifier=verifier-1'
-        );
-        expect(fetchMock.mock.calls[1][0]).toBe('https://api.test/auth/passkey/finish?ceremony_id=ceremony-1');
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
-            id: b64url(new Uint8Array([1, 2, 3])),
-            rawId: b64url(new Uint8Array([1, 2, 3])),
-            response: {
-                authenticatorData: b64url(new Uint8Array([4, 5])),
-                clientDataJSON: b64url(new Uint8Array([6, 7])),
-                signature: b64url(new Uint8Array([8, 9])),
-                userHandle: b64url(new Uint8Array([10, 11])),
+        expect(redirectUrl).toBe('https://ext/cb');
+        expect(fetchMock).toHaveBeenCalledOnce();
+        expect(fetchMock.mock.calls[0][0]).toBe('https://api.test/auth/passkey/login/finish');
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+            ceremony_id: 'ceremony-1',
+            credential: {
+                id: b64url(new Uint8Array([1, 2, 3])),
+                rawId: b64url(new Uint8Array([1, 2, 3])),
+                type: 'public-key',
+                authenticatorAttachment: 'platform',
+                clientExtensionResults: {},
+                response: {
+                    authenticatorData: b64url(new Uint8Array([4, 5])),
+                    clientDataJSON: b64url(new Uint8Array([6, 7])),
+                    signature: b64url(new Uint8Array([8, 9])),
+                    userHandle: b64url(new Uint8Array([10, 11])),
+                },
             },
         });
+        expect(get).toHaveBeenCalledWith({
+            publicKey: expect.objectContaining({
+                challenge: expect.any(ArrayBuffer),
+                allowCredentials: [],
+            }),
+        });
         expect(toJSON).not.toHaveBeenCalled();
-        expect(get).toHaveBeenCalledOnce();
     });
 
-    it('register begins once and finishes the attestation', async () => {
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(beginResponse))
-            .mockResolvedValueOnce(jsonResponse({ account_id: 'acct', redirect: 'https://ext/cb' }));
+    it('register requests an attestation and posts it to the register finish endpoint', async () => {
+        const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ redirect_url: 'https://ext/cb' }));
         vi.stubGlobal('fetch', fetchMock);
         const toJSON = vi.fn(() => ({ response: {} }));
         const credential = {
@@ -134,25 +128,62 @@ describe('unified passkey endpoints', () => {
         };
         const create = vi.fn().mockResolvedValue(credential);
         vi.stubGlobal('navigator', { credentials: { get: vi.fn(), create } });
+        const options = {
+            publicKey: {
+                challenge: b64url(new Uint8Array([2])),
+                user: { id: b64url(new Uint8Array([3])), name: 'u', displayName: 'u' },
+                rp: { id: 'asbplayer.dev', name: 'asbplayer' },
+            },
+        };
 
-        const result = await registerPasskey('https://api.test', 'flow-2', 'verifier-2');
+        const redirectUrl = await registerPasskey('https://api.test', 'ceremony-1', options);
 
-        expect(result.account_id).toBe('acct');
-        expect(fetchMock.mock.calls[0][0]).toBe(
-            'https://api.test/auth/passkey/begin?auth_request_id=flow-2&flow_verifier=verifier-2'
-        );
-        expect(fetchMock.mock.calls[1][0]).toBe('https://api.test/auth/passkey/finish?ceremony_id=ceremony-1');
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
-            id: b64url(new Uint8Array([12, 13, 14])),
-            rawId: b64url(new Uint8Array([12, 13, 14])),
-            response: {
-                attestationObject: b64url(new Uint8Array([15, 16])),
-                clientDataJSON: b64url(new Uint8Array([17, 18])),
-                authenticatorData: b64url(new Uint8Array([19, 20])),
-                transports: ['internal'],
+        expect(redirectUrl).toBe('https://ext/cb');
+        expect(fetchMock).toHaveBeenCalledOnce();
+        expect(fetchMock.mock.calls[0][0]).toBe('https://api.test/auth/passkey/register/finish');
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+            ceremony_id: 'ceremony-1',
+            credential: {
+                id: b64url(new Uint8Array([12, 13, 14])),
+                rawId: b64url(new Uint8Array([12, 13, 14])),
+                type: 'public-key',
+                authenticatorAttachment: 'platform',
+                clientExtensionResults: {},
+                response: {
+                    attestationObject: b64url(new Uint8Array([15, 16])),
+                    clientDataJSON: b64url(new Uint8Array([17, 18])),
+                    authenticatorData: b64url(new Uint8Array([19, 20])),
+                    transports: ['internal'],
+                },
             },
         });
+        expect(create).toHaveBeenCalledWith({
+            publicKey: expect.objectContaining({
+                challenge: expect.any(ArrayBuffer),
+                user: expect.objectContaining({ id: expect.any(ArrayBuffer) }),
+            }),
+        });
         expect(toJSON).not.toHaveBeenCalled();
-        expect(create).toHaveBeenCalledOnce();
+    });
+
+    it('rejects a finish response without redirect_url', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse({})));
+        const credential = {
+            id: 'a',
+            rawId: new Uint8Array([1]).buffer,
+            type: 'public-key',
+            getClientExtensionResults: () => ({}),
+            response: { attestationObject: new Uint8Array([1]).buffer, clientDataJSON: new Uint8Array([1]).buffer },
+        };
+        vi.stubGlobal('navigator', { credentials: { get: vi.fn(), create: vi.fn().mockResolvedValue(credential) } });
+
+        await expect(
+            registerPasskey('https://api.test', 'ceremony-1', {
+                publicKey: {
+                    challenge: b64url(new Uint8Array([2])),
+                    user: { id: b64url(new Uint8Array([3])) },
+                },
+            })
+        ).rejects.toThrow('redirect_url');
     });
 });

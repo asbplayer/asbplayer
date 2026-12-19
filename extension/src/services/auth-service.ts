@@ -3,9 +3,11 @@ import type {
     AuthState,
     AuthStateMessage,
     ExtensionToAsbPlayerCommand,
+    PasskeyCeremonyStartResponse,
     PasskeyLinkBeginResponse,
 } from '@project/common';
 import project from '@project/common/project';
+import { authPageUrl } from '@project/common/util/auth-url';
 import type { StorageArea } from '@/services/extension-settings-storage';
 import { sendToTab } from '@/services/messaging';
 
@@ -79,6 +81,22 @@ async function s256(value: string): Promise<string> {
     return base64Url(new Uint8Array(digest));
 }
 
+function requiredString(data: Record<string, unknown>, key: string): string {
+    const value = data[key];
+    if (typeof value !== 'string' || !value) {
+        throw new Error(`Sign-in start response missing ${key}`);
+    }
+    return value;
+}
+
+function requiredRecord(data: Record<string, unknown>, key: string): Record<string, unknown> {
+    const value = data[key];
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(`Sign-in start response missing ${key}`);
+    }
+    return value as Record<string, unknown>;
+}
+
 function stateFromSession(session: StoredAuthSession | undefined): AuthState {
     if (!session) {
         return { signedIn: false };
@@ -113,7 +131,8 @@ export class AuthService {
     constructor(
         private readonly storage: AuthStorage = browser.storage.local,
         private readonly backendUrl: string | (() => Promise<string>) = project.urls.api,
-        private readonly now: () => number = Date.now
+        private readonly now: () => number = Date.now,
+        private readonly appUrl: string | (() => Promise<string>) = project.urls.app
     ) {}
 
     async getState(): Promise<AuthState> {
@@ -137,41 +156,101 @@ export class AuthService {
 
     private async backendUrlValue(): Promise<string> {
         const configured = typeof this.backendUrl === 'function' ? await this.backendUrl() : this.backendUrl;
-        const normalized = configured.trim().replace(/\/+$/, '');
+        const normalized = (configured ?? '').trim().replace(/\/+$/, '');
         if (!normalized) {
             throw new Error('Backend URL is not configured');
         }
         return normalized;
     }
 
-    private async runStartLogin(originTabId?: number): Promise<AuthState> {
-        const version = ++this.sessionVersion;
-        this.refreshPromise = undefined;
+    private async appUrlValue(): Promise<string> {
+        const configured = typeof this.appUrl === 'function' ? await this.appUrl() : this.appUrl;
+        const normalized = (configured ?? '').trim().replace(/\/+$/, '');
+        if (!normalized) {
+            throw new Error('App URL is not configured');
+        }
+        return normalized;
+    }
+
+    private async storePendingLogin(pending: PendingLogin): Promise<void> {
+        await this.storage.set({ [authPendingLoginKey]: pending });
+    }
+
+    private async getPendingLogin(): Promise<PendingLogin | undefined> {
+        return (await this.storage.get(authPendingLoginKey))?.[authPendingLoginKey] as PendingLogin | undefined;
+    }
+
+    private async postStart(
+        backendUrl: string,
+        path: string,
+        body: Record<string, unknown>
+    ): Promise<Record<string, unknown>> {
+        const response = await fetch(`${backendUrl}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        const data = (await response.json().catch(() => ({}))) as Record<string, unknown> & {
+            error?: string;
+            error_description?: string;
+        };
+        if (!response.ok) {
+            throw new Error(data.error_description ?? data.error ?? `sign-in start failed (${response.status})`);
+        }
+        return data;
+    }
+
+    async startOidcLogin(provider: string): Promise<string> {
         const backendUrl = await this.backendUrlValue();
         const redirectUri = browser.identity.getRedirectURL();
         const verifier = randomValue();
-        const state = randomValue();
-        const pending: PendingLogin = {
-            state,
-            verifier,
-            redirectUri,
-            backendUrl,
-        };
-        await this.storage.set({ [authPendingLoginKey]: pending });
+        const codeChallenge = await s256(verifier);
+        const response = await this.postStart(backendUrl, '/auth/oidc/start', {
+            provider,
+            redirect_uri: redirectUri,
+            code_challenge: codeChallenge,
+        });
+        const redirectUrl = requiredString(response, 'redirect_url');
+        const state = requiredString(response, 'state');
+        await this.storePendingLogin({ state, verifier, redirectUri, backendUrl });
+        return redirectUrl;
+    }
+
+    private async startPasskey(
+        path: '/auth/passkey/login/start' | '/auth/passkey/register/start'
+    ): Promise<PasskeyCeremonyStartResponse> {
+        const backendUrl = await this.backendUrlValue();
+        const redirectUri = browser.identity.getRedirectURL();
+        const verifier = randomValue();
+        const codeChallenge = await s256(verifier);
+        const response = await this.postStart(backendUrl, path, {
+            redirect_uri: redirectUri,
+            code_challenge: codeChallenge,
+        });
+        const ceremonyId = requiredString(response, 'ceremony_id');
+        const options = requiredRecord(response, 'options');
+        const state = requiredString(response, 'state');
+        await this.storePendingLogin({ state, verifier, redirectUri, backendUrl });
+        return { ceremonyId, options };
+    }
+
+    startPasskeyLogin(): Promise<PasskeyCeremonyStartResponse> {
+        return this.startPasskey('/auth/passkey/login/start');
+    }
+
+    startPasskeyRegistration(): Promise<PasskeyCeremonyStartResponse> {
+        return this.startPasskey('/auth/passkey/register/start');
+    }
+
+    private async runStartLogin(originTabId?: number): Promise<AuthState> {
+        const version = ++this.sessionVersion;
+        this.refreshPromise = undefined;
+        const appUrl = await this.appUrlValue();
+        await this.storage.remove(authPendingLoginKey);
 
         try {
-            const authorizeUrl = new URL(`${backendUrl}/auth/authorize`);
-            authorizeUrl.search = new URLSearchParams({
-                client_id: authClientId,
-                redirect_uri: redirectUri,
-                response_type: 'code',
-                state,
-                code_challenge: await s256(verifier),
-                code_challenge_method: 'S256',
-            }).toString();
-
             const callbackUrl = await browser.identity.launchWebAuthFlow({
-                url: authorizeUrl.toString(),
+                url: authPageUrl(appUrl, { extensionLogin: true }),
                 interactive: true,
             });
             if (!callbackUrl) {
@@ -183,7 +262,11 @@ export class AuthService {
             if (error) {
                 throw new Error(callback.searchParams.get('error_description') ?? error);
             }
-            if (callback.searchParams.get('state') !== state) {
+            const pending = await this.getPendingLogin();
+            if (!pending) {
+                throw new Error('Sign-in was not started from the extension');
+            }
+            if (callback.searchParams.get('state') !== pending.state) {
                 throw new Error('Sign-in response state did not match');
             }
             const code = callback.searchParams.get('code');
@@ -191,9 +274,9 @@ export class AuthService {
                 throw new Error('Sign-in response did not include an authorization code');
             }
 
-            const token = await this.exchangeCode(backendUrl, code, redirectUri, verifier);
+            const token = await this.exchangeCode(pending.backendUrl, code, pending.redirectUri, pending.verifier);
             const session: StoredAuthSession = {
-                backendUrl,
+                backendUrl: pending.backendUrl,
                 accessToken: token.access_token,
                 refreshToken: token.refresh_token,
                 expiresAt: this.now() + token.expires_in * 1000,
@@ -330,13 +413,6 @@ export class AuthService {
         };
         void promise.then(clear, clear);
         return promise;
-    }
-
-    async getPendingLoginVerifier(): Promise<string | null> {
-        const pending = (await this.storage.get(authPendingLoginKey))?.[authPendingLoginKey] as
-            | PendingLogin
-            | undefined;
-        return pending?.verifier ?? null;
     }
 
     async finishLinkOidc(linkFlowId: string): Promise<AuthMethod> {

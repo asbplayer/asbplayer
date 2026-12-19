@@ -5,21 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 )
 
 // ErrNotFound is returned when a lookup finds nothing.
 var ErrNotFound = errors.New("store: not found")
-
-// FlowMode selects what completing a flow establishes.
-type FlowMode string
-
-const (
-	FlowModeLogin FlowMode = "login"
-	FlowModeLink  FlowMode = "link"
-)
 
 // ScopeMode distinguishes default client grants (which follow the current
 // client policy) from explicit scope subsets frozen at authorization time.
@@ -41,17 +32,6 @@ func parseScopeMode(raw string) (ScopeMode, error) {
 	}
 }
 
-func parseFlowMode(raw string) (FlowMode, error) {
-	switch FlowMode(raw) {
-	case FlowModeLogin:
-		return FlowModeLogin, nil
-	case FlowModeLink:
-		return FlowModeLink, nil
-	default:
-		return "", fmt.Errorf("store: invalid flow mode %q", raw)
-	}
-}
-
 // Account is the persisted account row (created on first passkey/OIDC login).
 type Account struct {
 	ID             uuid.UUID
@@ -69,17 +49,6 @@ type Store interface {
 var (
 	_ Store = (*SQLStore)(nil)
 )
-
-func NowMs(t time.Time) int64 { return t.UnixMilli() }
-
-func StrPtr(s string) *string { return &s }
-
-func optionalUUIDString(id uuid.UUID) string {
-	if id == uuid.Nil {
-		return ""
-	}
-	return id.String()
-}
 
 func parseRequiredUUID(raw string) (uuid.UUID, error) {
 	if raw == "" {

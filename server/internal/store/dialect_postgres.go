@@ -22,8 +22,11 @@ func (d postgresDialect) q(tx *sql.Tx) *pgdb.Queries {
 	return pgdb.New(d.db)
 }
 
-func flowFromPg(r pgdb.LoginFlow) (LoginFlow, error) {
-	return buildLoginFlow(r.ID, r.ClientID, r.RedirectUri, r.State, r.CodeChallenge, r.Mode, r.UserID, r.Amr, r.Scopes, r.ScopeMode, r.CodeHash, r.ExpiresAt, r.ConsumedAt, r.CreatedAt)
+func nullableString(s string) sql.NullString {
+	if s == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: s, Valid: true}
 }
 
 func tokenFromPg(t pgdb.SessionRefreshToken) (SessionRefreshToken, error) {
@@ -42,76 +45,220 @@ func authMethodFromPg(m pgdb.AuthMethod) (AuthMethod, error) {
 	return buildAuthMethod(m.ID, m.AccountID, m.Kind, m.PasskeyBackupEligible, m.PasskeyBackupState, m.IdentityIssuer.String, m.IdentitySub.String, m.CreatedAt, m.LastUsedAt)
 }
 
-func oidcFlowFromPg(f pgdb.OidcFlow) (OIDCFlow, error) {
-	return buildOIDCFlow(f.ID, f.State, f.Provider, f.Nonce, f.CodeVerifier, f.RedirectUri, f.Mode, f.AuthRequestID, f.AccountID, f.ConsumedAt, f.VerifiedAt, f.CompletedAt, f.Kind, f.Issuer, f.Sub, f.ExpiresAt, f.CreatedAt)
+func loginAttemptFromPg(r pgdb.LoginAttempt) (LoginAttempt, error) {
+	id, err := parseRequiredUUID(r.ID)
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	accountID, err := parseOptionalUUID(r.AccountID.String)
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	proposedAccountID, err := parseOptionalUUID(r.WebauthnProposedAccountID.String)
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	scopeMode, err := parseScopeMode(r.ScopeMode)
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	return LoginAttempt{
+		ID: id, Method: r.Method, RedirectURI: r.RedirectUri, AppState: r.AppState,
+		CodeChallenge: r.CodeChallenge, Scopes: splitSpace(r.Scopes), ScopeMode: scopeMode,
+		ExpiresAt: r.ExpiresAt, CreatedAt: r.CreatedAt, AuthConsumedAt: intPtr(r.AuthConsumedAt),
+		AccountID: accountID, AMR: splitAMR(r.Amr), CodeHash: strPtr(r.CodeHash),
+		CodeExpiresAt: intPtr(r.CodeExpiresAt), CodeConsumedAt: intPtr(r.CodeConsumedAt),
+		OIDCProvider: r.OidcProvider.String, OIDCState: r.OidcState.String, OIDCNonce: r.OidcNonce.String,
+		OIDCCodeVerifier: r.OidcCodeVerifier.String, OIDCCallbackURI: r.OidcCallbackUri.String,
+		WebAuthnOperation: r.WebauthnOperation.String, WebAuthnProposedAccountID: proposedAccountID,
+		WebAuthnCeremonyPayload: r.WebauthnCeremonyPayload.String,
+	}, nil
 }
 
-func (d postgresDialect) createLoginFlow(ctx context.Context, f LoginFlow) error {
-	return d.q(nil).InsertLoginFlow(ctx, pgdb.InsertLoginFlowParams{
-		ID: f.ID.String(), ClientID: f.ClientID, RedirectUri: f.RedirectURI, State: f.State,
-		CodeChallenge: f.CodeChallenge, Mode: string(f.Mode), UserID: optionalUUIDString(f.UserID), Amr: joinAMR(f.AMR), ScopeMode: string(f.ScopeMode),
-		Scopes: joinSpace(f.Scopes), CodeHash: nullStr(f.CodeHash), ExpiresAt: f.ExpiresAt,
-		ConsumedAt: nullInt(f.ConsumedAt), CreatedAt: f.CreatedAt,
+func linkAttemptFromPg(r pgdb.LinkAttempt) (LinkAttempt, error) {
+	id, err := parseRequiredUUID(r.ID)
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	accountID, err := parseRequiredUUID(r.AccountID)
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return LinkAttempt{
+		ID: id, Method: r.Method, AccountID: accountID, ExpiresAt: r.ExpiresAt,
+		CreatedAt: r.CreatedAt, AuthConsumedAt: intPtr(r.AuthConsumedAt), CompletedAt: intPtr(r.CompletedAt),
+		OIDCProvider: r.OidcProvider.String, OIDCState: r.OidcState.String, OIDCNonce: r.OidcNonce.String,
+		OIDCCodeVerifier: r.OidcCodeVerifier.String, OIDCCallbackURI: r.OidcCallbackUri.String,
+		OIDCVerifiedAt: intPtr(r.OidcVerifiedAt), OIDCKind: r.OidcKind.String,
+		OIDCIssuer: r.OidcIssuer.String, OIDCSub: r.OidcSub.String,
+		WebAuthnCeremonyPayload: r.WebauthnCeremonyPayload.String,
+	}, nil
+}
+
+func (d postgresDialect) insertLoginAttempt(ctx context.Context, a LoginAttempt) error {
+	return d.q(nil).InsertLoginAttempt(ctx, pgdb.InsertLoginAttemptParams{
+		ID: a.ID.String(), Method: a.Method, RedirectUri: a.RedirectURI, AppState: a.AppState,
+		CodeChallenge: a.CodeChallenge, Scopes: joinSpace(a.Scopes), ScopeMode: string(a.ScopeMode),
+		ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt, AuthConsumedAt: nullInt(a.AuthConsumedAt),
+		AccountID: nullUUID(a.AccountID), Amr: joinAMR(a.AMR), CodeHash: nullStr(a.CodeHash),
+		CodeExpiresAt: nullInt(a.CodeExpiresAt), CodeConsumedAt: nullInt(a.CodeConsumedAt),
+		OidcProvider: nullableString(a.OIDCProvider), OidcState: nullableString(a.OIDCState),
+		OidcNonce: nullableString(a.OIDCNonce), OidcCodeVerifier: nullableString(a.OIDCCodeVerifier),
+		OidcCallbackUri: nullableString(a.OIDCCallbackURI), WebauthnOperation: nullableString(a.WebAuthnOperation),
+		WebauthnProposedAccountID: nullUUID(a.WebAuthnProposedAccountID),
+		WebauthnCeremonyPayload:   nullableString(a.WebAuthnCeremonyPayload),
 	})
 }
 
-func (d postgresDialect) loginFlowByID(ctx context.Context, tx *sql.Tx, id uuid.UUID) (LoginFlow, error) {
-	r, err := d.q(tx).GetLoginFlowByID(ctx, id.String())
+func (d postgresDialect) consumeOIDCLoginAttemptByState(ctx context.Context, state string, nowMs int64) (LoginAttempt, error) {
+	r, err := d.q(nil).ConsumeOIDCLoginAttemptByState(ctx, pgdb.ConsumeOIDCLoginAttemptByStateParams{
+		NowMs: nullInt(&nowMs), OidcState: nullableString(state),
+	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return LoginFlow{}, ErrNotFound
+		return LoginAttempt{}, ErrNotFound
 	}
 	if err != nil {
-		return LoginFlow{}, err
+		return LoginAttempt{}, err
 	}
-	flow, err := flowFromPg(r)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	return flow, nil
+	return loginAttemptFromPg(r)
 }
 
-func (d postgresDialect) pendingLoginFlow(ctx context.Context, tx *sql.Tx, id uuid.UUID, nowMs int64) (LoginFlow, error) {
-	r, err := d.q(tx).GetPendingLoginFlow(ctx, pgdb.GetPendingLoginFlowParams{
-		ID: id.String(), NowMs: nowMs,
+func (d postgresDialect) consumePasskeyLoginAttempt(ctx context.Context, id uuid.UUID, operation string, nowMs int64) (LoginAttempt, error) {
+	r, err := d.q(nil).ConsumePasskeyLoginAttempt(ctx, pgdb.ConsumePasskeyLoginAttemptParams{
+		NowMs: nullInt(&nowMs), ID: id.String(), Operation: nullableString(operation),
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return LoginFlow{}, ErrNotFound
+		return LoginAttempt{}, ErrNotFound
 	}
 	if err != nil {
-		return LoginFlow{}, err
+		return LoginAttempt{}, err
 	}
-	flow, err := flowFromPg(r)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	return flow, nil
+	return loginAttemptFromPg(r)
 }
 
-func (d postgresDialect) loginFlowByCodeHash(ctx context.Context, tx *sql.Tx, codeHash string) (LoginFlow, error) {
-	r, err := d.q(tx).GetLoginFlowByCodeHash(ctx, nullStr(&codeHash))
+func (d postgresDialect) getLoginAttemptByCodeHash(ctx context.Context, tx *sql.Tx, codeHash string) (LoginAttempt, error) {
+	r, err := d.q(tx).GetLoginAttemptByCodeHash(ctx, nullableString(codeHash))
 	if errors.Is(err, sql.ErrNoRows) {
-		return LoginFlow{}, ErrNotFound
+		return LoginAttempt{}, ErrNotFound
 	}
 	if err != nil {
-		return LoginFlow{}, err
+		return LoginAttempt{}, err
 	}
-	flow, err := flowFromPg(r)
-	if err != nil {
-		return LoginFlow{}, err
-	}
-	return flow, nil
+	return loginAttemptFromPg(r)
 }
 
-func (d postgresDialect) completeLoginFlow(ctx context.Context, tx *sql.Tx, id, userID uuid.UUID, amr, codeHash string, nowMs int64) (int64, error) {
-	return d.q(tx).CompleteLoginFlow(ctx, pgdb.CompleteLoginFlowParams{
-		UserID: userID.String(), Amr: amr, CodeHash: nullStr(&codeHash), ID: id.String(), NowMs: nowMs,
+func (d postgresDialect) consumeLoginAttemptCode(ctx context.Context, tx *sql.Tx, codeHash string, nowMs int64) (LoginAttempt, error) {
+	r, err := d.q(tx).ConsumeLoginAttemptCode(ctx, pgdb.ConsumeLoginAttemptCodeParams{
+		NowMs: nullInt(&nowMs), CodeHash: nullableString(codeHash),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LoginAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	return loginAttemptFromPg(r)
+}
+
+func (d postgresDialect) completeLoginAttempt(ctx context.Context, tx *sql.Tx, id, accountID uuid.UUID, amr, codeHash string, codeExpiresAt int64) (LoginAttempt, error) {
+	r, err := d.q(tx).CompleteLoginAttempt(ctx, pgdb.CompleteLoginAttemptParams{
+		AccountID: nullUUID(accountID), Amr: amr, CodeHash: nullableString(codeHash),
+		CodeExpiresAt: nullInt(&codeExpiresAt), ID: id.String(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LoginAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LoginAttempt{}, err
+	}
+	return loginAttemptFromPg(r)
+}
+
+func (d postgresDialect) deleteExpiredLoginAttempts(ctx context.Context, nowMs int64) error {
+	return d.q(nil).DeleteExpiredLoginAttempts(ctx, nowMs)
+}
+
+func (d postgresDialect) insertLinkAttempt(ctx context.Context, a LinkAttempt) error {
+	return d.q(nil).InsertLinkAttempt(ctx, pgdb.InsertLinkAttemptParams{
+		ID: a.ID.String(), Method: a.Method, AccountID: a.AccountID.String(),
+		ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt, AuthConsumedAt: nullInt(a.AuthConsumedAt),
+		CompletedAt: nullInt(a.CompletedAt), OidcProvider: nullableString(a.OIDCProvider),
+		OidcState: nullableString(a.OIDCState), OidcNonce: nullableString(a.OIDCNonce),
+		OidcCodeVerifier: nullableString(a.OIDCCodeVerifier), OidcCallbackUri: nullableString(a.OIDCCallbackURI),
+		OidcVerifiedAt: nullInt(a.OIDCVerifiedAt), OidcKind: nullableString(a.OIDCKind),
+		OidcIssuer: nullableString(a.OIDCIssuer), OidcSub: nullableString(a.OIDCSub),
+		WebauthnCeremonyPayload: nullableString(a.WebAuthnCeremonyPayload),
 	})
 }
 
-func (d postgresDialect) consumeLoginFlow(ctx context.Context, tx *sql.Tx, id uuid.UUID, codeHash string, userID uuid.UUID, nowMs int64) (int64, error) {
-	return d.q(tx).ConsumeLoginFlow(ctx, pgdb.ConsumeLoginFlowParams{
-		ConsumedAt: nullInt(&nowMs), ID: id.String(), CodeHash: nullStr(&codeHash), UserID: userID.String(), NowMs: nowMs,
+func (d postgresDialect) consumeOIDCLinkAttemptByState(ctx context.Context, state string, nowMs int64) (LinkAttempt, error) {
+	r, err := d.q(nil).ConsumeOIDCLinkAttemptByState(ctx, pgdb.ConsumeOIDCLinkAttemptByStateParams{
+		NowMs: nullInt(&nowMs), OidcState: nullableString(state),
 	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LinkAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return linkAttemptFromPg(r)
+}
+
+func (d postgresDialect) verifyOIDCLinkAttempt(ctx context.Context, id uuid.UUID, kind, issuer, sub string, verifiedAt, expiresAt int64) (LinkAttempt, error) {
+	r, err := d.q(nil).VerifyOIDCLinkAttempt(ctx, pgdb.VerifyOIDCLinkAttemptParams{
+		VerifiedAt: nullInt(&verifiedAt), Kind: nullableString(kind), Issuer: nullableString(issuer),
+		Sub: nullableString(sub), ExpiresAt: expiresAt, ID: id.String(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LinkAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return linkAttemptFromPg(r)
+}
+
+func (d postgresDialect) completeOIDCLinkAttempt(ctx context.Context, tx *sql.Tx, id, accountID uuid.UUID, nowMs int64) (LinkAttempt, error) {
+	r, err := d.q(tx).CompleteOIDCLinkAttempt(ctx, pgdb.CompleteOIDCLinkAttemptParams{
+		NowMs: nullInt(&nowMs), ID: id.String(), AccountID: accountID.String(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LinkAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return linkAttemptFromPg(r)
+}
+
+func (d postgresDialect) consumePasskeyLinkAttempt(ctx context.Context, id, accountID uuid.UUID, nowMs int64) (LinkAttempt, error) {
+	r, err := d.q(nil).ConsumePasskeyLinkAttempt(ctx, pgdb.ConsumePasskeyLinkAttemptParams{
+		NowMs: nullInt(&nowMs), ID: id.String(), AccountID: accountID.String(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LinkAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return linkAttemptFromPg(r)
+}
+
+func (d postgresDialect) completePasskeyLinkAttempt(ctx context.Context, tx *sql.Tx, id, accountID uuid.UUID, nowMs int64) (LinkAttempt, error) {
+	r, err := d.q(tx).CompletePasskeyLinkAttempt(ctx, pgdb.CompletePasskeyLinkAttemptParams{
+		NowMs: nullInt(&nowMs), ID: id.String(), AccountID: accountID.String(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return LinkAttempt{}, ErrNotFound
+	}
+	if err != nil {
+		return LinkAttempt{}, err
+	}
+	return linkAttemptFromPg(r)
+}
+
+func (d postgresDialect) deleteExpiredLinkAttempts(ctx context.Context, nowMs int64) error {
+	return d.q(nil).DeleteExpiredLinkAttempts(ctx, nowMs)
 }
 
 func (d postgresDialect) ensureAccount(ctx context.Context, tx *sql.Tx, accountID uuid.UUID, nowMs int64) error {
@@ -325,74 +472,6 @@ func (d postgresDialect) deleteAuthMethodIfNotLast(ctx context.Context, tx *sql.
 	})
 }
 
-func (d postgresDialect) insertOIDCFlow(ctx context.Context, flow OIDCFlow) error {
-	return d.q(nil).InsertOIDCFlow(ctx, pgdb.InsertOIDCFlowParams{
-		ID: flow.ID.String(), State: flow.State, Provider: flow.Provider, Nonce: flow.Nonce,
-		CodeVerifier: flow.CodeVerifier, RedirectUri: flow.RedirectURI, Mode: string(flow.Mode),
-		AuthRequestID: optionalUUIDString(flow.AuthRequestID), AccountID: optionalUUIDString(flow.AccountID),
-		ExpiresAt: flow.ExpiresAt, CreatedAt: flow.CreatedAt,
-	})
-}
-
-func (d postgresDialect) consumeOIDCFlowByState(ctx context.Context, tx *sql.Tx, state string, nowMs int64) (OIDCFlow, error) {
-	f, err := d.q(tx).ConsumeOIDCFlowByState(ctx, pgdb.ConsumeOIDCFlowByStateParams{
-		NowMs: nullInt(&nowMs), State: state,
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return OIDCFlow{}, ErrNotFound
-	}
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	flow, err := oidcFlowFromPg(f)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	return flow, nil
-}
-
-func (d postgresDialect) verifyOIDCFlow(ctx context.Context, tx *sql.Tx, id uuid.UUID, kind, issuer, sub string, verifiedAt, expiresAt int64) (OIDCFlow, error) {
-	f, err := d.q(tx).VerifyOIDCFlow(ctx, pgdb.VerifyOIDCFlowParams{
-		VerifiedAt: nullInt(&verifiedAt), Kind: kind, Issuer: issuer, Sub: sub, ExpiresAt: expiresAt, ID: id.String(),
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return OIDCFlow{}, ErrNotFound
-	}
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	flow, err := oidcFlowFromPg(f)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	return flow, nil
-}
-
-func (d postgresDialect) completeOIDCLink(ctx context.Context, tx *sql.Tx, id, accountID uuid.UUID, nowMs int64) (OIDCFlow, error) {
-	f, err := d.q(tx).CompleteOIDCLink(ctx, pgdb.CompleteOIDCLinkParams{
-		NowMs: nullInt(&nowMs), ID: id.String(), AccountID: accountID.String(),
-	})
-	if errors.Is(err, sql.ErrNoRows) {
-		return OIDCFlow{}, ErrNotFound
-	}
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	flow, err := oidcFlowFromPg(f)
-	if err != nil {
-		return OIDCFlow{}, err
-	}
-	return flow, nil
-}
-
-func (d postgresDialect) deleteOIDCFlow(ctx context.Context, id uuid.UUID) error {
-	return d.q(nil).DeleteOIDCFlow(ctx, id.String())
-}
-
-func (d postgresDialect) deleteExpiredOIDCFlows(ctx context.Context, nowMs int64) error {
-	return d.q(nil).DeleteExpiredOIDCFlows(ctx, nowMs)
-}
-
 func (d postgresDialect) passkeyCredentialByID(ctx context.Context, credentialID string) (StoredCredential, error) {
 	m, err := d.q(nil).GetAuthMethodByCredentialID(ctx, sql.NullString{String: credentialID, Valid: true})
 	if errors.Is(err, sql.ErrNoRows) {
@@ -426,51 +505,14 @@ func (d postgresDialect) passkeyCredentials(ctx context.Context, accountID uuid.
 	return out, nil
 }
 
-func (d postgresDialect) updatePasskeyLogin(ctx context.Context, credentialID string, signCount uint32, backupEligible, backupState bool, lastUsedMs int64) error {
-	n, err := d.q(nil).UpdateAuthMethodLogin(ctx, pgdb.UpdateAuthMethodLoginParams{
+func (d postgresDialect) updatePasskeyLogin(ctx context.Context, tx *sql.Tx, credentialID string, signCount uint32, backupEligible, backupState bool, lastUsedMs int64) (int64, error) {
+	return d.q(tx).UpdateAuthMethodLogin(ctx, pgdb.UpdateAuthMethodLoginParams{
 		SignCount:      sql.NullInt64{Int64: int64(signCount), Valid: true},
 		BackupEligible: sql.NullInt64{Int64: boolToInt64(backupEligible), Valid: true},
 		BackupState:    sql.NullInt64{Int64: boolToInt64(backupState), Valid: true},
 		LastUsedAt:     sql.NullInt64{Int64: lastUsedMs, Valid: true},
 		CredentialID:   sql.NullString{String: credentialID, Valid: true},
 	})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
-func (d postgresDialect) deleteExpiredWebauthnCeremonies(ctx context.Context, nowMs int64) error {
-	return d.q(nil).DeleteExpiredWebauthnCeremonies(ctx, nowMs)
-}
-
-func (d postgresDialect) insertWebauthnCeremony(ctx context.Context, id uuid.UUID, kind CeremonyKind, authRequestID, userID uuid.UUID, payload string, expiresMs, nowMs int64) error {
-	return d.q(nil).InsertWebauthnCeremony(ctx, pgdb.InsertWebauthnCeremonyParams{
-		ID: id.String(), Kind: string(kind), AuthRequestID: optionalUUIDString(authRequestID), UserID: optionalUUIDString(userID),
-		Payload: payload, ExpiresAt: expiresMs, CreatedAt: nowMs,
-	})
-}
-
-func (d postgresDialect) consumeWebauthnCeremony(ctx context.Context, id uuid.UUID) (string, uuid.UUID, uuid.UUID, int64, error) {
-	r, err := d.q(nil).ConsumeWebauthnCeremony(ctx, id.String())
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", uuid.Nil, uuid.Nil, 0, ErrNotFound
-	}
-	if err != nil {
-		return "", uuid.Nil, uuid.Nil, 0, err
-	}
-	userID, err := parseOptionalUUID(r.UserID)
-	if err != nil {
-		return "", uuid.Nil, uuid.Nil, 0, err
-	}
-	authRequestID, err := parseOptionalUUID(r.AuthRequestID)
-	if err != nil {
-		return "", uuid.Nil, uuid.Nil, 0, err
-	}
-	return r.Payload, userID, authRequestID, r.ExpiresAt, nil
 }
 
 func (d postgresDialect) deleteUsedSessionRefreshTokens(ctx context.Context, tx *sql.Tx, familyID uuid.UUID, cutoffMs int64) (int64, error) {
