@@ -33,6 +33,7 @@ import type { AsbplayerSettings, DictionaryTrack, TokenAnnotationConfig, TokenSt
 import {
     effectiveSubtitleListCustomization,
     SubtitleListTimestampDisplay,
+    textSubtitleSettingsForTrack,
     tokenAnnotationStyleValues,
 } from '@project/common/settings';
 import {
@@ -195,6 +196,7 @@ interface SubtitleRowContext {
     showCopyButton: boolean;
     timestampDisplay: SubtitleListTimestampDisplay;
     disabledSubtitleTracks: { [track: number]: boolean };
+    subtitleSettings: AsbplayerSettings;
     dictionaryTracks: DictionaryTrack[];
     richTextWindowRef: React.RefObject<RichTextWindow>;
     selectedSubtitleIndexes?: boolean[];
@@ -388,6 +390,7 @@ interface SubtitleRowCellsProps {
     subtitle: DisplaySubtitleModel;
     selectionState: SelectionState | undefined;
     disabled: boolean;
+    blurred: boolean;
     compressed: boolean;
     showCopyButton: boolean;
     timestampDisplay: SubtitleListTimestampDisplay;
@@ -404,6 +407,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
     subtitle,
     selectionState,
     disabled,
+    blurred,
     compressed,
     showCopyButton,
     timestampDisplay,
@@ -416,6 +420,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
     const classes = useSubtitleRowStyles();
     const { t } = useTranslation();
     const className = `${compressed ? classes.compressedSubtitle : classes.subtitle} asb-subtitles`.trim();
+    const blurredClassName = blurred ? ' asbplayer-subtitles-blurred' : '';
     const disabledClassName = disabled ? classes.disabledSubtitle : '';
     const content = subtitle.textImage ? (
         <SubtitleTextImage availableWidth={window.screen.availWidth / 2} subtitle={subtitle} scale={1} />
@@ -439,7 +444,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
 
     return (
         <>
-            <TableCell className={className}>{content}</TableCell>
+            <TableCell className={`${className}${blurredClassName}`}>{content}</TableCell>
             {showCopyButton && (
                 <TableCell className={classes.copyButton}>
                     <IconButton disabled={selectionState !== undefined} onClick={(e) => onCopySubtitle(e, index)}>
@@ -480,6 +485,7 @@ const renderSubtitleRow = (index: number, subtitle: DisplaySubtitleModel, contex
             context.highlightedJumpToSubtitleIndex
         )}
         disabled={!!context.disabledSubtitleTracks[subtitle.track]}
+        blurred={!!textSubtitleSettingsForTrack(context.subtitleSettings, subtitle.track).subtitleBlur}
         compressed={context.compressed}
         showCopyButton={context.showCopyButton}
         timestampDisplay={context.timestampDisplay}
@@ -1626,6 +1632,7 @@ export default function SubtitlePlayer({
             showCopyButton: showCopyButton && subtitleListCustomization.showMiningButton,
             timestampDisplay: subtitleListCustomization.timestampDisplay,
             disabledSubtitleTracks,
+            subtitleSettings: settings,
             dictionaryTracks: playbackSettings.dictionaryTracks,
             richTextWindowRef,
             selectedSubtitleIndexes,
@@ -1644,6 +1651,7 @@ export default function SubtitlePlayer({
             subtitleListCustomization.showMiningButton,
             subtitleListCustomization.timestampDisplay,
             disabledSubtitleTracks,
+            settings,
             playbackSettings.dictionaryTracks,
             selectedSubtitleIndexes,
             highlightedJumpToSubtitleIndex,
