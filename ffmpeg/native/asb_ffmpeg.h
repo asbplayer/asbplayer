@@ -16,6 +16,7 @@ const char* asb_runtime_info_json(void) ASB_NOEXCEPT;
 const char* asb_extract_subtitles(double input_size, const uint32_t* track_keys, size_t count) ASB_NOEXCEPT;
 
 double asb_transcode_audio(double input_size, uint32_t track_index) ASB_NOEXCEPT;
+double asb_capture_audio(double input_size, uint32_t track_index, double start_ms, double end_ms) ASB_NOEXCEPT;
 const char* asb_last_error(void) ASB_NOEXCEPT;
 
 #ifdef __cplusplus

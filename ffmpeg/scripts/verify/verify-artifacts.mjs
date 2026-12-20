@@ -163,6 +163,7 @@ const glue = await readFile(resolve(destination, 'ffmpeg-core.js'), 'utf8');
 const requiredExports = [
     'asb_runtime_info_json',
     'asb_transcode_audio',
+    'asb_capture_audio',
     'asb_extract_subtitles',
     'asb_last_error',
     'malloc',

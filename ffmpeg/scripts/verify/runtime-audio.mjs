@@ -152,6 +152,28 @@ try {
         assert.ok(Math.abs(duration - audio.length / channels / sampleRate) < 0.001, 'reported sample duration');
         return { audio, duration, diagnostics };
     };
+    const capture = async (file, { trackIndex = 0, startMs, endMs } = {}) => {
+        const input = await readFile(file);
+        const chunks = [];
+        module.asbDiagnostic = () => {};
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = input.subarray(offset, offset + length);
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        module.asbWriteOutput = (index, pointer, length) => {
+            assert.equal(index, trackIndex, 'Audio chunks must belong to the selected audio track');
+            chunks.push(Buffer.from(module.HEAPU8.slice(pointer, pointer + length)));
+            return length;
+        };
+        const duration = module._asb_capture_audio(input.length, trackIndex, startMs, endMs);
+        assert.ok(duration > 0, module.UTF8ToString(module._asb_last_error()));
+        const output = `${file}.clip.webm`;
+        await writeFile(output, Buffer.concat(chunks));
+        const audio = decode(output);
+        assert.ok(Math.abs(duration - audio.length / channels / sampleRate) < 0.001, 'reported sample duration');
+        return { audio, duration };
+    };
 
     // Explicit selection must decode browser-playable formats too, not just Dolby/DTS.
     const audioFormats = [
@@ -636,8 +658,68 @@ try {
         'throwing diagnostic sink preserves native conversion and cleanup'
     );
 
+    // Bounded capture: seek near the start, trim the head at the range start, and
+    // stop at the range end so the clip holds exactly the requested samples.
+    const twoTone = join(root, 'two-tone.mkv');
+    ffmpeg(
+        '-f',
+        'lavfi',
+        '-i',
+        `aevalsrc='if(lt(t,3),0.1*sin(2*PI*${toneHz}*t),0.1*sin(2*PI*${secondToneHz}*t))':s=${sampleRate}:d=6`,
+        '-ac',
+        `${channels}`,
+        '-c:a',
+        'ac3',
+        twoTone
+    );
+    const firstHalf = await capture(twoTone, { startMs: 500, endMs: 1500 });
+    checkSampleCount(firstHalf, 48000, 'clip before the tone change');
+    checkTone(firstHalf.audio, 0.2, 0.8, 'clip before the tone change', toneHz);
+    const secondHalf = await capture(twoTone, { startMs: 3500, endMs: 4500 });
+    checkSampleCount(secondHalf, 48000, 'clip after the tone change');
+    checkTone(secondHalf.audio, 0.2, 0.8, 'clip after the tone change', secondToneHz);
+    const tailClip = await capture(twoTone, { startMs: 5000, endMs: 5900 });
+    checkSampleCount(tailClip, 43200, 'clip ending before EOF');
+    checkTone(tailClip.audio, 0.2, 0.8, 'clip ending before EOF', secondToneHz);
+
+    const multiTone = join(root, 'multi-aac.mkv');
+    for (const trackIndex of [0, 1]) {
+        const clip = await capture(multiTone, { trackIndex, startMs: 200, endMs: 800 });
+        checkSampleCount(clip, 28800, `multi-track clip track ${trackIndex}`);
+        checkTone(
+            clip.audio,
+            0.2,
+            0.6,
+            `multi-track clip track ${trackIndex}`,
+            trackIndex === 0 ? toneHz : secondToneHz
+        );
+    }
+
+    const expectCaptureFailure = async ({ trackIndex = 0, startMs, endMs }, pattern, label) => {
+        const input = await readFile(twoTone);
+        module.asbDiagnostic = () => {};
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = input.subarray(offset, offset + length);
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        // The sink stays lenient: a failure can occur after the output header is written.
+        module.asbWriteOutput = (_trackIndex, _pointer, length) => length;
+        assert.equal(module._asb_capture_audio(input.length, trackIndex, startMs, endMs), -1, label);
+        assert.match(module.UTF8ToString(module._asb_last_error()), pattern, label);
+    };
+    await expectCaptureFailure({ startMs: 2000, endMs: 2000 }, /Invalid audio capture range/, 'empty range');
+    await expectCaptureFailure({ startMs: 3000, endMs: 2000 }, /Invalid audio capture range/, 'reversed range');
+    await expectCaptureFailure({ startMs: -100, endMs: 1000 }, /Invalid audio capture range/, 'negative start');
+    await expectCaptureFailure(
+        { trackIndex: 5, startMs: 0, endMs: 1000 },
+        /requested audio track does not exist/,
+        'missing track'
+    );
+    await expectCaptureFailure({ startMs: 7000, endMs: 8000 }, /no decodable audio/, 'start past end of media');
+
     process.stdout.write(
-        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization\n'
+        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization, bounded audio clip capture\n'
     );
 } finally {
     await rm(root, { recursive: true, force: true });

@@ -49,6 +49,34 @@ const handleTranscodeAudio = (
     );
 };
 
+const handleCaptureAudio = (
+    request: Extract<WorkerRequest, { operation: 'captureAudio' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    if (
+        !(request.input instanceof Blob) ||
+        !Number.isInteger(request.trackIndex) ||
+        request.trackIndex < 0 ||
+        !Number.isFinite(request.startMs) ||
+        request.startMs < 0 ||
+        !Number.isFinite(request.endMs) ||
+        request.endMs <= request.startMs
+    ) {
+        throw new Error('Invalid FFmpeg audio capture request');
+    }
+    return bridge.captureAudio(
+        createInputReader(request.input, (slice) => new FileReaderSync().readAsArrayBuffer(slice)),
+        request.trackIndex,
+        request.startMs,
+        request.endMs,
+        (chunk) => {
+            reply(request, { type: 'chunk', chunk }, [chunk]);
+        },
+        onDiagnostics
+    );
+};
+
 const handleExtractSubtitles = (
     request: Extract<WorkerRequest, { operation: 'extractSubtitles' }>,
     bridge: NativeBridge,
@@ -96,6 +124,13 @@ const handleRequest = async (request: WorkerRequest) => {
                 break;
             case 'transcodeAudio': {
                 const result = handleTranscodeAudio(request, bridge, (value) => {
+                    diagnostics = value;
+                });
+                reply(request, { ok: true, result, diagnostics });
+                break;
+            }
+            case 'captureAudio': {
+                const result = handleCaptureAudio(request, bridge, (value) => {
                     diagnostics = value;
                 });
                 reply(request, { ok: true, result, diagnostics });

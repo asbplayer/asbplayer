@@ -47,7 +47,10 @@ class FakeWorker implements FfmpegWorker {
                         sessionId: message.sessionId,
                         requestId: message.requestId,
                         ok: true,
-                        result: message.operation === 'transcodeAudio' ? this.transcodeResult : this.responseInfo,
+                        result:
+                            message.operation === 'transcodeAudio' || message.operation === 'captureAudio'
+                                ? this.transcodeResult
+                                : this.responseInfo,
                     },
                 })
             )
@@ -470,6 +473,46 @@ describe('FFmpeg session', () => {
         worker.chunk(new Uint8Array([4]).buffer, request);
         expect(chunks.map((chunk) => [...new Uint8Array(chunk)])).toEqual([[1, 2], [3]]);
         expect(request).toMatchObject({ operation: 'transcodeAudio', trackIndex: 0, input });
+        session.dispose();
+    });
+
+    it('streams capture chunks across the worker boundary and completes the clip separately', async () => {
+        const worker = new FakeWorker();
+        const session = createFfmpegSession({
+            onDiagnostics: () => {},
+            prepareAssets: async () => preparedAssets(),
+            workerFactory: () => worker,
+        });
+        const runtime = await session.load();
+        worker.autoReply = false;
+        const input = new Blob([new Uint8Array([9, 8, 7])]);
+        const chunks: ArrayBuffer[] = [];
+        let completed = false;
+        const clip = runtime
+            .captureAudio({ input, trackIndex: 1, startMs: 500, endMs: 2000, onChunk: (chunk) => chunks.push(chunk) })
+            .then((duration) => {
+                completed = true;
+                return duration;
+            });
+        const request = worker.messages.at(-1)!;
+        worker.chunk(new Uint8Array([1, 2]).buffer, request);
+        await Promise.resolve();
+        expect(chunks.map((chunk) => [...new Uint8Array(chunk)])).toEqual([[1, 2]]);
+        expect(completed).toBe(false);
+        worker.target.dispatchEvent(
+            new MessageEvent('message', {
+                data: {
+                    diagnostics: { messages: [], omittedMessages: 0 },
+                    sessionId: request.sessionId,
+                    requestId: request.requestId,
+                    ok: true,
+                    result: worker.transcodeResult,
+                },
+            })
+        );
+        await expect(clip).resolves.toBe(worker.transcodeResult);
+        expect(completed).toBe(true);
+        expect(request).toMatchObject({ operation: 'captureAudio', trackIndex: 1, startMs: 500, endMs: 2000, input });
         session.dispose();
     });
 
@@ -962,6 +1005,19 @@ describe('embedded subtitle operations', () => {
             runtime.extractSubtitles({
                 input: new Blob(['video']),
                 trackKeys: [],
+                onChunk: () => {},
+            })
+        ).rejects.toMatchObject({ code: 'disposed' });
+    });
+    it('rejects audio capture on a disposed session', async () => {
+        const { session, runtime } = await ready();
+        session.dispose();
+        await expect(
+            runtime.captureAudio({
+                input: new Blob(['video']),
+                trackIndex: 0,
+                startMs: 0,
+                endMs: 1000,
                 onChunk: () => {},
             })
         ).rejects.toMatchObject({ code: 'disposed' });

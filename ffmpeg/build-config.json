@@ -44,6 +44,7 @@
     "implementedOperations": [
         "inspect",
         "transcodeAudio",
+        "captureAudio",
         "extractSubtitles"
     ]
 }

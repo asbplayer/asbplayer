@@ -122,6 +122,8 @@ export interface FileModel {
     readonly blobUrl: string;
     readonly playbackRate?: number;
     readonly audioTrack?: string;
+    /** Zero-based position among the file's audio tracks, matching the FFmpeg runtime selection. */
+    readonly audioTrackIndex?: number;
     /** Session-scoped converted prefix captured when this card was mined. */
     readonly transcodedAudio?: TranscodedAudioModel;
 }

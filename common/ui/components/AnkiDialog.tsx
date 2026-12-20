@@ -16,6 +16,7 @@ import { MediaFragment } from '@project/common/media-fragment';
 import type { AnkiSettings, Profile } from '@project/common/settings';
 import { sortedAnkiFieldModels } from '@project/common/settings';
 import { AudioClip } from '@project/common/audio-clip';
+import type { AudioClipHost } from '@project/common/audio-clip/audio-clip-host';
 import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
@@ -215,6 +216,7 @@ interface AnkiDialogProps {
     initialCardSelectDialogOpen?: boolean;
     openCardSelectDialogActionRef?: RefObject<(() => void) | undefined>;
     mp3Encoder: (blob: Blob, extension: string) => Promise<Blob>;
+    audioClipHost?: AudioClipHost;
     profiles?: Profile[];
     activeProfile?: string;
     onSetActiveProfile?: (profile: string | undefined) => void;
@@ -245,6 +247,7 @@ const AnkiDialog = ({
     initialCardSelectDialogOpen,
     openCardSelectDialogActionRef,
     mp3Encoder,
+    audioClipHost,
     profiles,
     activeProfile,
     onSetActiveProfile,
@@ -421,9 +424,10 @@ const AnkiDialog = ({
                 card,
                 settings.audioPaddingStart,
                 settings.audioPaddingEnd,
-                settings.recordWithAudioPlayback
+                settings.recordWithAudioPlayback,
+                audioClipHost
             ),
-        [card, settings.audioPaddingStart, settings.audioPaddingEnd, settings.recordWithAudioPlayback]
+        [card, settings.audioPaddingStart, settings.audioPaddingEnd, settings.recordWithAudioPlayback, audioClipHost]
     );
 
     const clampTimestampInterval = useClampTimestampInterval({

@@ -46,6 +46,15 @@ export type FfmpegRuntime = {
         signal?: AbortSignal;
         onChunk: (chunk: ArrayBuffer) => void;
     }): Promise<number>;
+    /** Captures one bounded [startMs, endMs) clip; selects a zero-based position among audio tracks. */
+    captureAudio(options: {
+        input: Blob;
+        trackIndex: number;
+        startMs: number;
+        endMs: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<number>;
 };
 
 export type CreateFfmpegSessionOptions = {
@@ -306,6 +315,27 @@ export const createFfmpegSession = ({
                     operation: 'transcodeAudio',
                     input,
                     trackIndex,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        captureAudio: ({ input, trackIndex, startMs, endMs, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<number>(
+                {
+                    operation: 'captureAudio',
+                    input,
+                    trackIndex,
+                    startMs,
+                    endMs,
                     onChunk: (chunk, trackKey) => {
                         if (trackKey !== undefined) {
                             throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio');

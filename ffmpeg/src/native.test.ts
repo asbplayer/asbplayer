@@ -11,6 +11,9 @@ const nativeModule = (run: (module: NativeModule) => number): NativeModule => {
         _asb_runtime_info_json: () => 0,
         _asb_last_error: () => 0,
         _asb_transcode_audio: () => run(module),
+        _asb_capture_audio: () => {
+            throw new Error('Unexpected audio capture');
+        },
         _asb_extract_subtitles: () => 0,
         _malloc: () => 0,
         _free: () => {},
@@ -112,6 +115,123 @@ it.each([-1, 1.5, NaN, Infinity, 0x100000000, 0x100000001])(
         ).toThrow('Invalid audio track index');
     }
 );
+
+it('requires the audio capture export like every other native operation', () => {
+    const module = nativeModule(() => 1);
+    Reflect.deleteProperty(module, '_asb_capture_audio');
+    expect(() => NativeBridge.create(module)).toThrow('Native export _asb_capture_audio is missing');
+});
+
+it('passes capture bounds to native audio and streams clip chunks', () => {
+    const module = nativeModule(() => 1);
+    const calls: number[][] = [];
+    module._asb_capture_audio = (inputSize, trackIndex, startMs, endMs) => {
+        calls.push([inputSize, trackIndex, startMs, endMs]);
+        expect(module.asbWriteOutput!(trackIndex, 0, 2)).toBe(2);
+        return 1.5;
+    };
+    const chunks: ArrayBuffer[] = [];
+    const result = NativeBridge.create(module).captureAudio(
+        input,
+        1,
+        500,
+        2000,
+        (chunk) => chunks.push(chunk),
+        () => {}
+    );
+    expect(result).toBe(1.5);
+    expect(calls).toEqual([[input.size, 1, 500, 2000]]);
+    expect(chunks).toHaveLength(1);
+    expect([...new Uint8Array(chunks[0])]).toEqual([1, 2]);
+    expect(module.asbReadInput).toBeUndefined();
+    expect(module.asbWriteOutput).toBeUndefined();
+    expect(module.asbDiagnostic).toBeUndefined();
+});
+
+it.each([-1, 1.5, NaN, Infinity, 0x100000000])(
+    'rejects capture track index %s before it can reach native code',
+    (trackIndex) => {
+        const module = nativeModule(() => {
+            throw new Error('Invalid track indexes must not reach native code');
+        });
+        module._asb_capture_audio = () => {
+            throw new Error('Invalid track indexes must not reach native code');
+        };
+        expect(() =>
+            NativeBridge.create(module).captureAudio(
+                input,
+                trackIndex,
+                0,
+                1000,
+                () => {},
+                () => {}
+            )
+        ).toThrow('Invalid audio track index');
+    }
+);
+
+it.each([
+    [0, 0],
+    [1000, 1000],
+    [2000, 1000],
+    [-100, 1000],
+    [NaN, 1000],
+    [0, NaN],
+    [0, Infinity],
+])('rejects capture range [%s, %s) before it can reach native code', (startMs, endMs) => {
+    const module = nativeModule(() => {
+        throw new Error('Invalid ranges must not reach native code');
+    });
+    module._asb_capture_audio = () => {
+        throw new Error('Invalid ranges must not reach native code');
+    };
+    expect(() =>
+        NativeBridge.create(module).captureAudio(
+            input,
+            0,
+            startMs,
+            endMs,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid audio capture range');
+});
+
+it('rejects a native capture that reports success without output bytes', () => {
+    const module = nativeModule(() => 1);
+    module._asb_capture_audio = () => 1;
+    expect(() =>
+        NativeBridge.create(module).captureAudio(
+            input,
+            0,
+            0,
+            1000,
+            () => {},
+            () => {}
+        )
+    ).toThrow('FFmpeg produced an empty audio output');
+});
+
+it('releases audio sinks after a native capture failure', () => {
+    const module = nativeModule(() => 1);
+    module._asb_capture_audio = () => {
+        expect(module.asbReadInput!(0, 0, 1)).toBe(1);
+        return -1;
+    };
+    expect(() =>
+        NativeBridge.create(module).captureAudio(
+            input,
+            0,
+            0,
+            1000,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Native decoder failed');
+    expect(module.asbReadInput).toBeUndefined();
+    expect(module.asbWriteOutput).toBeUndefined();
+    expect(module.asbDiagnostic).toBeUndefined();
+});
 
 it.each(['native error', 'WASM trap', 'input failure', 'output failure'])(
     'releases subtitle argument memory and callbacks after %s',

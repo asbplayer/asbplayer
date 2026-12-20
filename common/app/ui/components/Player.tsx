@@ -336,6 +336,7 @@ function PlayerComponent(
     const subtitleTracks = sources?.subtitleTracks;
     const videoFile = sources?.videoFile;
     const videoFileUrl = sources?.videoFileUrl;
+    const audioTrackIndex = sources?.audioTrackIndex;
     const tabId = tab?.id;
     const tabSrc = tab?.src;
     const playbackPositionKey = videoFile?.file.name;
@@ -1207,6 +1208,7 @@ function PlayerComponent(
                                           name: videoFile.file.name,
                                           blobUrl: createBlobUrl(videoFile.file),
                                           audioTrack: channel?.selectedAudioTrack,
+                                          audioTrackIndex,
                                           playbackRate: channel?.playbackRate,
                                           transcodedAudio: transcodedAudioSource,
                                       }
@@ -1224,7 +1226,7 @@ function PlayerComponent(
                     }
                 }
             ),
-        [channel, onCopy, videoFile, subtitleFileNames, onError]
+        [channel, onCopy, videoFile, audioTrackIndex, subtitleFileNames, onError]
     );
     useEffect(() => {
         if (channel === undefined) return;
@@ -1405,6 +1407,7 @@ function PlayerComponent(
                                     : {
                                           name: videoFile.file.name,
                                           audioTrack: selectedAudioTrack,
+                                          audioTrackIndex,
                                           playbackRate,
                                           blobUrl: createBlobUrl(videoFile.file),
                                           transcodedAudio: AudioClip.createTranscodedAudioSource({
@@ -1422,7 +1425,18 @@ function PlayerComponent(
                 }
             }
         },
-        [channel, onCopy, clock, videoFile, videoFileUrl, subtitleFileNames, selectedAudioTrack, playbackRate, onError]
+        [
+            channel,
+            onCopy,
+            clock,
+            videoFile,
+            videoFileUrl,
+            subtitleFileNames,
+            selectedAudioTrack,
+            audioTrackIndex,
+            playbackRate,
+            onError,
+        ]
     );
 
     const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {

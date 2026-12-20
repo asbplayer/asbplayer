@@ -12,6 +12,7 @@ const uint32Max = 0xffffffff; // Track keys and indexes cross the WASM boundary 
 export type NativeModule = {
     _asb_runtime_info_json(): number;
     _asb_transcode_audio(inputSize: number, trackIndex: number): number;
+    _asb_capture_audio(inputSize: number, trackIndex: number, startMs: number, endMs: number): number;
     _asb_last_error(): number;
     _asb_extract_subtitles(inputSize: number, trackKeysPointer: number, count: number): number;
     _malloc(size: number): number;
@@ -32,6 +33,7 @@ export class NativeBridge {
         for (const name of [
             '_asb_runtime_info_json',
             '_asb_transcode_audio',
+            '_asb_capture_audio',
             '_asb_last_error',
             '_asb_extract_subtitles',
             '_malloc',
@@ -128,15 +130,13 @@ export class NativeBridge {
         }
     }
 
-    transcodeAudio(
+    /** Shared audio plumbing: host IO sinks, diagnostics, and result validation for one native audio call. */
+    private runAudio(
         input: InputReader,
-        trackIndex: number,
+        invoke: () => number,
         onChunk: (chunk: ArrayBuffer) => void,
         onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
     ): number {
-        if (!Number.isInteger(trackIndex) || trackIndex < 0 || trackIndex > uint32Max) {
-            throw new Error('Invalid audio track index');
-        }
         let readError: unknown;
         let outputError: unknown;
         let outputBytes = 0;
@@ -164,7 +164,7 @@ export class NativeBridge {
             }
         };
         try {
-            const result = this.module._asb_transcode_audio(input.size, trackIndex);
+            const result = invoke();
             if (readError !== undefined) throw readError;
             if (outputError !== undefined) throw outputError;
             if (!Number.isFinite(result) || result <= 0) {
@@ -177,5 +177,46 @@ export class NativeBridge {
             this.module.asbWriteOutput = undefined;
             finishDiagnostics();
         }
+    }
+
+    private static validateAudioTrackIndex(trackIndex: number) {
+        if (!Number.isInteger(trackIndex) || trackIndex < 0 || trackIndex > uint32Max) {
+            throw new Error('Invalid audio track index');
+        }
+    }
+
+    transcodeAudio(
+        input: InputReader,
+        trackIndex: number,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): number {
+        NativeBridge.validateAudioTrackIndex(trackIndex);
+        return this.runAudio(
+            input,
+            () => this.module._asb_transcode_audio(input.size, trackIndex),
+            onChunk,
+            onDiagnostics
+        );
+    }
+
+    captureAudio(
+        input: InputReader,
+        trackIndex: number,
+        startMs: number,
+        endMs: number,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): number {
+        NativeBridge.validateAudioTrackIndex(trackIndex);
+        if (!Number.isFinite(startMs) || startMs < 0 || !Number.isFinite(endMs) || endMs <= startMs) {
+            throw new Error('Invalid audio capture range');
+        }
+        return this.runAudio(
+            input,
+            () => this.module._asb_capture_audio(input.size, trackIndex, startMs, endMs),
+            onChunk,
+            onDiagnostics
+        );
     }
 }

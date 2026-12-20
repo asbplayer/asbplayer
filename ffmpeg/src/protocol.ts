@@ -95,6 +95,13 @@ export type WorkerRequest = RequestBase &
               input: Blob;
               trackIndex: number;
           }
+        | {
+              operation: 'captureAudio';
+              input: Blob;
+              trackIndex: number;
+              startMs: number;
+              endMs: number;
+          }
     );
 
 export type WorkerRequestBody = WorkerRequest extends infer Request

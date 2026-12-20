@@ -13,6 +13,7 @@ import type { DictionaryStorage } from '@project/common/dictionary-db';
 import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { AudioClipHost } from '@project/common/audio-clip/audio-clip-host';
 import type { SubscribeToFileLaunches } from '@project/common/media-sources';
 
 interface Props {
@@ -26,6 +27,7 @@ interface Props {
     extension: ChromeExtension;
     logProvider: LogProvider;
     audioTranscodeHost: AudioTranscodeHost;
+    audioClipHost: AudioClipHost;
     subtitleHost: SubtitleHost;
     subscribeToFileLaunches: SubscribeToFileLaunches;
 }
@@ -41,6 +43,7 @@ const RootApp = ({
     fetcher,
     logProvider,
     audioTranscodeHost,
+    audioClipHost,
     subtitleHost,
     subscribeToFileLaunches,
 }: Props) => {
@@ -121,6 +124,7 @@ const RootApp = ({
             dictionaryProvider={dictionaryProvider}
             logProvider={logProvider}
             audioTranscodeHost={audioTranscodeHost}
+            audioClipHost={audioClipHost}
             subtitleHost={subtitleHost}
             subscribeToFileLaunches={subscribeToFileLaunches}
             settingsProvider={settingsProvider}

@@ -129,6 +129,7 @@ beforeEach(async () => {
             return {
                 _asb_runtime_info_json: () => 0,
                 _asb_transcode_audio: () => 0,
+                _asb_capture_audio: () => 0,
                 _asb_extract_subtitles: () => 0,
                 _asb_last_error: () => 0,
                 _malloc: () => 0,
@@ -241,7 +242,7 @@ it('rejects a version 3 candidate that omits the accompanying GPL 3 license text
     await expect(run('verify/verify-artifacts.mjs', ['--candidate'])).rejects.toThrow('LGPL 3 and GPL 3 license texts');
 });
 
-it.each(['asb_extract_subtitles', 'malloc', 'free'])(
+it.each(['asb_extract_subtitles', 'asb_capture_audio', 'malloc', 'free'])(
     'rejects a selected runtime missing the required %s WASM export',
     async (name) => {
         const corePath = resolve(runtime, 'ffmpeg-core.js');

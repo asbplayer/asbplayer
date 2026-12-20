@@ -2,6 +2,8 @@ import project from '@project/common/project';
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import { transcodeAudioTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import type { AudioClipHost } from '@project/common/audio-clip/audio-clip-host';
+import { captureAudioClip } from '@project/common/audio-clip/ffmpeg-audio-clipper';
 import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg-subtitle-extractor';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
@@ -76,6 +78,12 @@ export const webAudioTranscodeHost: AudioTranscodeHost = {
         return result !== '';
     },
     transcodeAudio: (options) => transcodeAudioTrack({ ...options, createSession }),
+};
+
+export const webAudioClipHost: AudioClipHost = {
+    // Each capture owns a session; a missing signal simply means nothing can cancel it.
+    captureAudio: ({ signal, ...options }) =>
+        captureAudioClip({ ...options, createSession, signal: signal ?? new AbortController().signal }),
 };
 
 export const webSubtitleHost: SubtitleHost = {

@@ -6,6 +6,7 @@ import { docsUrl } from '@project/common/util/project';
 import { asbError, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { AudioClipHost } from '@project/common/audio-clip/audio-clip-host';
 import { humanReadableTime, download, extractText, timeDurationDisplay } from '@project/common/util';
 import type { ComponentProps } from 'react';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
@@ -297,6 +298,7 @@ interface Props {
     fetcher: Fetcher;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     audioTranscodeHost: AudioTranscodeHost;
+    audioClipHost: AudioClipHost;
     subtitleHost: SubtitleHost;
     subscribeToFileLaunches: SubscribeToFileLaunches;
     profile?: string;
@@ -319,6 +321,7 @@ function App({
     extension,
     fetcher,
     audioTranscodeHost,
+    audioClipHost,
     subtitleHost,
     subscribeToFileLaunches,
     onSettingsChanged,
@@ -602,6 +605,7 @@ function App({
                           paddingEnd: settingsRef.current.audioPaddingEnd,
                           recordAudibly: settingsRef.current.recordWithAudioPlayback,
                           mp3WorkerFactory: settingsRef.current.preferMp3 ? () => new mp3WorkerFactory() : undefined,
+                          audioClipHost,
                       })
                     : card.audio,
                 forceCapture?.includes('image')
@@ -618,7 +622,7 @@ function App({
             ]);
             await saveCopyHistoryItem({ ...card, audio, image });
         },
-        [saveCopyHistoryItem]
+        [saveCopyHistoryItem, audioClipHost]
     );
 
     const handleCopy = useCallback(
@@ -664,7 +668,8 @@ function App({
                         newCard,
                         settingsRef.current.audioPaddingStart,
                         settingsRef.current.audioPaddingEnd,
-                        settingsRef.current.recordWithAudioPlayback
+                        settingsRef.current.recordWithAudioPlayback,
+                        audioClipHost
                     );
 
                     if (audioClip && settingsRef.current.preferMp3) {
@@ -709,6 +714,7 @@ function App({
             saveCopyHistoryItemWithForcedCapture,
             handleAnkiDialogProceed,
             handleAnkiDialogRequest,
+            audioClipHost,
             extension,
             t,
         ]
@@ -868,7 +874,13 @@ function App({
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
             try {
-                const clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                const clip = AudioClip.fromCard(
+                    card,
+                    settings.audioPaddingStart,
+                    settings.audioPaddingEnd,
+                    false,
+                    audioClipHost
+                );
 
                 if (clip?.error === undefined) {
                     if (settings.preferMp3) {
@@ -883,7 +895,7 @@ function App({
                 handleError(e);
             }
         },
-        [handleError, settings.audioPaddingStart, settings.audioPaddingEnd, settings.preferMp3, t]
+        [handleError, settings.audioPaddingStart, settings.audioPaddingEnd, settings.preferMp3, audioClipHost, t]
     );
 
     const handleDownloadImage = useCallback(
@@ -1729,6 +1741,7 @@ function App({
                                     onProceed={handleAnkiDialogProceed}
                                     onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
+                                    audioClipHost={audioClipHost}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
                                     {...profilesContext}
@@ -1781,6 +1794,7 @@ function App({
                                     onOpenSettings={handleOpenSettings}
                                     onCopyImageToClipboard={handleCopyImageToClipboard}
                                     mp3Encoder={mp3Encoder}
+                                    audioClipHost={audioClipHost}
                                     showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
                                     onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
                                     {...profilesContext}

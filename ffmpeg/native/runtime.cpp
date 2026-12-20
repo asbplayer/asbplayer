@@ -1,4 +1,5 @@
 #include "asb_ffmpeg.h"
+#include "audio_clipper.hpp"
 #include "audio_transcoder.hpp"
 #include "error.hpp"
 #include "runtime_info.hpp"
@@ -57,6 +58,11 @@ extern "C" const char* asb_last_error(void) noexcept { return asb::detail::last_
 extern "C" double asb_transcode_audio(double input_size, uint32_t track_index) noexcept {
     av_log_set_callback(ffmpeg_diagnostic);
     return asb::detail::transcode_audio(input_size, track_index);
+}
+
+extern "C" double asb_capture_audio(double input_size, uint32_t track_index, double start_ms, double end_ms) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::capture_audio(input_size, track_index, start_ms, end_ms);
 }
 
 extern "C" const char* asb_extract_subtitles(double input_size, const uint32_t* track_keys, size_t count) noexcept {
