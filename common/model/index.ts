@@ -103,6 +103,7 @@ export interface CardTextFieldValues {
     readonly definition?: string;
     readonly text?: string;
     readonly customFieldValues?: { [fieldName: string]: string };
+    readonly customFieldOverrides?: { [fieldName: string]: string };
 }
 
 export interface CardModel extends CardTextFieldValues {
@@ -241,6 +242,7 @@ export interface AnkiUiSavedState {
     source: string;
     url: string;
     customFieldValues: { [key: string]: string };
+    customFieldOverrides?: { [key: string]: string };
     timestampInterval: number[];
     initialTimestampInterval: number[];
     timestampBoundaryInterval?: number[];

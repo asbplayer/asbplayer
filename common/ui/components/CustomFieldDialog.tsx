@@ -13,7 +13,6 @@ import DialogActions from '@mui/material/DialogActions';
 import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import TemplateSuggestions from '@project/common/ui/components/TemplateSuggestions';
-import type { TemplateSuggestionsHandle } from '@project/common/ui/components/TemplateSuggestions';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import { docsUrl } from '@project/common/util/project';
 import type { TemplateCompletion } from '@project/common/custom-field-template';
@@ -59,7 +58,6 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     const selection = useRef({ start: initialTemplate.length, end: initialTemplate.length });
     const prefixStart = useRef(initialTemplate.length);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const suggestionsRef = useRef<TemplateSuggestionsHandle>(null);
     const error = useMemo(() => {
         const compiled = compileTemplateUncached(templateValue);
         return compiled.ok ? undefined : compiled.errors[0];
@@ -133,15 +131,24 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         [templateValue]
     );
 
-    const focusEditor = useCallback((caret: number) => {
+    const focusEditor = useCallback((caret: number, selectionEnd = caret) => {
         requestAnimationFrame(() => {
             const textarea = textareaRef.current;
 
             if (textarea === null) return;
 
             textarea.focus();
-            textarea.setSelectionRange(caret, caret);
+            textarea.setSelectionRange(caret, selectionEnd);
         });
+    }, []);
+
+    const focusEditorNow = useCallback((caret: number, selectionEnd = caret) => {
+        const textarea = textareaRef.current;
+
+        if (textarea === null) return;
+
+        textarea.focus();
+        textarea.setSelectionRange(caret, selectionEnd);
     }, []);
 
     const applyEditorEdit = useCallback(
@@ -160,11 +167,13 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
 
     const handleEditorKey = useCallback(
         (event: React.KeyboardEvent<HTMLElement>) => {
+            if (event.nativeEvent.isComposing || event.key === 'Process') return;
+
             const { start, end } = selection.current;
             const text = templateValue;
 
             if (event.metaKey || event.ctrlKey || event.altKey) {
-                focusEditor(start);
+                focusEditorNow(start, end);
                 return;
             }
 
@@ -207,9 +216,9 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                 return;
             }
 
-            focusEditor(start);
+            focusEditor(start, end);
         },
-        [applyEditorEdit, focusEditor, templateValue]
+        [applyEditorEdit, focusEditor, focusEditorNow, templateValue]
     );
 
     return (
@@ -251,18 +260,9 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                     color="primary"
                     fullWidth
                 />
-                <Box sx={{ flex: 2, minHeight: 0 }}>
-                    <TemplateSuggestions
-                        ref={suggestionsRef}
-                        completions={completions}
-                        settingsHref={settingsHref}
-                        annotationsEnabled={annotationsEnabled}
-                        onInsert={handleInsert}
-                        onEditorKey={handleEditorKey}
-                    />
-                </Box>
                 <Box
                     sx={{
+                        order: 2,
                         flex: 3,
                         minHeight: 0,
                         display: 'flex',
@@ -311,25 +311,30 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                                     syncSelection(event.currentTarget),
                                 onKeyUp: (event: React.KeyboardEvent<HTMLInputElement>) =>
                                     syncSelection(event.currentTarget),
-                                onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-                                    if (event.key !== 'Tab' || event.shiftKey) return;
-                                    if (completions.length === 0) return;
-
-                                    event.preventDefault();
-                                    suggestionsRef.current?.focusFirst();
-                                },
                             },
                         }}
                     />
                 </Box>
+                <Box sx={{ order: 1, flex: 2, minHeight: 0 }}>
+                    <TemplateSuggestions
+                        completions={completions}
+                        settingsHref={settingsHref}
+                        annotationsEnabled={annotationsEnabled}
+                        onInsert={handleInsert}
+                        onEditorKey={handleEditorKey}
+                    />
+                </Box>
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>{t('action.cancel')}</Button>
                 <Button
+                    sx={{ order: 2 }}
                     disabled={error !== undefined || hasNameError}
                     onClick={() => onSave(trimmedName, templateValue.trim() === '' ? undefined : templateValue)}
                 >
                     {t('action.save')}
+                </Button>
+                <Button sx={{ order: 1 }} onClick={onClose}>
+                    {t('action.cancel')}
                 </Button>
             </DialogActions>
         </MobileFullScreenDialog>

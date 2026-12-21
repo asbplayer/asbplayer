@@ -5,6 +5,16 @@ import { expressionFunctions, functionFor, isTruthy } from '@project/common/cust
 import type { ExprValue, FunctionRegistry } from '@project/common/custom-field-template/functions';
 import { errorMessage, parse } from '@project/common/custom-field-template/handlebars';
 
+export const MAX_OUTPUT_LENGTH = 1_000_000;
+
+const OUTPUT_LIMIT_MESSAGE = `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters`;
+
+class OutputLimitError extends Error {
+    constructor() {
+        super(OUTPUT_LIMIT_MESSAGE);
+    }
+}
+
 export interface Diagnostic {
     readonly message: string;
 }
@@ -125,7 +135,10 @@ class Renderer {
         if (program === undefined) return '';
 
         let output = '';
-        for (const statement of program.body) output += await this.renderStatement(statement);
+        for (const statement of program.body) {
+            output += await this.renderStatement(statement);
+            if (output.length > MAX_OUTPUT_LENGTH) throw new OutputLimitError();
+        }
         return output;
     }
 
@@ -224,9 +237,11 @@ class Renderer {
 
         try {
             const value = normalizeParam(await fn.call(args, this.context));
+            if (typeof value === 'string' && value.length > MAX_OUTPUT_LENGTH) throw new OutputLimitError();
             if (memoized) this.cache.set(key, value);
             return value;
         } catch (e) {
+            if (e instanceof OutputLimitError) throw e;
             this.diagnostics.push({ message: `Function "${name}" failed: ${errorMessage(e)}` });
             if (memoized) this.cache.set(key, '');
             return '';
@@ -254,7 +269,9 @@ export async function renderTemplate(
             unresolved: [...unresolved].sort(),
         };
     } catch (e) {
-        diagnostics.push({ message: `Render failed: ${errorMessage(e)}` });
+        diagnostics.push({
+            message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
+        });
         return { value: '', diagnostics, unresolved: [...unresolved].sort() };
     }
 }

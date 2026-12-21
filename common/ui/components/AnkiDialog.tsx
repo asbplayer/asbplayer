@@ -190,6 +190,7 @@ export interface AnkiDialogState {
     track2: string;
     track3: string;
     customFieldValues: { [key: string]: string };
+    customFieldOverrides: { [key: string]: string };
     lastAppliedTimestampIntervalToText?: number[];
     lastAppliedTimestampIntervalToAudio?: number[];
     initialTimestampInterval?: number[];
@@ -399,6 +400,7 @@ const AnkiDialog = ({
             track2,
             track3,
             customFieldValues: resolvedCustomFieldValues,
+            customFieldOverrides,
             initialTimestampInterval,
             timestampBoundaryInterval,
             lastAppliedTimestampIntervalToText,
@@ -423,6 +425,7 @@ const AnkiDialog = ({
         definition: initialDefinition,
         word: initialWord,
         customFieldValues: initialCustomFieldValues,
+        customFieldOverrides: initialCustomFieldOverrides,
     } = card;
 
     const customAnkiFieldSettingsRef = useRef(settings.customAnkiFieldSettings);
@@ -448,7 +451,13 @@ const AnkiDialog = ({
                 )
             )
         );
-        setCustomFieldOverrides({});
+        setCustomFieldOverrides(
+            Object.fromEntries(
+                Object.entries(initialCustomFieldOverrides ?? {}).filter(
+                    ([name]) => (customAnkiFieldSettingsRef.current[name]?.template ?? '').trim() !== ''
+                )
+            )
+        );
     }, [
         card.subtitle,
         card.surroundingSubtitles,
@@ -459,6 +468,7 @@ const AnkiDialog = ({
         initialDefinition,
         initialWord,
         initialCustomFieldValues,
+        initialCustomFieldOverrides,
     ]);
 
     useEffect(() => {
@@ -589,7 +599,7 @@ const AnkiDialog = ({
 
     const handleCustomFieldOverrideClear = useCallback((customFieldName: string) => {
         setCustomFieldOverrides((customFieldOverrides) => {
-            if (!(customFieldName in customFieldOverrides)) {
+            if (!Object.hasOwn(customFieldOverrides, customFieldName)) {
                 return customFieldOverrides;
             }
 
@@ -1247,6 +1257,7 @@ const AnkiDialog = ({
                     <Tooltip title={t('cardSelectUi.title')}>
                         <AnkiDialogButton
                             ref={updateSpecificButtonRef}
+                            disabled={disabled}
                             focusVisible={focusedAction === 'updateSpecific'}
                             onBlurVisible={handleActionBlur}
                             onClick={() => setCardSelectDialogOpen(true)}
@@ -1259,6 +1270,7 @@ const AnkiDialog = ({
                     </Tooltip>
                     <AnkiDialogButton
                         ref={openInAnkiButtonRef}
+                        disabled={disabled}
                         focusVisible={focusedAction === 'gui'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleOpenInAnki}
@@ -1267,6 +1279,7 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={updateLastButtonRef}
+                        disabled={disabled}
                         focusVisible={focusedAction === 'updateLast'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleUpdateLastCard}
@@ -1275,6 +1288,7 @@ const AnkiDialog = ({
                     </AnkiDialogButton>
                     <AnkiDialogButton
                         ref={exportButtonRef}
+                        disabled={disabled}
                         focusVisible={focusedAction === 'default'}
                         onBlurVisible={handleActionBlur}
                         onClick={handleExport}

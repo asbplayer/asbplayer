@@ -87,6 +87,38 @@ it('renders templated fields and ignores manual fields', async () => {
     });
 });
 
+it.each(['constructor', 'toString', '__proto__'])('renders a field named %s', async (name) => {
+    const calls: string[] = [];
+    behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
+    const session = sessionFor();
+    const templates = Object.fromEntries([[name, '{{ card_word }}']]);
+
+    show(session, templates, { card_word: 'cat' });
+    await flush();
+
+    const snapshot = session.getSnapshot();
+
+    expect(snapshot.values[name]).toBe('value:cat');
+    expect(snapshot.pending[name]).toBeUndefined();
+    expect(snapshot.diagnostics[name]).toEqual([]);
+    expect(snapshot.unresolved[name]).toEqual([]);
+    expect(await session.value(name).resolve()).toBe('value:cat');
+    expect(calls).toEqual(['cat']);
+});
+
+it('does not read inherited members from snapshot records', async () => {
+    const session = sessionFor();
+    const snapshot = session.getSnapshot();
+
+    expect(Object.hasOwn(snapshot.values, 'toString')).toBe(false);
+    expect(snapshot.values['toString']).toBeUndefined();
+    expect(snapshot.diagnostics['constructor']).toBeUndefined();
+    expect(snapshot.unresolved['toString']).toBeUndefined();
+    expect(snapshot.pending['toString']).toBeUndefined();
+    expect(snapshot.deferred['constructor']).toBeUndefined();
+    expect(await session.value('toString').resolve()).toBe('');
+});
+
 it('re-renders a surrounding template when the surrounding window changes', async () => {
     const calls: string[] = [];
     behaviors.set('{{ surrounding_subtitle(0) }}', {

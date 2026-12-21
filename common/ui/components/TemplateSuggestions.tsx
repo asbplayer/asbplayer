@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
@@ -10,10 +10,6 @@ import Tooltip from '@mui/material/Tooltip';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { TemplateCompletion } from '@project/common/custom-field-template';
 
-export interface TemplateSuggestionsHandle {
-    focusFirst: () => void;
-}
-
 interface Props {
     completions: readonly TemplateCompletion[];
     settingsHref: string;
@@ -22,20 +18,26 @@ interface Props {
     onEditorKey: (event: React.KeyboardEvent<HTMLElement>) => void;
 }
 
-const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(function TemplateSuggestions(
-    { completions, settingsHref, annotationsEnabled, onInsert, onEditorKey },
-    ref
-) {
+const TemplateSuggestions = ({ completions, settingsHref, annotationsEnabled, onInsert, onEditorKey }: Props) => {
     const { t } = useTranslation();
     const itemRefs = useRef<(HTMLElement | null)[]>([]);
+    const [activeIndex, setActiveIndex] = useState<number>();
 
     const annotationsDisabled = !annotationsEnabled;
+
+    const completionDisabled = (completion: TemplateCompletion | undefined): boolean =>
+        completion === undefined || (completion.requiresAnnotations && annotationsDisabled);
+
+    const firstEnabledIndex = completions.findIndex((completion) => !completionDisabled(completion));
+    const tabbableIndex =
+        activeIndex !== undefined && !completionDisabled(completions[activeIndex]) ? activeIndex : firstEnabledIndex;
 
     const focusNext = useCallback(
         (fromIndex: number, direction: 1 | -1): boolean => {
             for (let index = fromIndex + direction; index >= 0 && index < completions.length; index += direction) {
                 if (completions[index].requiresAnnotations && annotationsDisabled) continue;
 
+                setActiveIndex(index);
                 itemRefs.current[index]?.focus();
                 return true;
             }
@@ -45,24 +47,9 @@ const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(functio
         [annotationsDisabled, completions]
     );
 
-    useImperativeHandle(
-        ref,
-        () => ({
-            focusFirst: () => {
-                focusNext(-1, 1);
-            },
-        }),
-        [focusNext]
-    );
-
     const handleKeyDown = (index: number) => (event: React.KeyboardEvent<HTMLElement>) => {
-        if (event.key === 'Tab') {
-            if (event.shiftKey) return;
-
-            // Past the last enabled item, default Tab order moves focus to the editor.
-            if (focusNext(index, 1)) event.preventDefault();
-            return;
-        }
+        // Let the IME own composition key events.
+        if (event.nativeEvent.isComposing || event.key === 'Process') return;
 
         if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -76,15 +63,21 @@ const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(functio
             return;
         }
 
-        if (event.key === 'Enter' || event.key === ' ') return;
+        if (event.key === 'Tab' || event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') return;
 
         if (event.metaKey || event.ctrlKey || event.altKey) {
+            // Focus the editor synchronously and keep its selection; the browser
+            // default (paste, select all, undo, ...) then acts on the editor.
             onEditorKey(event);
             return;
         }
 
-        event.preventDefault();
-        onEditorKey(event);
+        const editsSelection = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
+
+        if (event.key.length === 1 || editsSelection) {
+            event.preventDefault();
+            onEditorKey(event);
+        }
     };
 
     return (
@@ -133,6 +126,8 @@ const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(functio
                                     itemRefs.current[index] = element;
                                 }}
                                 disabled={disabled}
+                                tabIndex={disabled ? -1 : index === tabbableIndex ? 0 : -1}
+                                onFocus={() => setActiveIndex(index)}
                                 onMouseDown={(event) => event.preventDefault()}
                                 onKeyDown={handleKeyDown(index)}
                                 onClick={() => onInsert(completion)}
@@ -150,6 +145,6 @@ const TemplateSuggestions = forwardRef<TemplateSuggestionsHandle, Props>(functio
             </List>
         </Paper>
     );
-});
+};
 
 export default TemplateSuggestions;

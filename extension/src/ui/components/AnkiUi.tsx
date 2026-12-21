@@ -63,6 +63,7 @@ export default function AnkiUi({ bridge }: Props) {
     const [definition, setDefinition] = useState('');
     const [word, setWord] = useState('');
     const [customFieldValues, setCustomFieldValues] = useState<{ [key: string]: string }>({});
+    const [customFieldOverrides, setCustomFieldOverrides] = useState<{ [key: string]: string }>({});
     const [initialTimestampInterval, setInitialTimestampInterval] = useState<number[]>();
     const [timestampInterval, setTimestampInterval] = useState<number[]>();
     const [timestampBoundaryInterval, setTimestampBoundaryInterval] = useState<number[]>();
@@ -102,6 +103,7 @@ export default function AnkiUi({ bridge }: Props) {
             source: dialogState.source,
             url: dialogState.url,
             customFieldValues: dialogState.customFieldValues,
+            customFieldOverrides: dialogState.customFieldOverrides,
             initialTimestampInterval: dialogState.initialTimestampInterval!,
             timestampInterval: dialogState.timestampInterval!,
             timestampBoundaryInterval: dialogState.timestampBoundaryInterval,
@@ -149,6 +151,7 @@ export default function AnkiUi({ bridge }: Props) {
             setDefinition(s.definition ?? '');
             setWord(s.word ?? '');
             setCustomFieldValues(s.customFieldValues ?? {});
+            setCustomFieldOverrides(s.customFieldOverrides ?? {});
             setCanRerecord(s.canRerecord);
             setSubtitle(s.subtitle);
             setSurroundingSubtitles(s.surroundingSubtitles);
@@ -332,6 +335,7 @@ export default function AnkiUi({ bridge }: Props) {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
         };
     }, [
         file,
@@ -345,6 +349,7 @@ export default function AnkiUi({ bridge }: Props) {
         word,
         definition,
         customFieldValues,
+        customFieldOverrides,
     ]);
 
     const mp3Encoder = useCallback(

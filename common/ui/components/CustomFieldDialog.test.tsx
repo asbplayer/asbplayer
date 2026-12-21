@@ -107,14 +107,11 @@ describe('CustomFieldDialog suggestions', () => {
         expect(saveButton()?.disabled).toBe(false);
     });
 
-    it('focuses the list with tab and inserts with enter', () => {
+    it('inserts the focused suggestion with enter', () => {
         const { textarea, suggestions } = renderDialog('S: ');
 
-        act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-        });
-
         const first = suggestions()[0];
+        act(() => first.focus());
         expect(document.activeElement).toBe(first);
 
         act(() => {
@@ -127,11 +124,8 @@ describe('CustomFieldDialog suggestions', () => {
     it('returns to the editor for editing keys', () => {
         const { textarea, suggestions } = renderDialog('S: ');
 
-        act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-        });
-
         const first = suggestions()[0];
+        act(() => first.focus());
 
         act(() => {
             first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
@@ -143,11 +137,8 @@ describe('CustomFieldDialog suggestions', () => {
     it('inserts printable characters into the editor', () => {
         const { textarea, suggestions } = renderDialog('S: ');
 
-        act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-        });
-
         const first = suggestions()[0];
+        act(() => first.focus());
 
         act(() => {
             first.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
@@ -159,11 +150,8 @@ describe('CustomFieldDialog suggestions', () => {
     it('moves the editor caret for arrow keys', async () => {
         const { textarea, suggestions } = renderDialog('S: ');
 
-        act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-        });
-
         const first = suggestions()[0];
+        act(() => first.focus());
 
         await act(async () => {
             first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
@@ -215,7 +203,7 @@ describe('CustomFieldDialog suggestions', () => {
 
         act(() => {
             noteType?.focus();
-            noteType?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+            noteType?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         });
 
         expect(document.activeElement?.textContent).toContain('trim');
@@ -291,33 +279,129 @@ describe('CustomFieldDialog suggestions', () => {
         });
 
         act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            suggestions()[0]?.focus();
         });
 
         expect(document.activeElement?.textContent).toBe('card_word');
     });
 
-    it('does not trap tab on the last suggestion', () => {
-        const { textarea, suggestions } = renderDialog('S: ');
-
-        act(() => {
-            textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-        });
+    it('moves between suggestions with arrow keys and uses DOM order for tab stops', () => {
+        const { textarea, suggestions, saveButton } = renderDialog('S: ');
 
         const items = suggestions();
-        let lastTabPrevented = false;
+        expect(items[0].tabIndex).toBe(0);
+        expect(items[1].tabIndex).toBe(-1);
+
+        act(() => items[0].focus());
+        expect(document.activeElement).toBe(items[0]);
 
         act(() => {
-            for (let index = 0; index < items.length - 1; ++index) {
-                items[index].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-            }
-            expect(document.activeElement).toBe(items[items.length - 1]);
-            lastTabPrevented = !items[items.length - 1].dispatchEvent(
-                new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
-            );
+            items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        });
+        expect(document.activeElement).toBe(items[1]);
+        expect(items[1].tabIndex).toBe(0);
+        expect(items[0].tabIndex).toBe(-1);
+
+        act(() => {
+            items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        });
+        expect(document.activeElement).toBe(items[0]);
+
+        const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        act(() => {
+            items[0].dispatchEvent(tabEvent);
+        });
+        expect(tabEvent.defaultPrevented).toBe(false);
+
+        expect(textarea.compareDocumentPosition(items[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(items[0].compareDocumentPosition(saveButton()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        const cancelButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+            (button) => button.textContent === 'action.cancel'
+        );
+        expect(saveButton()!.compareDocumentPosition(cancelButton!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('preserves the selection and focuses the editor for paste shortcuts', () => {
+        const { textarea, suggestions } = renderDialog('S: abc');
+
+        act(() => {
+            textarea.setSelectionRange(1, 3);
+            textarea.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        // Tab stays untouched past the last item.
-        expect(lastTabPrevented).toBe(false);
+        const first = suggestions()[0];
+        act(() => first.focus());
+        expect(document.activeElement).toBe(first);
+
+        act(() => {
+            const event = new KeyboardEvent('keydown', {
+                key: 'v',
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+            });
+            first.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        expect(document.activeElement).toBe(textarea);
+        expect(textarea.selectionStart).toBe(1);
+        expect(textarea.selectionEnd).toBe(3);
+    });
+
+    it('does not intercept Escape from the suggestion list', () => {
+        const { suggestions } = renderDialog('S: ');
+
+        const first = suggestions()[0];
+        act(() => first.focus());
+        let defaultPrevented = false;
+
+        act(() => {
+            const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            first.dispatchEvent(event);
+            defaultPrevented = event.defaultPrevented;
+        });
+
+        expect(defaultPrevented).toBe(false);
+    });
+
+    it('ignores IME composition keys in the suggestion list', () => {
+        const { textarea, suggestions } = renderDialog('S: ');
+
+        const first = suggestions()[0];
+        act(() => first.focus());
+
+        act(() => {
+            const composing = new KeyboardEvent('keydown', {
+                key: 'a',
+                isComposing: true,
+                bubbles: true,
+                cancelable: true,
+            });
+            first.dispatchEvent(composing);
+            expect(composing.defaultPrevented).toBe(false);
+
+            const process = new KeyboardEvent('keydown', {
+                key: 'Process',
+                bubbles: true,
+                cancelable: true,
+            });
+            first.dispatchEvent(process);
+            expect(process.defaultPrevented).toBe(false);
+        });
+
+        expect(textarea.value).toBe('S: ');
+    });
+
+    it('skips the disabled save button in DOM tab order', () => {
+        const { saveButton } = renderDialog('{{ unknown }}');
+
+        expect(saveButton()?.disabled).toBe(true);
+
+        const cancelButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+            (button) => button.textContent === 'action.cancel'
+        );
+        expect(saveButton()!.compareDocumentPosition(cancelButton!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });

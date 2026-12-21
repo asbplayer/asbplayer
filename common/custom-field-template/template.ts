@@ -20,6 +20,29 @@ export interface CompiledTemplate {
 
 const MAX_BLOCK_DEPTH = 32;
 const MAX_EXPR_DEPTH = 64;
+const MAX_TEMPLATE_LENGTH = 100_000;
+const MAX_TEMPLATE_TAG_COUNT = 1_024;
+
+/** Cheap bounds checked before Handlebars parsing; the parser recurses without its own limits. */
+const preflightError = (source: string): string | undefined => {
+    if (source.length > MAX_TEMPLATE_LENGTH) {
+        return `Template is too long (maximum ${MAX_TEMPLATE_LENGTH} characters)`;
+    }
+
+    let tags = 0;
+
+    for (let index = 0; index < source.length; ++index) {
+        if (
+            source.charCodeAt(index) === 123 &&
+            source.charCodeAt(index + 1) === 123 &&
+            ++tags > MAX_TEMPLATE_TAG_COUNT
+        ) {
+            return `Template contains too many expressions (maximum ${MAX_TEMPLATE_TAG_COUNT})`;
+        }
+    }
+
+    return undefined;
+};
 
 export type CompileResult =
     | { readonly ok: true; readonly template: CompiledTemplate }
@@ -373,6 +396,10 @@ export function compileTemplateUncached(
     source: string,
     functions: FunctionRegistry = expressionFunctions
 ): CompileResult {
+    const preflight = preflightError(source);
+
+    if (preflight !== undefined) return { ok: false, errors: [preflight] };
+
     let program: hbs.AST.Program;
 
     try {

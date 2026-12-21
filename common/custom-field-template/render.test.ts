@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { compileTemplate } from '@project/common/custom-field-template';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
+import type { ExprFunction } from '@project/common/custom-field-template/functions';
+import { MAX_OUTPUT_LENGTH } from '@project/common/custom-field-template/render';
+import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
 const values = exprContext({
@@ -185,5 +188,48 @@ describe('expression rendering', () => {
         } finally {
             (expressionFunctions.replace as { call: typeof original }).call = original;
         }
+    });
+});
+
+describe('output limit', () => {
+    it('reports a diagnostic when a helper result exceeds the cap', async () => {
+        const huge: ExprFunction = {
+            minArgs: 0,
+            maxArgs: 0,
+            call: () => 'x'.repeat(MAX_OUTPUT_LENGTH + 1),
+        };
+        const compiled = compileTemplateUncached('{{huge}}', { ...expressionFunctions, huge });
+
+        if (!compiled.ok) throw new Error(compiled.errors.join('; '));
+
+        const result = await compiled.template.render(exprContext());
+
+        expect(result.value).toBe('');
+        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
+    });
+
+    it('caps accumulated output across statements', async () => {
+        const half: ExprFunction = {
+            minArgs: 0,
+            maxArgs: 0,
+            call: () => 'x'.repeat(600_000),
+        };
+        const compiled = compileTemplateUncached('{{half}}{{half}}', { ...expressionFunctions, half });
+
+        if (!compiled.ok) throw new Error(compiled.errors.join('; '));
+
+        const result = await compiled.template.render(exprContext());
+
+        expect(result.value).toBe('');
+        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
+    });
+
+    it('stops nested replace amplification before it grows unbounded', async () => {
+        let expression = 'concat "a"';
+        for (let level = 0; level < 21; ++level) expression = `replace (${expression}) "a" "aa"`;
+        const result = await render(`{{ ${expression} }}`);
+
+        expect(result.value).toBe('');
+        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
     });
 });

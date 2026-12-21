@@ -76,6 +76,25 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{ (trim card_word) }}', /Parse error on line 1/],
 ];
 
+describe('pre-parse limits', () => {
+    it('rejects oversized templates before parsing', () => {
+        const compiled = compileTemplate('x'.repeat(100_001));
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/too long/);
+    });
+
+    it('rejects deeply nested blocks before parsing', () => {
+        const source = `${'{{#if card_word}}'.repeat(2_000)}a${'{{/if}}'.repeat(2_000)}`;
+        const compiled = compileTemplate(source);
+
+        expect(compiled.ok).toBe(false);
+
+        if (!compiled.ok) expect(compiled.errors.join(' ')).toMatch(/too many expressions/);
+    });
+});
+
 describe('analyzer rejections', () => {
     it.each(invalidSources)('%s', (source: string, message: RegExp) => {
         expect(compileErrors(source).join(' ')).toMatch(message);

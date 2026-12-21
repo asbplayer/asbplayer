@@ -149,12 +149,31 @@ class FieldRenderState {
 const signatureFor = (source: string, context: ExprContext, dependencies: readonly ContextDependency[]): string =>
     JSON.stringify([source, dependencies.map((dependency) => dependencyValue(context, dependency))]);
 
+// Null-prototype records keep user-defined field names such as `constructor`,
+// `toString`, and `__proto__` from colliding with inherited Object members.
+const emptyRecord = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
+
+const copyRecord = <T>(record: Readonly<Record<string, T>>): Record<string, T> =>
+    Object.assign(emptyRecord<T>(), record);
+
+const withEntry = <T>(record: Readonly<Record<string, T>>, name: string, value: T): Record<string, T> => {
+    const copy = copyRecord(record);
+    copy[name] = value;
+    return copy;
+};
+
+const withoutEntry = <T>(record: Readonly<Record<string, T>>, name: string): Record<string, T> => {
+    const copy = copyRecord(record);
+    delete copy[name];
+    return copy;
+};
+
 const emptySnapshot = (): CustomFieldSnapshot => ({
-    values: {},
-    diagnostics: {},
-    unresolved: {},
-    pending: {},
-    deferred: {},
+    values: emptyRecord(),
+    diagnostics: emptyRecord(),
+    unresolved: emptyRecord(),
+    pending: emptyRecord(),
+    deferred: emptyRecord(),
 });
 
 /** The published snapshot and its listeners. Every update replaces the snapshot object. */
@@ -173,11 +192,11 @@ class CustomFieldSnapshotStore {
     };
 
     value(name: string): string {
-        return this.snapshot.values[name] ?? '';
+        return Object.hasOwn(this.snapshot.values, name) ? (this.snapshot.values[name] ?? '') : '';
     }
 
     isDeferred(name: string): boolean {
-        return this.snapshot.deferred[name] === true;
+        return Object.hasOwn(this.snapshot.deferred, name) && this.snapshot.deferred[name] === true;
     }
 
     prune(keepNames: ReadonlySet<string>): void {
@@ -192,11 +211,11 @@ class CustomFieldSnapshotStore {
 
         if (staleNames.length === 0) return;
 
-        const values = { ...this.snapshot.values };
-        const diagnostics = { ...this.snapshot.diagnostics };
-        const unresolved = { ...this.snapshot.unresolved };
-        const pending: Record<string, true> = { ...this.snapshot.pending };
-        const deferred: Record<string, true> = { ...this.snapshot.deferred };
+        const values = copyRecord(this.snapshot.values);
+        const diagnostics = copyRecord(this.snapshot.diagnostics);
+        const unresolved = copyRecord(this.snapshot.unresolved);
+        const pending = copyRecord(this.snapshot.pending);
+        const deferred = copyRecord(this.snapshot.deferred);
 
         for (const name of staleNames) {
             delete values[name];
@@ -210,54 +229,45 @@ class CustomFieldSnapshotStore {
     }
 
     commitResult(name: string, result: RenderResult): void {
-        const pending = { ...this.snapshot.pending };
-        delete pending[name];
-        const deferred = { ...this.snapshot.deferred };
-        delete deferred[name];
-
         this.replace({
             ...this.snapshot,
-            values: { ...this.snapshot.values, [name]: result.value },
-            diagnostics: { ...this.snapshot.diagnostics, [name]: result.diagnostics },
-            unresolved: { ...this.snapshot.unresolved, [name]: result.unresolved },
-            pending,
-            deferred,
+            values: withEntry(this.snapshot.values, name, result.value),
+            diagnostics: withEntry(this.snapshot.diagnostics, name, result.diagnostics),
+            unresolved: withEntry(this.snapshot.unresolved, name, result.unresolved),
+            pending: withoutEntry(this.snapshot.pending, name),
+            deferred: withoutEntry(this.snapshot.deferred, name),
         });
     }
 
     markDeferred(name: string): void {
-        if (this.snapshot.deferred[name] === true) return;
+        if (Object.hasOwn(this.snapshot.deferred, name) && this.snapshot.deferred[name] === true) return;
 
-        this.replace({ ...this.snapshot, deferred: { ...this.snapshot.deferred, [name]: true } });
+        this.replace({ ...this.snapshot, deferred: withEntry(this.snapshot.deferred, name, true) });
     }
 
     markPending(name: string): void {
-        if (this.snapshot.pending[name] !== undefined) return;
+        if (Object.hasOwn(this.snapshot.pending, name)) return;
 
-        this.replace({ ...this.snapshot, pending: { ...this.snapshot.pending, [name]: true } });
+        this.replace({ ...this.snapshot, pending: withEntry(this.snapshot.pending, name, true) });
     }
 
     clearPending(name: string): void {
-        if (this.snapshot.pending[name] === undefined) return;
+        if (!Object.hasOwn(this.snapshot.pending, name)) return;
 
-        const pending = { ...this.snapshot.pending };
-        delete pending[name];
-        this.replace({ ...this.snapshot, pending });
+        this.replace({ ...this.snapshot, pending: withoutEntry(this.snapshot.pending, name) });
     }
 
     clearUnresolved(name: string): void {
-        if (this.snapshot.unresolved[name] === undefined) return;
+        if (!Object.hasOwn(this.snapshot.unresolved, name)) return;
 
-        const unresolved = { ...this.snapshot.unresolved };
-        delete unresolved[name];
-        this.replace({ ...this.snapshot, unresolved });
+        this.replace({ ...this.snapshot, unresolved: withoutEntry(this.snapshot.unresolved, name) });
     }
 
     dispose(): void {
         this.listeners.clear();
 
         if (Object.keys(this.snapshot.pending).length > 0) {
-            this.replace({ ...this.snapshot, pending: {} });
+            this.replace({ ...this.snapshot, pending: emptyRecord() });
         }
     }
 
@@ -276,7 +286,7 @@ class CustomFieldSnapshotStore {
  * Plain object so it can outlive the dialog and be tested without React.
  */
 export class CustomFieldRenderSession {
-    private readonly fields: Record<string, FieldRenderState> = {};
+    private readonly fields = new Map<string, FieldRenderState>();
     private readonly snapshots = new CustomFieldSnapshotStore();
     private readonly cache = new TemplateRenderCache();
     private readonly compiled = new Map<string, CompileResult>();
@@ -312,7 +322,7 @@ export class CustomFieldRenderSession {
     value(name: string): CustomFieldValue {
         const inputs = this.inputs;
         const shown = this.snapshots.value(name);
-        const field = this.fields[name];
+        const field = this.fields.get(name);
         const rendering = field !== undefined && field.rendering;
         const deferred = this.snapshots.isDeferred(name) && !rendering;
 
@@ -323,8 +333,8 @@ export class CustomFieldRenderSession {
 
     /** Cancels scheduled and in-flight work. The session stays usable. */
     dispose = (): void => {
-        for (const name of Object.keys(this.fields)) {
-            this.fields[name].cancel();
+        for (const field of this.fields.values()) {
+            field.cancel();
         }
 
         this.forceRenderRequests.clear();
@@ -390,11 +400,11 @@ export class CustomFieldRenderSession {
 
         const templatedNames = new Set(templated.map(([name]) => name));
 
-        for (const name of Object.keys(this.fields)) {
+        for (const [name, field] of this.fields) {
             if (templatedNames.has(name)) continue;
 
-            this.fields[name].cancel();
-            delete this.fields[name];
+            field.cancel();
+            this.fields.delete(name);
         }
 
         this.snapshots.prune(templatedNames);
@@ -451,7 +461,13 @@ export class CustomFieldRenderSession {
     }
 
     private ensureField(name: string): FieldRenderState {
-        return (this.fields[name] ??= new FieldRenderState(name));
+        const existing = this.fields.get(name);
+
+        if (existing !== undefined) return existing;
+
+        const field = new FieldRenderState(name);
+        this.fields.set(name, field);
+        return field;
     }
 
     private cancelRender(field: FieldRenderState): void {
