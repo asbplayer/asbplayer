@@ -787,11 +787,12 @@ describe('AuthService', () => {
 
     it('preserves backend URL path prefixes for authenticated requests', async () => {
         const storage = new MemoryStorage();
-        const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
-            new Response(JSON.stringify({ auth_methods: [] }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            })
+        const fetchMock = vi.fn(
+            async () =>
+                new Response(JSON.stringify({ auth_methods: [] }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                })
         );
         vi.stubGlobal('fetch', fetchMock);
         const auth = new AuthService(storage, 'https://api.example/backend', () => 1000);
@@ -814,11 +815,12 @@ describe('AuthService', () => {
 
     it('rejects refresh responses missing expires_in', async () => {
         const storage = new MemoryStorage();
-        const fetchMock = vi.fn(async () =>
-            new Response(JSON.stringify({ access_token: 'new-access', refresh_token: 'new-refresh' }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-            })
+        const fetchMock = vi.fn(
+            async () =>
+                new Response(JSON.stringify({ access_token: 'new-access', refresh_token: 'new-refresh' }), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                })
         );
         vi.stubGlobal('fetch', fetchMock);
         const auth = new AuthService(storage, 'https://api.example', () => 1000);

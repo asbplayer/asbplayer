@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/asbplayer/asbplayer/server/internal/httpapi"
+	"github.com/asbplayer/asbplayer/server/internal/httpapi/accountapi"
 	"github.com/asbplayer/asbplayer/server/internal/httpapi/common"
 	"github.com/asbplayer/asbplayer/server/internal/httpx"
 	"github.com/asbplayer/asbplayer/server/internal/store"
@@ -56,10 +56,10 @@ func accountAuthMethod(method store.AuthMethod) common.AuthMethod {
 	return out
 }
 
-func (a *accountHandler) ListAuthMethods(ctx context.Context, _ httpapi.ListAuthMethodsRequestObject) (httpapi.ListAuthMethodsResponseObject, error) {
+func (a *accountHandler) ListAuthMethods(ctx context.Context, _ accountapi.ListAuthMethodsRequestObject) (accountapi.ListAuthMethodsResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.ListAuthMethods401JSONResponse{
+		return accountapi.ListAuthMethods401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
@@ -73,13 +73,13 @@ func (a *accountHandler) ListAuthMethods(ctx context.Context, _ httpapi.ListAuth
 	for _, method := range methods {
 		out = append(out, accountAuthMethod(method))
 	}
-	return httpapi.ListAuthMethods200JSONResponse{AuthMethods: out}, nil
+	return accountapi.ListAuthMethods200JSONResponse{AuthMethods: out}, nil
 }
 
-func (a *accountHandler) DeleteAuthMethod(ctx context.Context, request httpapi.DeleteAuthMethodRequestObject) (httpapi.DeleteAuthMethodResponseObject, error) {
+func (a *accountHandler) DeleteAuthMethod(ctx context.Context, request accountapi.DeleteAuthMethodRequestObject) (accountapi.DeleteAuthMethodResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.DeleteAuthMethod401JSONResponse{
+		return accountapi.DeleteAuthMethod401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
@@ -88,15 +88,15 @@ func (a *accountHandler) DeleteAuthMethod(ctx context.Context, request httpapi.D
 	err := a.store.DeleteAuthMethod(ctx, principal.AccountID, request.Id)
 	switch {
 	case err == nil:
-		return httpapi.DeleteAuthMethod204Response{}, nil
+		return accountapi.DeleteAuthMethod204Response{}, nil
 	case errors.Is(err, store.ErrNotFound):
-		return httpapi.DeleteAuthMethod404JSONResponse{
+		return accountapi.DeleteAuthMethod404JSONResponse{
 			NotFoundJSONResponse: common.NotFoundJSONResponse{
 				Error: "not_found", ErrorDescription: errorResponse("auth method not found"),
 			},
 		}, nil
 	case errors.Is(err, store.ErrLastAuthMethod):
-		return httpapi.DeleteAuthMethod409JSONResponse{
+		return accountapi.DeleteAuthMethod409JSONResponse{
 			ConflictJSONResponse: common.ConflictJSONResponse{
 				Error:            "last_auth_method",
 				ErrorDescription: errorResponse("cannot remove the last auth method"),
@@ -107,10 +107,10 @@ func (a *accountHandler) DeleteAuthMethod(ctx context.Context, request httpapi.D
 	}
 }
 
-func (a *accountHandler) LogoutAccount(ctx context.Context, _ httpapi.LogoutAccountRequestObject) (httpapi.LogoutAccountResponseObject, error) {
+func (a *accountHandler) LogoutAccount(ctx context.Context, _ accountapi.LogoutAccountRequestObject) (accountapi.LogoutAccountResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.LogoutAccount401JSONResponse{
+		return accountapi.LogoutAccount401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
@@ -119,13 +119,13 @@ func (a *accountHandler) LogoutAccount(ctx context.Context, _ httpapi.LogoutAcco
 	if err := a.store.RevokeRefreshFamily(ctx, principal.FamilyID, a.now().UnixMilli()); err != nil {
 		return nil, err
 	}
-	return httpapi.LogoutAccount204Response{}, nil
+	return accountapi.LogoutAccount204Response{}, nil
 }
 
-func (a *accountHandler) DeleteAccountSessions(ctx context.Context, _ httpapi.DeleteAccountSessionsRequestObject) (httpapi.DeleteAccountSessionsResponseObject, error) {
+func (a *accountHandler) DeleteAccountSessions(ctx context.Context, _ accountapi.DeleteAccountSessionsRequestObject) (accountapi.DeleteAccountSessionsResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.DeleteAccountSessions401JSONResponse{
+		return accountapi.DeleteAccountSessions401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
@@ -134,20 +134,20 @@ func (a *accountHandler) DeleteAccountSessions(ctx context.Context, _ httpapi.De
 	if err := a.store.RevokeAccountRefreshFamilies(ctx, principal.AccountID, a.now().UnixMilli()); err != nil {
 		return nil, err
 	}
-	return httpapi.DeleteAccountSessions204Response{}, nil
+	return accountapi.DeleteAccountSessions204Response{}, nil
 }
 
-func (a *accountHandler) BeginLinkPasskey(ctx context.Context, _ httpapi.BeginLinkPasskeyRequestObject) (httpapi.BeginLinkPasskeyResponseObject, error) {
+func (a *accountHandler) BeginLinkPasskey(ctx context.Context, _ accountapi.BeginLinkPasskeyRequestObject) (accountapi.BeginLinkPasskeyResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.BeginLinkPasskey401JSONResponse{
+		return accountapi.BeginLinkPasskey401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
 		}, nil
 	}
 	if a.passkeys == nil {
-		return httpapi.BeginLinkPasskey501JSONResponse{
+		return accountapi.BeginLinkPasskey501JSONResponse{
 			NotConfiguredJSONResponse: common.NotConfiguredJSONResponse{
 				Error: "not_configured", ErrorDescription: errorResponse("passkey login is not configured"),
 			},
@@ -155,7 +155,7 @@ func (a *accountHandler) BeginLinkPasskey(ctx context.Context, _ httpapi.BeginLi
 	}
 	ceremonyID, options, err := a.passkeys.beginLink(ctx, principal.AccountID)
 	if err != nil {
-		return httpapi.BeginLinkPasskey500JSONResponse{
+		return accountapi.BeginLinkPasskey500JSONResponse{
 			InternalErrorJSONResponse: common.InternalErrorJSONResponse{
 				Error: "server_error", ErrorDescription: errorResponse("begin passkey linking failed"),
 			},
@@ -169,29 +169,29 @@ func (a *accountHandler) BeginLinkPasskey(ctx context.Context, _ httpapi.BeginLi
 	if err := json.Unmarshal(raw, &registerOptions); err != nil {
 		return nil, err
 	}
-	return httpapi.BeginLinkPasskey200JSONResponse{
+	return accountapi.BeginLinkPasskey200JSONResponse{
 		CeremonyId: ceremonyID.String(), RegisterOptions: registerOptions,
 	}, nil
 }
 
-func (a *accountHandler) BeginLinkOidc(ctx context.Context, request httpapi.BeginLinkOidcRequestObject) (httpapi.BeginLinkOidcResponseObject, error) {
+func (a *accountHandler) BeginLinkOidc(ctx context.Context, request accountapi.BeginLinkOidcRequestObject) (accountapi.BeginLinkOidcResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.BeginLinkOidc401JSONResponse{
+		return accountapi.BeginLinkOidc401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
 		}, nil
 	}
 	if a.oidc == nil {
-		return httpapi.BeginLinkOidc501JSONResponse{
+		return accountapi.BeginLinkOidc501JSONResponse{
 			NotConfiguredJSONResponse: common.NotConfiguredJSONResponse{
 				Error: "not_configured", ErrorDescription: errorResponse("OIDC login is not configured"),
 			},
 		}, nil
 	}
 	if request.Body == nil {
-		return httpapi.BeginLinkOidc400JSONResponse{
+		return accountapi.BeginLinkOidc400JSONResponse{
 			BadRequestJSONResponse: common.BadRequestJSONResponse{
 				Error: "invalid_request", ErrorDescription: errorResponse("provider and redirect_uri required"),
 			},
@@ -203,46 +203,46 @@ func (a *accountHandler) BeginLinkOidc(ctx context.Context, request httpapi.Begi
 		if errors.As(err, &apiErr) {
 			switch apiErr.Status {
 			case http.StatusBadRequest:
-				return httpapi.BeginLinkOidc400JSONResponse{
+				return accountapi.BeginLinkOidc400JSONResponse{
 					BadRequestJSONResponse: common.BadRequestJSONResponse{
 						Error: apiErr.Code, ErrorDescription: errorResponse(apiErr.Desc),
 					},
 				}, nil
 			case http.StatusConflict:
-				return httpapi.BeginLinkOidc409JSONResponse{
+				return accountapi.BeginLinkOidc409JSONResponse{
 					ConflictJSONResponse: common.ConflictJSONResponse{
 						Error: apiErr.Code, ErrorDescription: errorResponse(apiErr.Desc),
 					},
 				}, nil
 			}
 		}
-		return httpapi.BeginLinkOidc500JSONResponse{
+		return accountapi.BeginLinkOidc500JSONResponse{
 			InternalErrorJSONResponse: common.InternalErrorJSONResponse{
 				Error: "server_error", ErrorDescription: errorResponse("failed to start OIDC linking"),
 			},
 		}, nil
 	}
-	return httpapi.BeginLinkOidc200JSONResponse{AuthorizeUrl: authorizeURL}, nil
+	return accountapi.BeginLinkOidc200JSONResponse{AuthorizeUrl: authorizeURL}, nil
 }
 
-func (a *accountHandler) FinishLinkOidc(ctx context.Context, request httpapi.FinishLinkOidcRequestObject) (httpapi.FinishLinkOidcResponseObject, error) {
+func (a *accountHandler) FinishLinkOidc(ctx context.Context, request accountapi.FinishLinkOidcRequestObject) (accountapi.FinishLinkOidcResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.FinishLinkOidc401JSONResponse{
+		return accountapi.FinishLinkOidc401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
 		}, nil
 	}
 	if a.oidc == nil {
-		return httpapi.FinishLinkOidc501JSONResponse{
+		return accountapi.FinishLinkOidc501JSONResponse{
 			NotConfiguredJSONResponse: common.NotConfiguredJSONResponse{
 				Error: "not_configured", ErrorDescription: errorResponse("OIDC login is not configured"),
 			},
 		}, nil
 	}
 	if request.Body == nil {
-		return httpapi.FinishLinkOidc400JSONResponse{
+		return accountapi.FinishLinkOidc400JSONResponse{
 			BadRequestJSONResponse: common.BadRequestJSONResponse{
 				Error: "invalid_request", ErrorDescription: errorResponse("link_flow_id required"),
 			},
@@ -261,15 +261,15 @@ func (a *accountHandler) FinishLinkOidc(ctx context.Context, request httpapi.Fin
 	)
 	switch {
 	case err == nil:
-		return httpapi.FinishLinkOidc200JSONResponse(accountAuthMethod(method)), nil
+		return accountapi.FinishLinkOidc200JSONResponse(accountAuthMethod(method)), nil
 	case errors.Is(err, store.ErrNotFound):
-		return httpapi.FinishLinkOidc404JSONResponse{
+		return accountapi.FinishLinkOidc404JSONResponse{
 			NotFoundJSONResponse: common.NotFoundJSONResponse{
 				Error: "not_found", ErrorDescription: errorResponse("unknown or expired link request"),
 			},
 		}, nil
 	case errors.Is(err, store.ErrConflict):
-		return httpapi.FinishLinkOidc409JSONResponse{
+		return accountapi.FinishLinkOidc409JSONResponse{
 			ConflictJSONResponse: common.ConflictJSONResponse{
 				Error: "identity_conflict", ErrorDescription: errorResponse("identity is already linked"),
 			},
@@ -279,24 +279,24 @@ func (a *accountHandler) FinishLinkOidc(ctx context.Context, request httpapi.Fin
 	}
 }
 
-func (a *accountHandler) FinishLinkPasskey(ctx context.Context, request httpapi.FinishLinkPasskeyRequestObject) (httpapi.FinishLinkPasskeyResponseObject, error) {
+func (a *accountHandler) FinishLinkPasskey(ctx context.Context, request accountapi.FinishLinkPasskeyRequestObject) (accountapi.FinishLinkPasskeyResponseObject, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return httpapi.FinishLinkPasskey401JSONResponse{
+		return accountapi.FinishLinkPasskey401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "invalid_token", ErrorDescription: errorResponse("missing principal"),
 			},
 		}, nil
 	}
 	if a.passkeys == nil {
-		return httpapi.FinishLinkPasskey501JSONResponse{
+		return accountapi.FinishLinkPasskey501JSONResponse{
 			NotConfiguredJSONResponse: common.NotConfiguredJSONResponse{
 				Error: "not_configured", ErrorDescription: errorResponse("passkey login is not configured"),
 			},
 		}, nil
 	}
 	if request.Body == nil {
-		return httpapi.FinishLinkPasskey400JSONResponse{
+		return accountapi.FinishLinkPasskey400JSONResponse{
 			BadRequestJSONResponse: common.BadRequestJSONResponse{
 				Error: "invalid_request", ErrorDescription: errorResponse("passkey response required"),
 			},
@@ -304,7 +304,7 @@ func (a *accountHandler) FinishLinkPasskey(ctx context.Context, request httpapi.
 	}
 	body, err := json.Marshal(*request.Body)
 	if err != nil {
-		return httpapi.FinishLinkPasskey400JSONResponse{
+		return accountapi.FinishLinkPasskey400JSONResponse{
 			BadRequestJSONResponse: common.BadRequestJSONResponse{
 				Error: "invalid_request", ErrorDescription: errorResponse("malformed passkey response"),
 			},
@@ -313,21 +313,21 @@ func (a *accountHandler) FinishLinkPasskey(ctx context.Context, request httpapi.
 	method, err := a.passkeys.finishLink(ctx, principal.AccountID, request.Params.CeremonyId, body)
 	switch {
 	case err == nil:
-		return httpapi.FinishLinkPasskey200JSONResponse(accountAuthMethod(method)), nil
+		return accountapi.FinishLinkPasskey200JSONResponse(accountAuthMethod(method)), nil
 	case errors.Is(err, errPasskeyInvalid):
-		return httpapi.FinishLinkPasskey400JSONResponse{
+		return accountapi.FinishLinkPasskey400JSONResponse{
 			BadRequestJSONResponse: common.BadRequestJSONResponse{
 				Error: "invalid_request", ErrorDescription: errorResponse("unknown, expired, or invalid ceremony"),
 			},
 		}, nil
 	case errors.Is(err, errPasskeyDenied):
-		return httpapi.FinishLinkPasskey401JSONResponse{
+		return accountapi.FinishLinkPasskey401JSONResponse{
 			UnauthenticatedJSONResponse: common.UnauthenticatedJSONResponse{
 				Error: "access_denied", ErrorDescription: errorResponse("registration failed"),
 			},
 		}, nil
 	case errors.Is(err, store.ErrConflict):
-		return httpapi.FinishLinkPasskey409JSONResponse{
+		return accountapi.FinishLinkPasskey409JSONResponse{
 			ConflictJSONResponse: common.ConflictJSONResponse{
 				Error: "auth_method_exists", ErrorDescription: errorResponse("passkey is already linked"),
 			},

@@ -8,14 +8,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/asbplayer/asbplayer/server/internal/httpapi/sessionapi"
+	"github.com/asbplayer/asbplayer/server/internal/httpapi/authapi"
 	"github.com/asbplayer/asbplayer/server/internal/httpx"
 	"github.com/asbplayer/asbplayer/server/internal/requestlog"
 )
 
 const maxPasskeyBodyBytes = 1 << 20
 
-// sessionServer implements the generated raw session interface by routing
+// sessionServer implements the generated raw auth interface by routing
 // session, passkey, and OIDC requests to their services.
 type sessionServer struct {
 	sessions *sessionService
@@ -23,7 +23,7 @@ type sessionServer struct {
 	oidc     *oidcService
 }
 
-var _ sessionapi.ServerInterface = (*sessionServer)(nil)
+var _ authapi.ServerInterface = (*sessionServer)(nil)
 
 func (s *sessionServer) sessionUnavailable(w http.ResponseWriter) {
 	httpx.WriteJSONError(w, http.StatusNotImplemented, "not_configured", "auth endpoints are not configured")
@@ -79,7 +79,7 @@ func (s *sessionServer) StartOidcLogin(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"redirect_url": redirectURL, "state": state})
 }
 
-func (s *sessionServer) OidcCallback(w http.ResponseWriter, r *http.Request, params sessionapi.OidcCallbackParams) {
+func (s *sessionServer) OidcCallback(w http.ResponseWriter, r *http.Request, params authapi.OidcCallbackParams) {
 	if s.oidc == nil {
 		s.oidcUnavailable(w)
 		return

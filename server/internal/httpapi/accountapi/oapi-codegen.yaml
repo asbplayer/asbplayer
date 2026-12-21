@@ -1,4 +1,4 @@
-package: httpapi
+package: accountapi
 output: api.gen.go
 generate:
   models: true

@@ -1,4 +1,4 @@
-// Package auth wires the auth HTTP surface described in api/auth.yaml.
+// Package auth wires the auth HTTP surface described in api/auth.yaml and api/account.yaml.
 // Resource routes are served by the generated strict-server adapter. Login
 // and token routes come from the feature services. This file is the
 // composition root: it builds services with explicit dependencies and mounts
@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/asbplayer/asbplayer/server/internal/config"
-	"github.com/asbplayer/asbplayer/server/internal/httpapi"
-	"github.com/asbplayer/asbplayer/server/internal/httpapi/sessionapi"
+	"github.com/asbplayer/asbplayer/server/internal/httpapi/accountapi"
+	"github.com/asbplayer/asbplayer/server/internal/httpapi/authapi"
 	"github.com/asbplayer/asbplayer/server/internal/httpx"
 	"github.com/asbplayer/asbplayer/server/internal/store"
 	"github.com/asbplayer/asbplayer/server/internal/token"
@@ -102,16 +102,16 @@ func New(cfg config.Config, st Backend, signer *token.Signer, opts ...Option) (*
 }
 
 func (a *App) Register(mux *http.ServeMux) {
-	sessionapi.HandlerWithOptions(&sessionServer{sessions: a.sessions, passkeys: a.passkeys, oidc: a.oidc}, sessionapi.StdHTTPServerOptions{
+	authapi.HandlerWithOptions(&sessionServer{sessions: a.sessions, passkeys: a.passkeys, oidc: a.oidc}, authapi.StdHTTPServerOptions{
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "invalid request parameters")
 		},
 	})
-	strict := httpapi.NewStrictHandlerWithOptions(
+	strict := accountapi.NewStrictHandlerWithOptions(
 		&accountHandler{store: a.store, passkeys: a.passkeys, oidc: a.oidc, now: a.now},
 		nil,
-		httpapi.StrictHTTPServerOptions{
+		accountapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpx.WriteRequestError,
 			ResponseErrorHandlerFunc: httpx.WriteResponseError,
 		},
@@ -119,9 +119,9 @@ func (a *App) Register(mux *http.ServeMux) {
 	bodyChecks := httpx.WithJSONBodyChecks(maxBodyBytes, map[string]int64{
 		"/account/auth-methods/passkey/finish": maxPasskeyBodyBytes,
 	})
-	httpapi.HandlerWithOptions(strict, httpapi.StdHTTPServerOptions{
+	accountapi.HandlerWithOptions(strict, accountapi.StdHTTPServerOptions{
 		BaseRouter:  mux,
-		Middlewares: []httpapi.MiddlewareFunc{bodyChecks, a.RequireScope(token.ScopeAccount)},
+		Middlewares: []accountapi.MiddlewareFunc{bodyChecks, a.RequireScope(token.ScopeAccount)},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteJSONError(w, http.StatusBadRequest, "invalid_request", "invalid request parameters")
 		},

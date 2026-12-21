@@ -1,152 +1,168 @@
 openapi: 3.1.0
 info:
-  title: asbplayer backend auth API
+  title: asbplayer backend session API
   version: 0.1.0
 servers:
   - url: https://api.asbplayer.dev
-security:
-  - bearer: []
+security: []
 paths:
-  /account/logout:
+  /auth/oidc/start:
     post:
-      operationId: logoutAccount
+      operationId: startOidcLogin
       tags: [auth]
-      summary: End session
-      description: >
-        Revokes the current session's refresh family identified by the access
-        token's family claim. The account and its auth methods are unaffected;
-        signing in again is via passkey/OIDC.
+      summary: Start an OIDC login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/OIDCStartRequest' }
       responses:
-        '204': { description: Logged out }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-  /account/sessions:
-    delete:
-      operationId: deleteAccountSessions
-      tags: [auth]
-      summary: Log out everywhere (revoke all families for the account)
-      responses:
-        '204': { description: Revoked }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-  /account/auth-methods:
+        '200':
+          description: Provider authorization URL and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/OIDCStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/oidc/callback:
     get:
-      operationId: listAuthMethods
+      operationId: oidcCallback
       tags: [auth]
-      summary: List auth methods (passkeys, OIDC identities)
-      responses:
-        '200':
-          description: Auth methods
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [auth_methods]
-                properties:
-                  auth_methods: { type: array, items: { $ref: './common.yaml#/components/schemas/AuthMethod' } }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-  /account/auth-methods/{id}:
-    delete:
-      operationId: deleteAuthMethod
-      tags: [auth]
-      summary: Remove an auth method (rejected if it is the last one)
+      summary: Complete an OIDC login or account link
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+        - { name: error_description, in: query, required: false, schema: { type: string } }
       responses:
-        '204': { description: Removed }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '404': { $ref: './common.yaml#/components/responses/NotFound' }
-        '409': { $ref: './common.yaml#/components/responses/Conflict' }
-  /account/auth-methods/passkey/begin:
-    post:
-      operationId: beginLinkPasskey
-      tags: [auth]
-      summary: Begin linking a passkey to the authenticated account
-      responses:
-        '200':
-          description: WebAuthn registration options
-          content:
-            application/json:
-              schema: { $ref: './common.yaml#/components/schemas/PasskeyLinkBeginResponse' }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '302':
+          description: Redirect to the client callback or client account page
+          headers:
+            Location: { required: true, schema: { type: string } }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
         '500': { $ref: './common.yaml#/components/responses/InternalError' }
-        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
-  /account/auth-methods/passkey/finish:
+  /auth/passkey/login/start:
     post:
-      operationId: finishLinkPasskey
+      operationId: startPasskeyLogin
       tags: [auth]
-      summary: Finish linking a passkey to the authenticated account
-      parameters:
-        - { name: ceremony_id, in: query, required: true, schema: { type: string, format: uuid } }
+      summary: Start a passkey login attempt
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { $ref: './common.yaml#/components/schemas/AuthStartRequest' }
       responses:
         '200':
-          description: Linked auth method
+          description: WebAuthn request options, ceremony ID, and app state
           content:
             application/json:
-              schema: { $ref: './common.yaml#/components/schemas/AuthMethod' }
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/login/finish:
+    post:
+      operationId: finishPasskeyLogin
+      tags: [auth]
+      summary: Finish a passkey login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishRequest' }
+      responses:
+        '200':
+          description: Client redirect with session code and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishResponse' }
         '400': { $ref: './common.yaml#/components/responses/BadRequest' }
         '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '409': { $ref: './common.yaml#/components/responses/Conflict' }
         '500': { $ref: './common.yaml#/components/responses/InternalError' }
-        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
-  /account/auth-methods/oidc/begin:
+  /auth/passkey/register/start:
     post:
-      operationId: beginLinkOidc
+      operationId: startPasskeyRegistration
       tags: [auth]
-      summary: Begin linking an OIDC identity to the authenticated account
+      summary: Start a passkey registration login attempt
       requestBody:
         required: true
         content:
           application/json:
+            schema: { $ref: './common.yaml#/components/schemas/AuthStartRequest' }
+      responses:
+        '200':
+          description: WebAuthn creation options, ceremony ID, and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyStartResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /auth/passkey/register/finish:
+    post:
+      operationId: finishPasskeyRegistration
+      tags: [auth]
+      summary: Finish a passkey registration login attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishRequest' }
+      responses:
+        '200':
+          description: Client redirect with session code and app state
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyFinishResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+  /token:
+    post:
+      operationId: token
+      tags: [auth]
+      summary: Exchange an authorization code or rotate a refresh token
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [provider, redirect_uri]
               properties:
-                provider: { type: string }
+                grant_type: { type: string, enum: [authorization_code, refresh_token] }
+                code: { type: string }
                 redirect_uri: { type: string }
+                client_id: { type: string }
+                code_verifier: { type: string }
+                refresh_token: { type: string }
       responses:
         '200':
-          description: Authorization URL
+          description: Session token pair
           content:
             application/json:
-              schema: { $ref: './common.yaml#/components/schemas/OIDCAuthorizeResponse' }
+              schema: { $ref: './common.yaml#/components/schemas/SessionTokenPair' }
         '400': { $ref: './common.yaml#/components/responses/BadRequest' }
         '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '409': { $ref: './common.yaml#/components/responses/Conflict' }
+        '409':
+          description: Concurrent refresh. Retry.
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/Error' }
         '500': { $ref: './common.yaml#/components/responses/InternalError' }
-        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
-  /account/auth-methods/oidc/finish:
+  /token/revoke:
     post:
-      operationId: finishLinkOidc
+      operationId: revokeToken
       tags: [auth]
-      summary: Finish linking an OIDC identity from the account that started it
+      summary: Revoke a refresh token family
       requestBody:
         required: true
         content:
-          application/json:
+          application/x-www-form-urlencoded:
             schema:
               type: object
-              required: [link_flow_id]
               properties:
-                link_flow_id: { type: string, format: uuid }
+                token: { type: string }
+                refresh_token: { type: string }
       responses:
-        '200':
-          description: Linked auth method
-          content:
-            application/json:
-              schema: { $ref: './common.yaml#/components/schemas/AuthMethod' }
-        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
-        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
-        '404': { $ref: './common.yaml#/components/responses/NotFound' }
-        '409': { $ref: './common.yaml#/components/responses/Conflict' }
-        '500': { $ref: './common.yaml#/components/responses/InternalError' }
-        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
+        '204': { description: Revoked (idempotent) }
 components:
   securitySchemes:
     bearer:
