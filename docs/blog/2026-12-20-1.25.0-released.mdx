@@ -1,0 +1,42 @@
+---
+slug: 1.25.0-released
+title: Extension v1.25.0 released
+authors: [killergerbah]
+tags: []
+---
+
+Extension v1.25.0 was released.
+
+<!-- truncate -->
+
+As usual [@ShanaryS](https://github.com/ShanaryS) is the MVP of this release with numerous improvements, fixes, and QoL changes:
+
+- Known word collection is now possible even if word coloring is disabled.
+- Page-specific settings are now possible for all websites. Sites without built-in subtitle detection can be configured to use the generic detection algorithm also implemented by [@ShanaryS](https://github.com/ShanaryS).
+- Automatic copy-to-clipboard for the current subtitle now works even when the browser is backgrounded.
+- Per-word hover annotations are now supported.
+- A major bug where asbplayer UI could completely freeze and fail to show, is now fixed.
+- An edge case where a word would be failed to be marked as known is now fixed.
+- Playback settings like playback rate are now applicable even when subtitles aren't loaded.
+
+[@phallander](https://github.com/phallander) added a new RPC `get-playback-state`.
+
+[@mack64](https://github.com/mack64) added subtitle detection for DRTV, Viaplay, and TV 2.
+
+[@a-mcmasters](https://github.com/a-mcmasters) added subtitle detection for NPO Start.
+
+A major memory leak in the Firefox version of the extension was fixed by [@pando-b](https://github.com/pando-b).
+
+[@mvanhorn](https://github.com/mvanhorn) introduced a much cleaner, decomposed, and consistent design for page-specific binding behavior.
+
+Shoutout to first time contributors [@a-mcmasters](https://github.com/a-mcmasters), [@phallander](https://github.com/phallander), [@mack64](https://github.com/mack64), and [@pando-b](https://github.com/pando-b).
+
+Finally, it's very worth noting that thanks to [@ShanaryS](https://github.com/ShanaryS) the mobile PWA experience for the [webapp](https://app.asbplayer.dev) is now much, much improved:
+
+- Modern PWA features such as player controls on the device's home screen are now supported.
+- The UX has been completely revamped, solving long standing issues such as the inability to use the subtitle list on mobile, adding new gestures to access subtitle list and video player features, and polishing away countless moblie-specific UX annoyances.
+- Much much more as can be seen on the [PR](https://github.com/asbplayer/asbplayer/pull/1580).
+
+The mobile player guide can be found [here](https://docs.asbplayer.dev/docs/guides/mobile). IMHO asbplayer is now one the most feature rich, user friendly and configurable sentence mining video players out there. Feel free to check it out and leave feedback in Discord!
+
+Thanks to all contributors both old and new for making this release possible. The release notes can be read [here](https://github.com/asbplayer/asbplayer/releases/tag/v1.25.0).
