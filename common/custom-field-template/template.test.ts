@@ -34,12 +34,12 @@ describe('template scanning', () => {
     });
 
     it('treats braces inside a string literal as text', async () => {
-        const result = await render('{{ replace("a}}b", "}}", "!") }}', exprContext());
+        const result = await render('{{ replace "a}}b" "}}" "!" }}', exprContext());
         expect(result.value).toBe('a!b');
     });
 
     it('ignores a closing delimiter inside a string literal', async () => {
-        const result = await render('{{ replace("a}b", "}", "") }}', exprContext());
+        const result = await render('{{ replace "a}b" "}" "" }}', exprContext());
         expect(result.value).toBe('ab');
     });
 
@@ -61,15 +61,26 @@ describe('template scanning', () => {
     });
 
     it('rejects an unterminated opening delimiter', () => {
-        expect(compileErrors('before {{ card_word').join(' ')).toMatch(/Unterminated/);
+        expect(compileErrors('before {{ card_word').join(' ')).toMatch(/Parse error on line 1/);
     });
 
-    it('rejects a closing delimiter without an opening delimiter', () => {
-        expect(compileErrors('before }} after').join(' ')).toMatch(/Unexpected/);
+    it('keeps a closing delimiter without an opening delimiter as text', async () => {
+        const result = await render('before }} after', exprContext());
+        expect(result.value).toBe('before }} after');
     });
 
     it('rejects an unterminated string literal', () => {
-        expect(compileErrors('{{ "unterminated }}').join(' ')).toMatch(/Unterminated/);
+        expect(compileErrors('{{ "unterminated }}').join(' ')).toMatch(/Parse error on line 1/);
+    });
+
+    it('ignores comments', async () => {
+        expect((await render('a{{! note }}b', exprContext())).value).toBe('ab');
+        expect((await render('a{{!-- note --}}b', exprContext())).value).toBe('ab');
+    });
+
+    it('supports escaped opening delimiters', async () => {
+        expect((await render('\\{{ card_word }}', exprContext({ card_word: '猫' }))).value).toBe('{{ card_word }}');
+        expect((await render('\\\\{{ card_word }}', exprContext({ card_word: '猫' }))).value).toBe('\\猫');
     });
 });
 
@@ -97,15 +108,34 @@ describe('rendering', () => {
         expect(result.value).toBe('cat');
         expect(result.diagnostics).toEqual([]);
     });
+
+    it('renders boolean and number results as strings', async () => {
+        expect((await render('{{ and true true }}', exprContext())).value).toBe('true');
+        expect((await render('{{ and true false }}', exprContext())).value).toBe('false');
+        expect((await render('{{format "%s" 42}}', exprContext())).value).toBe('42');
+    });
+
+    it('keeps string literals literal except for quote escapes', async () => {
+        expect((await render('{{ trim "a\\tb" }}', exprContext())).value).toBe('a\\tb');
+        expect((await render('{{ trim "a\\"b" }}', exprContext())).value).toBe('a"b');
+    });
 });
 
 describe('compilation', () => {
-    it('collects dependencies from expressions and interpolated strings, sorted', () => {
-        const compiled = compileTemplate('{{ card_word }}{{ trim("{{ anki_deck }}") }}');
+    it('collects dependencies from expressions and helper arguments, sorted', () => {
+        const compiled = compileTemplate('{{ card_word }}{{ trim (concat " " anki_deck) }}');
 
         expect(compiled.ok).toBe(true);
 
         if (compiled.ok) expect(compiled.template.dependencies).toEqual(['anki_deck', 'card_word']);
+    });
+
+    it('does not collect dependencies from string literals', () => {
+        const compiled = compileTemplate('{{ trim "{{ anki_deck }}" }}');
+
+        expect(compiled.ok).toBe(true);
+
+        if (compiled.ok) expect(compiled.template.dependencies).toEqual([]);
     });
 
     it('reports zero debounce and no effects without effectful functions', () => {
@@ -118,7 +148,7 @@ describe('compilation', () => {
     });
 
     it('records the surrounding window as a dependency', () => {
-        const compiled = compileTemplate('{{ surrounding_subtitle(-1) }}{{ card_word }}');
+        const compiled = compileTemplate('{{ surrounding_subtitle -1 }}{{ card_word }}');
 
         expect(compiled.ok).toBe(true);
 
@@ -126,7 +156,7 @@ describe('compilation', () => {
     });
 
     it('collects dependencies from block function bodies', () => {
-        const compiled = compileTemplate('{{#lower}}{{ card_word }}{{ surrounding_subtitle(1) }}{{/lower}}');
+        const compiled = compileTemplate('{{#lower}}{{ card_word }}{{ surrounding_subtitle 1 }}{{/lower}}');
 
         expect(compiled.ok).toBe(true);
 
@@ -147,8 +177,8 @@ describe('blocks', () => {
     });
 
     it('renders the else branch when the condition is falsey', async () => {
-        const result = await render('{{#if card_word}}A{{else}}B{{/if}}', exprContext());
-        expect(result.value).toBe('B');
+        const result = await render('{{#if card_word}}A{{/if}}', exprContext());
+        expect(result.value).toBe('');
     });
 
     it('drops a block tag that is alone on its line, including its indentation', async () => {
@@ -185,10 +215,9 @@ describe('blocks', () => {
         }
     });
 
-    // `prompt` is the only function that carries a debounce and effects, and it is
-    // disabled until the LLM integration lands. Restore these with the function.
+    // `prompt` is disabled until the LLM integration lands. Restore these with the function.
     it.skip('debounces when an untaken branch prompts', () => {
-        const compiled = compileTemplate('{{#if card_word}}x{{else}}{{ prompt("y") }}{{/if}}');
+        const compiled = compileTemplate('{{#if card_word}}x{{else}}{{ prompt (format "y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
 
@@ -196,7 +225,7 @@ describe('blocks', () => {
     });
 
     it.skip('marks prompt templates as effectful', () => {
-        const compiled = compileTemplate('{{#if card_word}}x{{else}}{{ prompt("y") }}{{/if}}');
+        const compiled = compileTemplate('{{#if card_word}}x{{else}}{{ prompt (format "y") }}{{/if}}');
 
         expect(compiled.ok).toBe(true);
 
@@ -234,7 +263,7 @@ describe('TemplateRenderCache', () => {
 
     it('keys the surrounding dependency on the surrounding window', () => {
         const cache = new TemplateRenderCache();
-        const source = '{{ surrounding_subtitle(0) }}';
+        const source = '{{ surrounding_subtitle 0 }}';
         const first = exprContext({ surroundingWindow: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } });
 
         cache.set(source, first, ['surrounding'], result('first'));

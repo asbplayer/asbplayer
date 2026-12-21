@@ -2,7 +2,7 @@ import { TemplateRenderCache } from '@project/common/custom-field-template/cache
 import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
 import { dependencyValue } from '@project/common/custom-field-template/context';
 
-import type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
+import type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
 

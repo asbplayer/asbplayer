@@ -15,7 +15,7 @@ describe('templatesMissingWordOrDefinition', () => {
 
     it('is true for a missing word', () => {
         expect(templatesMissingWordOrDefinition({ Hint: '{{ card_word }}' }, emptyValues)).toBe(true);
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ trim("{{ card_word }}") }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition({ Hint: '{{ trim (concat " " card_word) }}' }, emptyValues)).toBe(true);
     });
 
     it('is true for a missing definition', () => {

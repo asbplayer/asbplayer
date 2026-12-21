@@ -54,15 +54,16 @@ describe('caretContext', () => {
     });
 
     it('does not close the expression on braces inside a string literal', () => {
-        const text = '{{ replace(x, "}}", "") }}';
-        const insideString = text.indexOf('"}}') + 1;
+        const text = '{{ replace x "}}" "" }}';
+        const insideString = text.indexOf('"}}"') + 1;
 
         expect(caretContext(text, insideString).inExpression).toBe(true);
+        expect(caretContext(text, insideString).inString).toBe(true);
         expect(caretContext(text, text.length).inExpression).toBe(false);
     });
 
     it('reports a string literal inside an expression', () => {
-        const text = '{{ prompt("de") }}';
+        const text = '{{ prompt "de" }}';
 
         expect(caretContext(text, 13)).toEqual({
             inExpression: true,
@@ -73,23 +74,31 @@ describe('caretContext', () => {
         expect(caretContext(text, text.length).inString).toBe(false);
     });
 
-    it('reports code inside an interpolation within a string', () => {
-        const text = '{{ prompt("define {{ wor") }}';
+    it('supports single-quoted string literals', () => {
+        const text = "{{ prompt 'de' }}";
 
-        expect(caretContext(text, text.indexOf('wor') + 3)).toEqual({
+        expect(caretContext(text, 13)).toEqual({
             inExpression: true,
-            inString: false,
-            prefix: 'wor',
-            prefixStart: text.indexOf('wor'),
+            inString: true,
+            prefix: 'de',
+            prefixStart: 11,
         });
     });
 
-    it('reports a string literal inside an interpolation within a string', () => {
-        const text = '{{ prompt("x {{ replace(\\"a\\", \\"b\\") }} y") }}';
+    it('keeps an escaped quote inside a string literal', () => {
+        const text = '{{ prompt "a\\"b" }}';
 
-        expect(caretContext(text, text.indexOf('\\"a\\"') + 2)).toMatchObject({
+        expect(caretContext(text, text.indexOf('b')).inString).toBe(true);
+        expect(caretContext(text, text.length).inString).toBe(false);
+    });
+
+    it('does not open a nested expression inside a string literal', () => {
+        const text = '{{ prompt "define {{ wor';
+
+        expect(caretContext(text, text.length)).toMatchObject({
             inExpression: true,
             inString: true,
+            prefix: 'wor',
         });
     });
 
@@ -114,7 +123,12 @@ describe('filterCompletions', () => {
     });
 
     it('labels functions with their parameters', () => {
-        expect(templateCompletions.find((entry) => entry.name === 'trim')?.label).toBe('trim(value)');
+        expect(templateCompletions.find((entry) => entry.name === 'trim')?.label).toBe('trim value');
+    });
+
+    it('labels variadic functions without an Infinity upper bound', () => {
+        expect(templateCompletions.find((entry) => entry.name === 'format')?.label).toBe('format template ...values');
+        expect(templateCompletions.find((entry) => entry.name === 'concat')?.label).toBe('concat ...values');
     });
 
     it('marks annotation-backed completions', () => {
@@ -131,7 +145,7 @@ describe('insertCompletion', () => {
     it('wraps a value outside an expression', () => {
         expect(insertCompletion('S: ', 3, 3, completion('word'), caret(false))).toEqual({
             text: 'S: {{ word }}',
-            caret: 13,
+            caret: 10,
         });
     });
 
@@ -142,16 +156,16 @@ describe('insertCompletion', () => {
         });
     });
 
-    it('inserts a function call with the caret inside the parens', () => {
+    it('inserts a function name with the caret after a space for arguments', () => {
         expect(insertCompletion('{{ ', 3, 3, completion('replace', 'function'), caret(true))).toEqual({
-            text: '{{ replace()',
+            text: '{{ replace ',
             caret: 11,
         });
     });
 
-    it('wraps a function call outside an expression', () => {
+    it('wraps a function outside an expression', () => {
         expect(insertCompletion('', 0, 0, completion('replace', 'function'), caret(false))).toEqual({
-            text: '{{ replace() }}',
+            text: '{{ replace  }}',
             caret: 11,
         });
     });
@@ -163,26 +177,10 @@ describe('insertCompletion', () => {
         });
     });
 
-    it('wraps a value inside a string literal in an expression', () => {
-        expect(insertCompletion('{{ prompt("") }}', 11, 11, completion('word'), caret(true, true))).toEqual({
-            text: '{{ prompt("{{ word }}") }}',
-            caret: 21,
-        });
-    });
-
-    it('wraps a function call inside a string literal in an expression', () => {
-        expect(
-            insertCompletion('{{ prompt("") }}', 11, 11, completion('replace', 'function'), caret(true, true))
-        ).toEqual({
-            text: '{{ prompt("{{ replace() }}") }}',
-            caret: 22,
-        });
-    });
-
-    it('replaces a prefix inside a string literal', () => {
-        expect(insertCompletion('{{ prompt("de") }}', 11, 13, completion('definition'), caret(true, true))).toEqual({
-            text: '{{ prompt("{{ definition }}") }}',
-            caret: 27,
+    it('does not add braces when inserting inside a string literal', () => {
+        expect(insertCompletion('{{ prompt "" }}', 11, 11, completion('word'), caret(true, true))).toEqual({
+            text: '{{ prompt "word" }}',
+            caret: 15,
         });
     });
 });

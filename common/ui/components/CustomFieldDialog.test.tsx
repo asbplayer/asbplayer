@@ -246,43 +246,30 @@ describe('CustomFieldDialog suggestions', () => {
         expect(labels).not.toContain('card_word');
     });
 
-    it('wraps a suggestion in braces inside a string literal', () => {
+    it('does not offer suggestions inside a string literal', () => {
         const { textarea, suggestions } = renderDialog('');
 
         act(() => {
             const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-            setter?.call(textarea, '{{ prompt("") }}');
-            textarea.setSelectionRange(11, 11);
+            setter?.call(textarea, '{{ prompt "ca" }}');
+            textarea.setSelectionRange(13, 13);
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
-        const word = suggestions().find((item) => item.textContent === 'card_word');
-
-        expect(word).toBeDefined();
-
-        act(() => word!.click());
-
-        expect(textarea.value).toBe('{{ prompt("{{ card_word }}") }}');
+        expect(suggestions()).toHaveLength(0);
     });
 
-    it('does not double-wrap a suggestion inside an interpolation within a string', () => {
-        const template = '{{ prompt("about {{ card_wor") }}';
+    it('does not offer suggestions inside a single-quoted string literal', () => {
         const { textarea, suggestions } = renderDialog('');
 
         act(() => {
             const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-            setter?.call(textarea, template);
-            textarea.setSelectionRange(template.indexOf('wor') + 3, template.indexOf('wor') + 3);
+            setter?.call(textarea, "{{ prompt 'ca' }}");
+            textarea.setSelectionRange(13, 13);
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
-        const word = suggestions().find((item) => item.textContent === 'card_word');
-
-        expect(word).toBeDefined();
-
-        act(() => word!.click());
-
-        expect(textarea.value).toBe('{{ prompt("about {{ card_word") }}');
+        expect(suggestions()).toHaveLength(0);
     });
 
     it('refreshes the filter when the caret moves without typing', () => {

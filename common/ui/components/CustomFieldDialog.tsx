@@ -55,6 +55,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
     const [nameValue, setNameValue] = useState<string>(name);
     const [templateValue, setTemplateValue] = useState<string>(initialTemplate);
     const [prefix, setPrefix] = useState('');
+    const [inStringLiteral, setInStringLiteral] = useState(false);
     const selection = useRef({ start: initialTemplate.length, end: initialTemplate.length });
     const prefixStart = useRef(initialTemplate.length);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -63,7 +64,9 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         const compiled = compileTemplateUncached(templateValue);
         return compiled.ok ? undefined : compiled.errors[0];
     }, [templateValue]);
-    const completions = useMemo(() => filterCompletions(templateCompletions, prefix), [prefix]);
+    const allCompletions = useMemo(() => filterCompletions(templateCompletions, prefix), [prefix]);
+    // String literals are plain text now, so values and helpers cannot be inserted inside them.
+    const completions = useMemo(() => (inStringLiteral ? [] : allCompletions), [allCompletions, inStringLiteral]);
     const trimmedName = nameValue.trim();
     const nameError =
         trimmedName !== name && existingNames.includes(trimmedName) ? t('customField.nameDuplicate') : undefined;
@@ -80,6 +83,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
         const context = caretContext(text, start);
         prefixStart.current = context.prefixStart;
         setPrefix(context.inExpression ? context.prefix : '');
+        setInStringLiteral(context.inString);
     }, []);
 
     const syncSelection = useCallback(
@@ -93,6 +97,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
             prefixStart.current = context.prefixStart;
             // Caret moves without typing still need the prefix refreshed.
             setPrefix(context.inExpression ? context.prefix : '');
+            setInStringLiteral(context.inString);
         },
         [templateValue]
     );
@@ -114,6 +119,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
             selection.current = { start: insertion.caret, end: insertion.caret };
             prefixStart.current = insertion.caret;
             setPrefix('');
+            setInStringLiteral(false);
 
             requestAnimationFrame(() => {
                 const textarea = textareaRef.current;
@@ -146,6 +152,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
             const context = caretContext(nextText, caret);
             prefixStart.current = context.prefixStart;
             setPrefix(context.inExpression ? context.prefix : '');
+            setInStringLiteral(context.inString);
             focusEditor(caret);
         },
         [focusEditor]

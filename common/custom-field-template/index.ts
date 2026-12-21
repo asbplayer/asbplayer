@@ -24,7 +24,7 @@ export {
     insertCompletion,
     templateCompletions,
 } from '@project/common/custom-field-template/completions';
-export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/evaluator';
+export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
 export { compileTemplateUncached as compileTemplate } from '@project/common/custom-field-template/template';
 export type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';

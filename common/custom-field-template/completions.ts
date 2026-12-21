@@ -26,7 +26,7 @@ export const templateCompletions: readonly TemplateCompletion[] = [
     ...Object.entries(expressionFunctions).map(
         ([name, fn]): TemplateCompletion => ({
             name,
-            label: fn.params === undefined ? name : `${name}(${fn.params.join(', ')})`,
+            label: fn.params === undefined ? name : `${name} ${fn.params.join(' ')}`,
             kind: 'function',
             requiresAnnotations: fn.requiresAnnotations === true,
         })
@@ -36,10 +36,7 @@ export const templateCompletions: readonly TemplateCompletion[] = [
 export interface CaretContext {
     /** True when the caret sits between an opening `{{` and its closing `}}`. */
     readonly inExpression: boolean;
-    /**
-     * True inside a double-quoted string literal. Such a string is itself a
-     * template, so an inserted value needs its own braces.
-     */
+    /** True inside a single- or double-quoted string literal. */
     readonly inString: boolean;
     /** Identifier characters immediately before the caret, when they form one. */
     readonly prefix: string;
@@ -49,23 +46,18 @@ export interface CaretContext {
 
 const identifierPart = (character: string): boolean => /[a-z0-9_]/.test(character);
 
-interface ExpressionFrame {
-    inString: boolean;
-}
-
 export function caretContext(text: string, caret: number): CaretContext {
-    // One frame per `{{`, because a string literal can contain interpolated
-    // templates of its own: `{{ prompt("define {{ card_word }}") }}`.
-    const stack: ExpressionFrame[] = [];
+    let inExpression = false;
+    let inString = false;
+    let quote = '';
     let index = 0;
 
     while (index < caret) {
         const character = text[index];
-        const frame = stack[stack.length - 1];
 
-        if (frame === undefined) {
+        if (!inExpression) {
             if (character === '{' && text[index + 1] === '{') {
-                stack.push({ inString: false });
+                inExpression = true;
                 index += 2;
                 continue;
             }
@@ -74,36 +66,30 @@ export function caretContext(text: string, caret: number): CaretContext {
             continue;
         }
 
-        if (frame.inString) {
+        if (inString) {
             if (character === '\\') {
                 index += 2;
                 continue;
             }
 
-            if (character === '"') {
-                frame.inString = false;
-                index += 1;
-                continue;
-            }
-
-            if (character === '{' && text[index + 1] === '{') {
-                stack.push({ inString: false });
-                index += 2;
-                continue;
+            if (character === quote) {
+                inString = false;
+                quote = '';
             }
 
             index += 1;
             continue;
         }
 
-        if (character === '"') {
-            frame.inString = true;
+        if (character === '"' || character === "'") {
+            inString = true;
+            quote = character;
             index += 1;
             continue;
         }
 
         if (character === '}' && text[index + 1] === '}') {
-            stack.pop();
+            inExpression = false;
             index += 2;
             continue;
         }
@@ -111,8 +97,6 @@ export function caretContext(text: string, caret: number): CaretContext {
         index += 1;
     }
 
-    const inExpression = stack.length > 0;
-    const inString = stack[stack.length - 1]?.inString ?? false;
     let prefixStart = caret;
 
     while (prefixStart > 0 && identifierPart(text[prefixStart - 1])) prefixStart -= 1;
@@ -144,16 +128,11 @@ export function insertCompletion(
     completion: TemplateCompletion,
     context: CaretContext
 ): Insertion {
-    const inserted = completion.kind === 'function' ? `${completion.name}()` : completion.name;
-    const insideCaret = completion.kind === 'function' ? completion.name.length + 1 : inserted.length;
-    // A string literal inside an expression is itself a template, so it needs braces.
-    const inExpressionCode = context.inExpression && !context.inString;
-    const result = inExpressionCode
+    const inserted = completion.kind === 'function' ? `${completion.name} ` : completion.name;
+    const insideCaret = inserted.length;
+    const result = context.inExpression
         ? { text: inserted, caret: insideCaret }
-        : {
-              text: `{{ ${inserted} }}`,
-              caret: completion.kind === 'function' ? insideCaret + 3 : inserted.length + 6,
-          };
+        : { text: `{{ ${inserted} }}`, caret: insideCaret + 3 };
 
     return {
         text: text.slice(0, start) + result.text + text.slice(end),

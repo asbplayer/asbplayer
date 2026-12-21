@@ -1,6 +1,6 @@
 import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
 import { dependencyValue } from '@project/common/custom-field-template/context';
-import type { RenderResult } from '@project/common/custom-field-template/evaluator';
+import type { RenderResult } from '@project/common/custom-field-template/render';
 
 const maxEntriesPerSource = 4;
 

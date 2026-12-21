@@ -281,9 +281,7 @@ describe('templates over a built context', () => {
             }),
         });
 
-        const compiled = compileTemplate(
-            '{{ surrounding_subtitle(-1) }}|{{ surrounding_subtitle(1) }}|{{ word_gloss }}'
-        );
+        const compiled = compileTemplate('{{ surrounding_subtitle -1 }}|{{ surrounding_subtitle 1 }}|{{ word_gloss }}');
 
         if (!compiled.ok) throw new Error(compiled.errors.join(', '));
 

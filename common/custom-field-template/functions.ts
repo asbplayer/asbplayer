@@ -10,7 +10,8 @@ export type ExprValue = string | boolean;
 export interface ExprFunction {
     readonly call: (args: readonly ExprValue[], context: ExprContext) => ExprValue | Promise<ExprValue>;
     readonly minArgs: number;
-    readonly maxArgs: number;
+    /** Omitted or undefined means unbounded. */
+    readonly maxArgs?: number;
     /** Parameter names for completion display. */
     readonly params?: readonly string[];
     /** Requirements beyond the arguments. */
@@ -22,6 +23,11 @@ export interface ExprFunction {
     /** Has side effects, so history views must not run it automatically. */
     readonly effectful?: boolean;
 }
+
+export type FunctionRegistry = Readonly<Record<string, ExprFunction>>;
+
+export const functionFor = (functions: FunctionRegistry, name: string): ExprFunction | undefined =>
+    Object.hasOwn(functions, name) ? functions[name] : undefined;
 
 const exactlyOne = (parameter: string): Pick<ExprFunction, 'minArgs' | 'maxArgs' | 'params'> => ({
     minArgs: 1,
@@ -75,6 +81,39 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
             return fromText === '' ? valueText : valueText.replaceAll(fromText, () => text(to));
         },
     },
+    // Variadic: the literal format defines how many values are consumed.
+    format: {
+        minArgs: 1,
+        params: ['template', '...values'],
+        call: ([format, ...values]) => {
+            const template = text(format);
+            let result = '';
+            let next = 0;
+
+            for (let index = 0; index < template.length; ++index) {
+                const character = template[index];
+
+                if (character === '%' && template[index + 1] === '%') {
+                    result += '%';
+                    ++index;
+                } else if (character === '%' && template[index + 1] === 's') {
+                    result += next < values.length ? text(values[next]) : '';
+                    ++next;
+                    ++index;
+                } else {
+                    result += character;
+                }
+            }
+
+            return result;
+        },
+    },
+    // Variadic: dynamic composition, zero or more values.
+    concat: {
+        minArgs: 0,
+        params: ['...values'],
+        call: (args) => args.map(text).join(''),
+    },
     lower: { ...exactlyOne('value'), call: ([value]) => text(value).toLowerCase() },
     empty: { ...exactlyOne('value'), call: ([value]) => !isTruthy(value) },
     eq: { ...exactlyTwo('a', 'b'), call: ([a, b]) => a === b },
@@ -83,7 +122,8 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     or: { ...exactlyTwo('a', 'b'), call: ([a, b]) => isTruthy(a) || isTruthy(b) },
     not: { ...exactlyOne('value'), call: ([value]) => !isTruthy(value) },
     // `prompt` is absent until the LLM integration lands. Restoring the entry here
-    // is all the language needs. Mark it `effectful` and give it a debounce so
+    // is all the language needs: its async call is awaited by the renderer. Mark
+    // it `effectful`, `requiresResolvedArguments` and give it a debounce so
     // history views defer it.
     surrounding_subtitle: {
         ...exactlyOne('offset'),
