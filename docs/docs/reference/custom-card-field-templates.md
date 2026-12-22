@@ -105,6 +105,7 @@ The following are rejected when you try to save a template:
 - Partials, decorators, and raw blocks.
 - Literal expressions on their own, such as `{{ 42 }}` or `{{ "text" }}`; use a helper such as `format` instead.
 - Null and undefined literals.
+- Triple-mustache (`{{{...}}}`) and `{{& ...}}` unescaped expressions; values are already inserted raw without HTML escaping.
 
 Blocks can be nested up to 32 levels and expressions up to 64 levels.
 

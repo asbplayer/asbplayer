@@ -202,6 +202,11 @@ class Analyzer {
     }
 
     private analyzeMustache(statement: hbs.AST.MustacheStatement): void {
+        if (statement.escaped === false) {
+            this.errors.push('Unescaped mustaches are not supported');
+            return;
+        }
+
         if (this.rejectHash(statement.hash)) return;
 
         const path = pathExpression(statement.path);

@@ -280,6 +280,42 @@ describe('async helpers', () => {
         expect((await template.render(exprContext())).value).toBe('ask(abc)');
     });
 
+    it('tracks only the taken branch and emitted values in block bodies', async () => {
+        const calls: string[] = [];
+        const ask = asyncHelper(async ([input]) => {
+            calls.push(String(input));
+            return `ask(${String(input)})`;
+        });
+        const template = compileWith(
+            '{{#ask}}{{#if card_word}}{{card_word}}{{else}}{{card_sentence}}{{/if}}{{/ask}}',
+            ask
+        );
+
+        const fallback = await template.render(exprContext({ card_word: '', card_sentence: 'fallback' }));
+        expect(fallback.value).toBe('ask(fallback)');
+        expect(fallback.unresolved).toEqual([]);
+
+        const taken = await template.render(exprContext({ card_word: 'cat', card_sentence: '' }));
+        expect(taken.value).toBe('ask(cat)');
+        expect(taken.unresolved).toEqual([]);
+        expect(calls).toEqual(['fallback', 'cat']);
+    });
+
+    it('does not run nested effectful helpers when the outer block is unresolved', async () => {
+        const calls: string[] = [];
+        const ask = asyncHelper(async ([input]) => {
+            calls.push(String(input));
+            return `ask(${String(input)})`;
+        });
+        const template = compileWith('{{#ask}}{{card_word}}{{ask "inner"}}{{/ask}}', ask);
+
+        const result = await template.render(exprContext({ card_word: '' }));
+
+        expect(result.value).toBe('');
+        expect(result.unresolved).toEqual(['card_word']);
+        expect(calls).toEqual([]);
+    });
+
     it('skips a block call when a value referenced in the body is empty', async () => {
         const calls: string[] = [];
         const ask = asyncHelper(async ([input]) => {

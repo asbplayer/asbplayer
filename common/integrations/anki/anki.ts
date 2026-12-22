@@ -205,31 +205,31 @@ interface Base64Exportable {
     base64: () => Promise<string>;
 }
 
-export async function exportCard(
+export interface PreparedCardExportFields {
+    readonly text: string;
+    readonly track1: string;
+    readonly track2: string;
+    readonly track3: string;
+    readonly source: string;
+    readonly existingNote: NoteInfo | undefined;
+    readonly customFieldValues: Record<string, string>;
+}
+
+/**
+ * Builds the shared card fields and custom-field values for every export path.
+ */
+export async function prepareCardExportFields(
     card: CardModel,
     ankiSettings: AnkiSettings,
-    exportMode: AnkiExportMode = 'default',
-    fetcher?: Fetcher,
+    anki: Anki,
+    exportMode: AnkiExportMode,
     noteId?: number
-): Promise<string> {
-    const anki = new Anki(ankiSettings, fetcher);
+): Promise<PreparedCardExportFields> {
     const source = sourceString(card.subtitleFileName, card.mediaTimestamp);
     const text = card.text ?? extractText(card.subtitle, card.surroundingSubtitles);
     const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-    const audioClip =
-        card.audio === undefined
-            ? undefined
-            : AudioClip.fromBase64(
-                  source,
-                  card.subtitle.start,
-                  card.subtitle.end,
-                  card.audio.playbackRate ?? 1,
-                  card.audio.base64,
-                  card.audio.extension,
-                  card.audio.error
-              );
     const templates = templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings);
     const isUpdate = exportMode === 'updateLast' || exportMode === 'updateSpecific';
     // The target note only supplies word/definition fallbacks, so skip the lookup
@@ -258,6 +258,51 @@ export async function exportCard(
         templates.has(name)
     );
 
+    return {
+        text,
+        track1,
+        track2,
+        track3,
+        source,
+        existingNote,
+        // Templates win over stored manual values so a re-export picks up template
+        // changes, but explicit overrides win over templates.
+        customFieldValues: {
+            ...card.customFieldValues,
+            ...templatedCustomFieldValues.toRecord(),
+            ...customFieldOverrides.toRecord(),
+        },
+    };
+}
+
+export async function exportCard(
+    card: CardModel,
+    ankiSettings: AnkiSettings,
+    exportMode: AnkiExportMode = 'default',
+    fetcher?: Fetcher,
+    noteId?: number
+): Promise<string> {
+    const anki = new Anki(ankiSettings, fetcher);
+    const { text, track1, track2, track3, source, existingNote, customFieldValues } = await prepareCardExportFields(
+        card,
+        ankiSettings,
+        anki,
+        exportMode,
+        noteId
+    );
+    const audioClip =
+        card.audio === undefined
+            ? undefined
+            : AudioClip.fromBase64(
+                  source,
+                  card.subtitle.start,
+                  card.subtitle.end,
+                  card.audio.playbackRate ?? 1,
+                  card.audio.base64,
+                  card.audio.extension,
+                  card.audio.error
+              );
+
     return anki.export({
         text,
         track1,
@@ -279,13 +324,7 @@ export async function exportCard(
         word: card.word,
         source: source,
         url: card.url,
-        // Templates win over stored manual values so a re-export picks up template
-        // changes, but explicit overrides win over templates.
-        customFieldValues: {
-            ...card.customFieldValues,
-            ...templatedCustomFieldValues.toRecord(),
-            ...customFieldOverrides.toRecord(),
-        },
+        customFieldValues,
         tags: ankiSettings.tags,
         mode: exportMode,
         noteId,

@@ -6,7 +6,7 @@ import { docsUrl } from '@project/common/util/project';
 import { asbError, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
-import { humanReadableTime, download, extractText, timeDurationDisplay } from '@project/common/util';
+import { humanReadableTime, download, timeDurationDisplay } from '@project/common/util';
 import type { ComponentProps } from 'react';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { makeStyles } from '@mui/styles';
@@ -42,14 +42,9 @@ import type { ForceCaptureKind } from '@project/common/external-commands/command
 import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
+import { prepareCardExportFields } from '@project/common/integrations/anki';
 import type { ExportParams } from '@project/common/integrations/anki';
-import {
-    FieldMap,
-    renderCustomFieldTemplates,
-    templatedCustomFieldSources,
-    templatesMissingWordOrDefinition,
-    CustomFieldRenderSession,
-} from '@project/common/custom-field-template';
+import { CustomFieldRenderSession } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
 import Alert from '@project/common/app/ui/components/Alert';
@@ -692,38 +687,9 @@ function App({
                     setExportingCards((cards) => [...cards, newCard]);
 
                     try {
-                        const text = extractText(card.subtitle, card.surroundingSubtitles);
-                        const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
-                        const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
-                        const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-                        const source = `${newCard.subtitleFileName} (${humanReadableTime(card.mediaTimestamp)})`;
-                        const templates = templatedCustomFieldSources(settingsRef.current.customAnkiFieldSettings);
-                        const needsExistingNote =
-                            postMineAction === PostMineAction.updateLastCard &&
-                            templatesMissingWordOrDefinition(templates, {
-                                word: newCard.word ?? '',
-                                definition: newCard.definition ?? '',
-                            });
-                        const existingNote = needsExistingNote ? await anki.updateTargetInfo('updateLast') : undefined;
-                        const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
-                            card: newCard,
-                            text,
-                            track1,
-                            track2,
-                            track3,
-                            word: newCard.word || existingNote?.fields?.[settingsRef.current.wordField]?.value || '',
-                            definition:
-                                newCard.definition ||
-                                existingNote?.fields?.[settingsRef.current.definitionField]?.value ||
-                                '',
-                            source,
-                            url: '',
-                            deck: settingsRef.current.deck,
-                            noteType: settingsRef.current.noteType,
-                        });
-                        const customFieldOverrides = FieldMap.fromRecord(newCard.customFieldOverrides).filter(
-                            (_, name) => templates.has(name)
-                        );
+                        const mode = postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default';
+                        const { text, track1, track2, track3, source, existingNote, customFieldValues } =
+                            await prepareCardExportFields(newCard, settingsRef.current, anki, mode);
 
                         void handleAnkiDialogProceed({
                             text,
@@ -744,14 +710,10 @@ function App({
                             ),
                             word: newCard.word ?? '',
                             source,
-                            url: '',
-                            customFieldValues: {
-                                ...newCard.customFieldValues,
-                                ...templatedCustomFieldValues.toRecord(),
-                                ...customFieldOverrides.toRecord(),
-                            },
+                            url: newCard.url ?? '',
+                            customFieldValues,
                             tags: settingsRef.current.tags,
-                            mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
+                            mode,
                             note: existingNote,
                         }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
                     } catch (e) {

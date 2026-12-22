@@ -1,9 +1,32 @@
 import '@project/common/copy-history/test-database';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history/copy-history-repository';
+import type { OmittedTokenField } from '@project/common/copy-history/copy-history-repository';
 import { expect, it, beforeEach } from 'vitest';
 import { SettingsProvider } from '@project/common/settings';
+import type { Token } from '@project/common/model';
 import { TokenState } from '@project/common/settings/settings-dictionary';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
+
+const storedTokenFields = [
+    'pos',
+    'states',
+    'readings',
+    'status',
+    'frequency',
+    'gloss',
+    'pitchAccent',
+    'lemmasGroupingKey',
+] as const satisfies readonly (keyof Token)[];
+type StoredTokenField = (typeof storedTokenFields)[number];
+type AllTokenFieldsClassified =
+    Exclude<keyof Token, StoredTokenField | OmittedTokenField> extends never
+        ? Exclude<StoredTokenField | OmittedTokenField, keyof Token> extends never
+            ? true
+            : false
+        : false;
+const allTokenFieldsClassified: AllTokenFieldsClassified = true;
+void storedTokenFields;
+void allTokenFieldsClassified;
 
 beforeEach(async () => {
     const settings = new SettingsProvider(new MockSettingsStorage());

@@ -41,95 +41,32 @@ const argsKey = (name: string, args: readonly ExprValue[]): string => JSON.strin
 
 const outputValue = (value: ExprValue): string => (typeof value === 'boolean' ? String(value) : value);
 
-/** Context values referenced anywhere inside the given argument expressions. */
-const referencedNames = (expressions: readonly hbs.AST.Expression[]): ReadonlySet<ContextValueName> => {
-    const names = new Set<ContextValueName>();
-
-    const visit = (expression: hbs.AST.Expression): void => {
-        switch (expression.type) {
-            case 'PathExpression': {
-                const name = pathName(expression);
-                if (name !== undefined) names.add(name as ContextValueName);
-                return;
-            }
-            case 'SubExpression': {
-                const subExpression = expression as hbs.AST.SubExpression;
-                for (const param of subExpression.params) visit(param);
-                return;
-            }
-            default:
-                return;
-        }
-    };
-
-    for (const expression of expressions) visit(expression);
-    return names;
-};
-
-/** Context values referenced anywhere in a block body. */
-const referencedNamesInProgram = (program: hbs.AST.Program | undefined): ReadonlySet<ContextValueName> => {
-    const names = new Set<ContextValueName>();
-
-    function visitExpression(expression: hbs.AST.Expression): void {
-        switch (expression.type) {
-            case 'PathExpression': {
-                const name = pathName(expression);
-                if (name !== undefined && Object.hasOwn(contextValues, name)) {
-                    names.add(name as ContextValueName);
-                }
-                return;
-            }
-            case 'SubExpression': {
-                const subExpression = expression as hbs.AST.SubExpression;
-                for (const param of subExpression.params) visitExpression(param);
-                return;
-            }
-            default:
-                return;
-        }
-    }
-
-    function visitStatement(statement: hbs.AST.Statement): void {
-        switch (statement.type) {
-            case 'MustacheStatement': {
-                const mustache = statement as hbs.AST.MustacheStatement;
-                const reference = contextReferenceName(mustache);
-                if (reference !== undefined) {
-                    names.add(reference as ContextValueName);
-                    return;
-                }
-                for (const param of mustache.params) visitExpression(param);
-                return;
-            }
-            case 'BlockStatement': {
-                const block = statement as hbs.AST.BlockStatement;
-                for (const param of block.params) visitExpression(param);
-                visitProgram(block.program);
-                visitProgram(block.inverse);
-                return;
-            }
-            default:
-                return;
-        }
-    }
-
-    function visitProgram(programToVisit: hbs.AST.Program | undefined): void {
-        if (programToVisit === undefined) return;
-        for (const statement of programToVisit.body) visitStatement(statement);
-    }
-
-    visitProgram(program);
-    return names;
-};
-
 class Renderer {
+    private suppressedEffects = false;
+
     constructor(
         private readonly context: ExprContext,
         private readonly functions: FunctionRegistry,
         private readonly cache: Map<string, ExprValue>,
         private readonly diagnostics: Diagnostic[],
-        private readonly unresolved: Set<string>
+        private readonly unresolved: Set<string>,
+        private readonly referenceScopes: Set<ContextValueName>[] = [],
+        private readonly suppressEffects = false
     ) {}
+
+    get effectsSuppressed(): boolean {
+        return this.suppressedEffects;
+    }
+
+    private readContext(name: string): string {
+        if (Object.hasOwn(contextValues, name)) {
+            const reference = name as ContextValueName;
+
+            for (const scope of this.referenceScopes) scope.add(reference);
+        }
+
+        return contextValue(this.context, name);
+    }
 
     async renderProgram(program: hbs.AST.Program | undefined): Promise<string> {
         if (program === undefined) return '';
@@ -151,7 +88,7 @@ class Renderer {
             case 'MustacheStatement': {
                 const mustache = statement as hbs.AST.MustacheStatement;
                 const reference = contextReferenceName(mustache);
-                if (reference !== undefined) return contextValue(this.context, reference);
+                if (reference !== undefined) return this.readContext(reference);
 
                 const name = pathName(mustache.path);
                 if (name === undefined) return '';
@@ -163,19 +100,86 @@ class Renderer {
                 const name = pathName(block.path);
 
                 if (name === 'if') {
-                    const condition = await this.resolveExpression(block.params[0]);
+                    const condition = await this.resolveCondition(block.params[0]);
                     return this.renderProgram(isTruthy(condition) ? block.program : block.inverse);
                 }
 
                 if (name === undefined) return '';
 
-                const body = await this.renderProgram(block.program);
-                return outputValue(
-                    await this.callHelper(name, [normalizeParam(body)], referencedNamesInProgram(block.program))
-                );
+                const fn = functionFor(this.functions, name);
+                if (fn === undefined) return '';
+
+                if (fn.requiresResolvedArguments === true && !this.suppressEffects) {
+                    const previewReferences = new Set<ContextValueName>();
+                    const previewDiagnostics: Diagnostic[] = [];
+                    const preview = new Renderer(
+                        this.context,
+                        this.functions,
+                        new Map<string, ExprValue>(),
+                        previewDiagnostics,
+                        new Set<string>(),
+                        this.referenceScopes,
+                        true
+                    );
+                    this.referenceScopes.push(previewReferences);
+                    let previewBody: string;
+                    try {
+                        previewBody = await preview.renderProgram(block.program);
+                    } finally {
+                        this.referenceScopes.pop();
+                    }
+
+                    if (preview.effectsSuppressed) {
+                        if (this.markUnresolved(previewReferences)) return '';
+                    } else {
+                        this.diagnostics.push(...previewDiagnostics);
+                        return outputValue(
+                            await this.callHelper(name, [normalizeParam(previewBody)], previewReferences)
+                        );
+                    }
+                }
+
+                // A preview that suppressed effects falls through to a real render
+                // when no reference was unresolved. Pure helpers in the body run
+                // twice; preview diagnostics are discarded and the real pass owns them.
+                return outputValue(await this.renderBlockHelper(name, block));
             }
             default:
                 return '';
+        }
+    }
+
+    private async renderBlockHelper(name: string, block: hbs.AST.BlockStatement): Promise<ExprValue> {
+        const references = new Set<ContextValueName>();
+        this.referenceScopes.push(references);
+        let body: string;
+        try {
+            body = await this.renderProgram(block.program);
+        } finally {
+            this.referenceScopes.pop();
+        }
+
+        return this.callHelper(name, [normalizeParam(body)], references);
+    }
+
+    private markUnresolved(references: Iterable<ContextValueName>): boolean {
+        for (const dependency of references) {
+            if (this.readContext(dependency) === '') {
+                this.unresolved.add(dependency);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async resolveCondition(expression: hbs.AST.Expression | undefined): Promise<ExprValue> {
+        // Control flow does not contribute the condition's values to the body's arguments.
+        const parentScopes = this.referenceScopes.splice(0);
+        try {
+            return await this.resolveExpression(expression);
+        } finally {
+            this.referenceScopes.push(...parentScopes);
         }
     }
 
@@ -190,7 +194,7 @@ class Renderer {
             case 'BooleanLiteral':
                 return (expression as hbs.AST.BooleanLiteral).value;
             case 'PathExpression':
-                return contextValue(this.context, pathName(expression) ?? '');
+                return this.readContext(pathName(expression) ?? '');
             case 'SubExpression': {
                 const subExpression = expression as hbs.AST.SubExpression;
                 const name = pathName(subExpression.path);
@@ -202,10 +206,16 @@ class Renderer {
     }
 
     private async resolveCall(name: string, params: readonly hbs.AST.Expression[]): Promise<ExprValue> {
-        const args: ExprValue[] = [];
-        for (const param of params) args.push(await this.resolveExpression(param));
+        const references = new Set<ContextValueName>();
+        this.referenceScopes.push(references);
+        try {
+            const args: ExprValue[] = [];
+            for (const param of params) args.push(await this.resolveExpression(param));
 
-        return this.callHelper(name, args, referencedNames(params));
+            return await this.callHelper(name, args, references);
+        } finally {
+            this.referenceScopes.pop();
+        }
     }
 
     private async callHelper(
@@ -216,6 +226,11 @@ class Renderer {
         const fn = functionFor(this.functions, name);
         if (fn === undefined) return '';
 
+        if (this.suppressEffects && fn.effectful === true) {
+            this.suppressedEffects = true;
+            return '';
+        }
+
         // Effectful calls are memoized for the rest of the render; pure calls run every time.
         const memoized = fn.effectful === true;
         const key = memoized ? argsKey(name, args) : '';
@@ -225,14 +240,9 @@ class Renderer {
             if (cached !== undefined) return cached;
         }
 
-        if (fn.requiresResolvedArguments === true) {
-            for (const dependency of references) {
-                if (contextValue(this.context, dependency) === '') {
-                    this.unresolved.add(dependency);
-                    if (memoized) this.cache.set(key, '');
-                    return '';
-                }
-            }
+        if (fn.requiresResolvedArguments === true && this.markUnresolved(references)) {
+            if (memoized) this.cache.set(key, '');
+            return '';
         }
 
         try {

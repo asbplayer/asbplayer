@@ -1,4 +1,4 @@
-import type { CopyHistoryItem, FileModel, SubtitleModel } from '@project/common';
+import type { CopyHistoryItem, FileModel, SubtitleModel, Token } from '@project/common';
 import Dexie, { liveQuery } from 'dexie';
 import type { SettingsProvider } from '@project/common/settings';
 
@@ -69,6 +69,25 @@ export interface CopyHistoryRepository {
     delete: (id: string) => Promise<void>;
 }
 
+/** Fields omitted from stored tokens because they are large or rebuildable. */
+export type OmittedTokenField = 'groupingKey' | 'externalCandidateStatuses';
+type StoredToken = Omit<Token, OmittedTokenField>;
+
+/**
+ * The explicit StoredToken return type makes a new Token field a compile error
+ * until it is intentionally kept here or added to OmittedTokenField.
+ */
+const stripToken = (token: Token): StoredToken => ({
+    pos: token.pos,
+    states: [],
+    readings: token.readings,
+    status: token.status,
+    frequency: token.frequency,
+    gloss: token.gloss,
+    pitchAccent: token.pitchAccent,
+    lemmasGroupingKey: token.lemmasGroupingKey,
+});
+
 /**
  * Keeps the token fields templates read, including the lemma key used to match
  * inflected words. The overlay-only fields are what make records large.
@@ -80,16 +99,7 @@ const stripSubtitle = (s: SubtitleModel): SubtitleModel => {
         ...s,
         tokenization: {
             ...s.tokenization,
-            tokens: s.tokenization.tokens.map((token) => ({
-                pos: token.pos,
-                states: [],
-                readings: token.readings,
-                status: token.status,
-                frequency: token.frequency,
-                gloss: token.gloss,
-                pitchAccent: token.pitchAccent,
-                lemmasGroupingKey: token.lemmasGroupingKey,
-            })),
+            tokens: s.tokenization.tokens.map(stripToken),
         },
     };
 };

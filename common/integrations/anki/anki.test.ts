@@ -6,6 +6,7 @@ import {
     escapeAnkiQuery,
     exportCard,
     inheritHtmlMarkup,
+    prepareCardExportFields,
 } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
@@ -267,6 +268,26 @@ it('resolves lazy custom field values during export', async () => {
             }),
         })
     );
+});
+
+it('prepares shared export fields with the canonical source string', async () => {
+    const anki = new Anki(testAnkiSettings, new MockFetcher());
+
+    const atZero = await prepareCardExportFields(
+        makeCardModel({ mediaTimestamp: 0, audio: undefined, image: undefined }),
+        testAnkiSettings,
+        anki,
+        'default'
+    );
+    const timed = await prepareCardExportFields(
+        makeCardModel({ mediaTimestamp: 8250, audio: undefined, image: undefined }),
+        testAnkiSettings,
+        anki,
+        'default'
+    );
+
+    expect(atZero.source).toBe('episode.ass');
+    expect(timed.source).toBe(sourceString('episode.ass', 8250));
 });
 
 it('maps CardModel data into export params in exportCard', async () => {
