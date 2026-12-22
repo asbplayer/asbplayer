@@ -176,16 +176,6 @@ Bold the mined word in the sentence.
 {{ replace card_sentence card_word (format "<b>%s</b>" card_word) }}
 ```
 
-Bold the target word in the sentence, rendering the sentence with its furigana if available.
-
-```
-{{#if subtitle_furigana}}
-{{ replace subtitle_furigana card_word (format "<b>%s</b>" card_word) }}
-{{else}}
-{{ replace card_sentence card_word (format "<b>%s</b>" card_word) }}
-{{/if}}
-```
-
 Show the lines around the mined subtitle.
 
 ```
