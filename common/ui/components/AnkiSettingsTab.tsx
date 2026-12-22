@@ -152,6 +152,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     settingsHref,
 }) => {
     const { t } = useTranslation();
+    const supportsCustomFieldTemplates = !extensionInstalled || extensionSupportsCustomFieldTemplates === true;
 
     const [deckNames, setDeckNames] = useState<string[]>();
     const [modelNames, setModelNames] = useState<string[]>();
@@ -216,10 +217,12 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const handleAddCustomField = useCallback(
         (customFieldName: string) => {
             onSettingChanged('customAnkiFields', { ...settings.customAnkiFields, [customFieldName]: '' })
-                .then(() => handleOpenCustomFieldTemplate(customFieldName))
+                .then(() => {
+                    if (supportsCustomFieldTemplates) handleOpenCustomFieldTemplate(customFieldName);
+                })
                 .catch((e) => asbError('anki/add-custom-field', e));
         },
-        [handleOpenCustomFieldTemplate, onSettingChanged, settings.customAnkiFields]
+        [handleOpenCustomFieldTemplate, onSettingChanged, settings.customAnkiFields, supportsCustomFieldTemplates]
     );
     const handleCustomFieldChange = useCallback(
         (customFieldName: string, value: string) => {
@@ -767,9 +770,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     onRemoval={() => handleCustomFieldRemoval(model.key)}
                                     onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model.key)}
                                     removable
-                                    extensionSupportsCustomFieldTemplates={
-                                        !extensionInstalled || extensionSupportsCustomFieldTemplates
-                                    }
+                                    extensionSupportsCustomFieldTemplates={supportsCustomFieldTemplates}
                                     {...rest}
                                 />
                             )}

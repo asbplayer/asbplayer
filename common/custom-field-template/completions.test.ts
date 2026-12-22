@@ -53,6 +53,26 @@ describe('caretContext', () => {
         expect(caretContext('a {{', 4).inExpression).toBe(true);
     });
 
+    it('does not treat an escaped opening delimiter as an expression', () => {
+        const text = '\\{{ card_w';
+
+        expect(caretContext(text, text.length)).toMatchObject({
+            inExpression: false,
+            inString: false,
+            prefix: 'card_w',
+        });
+    });
+
+    it('treats an opening delimiter after an even number of backslashes as an expression', () => {
+        const text = '\\\\{{ card_w';
+
+        expect(caretContext(text, text.length)).toMatchObject({
+            inExpression: true,
+            inString: false,
+            prefix: 'card_w',
+        });
+    });
+
     it('does not close the expression on braces inside a string literal', () => {
         const text = '{{ replace x "}}" "" }}';
         const insideString = text.indexOf('"}}"') + 1;

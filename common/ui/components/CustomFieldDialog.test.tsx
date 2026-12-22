@@ -83,6 +83,15 @@ describe('CustomFieldDialog suggestions', () => {
         expect(textarea.value).toBe('S: {{ card_word }}');
     });
 
+    it('does not replace plain text before the caret when inserting a suggestion', () => {
+        const { textarea, suggestions } = renderDialog('hello');
+        const word = suggestions().find((item) => item.textContent === 'card_word');
+
+        act(() => word!.click());
+
+        expect(textarea.value).toBe('hello{{ card_word }}');
+    });
+
     it('saves with the renamed field', () => {
         const { nameInput, onSave, saveButton } = renderDialog('');
 

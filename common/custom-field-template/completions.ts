@@ -46,6 +46,17 @@ export interface CaretContext {
 
 const identifierPart = (character: string): boolean => /[a-z0-9_]/.test(character);
 
+// Handlebars unescapes pairs of backslashes; an odd run escapes the opening delimiter.
+const isEscapedOpening = (text: string, index: number): boolean => {
+    let backslashes = 0;
+
+    for (let cursor = index - 1; cursor >= 0 && text[cursor] === '\\'; cursor -= 1) {
+        backslashes += 1;
+    }
+
+    return backslashes % 2 === 1;
+};
+
 export function caretContext(text: string, caret: number): CaretContext {
     let inExpression = false;
     let inString = false;
@@ -57,7 +68,8 @@ export function caretContext(text: string, caret: number): CaretContext {
 
         if (!inExpression) {
             if (character === '{' && text[index + 1] === '{') {
-                inExpression = true;
+                if (!isEscapedOpening(text, index)) inExpression = true;
+
                 index += 2;
                 continue;
             }
