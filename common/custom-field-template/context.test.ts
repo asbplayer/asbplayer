@@ -167,12 +167,31 @@ describe('buildExprContext', () => {
         );
 
         expect(annotations(cardModel, '食べる')).toEqual({
-            reading: 'た',
+            reading: 'たべた',
             frequency: '',
             status: 'learning',
             gloss: '',
             pitchAccent: '',
         });
+    });
+
+    it('combines partial readings with unannotated kana into one reading', () => {
+        const cardModel = card(
+            subtitle('食べる 飛び切り', 0, 500, {
+                tokenization: tokenized(
+                    token(0, 3, { readings: [{ pos: [0, 1], reading: 'た' }] }),
+                    token(4, 8, {
+                        readings: [
+                            { pos: [0, 1], reading: 'と' },
+                            { pos: [2, 3], reading: 'き' },
+                        ],
+                    })
+                ),
+            })
+        );
+
+        expect(annotations(cardModel, '食べる').reading).toBe('たべる');
+        expect(annotations(cardModel, '飛び切り').reading).toBe('とびきり');
     });
 
     it('prefers an exact match over an earlier lemma match', () => {

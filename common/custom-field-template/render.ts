@@ -249,8 +249,8 @@ class Renderer {
     }
 }
 
-export async function renderTemplate(
-    source: string,
+export async function renderParsedTemplate(
+    program: hbs.AST.Program,
     context: ExprContext,
     functions: FunctionRegistry = expressionFunctions
 ): Promise<RenderResult> {
@@ -259,7 +259,6 @@ export async function renderTemplate(
     const cache = new Map<string, ExprValue>();
 
     try {
-        const program = parse(source);
         const renderer = new Renderer(context, functions, cache, diagnostics, unresolved);
         const rendered = await renderer.renderProgram(program);
 
@@ -273,5 +272,25 @@ export async function renderTemplate(
             message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
         });
         return { value: '', diagnostics, unresolved: [...unresolved].sort() };
+    }
+}
+
+export async function renderTemplate(
+    source: string,
+    context: ExprContext,
+    functions: FunctionRegistry = expressionFunctions
+): Promise<RenderResult> {
+    try {
+        return await renderParsedTemplate(parse(source), context, functions);
+    } catch (e) {
+        return {
+            value: '',
+            diagnostics: [
+                {
+                    message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
+                },
+            ],
+            unresolved: [],
+        };
     }
 }

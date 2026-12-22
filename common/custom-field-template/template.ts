@@ -5,7 +5,7 @@ import { expressionFunctions, functionFor } from '@project/common/custom-field-t
 import type { ExprFunction, FunctionRegistry } from '@project/common/custom-field-template/functions';
 import { errorMessage, formatCompileError, parse } from '@project/common/custom-field-template/handlebars';
 import type { RenderResult } from '@project/common/custom-field-template/render';
-import { renderTemplate } from '@project/common/custom-field-template/render';
+import { renderParsedTemplate } from '@project/common/custom-field-template/render';
 
 export interface CompiledTemplate {
     readonly source: string;
@@ -441,7 +441,7 @@ export function compileTemplateUncached(
             dependencies,
             debounceMs,
             hasEffects,
-            render: (context) => renderTemplate(source, context, functions),
+            render: (context) => renderParsedTemplate(program, context, functions),
         },
     };
 }

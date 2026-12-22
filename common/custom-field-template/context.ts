@@ -1,6 +1,6 @@
 import type { CardModel, SubtitleModel, Token, Tokenization } from '@project/common/model';
 import { TokenStatus } from '@project/common/settings/settings-dictionary';
-import { normalizeToken } from '@project/common/util';
+import { getContiguousReading, normalizeToken } from '@project/common/util';
 
 export interface FieldTemplateContext {
     readonly card: CardModel;
@@ -154,8 +154,8 @@ export function furiganaHtml(text: string, tokenization: Tokenization | undefine
     return html + text.slice(cursor);
 }
 
-const wordReading = (token: Token | undefined): string =>
-    token === undefined ? '' : token.readings.map((reading) => reading.reading).join('');
+const wordReading = (subtitleText: string, token: Token | undefined): string =>
+    token === undefined ? '' : getContiguousReading(tokenText(subtitleText, token), token);
 
 const wordFrequency = (token: Token | undefined): string =>
     typeof token?.frequency === 'number' ? String(token.frequency) : '';
@@ -268,7 +268,7 @@ export const contextValues = {
     word_reading: {
         requires: ['word', 'card'],
         requiresAnnotations: true,
-        compute: ({ token }) => wordReading(token()),
+        compute: ({ subtitle, token }) => wordReading(subtitle.text, token()),
     },
     word_frequency: {
         requires: ['word', 'card'],

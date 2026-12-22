@@ -208,11 +208,13 @@ describe('CustomFieldDialog suggestions', () => {
 
         expect(textarea.value).toBe('');
 
-        const noteType = suggestions().find((item) => item.textContent === 'note_type');
+        const noteType = suggestions().find((item) => item.textContent === 'anki_note_type');
+
+        expect(noteType).toBeDefined();
 
         act(() => {
-            noteType?.focus();
-            noteType?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+            noteType!.focus();
+            noteType!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         });
 
         expect(document.activeElement?.textContent).toContain('trim');
