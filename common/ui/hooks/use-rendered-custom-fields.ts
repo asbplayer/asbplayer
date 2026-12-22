@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import type { CustomFieldRenderSession, Diagnostic, ExprContext } from '@project/common/custom-field-template';
+import type {
+    CustomFieldRenderSession,
+    Diagnostic,
+    ExprContext,
+    FieldMap,
+} from '@project/common/custom-field-template';
 
 export interface RenderedCustomFields {
     readonly values: Record<string, string>;
@@ -17,7 +22,7 @@ interface Options {
     /** Owned by the host, one per mined card. */
     readonly session: CustomFieldRenderSession;
     /** Field name to template source. Fields without a source are manual and are ignored. */
-    readonly templates: Readonly<Record<string, string | undefined>>;
+    readonly templates: FieldMap<string | undefined>;
     readonly context: ExprContext;
 }
 

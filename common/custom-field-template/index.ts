@@ -1,5 +1,6 @@
 import { buildExprContext, contextValues } from '@project/common/custom-field-template/context';
 import type { ContextValueRequirement, FieldTemplateContext } from '@project/common/custom-field-template/context';
+import { FieldMap } from '@project/common/custom-field-template/field-map';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
 
@@ -26,6 +27,7 @@ export {
 } from '@project/common/custom-field-template/completions';
 export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
+export { FieldMap } from '@project/common/custom-field-template/field-map';
 export { compileTemplateUncached as compileTemplate } from '@project/common/custom-field-template/template';
 export type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
 export { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
@@ -40,12 +42,14 @@ export type {
  * Non-empty template sources by custom field name. A field with no template, or
  * with a whitespace-only one, is manual.
  */
-export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): Record<string, string> {
-    return Object.fromEntries(
-        Object.entries(settings)
-            .filter(([, field]) => field.template !== undefined && field.template.trim() !== '')
-            .map(([name, field]) => [name, field.template!] as const)
-    );
+export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): FieldMap<string> {
+    const sources: [string, string][] = [];
+
+    for (const [name, field] of Object.entries(settings)) {
+        if (field.template !== undefined && field.template.trim() !== '') sources.push([name, field.template]);
+    }
+
+    return FieldMap.fromEntries(sources);
 }
 
 /**
@@ -53,10 +57,10 @@ export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): 
  * `word`) that `values` leaves empty. Callers skip a lookup that cannot help.
  */
 export function templatesMissingWordOrDefinition(
-    templates: Readonly<Record<string, string | undefined>>,
+    templates: FieldMap<string | undefined>,
     values: { readonly word: string; readonly definition: string }
 ): boolean {
-    for (const source of Object.values(templates)) {
+    for (const source of templates.values()) {
         if (source === undefined || source.trim() === '') continue;
 
         const compiled = compileTemplateUncached(source);
@@ -82,20 +86,18 @@ export function templatesMissingWordOrDefinition(
  * are omitted so the caller's manual values survive.
  */
 export async function renderCustomFieldTemplates(
-    templates: Readonly<Record<string, string | undefined>>,
+    templates: FieldMap<string | undefined>,
     field: FieldTemplateContext
-): Promise<Record<string, string>> {
+): Promise<FieldMap<string>> {
     const context = buildExprContext(field);
-    const rendered: Record<string, string> = {};
-
-    await Promise.all(
-        Object.entries(templates).map(async ([name, source]) => {
-            if (source === undefined || source.trim() === '') return;
+    const entries = await Promise.all(
+        [...templates.entries()].map(async ([name, source]): Promise<readonly [string, string] | undefined> => {
+            if (source === undefined || source.trim() === '') return undefined;
 
             const compiled = compileTemplateUncached(source);
-            rendered[name] = compiled.ok ? (await compiled.template.render(context)).value : '';
+            return [name, compiled.ok ? (await compiled.template.render(context)).value : ''];
         })
     );
 
-    return rendered;
+    return FieldMap.fromEntries(entries.filter((entry): entry is readonly [string, string] => entry !== undefined));
 }

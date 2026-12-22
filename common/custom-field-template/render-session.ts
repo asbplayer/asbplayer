@@ -1,6 +1,7 @@
 import { TemplateRenderCache } from '@project/common/custom-field-template/cache';
 import type { ContextDependency, ExprContext } from '@project/common/custom-field-template/context';
 import { dependencyValue } from '@project/common/custom-field-template/context';
+import type { FieldMap } from '@project/common/custom-field-template/field-map';
 
 import type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
@@ -15,7 +16,7 @@ export interface CustomFieldRenderSessionOptions {
 
 export interface CustomFieldRenderInputs {
     /** Field name to template source. Fields without a source are manual and are ignored. */
-    readonly templates: Readonly<Record<string, string | undefined>>;
+    readonly templates: FieldMap<string | undefined>;
     readonly context: ExprContext;
 }
 
@@ -358,7 +359,7 @@ export class CustomFieldRenderSession {
 
         if (inputs === undefined) return shown;
 
-        const source = inputs.templates[name];
+        const source = inputs.templates.get(name);
 
         if (source === undefined || source.trim() === '') return shown;
 
@@ -394,7 +395,7 @@ export class CustomFieldRenderSession {
 
         const templated: [string, string][] = [];
 
-        for (const [name, source] of Object.entries(templates)) {
+        for (const [name, source] of templates.entries()) {
             if (source !== undefined) templated.push([name, source]);
         }
 

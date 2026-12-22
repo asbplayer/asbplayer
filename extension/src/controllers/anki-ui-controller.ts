@@ -114,6 +114,7 @@ export default class AnkiUiController {
             definition,
             word,
             customFieldValues,
+            customFieldOverrides,
             origin,
         }: ShowAnkiUiMessage
     ) {
@@ -142,6 +143,7 @@ export default class AnkiUiController {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
             inTutorial: this._inTutorial,
             ...(await this._additionalUiState(context)),
         };
@@ -159,6 +161,7 @@ export default class AnkiUiController {
             definition,
             word,
             customFieldValues,
+            customFieldOverrides,
         }: ShowCardSelectUiMessage
     ) {
         if (!this._settings) {
@@ -184,6 +187,7 @@ export default class AnkiUiController {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
             inTutorial: this._inTutorial,
             ...(await this._additionalUiState(context)),
         };

@@ -1,22 +1,32 @@
+import { FieldMap } from '@project/common/custom-field-template/field-map';
+
 /**
- * Values for a field with a template come from the user's override or the latest
- * render. Manual fields keep whatever the user typed. A manual value left over
- * from before the field gained a template is dropped, so a stale edit cannot
- * shadow the render.
+ * Resolves displayed field values. Templated fields use the user's override,
+ * then the latest render, otherwise empty. Fields without a template keep their
+ * manual value. Manual values left on templated fields are ignored.
  */
 export function resolveCustomFieldValues(
-    manualValues: Readonly<Record<string, string>>,
-    overrides: Readonly<Record<string, string>>,
-    renderedValues: Readonly<Record<string, string>>,
-    templatedFields: Readonly<Record<string, string | undefined>>
-): Record<string, string> {
-    return Object.fromEntries([
-        ...Object.entries(manualValues),
-        ...Object.keys(templatedFields).map((name) => {
-            const override = Object.hasOwn(overrides, name) ? overrides[name] : undefined;
-            const rendered = Object.hasOwn(renderedValues, name) ? renderedValues[name] : undefined;
+    manualValues: FieldMap<string>,
+    overrides: FieldMap<string>,
+    renderedValues: FieldMap<string>,
+    templatedFields: FieldMap<string>
+): FieldMap<string> {
+    const resolved = new Map(manualValues.entries());
 
-            return [name, override ?? rendered ?? ''] as const;
-        }),
-    ]);
+    for (const name of templatedFields.keys()) {
+        const override = overrides.get(name);
+        const rendered = renderedValues.get(name);
+
+        resolved.set(name, override ?? rendered ?? '');
+    }
+
+    return FieldMap.fromEntries(resolved);
+}
+
+/** Only currently templated fields can have overrides; stale entries are ignored. */
+export function templatedCustomFieldOverrides(
+    overrides: FieldMap<string>,
+    templatedFields: FieldMap<string>
+): FieldMap<string> {
+    return overrides.filter((_, name) => templatedFields.has(name));
 }

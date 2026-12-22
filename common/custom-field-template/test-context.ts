@@ -30,7 +30,6 @@ const emptyContext: ExprContext = {
     subtitle_duration_ms: '',
     subtitle_display_time: '',
     media_file_name: '',
-    subtitle_file_name: '',
     anki_deck: '',
     anki_note_type: '',
     word_reading: '',

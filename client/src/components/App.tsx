@@ -44,6 +44,7 @@ import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } fr
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
 import type { ExportParams } from '@project/common/integrations/anki';
 import {
+    FieldMap,
     renderCustomFieldTemplates,
     templatedCustomFieldSources,
     templatesMissingWordOrDefinition,
@@ -719,6 +720,9 @@ function App({
                             deck: settingsRef.current.deck,
                             noteType: settingsRef.current.noteType,
                         });
+                        const customFieldOverrides = FieldMap.fromRecord(newCard.customFieldOverrides).filter(
+                            (_, name) => templates.has(name)
+                        );
 
                         void handleAnkiDialogProceed({
                             text,
@@ -740,9 +744,14 @@ function App({
                             word: newCard.word ?? '',
                             source,
                             url: '',
-                            customFieldValues: { ...newCard.customFieldValues, ...templatedCustomFieldValues },
+                            customFieldValues: {
+                                ...newCard.customFieldValues,
+                                ...templatedCustomFieldValues.toRecord(),
+                                ...customFieldOverrides.toRecord(),
+                            },
                             tags: settingsRef.current.tags,
                             mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
+                            note: existingNote,
                         }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
                     } catch (e) {
                         setExportingCards((cards) => cards.filter((card) => card !== newCard));

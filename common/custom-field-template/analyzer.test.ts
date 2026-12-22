@@ -40,6 +40,8 @@ const invalidSources: readonly (readonly [string, RegExp])[] = [
     ['{{#trim}}a', /Parse error on line 1/],
     ['{{#trim}}a{{else}}b{{/trim}}', /not allowed in \{\{#trim\}\}/],
     ['{{/trim}}', /Parse error on line 1/],
+    ['{{^if card_word}}empty{{/if}}', /Inverted blocks are not supported/],
+    ['{{^if card_word}}empty{{else}}full{{/if}}', /Inverted blocks are not supported/],
     ['{{#if}}a{{/if}}', /Function "if" expects 1 arguments, got 0/],
     ['{{#if card_word card_definition}}a{{/if}}', /Function "if" expects 1 arguments, got 2/],
     ['{{ prompt "x" }}', /Unknown function "prompt"/],

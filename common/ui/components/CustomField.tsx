@@ -40,7 +40,7 @@ export default function CustomField({
 }: Props) {
     const { t } = useTranslation();
     const templated = onOverrideChange !== undefined;
-    const overridden = overrideValue !== undefined;
+    const overridden = templated && overrideValue !== undefined;
     const value = overridden ? overrideValue : text;
     const empty = value === '';
     const canGenerate = deferred === true && !overridden;

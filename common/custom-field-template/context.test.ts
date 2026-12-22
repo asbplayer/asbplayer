@@ -95,7 +95,6 @@ describe('buildExprContext', () => {
         expect(values.subtitle_duration_ms).toBe('1500');
         expect(values.subtitle_display_time).toBe('00:02');
         expect(values.media_file_name).toBe('episode.mkv');
-        expect(values.subtitle_file_name).toBe('episode.srt');
         expect(values.anki_deck).toBe('Japanese');
         expect(values.anki_note_type).toBe('Note');
     });

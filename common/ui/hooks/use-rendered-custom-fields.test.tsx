@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { RenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
 import { useRenderedCustomFields } from '@project/common/ui/hooks/use-rendered-custom-fields';
-import type { ExprContext } from '@project/common/custom-field-template';
-import { CustomFieldRenderSession } from '@project/common/custom-field-template';
+import type { ExprContext, FieldMap as FieldMapType } from '@project/common/custom-field-template';
+import { CustomFieldRenderSession, FieldMap } from '@project/common/custom-field-template';
 import { exprContext } from '@project/common/custom-field-template/test-context';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,7 +16,7 @@ let latest: RenderedCustomFields | undefined;
 let session: CustomFieldRenderSession;
 
 interface HarnessProps {
-    templates: Record<string, string | undefined>;
+    templates: FieldMapType<string | undefined>;
     context: ExprContext;
 }
 
@@ -39,7 +39,11 @@ const Harness = (props: HarnessProps) => {
 const displayed = () => JSON.parse(container.textContent!);
 
 const show = async (templates: Record<string, string | undefined>, values: Partial<ExprContext>) => {
-    await act(async () => root.render(<Harness templates={templates} context={exprContext(values)} />));
+    await act(async () =>
+        root.render(
+            <Harness templates={FieldMap.fromRecord<string | undefined>(templates)} context={exprContext(values)} />
+        )
+    );
 };
 
 beforeEach(() => {

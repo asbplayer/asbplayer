@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContextDependency, ExprContext } from '@project/common/custom-field-template';
+import { FieldMap } from '@project/common/custom-field-template/field-map';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
 import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
@@ -33,7 +34,7 @@ const show = (
     session: CustomFieldRenderSession,
     templates: Record<string, string | undefined>,
     values: Partial<ExprContext>
-) => session.update({ templates, context: exprContext(values) });
+) => session.update({ templates: FieldMap.fromRecord<string | undefined>(templates), context: exprContext(values) });
 
 const flush = async () => {
     await Promise.resolve();
@@ -104,6 +105,16 @@ it.each(['constructor', 'toString', '__proto__'])('renders a field named %s', as
     expect(snapshot.unresolved[name]).toEqual([]);
     expect(await session.value(name).resolve()).toBe('value:cat');
     expect(calls).toEqual(['cat']);
+});
+
+it('does not treat a manual field named constructor as templated', async () => {
+    behaviors.set('{{ card_word }}', recordingBehavior([], ['card_word']));
+    const session = sessionFor();
+
+    show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
+    await flush();
+
+    expect(await session.value('constructor').resolve()).toBe('');
 });
 
 it('does not read inherited members from snapshot records', async () => {

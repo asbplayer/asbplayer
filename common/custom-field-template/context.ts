@@ -257,10 +257,6 @@ export const contextValues = {
         requires: ['card'],
         compute: ({ input: { card } }) => card.file?.name ?? '',
     },
-    subtitle_file_name: {
-        requires: ['card'],
-        compute: ({ input: { card } }) => card.subtitleFileName,
-    },
     anki_deck: {
         requires: ['deck'],
         compute: ({ input: { deck } }) => deck,

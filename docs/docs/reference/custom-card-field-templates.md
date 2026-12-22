@@ -5,7 +5,7 @@ description: Syntax reference for custom Anki card field templates.
 
 # Custom card field templates {#custom-card-field-templates}
 
-Custom card fields can render their value from a template. The template is evaluated for each card and the result is written to the configured Anki field. Leave the template blank to fill the field manually.
+Custom card fields can render their value from a template. The template is evaluated for each card and the result is written to the configured Anki field. Leave the template blank to fill the field manually. Values explicitly supplied for a templated field, such as by a `mine-subtitle` external command, override the rendered template for that card.
 
 A custom field's template can be configured from **Settings -> Anki**:
 
@@ -125,7 +125,6 @@ Blocks can be nested up to 32 levels and expressions up to 64 levels.
 | `subtitle_duration_ms`  | Duration of the mined subtitle, in milliseconds.                                      |
 | `subtitle_display_time` | Formatted start time of the mined subtitle.                                           |
 | `media_file_name`       | The media file name, when available.                                                  |
-| `subtitle_file_name`    | The subtitle file name.                                                               |
 | `anki_deck`             | The configured deck.                                                                  |
 | `anki_note_type`        | The configured note type.                                                             |
 | `word_reading`          | Reading of the mined word. Requires [annotations](../guides/annotation.md).           |

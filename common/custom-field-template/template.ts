@@ -3,7 +3,7 @@ import type { ContextDependency, ContextValueName, ExprContext } from '@project/
 import { pathExpression } from '@project/common/custom-field-template/ast';
 import { expressionFunctions, functionFor } from '@project/common/custom-field-template/functions';
 import type { ExprFunction, FunctionRegistry } from '@project/common/custom-field-template/functions';
-import { formatCompileError, parse } from '@project/common/custom-field-template/handlebars';
+import { errorMessage, formatCompileError, parse } from '@project/common/custom-field-template/handlebars';
 import type { RenderResult } from '@project/common/custom-field-template/render';
 import { renderTemplate } from '@project/common/custom-field-template/render';
 
@@ -324,14 +324,28 @@ class Analyzer {
         this.validateCall(name, fn, expression.params, depth + 1);
     }
 
+    private sourceOffset(start: hbs.AST.SourceLocation['start']): number {
+        return (this.lineStarts[start.line - 1] ?? 0) + start.column;
+    }
+
     private isRawBlock(statement: hbs.AST.BlockStatement): boolean {
-        const offset = (this.lineStarts[statement.loc.start.line - 1] ?? 0) + statement.loc.start.column;
-        return this.source.startsWith('{{{{', offset);
+        return this.source.startsWith('{{{{', this.sourceOffset(statement.loc.start));
+    }
+
+    private isInvertedBlock(statement: hbs.AST.BlockStatement): boolean {
+        return /^\{\{~?\^/.test(this.source.slice(this.sourceOffset(statement.loc.start)));
     }
 
     private analyzeBlock(statement: hbs.AST.BlockStatement, blockDepth: number): void {
         if (this.isRawBlock(statement)) {
             this.errors.push('Raw blocks are not supported');
+            return;
+        }
+
+        // An inverted block (`{{^if ...}}`) has no main program (or swaps the
+        // program and inverse); it is not part of the supported subset.
+        if (statement.program === undefined || this.isInvertedBlock(statement)) {
+            this.errors.push('Inverted blocks are not supported');
             return;
         }
 
@@ -409,7 +423,12 @@ export function compileTemplateUncached(
     }
 
     const analyzer = new Analyzer(source, functions);
-    analyzer.analyze(program);
+
+    try {
+        analyzer.analyze(program);
+    } catch (e) {
+        return { ok: false, errors: [`Template analysis failed: ${errorMessage(e)}`] };
+    }
 
     if (analyzer.errors.length > 0) return { ok: false, errors: analyzer.errors };
 

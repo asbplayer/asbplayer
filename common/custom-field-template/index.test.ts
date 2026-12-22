@@ -1,50 +1,109 @@
 import { describe, expect, it } from 'vitest';
-import { templatesMissingWordOrDefinition } from '@project/common/custom-field-template';
+import {
+    FieldMap,
+    renderCustomFieldTemplates,
+    templatedCustomFieldSources,
+    templatesMissingWordOrDefinition,
+} from '@project/common/custom-field-template';
+import type { FieldTemplateContext } from '@project/common/custom-field-template';
+import { subtitle } from '@project/common/custom-field-template/test-context';
 
 const emptyValues = { word: '', definition: '' };
+const fieldMap = (record: Record<string, string | undefined>) => FieldMap.fromRecord<string | undefined>(record);
 
 describe('templatesMissingWordOrDefinition', () => {
     it('is false without templates', () => {
-        expect(templatesMissingWordOrDefinition({}, emptyValues)).toBe(false);
-        expect(templatesMissingWordOrDefinition({ Hint: '  ' }, emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition(fieldMap({}), emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '  ' }), emptyValues)).toBe(false);
     });
 
     it('ignores templates that do not read word or definition', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_sentence }}' }, emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ card_sentence }}' }), emptyValues)).toBe(false);
     });
 
     it('is true for a missing word', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_word }}' }, emptyValues)).toBe(true);
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ trim (concat " " card_word) }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ card_word }}' }), emptyValues)).toBe(true);
+        expect(
+            templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ trim (concat " " card_word) }}' }), emptyValues)
+        ).toBe(true);
     });
 
     it('is true for a missing definition', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ card_definition }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ card_definition }}' }), emptyValues)).toBe(true);
     });
 
     it('is false when the card supplies both values', () => {
         expect(
-            templatesMissingWordOrDefinition(
-                { Hint: '{{ card_word }} - {{ card_definition }}' },
-                { word: 'cat', definition: 'a cat' }
-            )
+            templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ card_word }} - {{ card_definition }}' }), {
+                word: 'cat',
+                definition: 'a cat',
+            })
         ).toBe(false);
     });
 
     it('is true for a missing word even when the definition is supplied', () => {
         expect(
-            templatesMissingWordOrDefinition(
-                { Hint: '{{ card_word }} - {{ card_definition }}' },
-                { word: '', definition: 'a cat' }
-            )
+            templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ card_word }} - {{ card_definition }}' }), {
+                word: '',
+                definition: 'a cat',
+            })
         ).toBe(true);
     });
 
     it('counts values derived from the word', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ word_gloss }}' }, emptyValues)).toBe(true);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ word_gloss }}' }), emptyValues)).toBe(true);
     });
 
     it('ignores templates that do not compile', () => {
-        expect(templatesMissingWordOrDefinition({ Hint: '{{ nope }}' }, emptyValues)).toBe(false);
+        expect(templatesMissingWordOrDefinition(fieldMap({ Hint: '{{ nope }}' }), emptyValues)).toBe(false);
+    });
+});
+
+describe('prototype-named custom fields', () => {
+    it('does not treat a manual constructor field as templated', () => {
+        const settings = Object.fromEntries([
+            ['constructor', { order: 0, display: true }],
+            ['__proto__', { order: 1, display: true, template: '{{ card_word }}' }],
+        ]);
+
+        const sources = templatedCustomFieldSources(settings);
+
+        expect(sources.has('constructor')).toBe(false);
+        expect(sources.get('constructor')).toBeUndefined();
+        expect(sources.has('__proto__')).toBe(true);
+        expect(sources.get('__proto__')).toBe('{{ card_word }}');
+    });
+
+    it('keeps __proto__ and constructor output keys during direct rendering', async () => {
+        const templates = Object.fromEntries([
+            ['__proto__', '{{ card_word }}'],
+            ['constructor', '{{ card_sentence }}'],
+        ]);
+        const field: FieldTemplateContext = {
+            card: {
+                subtitle: subtitle('cue', 0, 1),
+                surroundingSubtitles: [],
+                subtitleFileName: '',
+                mediaTimestamp: 0,
+            },
+            text: '',
+            word: '猫',
+            definition: '',
+            source: '',
+            url: '',
+            track1: '',
+            track2: '',
+            track3: '',
+            deck: '',
+            noteType: '',
+        };
+
+        const rendered = await renderCustomFieldTemplates(fieldMap(templates), field);
+
+        expect(rendered.has('__proto__')).toBe(true);
+        expect(rendered.get('__proto__')).toBe('猫');
+        expect(rendered.has('constructor')).toBe(true);
+        expect(rendered.get('constructor')).toBe('');
+        expect(Object.hasOwn(rendered.toRecord(), '__proto__')).toBe(true);
     });
 });

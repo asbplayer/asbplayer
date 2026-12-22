@@ -39,6 +39,7 @@ describe('CustomField', () => {
         onGenerate?: () => void;
     }) => {
         const onOverrideChange = props.templated === false ? undefined : vi.fn();
+        const onTextChange = vi.fn();
 
         act(() => {
             root.render(
@@ -53,7 +54,7 @@ describe('CustomField', () => {
                     unresolved={props.unresolved}
                     deferred={props.deferred}
                     onGenerate={props.onGenerate}
-                    onTextChange={vi.fn()}
+                    onTextChange={onTextChange}
                 />
             );
         });
@@ -63,6 +64,7 @@ describe('CustomField', () => {
             buttons: container.querySelectorAll('button'),
             progress: container.querySelector('[role="progressbar"]'),
             helperText: container.querySelector('.MuiFormHelperText-root'),
+            onTextChange,
         };
     };
 
@@ -72,6 +74,26 @@ describe('CustomField', () => {
         expect(textarea.readOnly).toBe(false);
         expect(buttons).toHaveLength(0);
         expect(progress).toBeNull();
+    });
+
+    it('ignores a stale override when the field is manual', () => {
+        const { textarea, buttons, onTextChange } = renderField({
+            text: 'manual',
+            overrideValue: 'stale override',
+            templated: false,
+        });
+
+        expect(textarea.readOnly).toBe(false);
+        expect(textarea.value).toBe('manual');
+        expect(buttons).toHaveLength(0);
+
+        act(() => {
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+            setter?.call(textarea, 'edited');
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        expect(onTextChange).toHaveBeenCalledWith('Hint', 'edited');
     });
 
     it('renders a computed value read-only with an edit affordance', () => {

@@ -43,7 +43,8 @@ When `forceCapture` lists `audio` or `image`, that media is captured onto the sa
         "params": {
             // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Select cards to update"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // Key-value pairs corresponding to an Anki note type.
+            // Values for custom fields with a template override the rendered template.
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
