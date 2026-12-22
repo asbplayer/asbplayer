@@ -304,3 +304,17 @@ it('preserves auto-sync eligibility and ordering when no selector is configured'
     expect(page.videoElementPreference(firstVideo)).toBe(0);
     expect(page.videoElementPreference(secondVideo)).toBe(0);
 });
+
+it('restricts video detection only on unconfigured sites when opted in', () => {
+    const url = new URL('https://example.org/');
+    const restricted = { tutorial: false, limitVideoDetection: true };
+    expect(pageDelegateForUrl([], url, { tutorial: false }).detectVideo).toBe(true);
+    expect(pageDelegateForUrl([], url, restricted).detectVideo).toBe(false);
+    expect(pageDelegateForUrl([], url, { ...restricted, tutorial: true }).detectVideo).toBe(true);
+    expect(
+        pageDelegateForUrl(pagesConfig.pages, new URL('https://www.youtube.com/watch'), restricted).detectVideo
+    ).toBe(true);
+    for (const parse of ['off', 'base', 'aggressive'] as const) {
+        expect(pageDelegateForUrl([], url, { ...restricted, genericPage: { parse } }).detectVideo).toBe(true);
+    }
+});

@@ -101,6 +101,7 @@ export default defineContentScript({
         const bind = async () => {
             const bindings: Binding[] = [];
             const page = await currentPageDelegate();
+            if (!page.detectVideo) return;
             const hasPageScript = page.config.pageScript !== undefined;
             let frameInfoListener: FrameInfoListener | undefined;
             let frameInfoBroadcaster: FrameInfoBroadcaster | undefined;

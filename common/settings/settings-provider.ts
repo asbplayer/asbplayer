@@ -234,6 +234,7 @@ export const defaultSettings: AsbplayerSettings = {
     streamingSubsDragAndDrop: true,
     streamingAutoSync: false,
     streamingAutoSyncPromptOnFailure: false,
+    streamingLimitVideoDetection: false,
     streamingLastLanguagesSynced: {},
     streamingCondensedPlaybackMinimumSkipIntervalMs: 1000,
     streamingScreenshotDelay: 1000,

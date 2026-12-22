@@ -8,7 +8,6 @@ import { SettingsProvider } from '@project/common/settings';
 import type { MutablePageConfig, SettingsFormPageConfig, PageSettings } from '@project/common/settings';
 import type { GenericPageConfig } from '@project/common/global-state';
 import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
-import { genericPageConfigForHost } from '@project/common/global-state/generic-pages';
 
 interface PageConfigFile {
     pages: PageConfig[];
@@ -137,8 +136,11 @@ function pageConfigWithOverrides(page: PageConfig, overrides: MutablePageConfig)
     };
 }
 
-async function pageConfigsMergedWithSettingsOverrides(): Promise<PageConfigFile> {
-    const pageSettings = await settings.getSingle('streamingPages');
+async function pageConfigsMergedWithSettingsOverrides(): Promise<PageConfigFile & { limitVideoDetection: boolean }> {
+    const { streamingPages: pageSettings, streamingLimitVideoDetection } = await settings.get([
+        'streamingPages',
+        'streamingLimitVideoDetection',
+    ]);
     const mergedPages = pagesConfig.pages.map((page) => {
         const settingsPage = pageSettings[page.key as keyof PageSettings];
         return {
@@ -147,30 +149,32 @@ async function pageConfigsMergedWithSettingsOverrides(): Promise<PageConfigFile>
         };
     });
 
-    return { pages: mergedPages };
+    return { pages: mergedPages, limitVideoDetection: streamingLimitVideoDetection };
 }
 
 export async function currentPageDelegate(): Promise<PageDelegate> {
     const urlObj = new URL(window.location.href);
-    const [mergedPageConfig, genericPage] = await Promise.all([
+    const [mergedPageConfig, { genericSubtitleParser }] = await Promise.all([
         pageConfigsMergedWithSettingsOverrides(),
-        genericPageConfigForHost(globalState, urlObj.host),
+        globalState.get(['genericSubtitleParser']),
     ]);
     return pageDelegateForUrl(mergedPageConfig.pages, urlObj, {
         tutorial: isOnTutorialPage(),
-        genericPage,
+        genericPage: genericSubtitleParser.pages[urlObj.host],
+        limitVideoDetection: mergedPageConfig.limitVideoDetection,
     });
 }
 
 interface PageDelegateOptions {
     tutorial: boolean;
-    genericPage: GenericPageConfig;
+    genericPage?: GenericPageConfig;
+    limitVideoDetection?: boolean;
 }
 
 export function pageDelegateForUrl(
     pages: readonly PageConfig[],
     urlObj: URL,
-    { tutorial, genericPage }: PageDelegateOptions
+    { tutorial, genericPage, limitVideoDetection }: PageDelegateOptions
 ): PageDelegate {
     for (const page of pages) {
         if (
@@ -194,6 +198,11 @@ export function pageDelegateForUrl(
         );
     }
 
+    if (!genericPage && limitVideoDetection) {
+        return new PageDelegate({ host: urlObj.host, autoSync: { enabled: false } }, urlObj, false);
+    }
+
+    genericPage ??= { parse: 'off' };
     const genericEnabled = genericPage.parse !== 'off';
     const aggressiveGenericSubtitleParserEnabled = genericPage.parse === 'aggressive';
     const genericPageConfig: PageConfig = {
@@ -213,7 +222,11 @@ export class PageDelegate {
     readonly config: PageConfig;
     readonly url: URL;
 
-    constructor(config: PageConfig, url: URL) {
+    constructor(
+        config: PageConfig,
+        url: URL,
+        readonly detectVideo = true
+    ) {
         this.config = config;
         this.url = url;
     }
