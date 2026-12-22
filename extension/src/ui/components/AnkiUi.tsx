@@ -187,7 +187,8 @@ export default function AnkiUi({ bridge }: Props) {
                 const message: AnkiUiBridgeExportedMessage = {
                     command: 'exported',
                     mode: params.mode,
-                    result: result === undefined || result === null ? undefined : String(result),
+                    result:
+                        params.mode === 'gui' || result === undefined || result === null ? undefined : String(result),
                 };
                 bridge.sendMessageFromServer(message);
 

@@ -563,7 +563,8 @@ function App({
             try {
                 const result = await anki.export(params);
 
-                if (result) {
+                // guiAddCards only opens Anki's Add Cards dialog; its result is a provisional note ID, not an export.
+                if (result && params.mode !== 'gui') {
                     const locKey =
                         params.mode === 'updateLast' || params.mode === 'updateSpecific'
                             ? 'info.updatedCard'

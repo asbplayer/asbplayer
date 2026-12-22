@@ -347,7 +347,7 @@ export default class AnkiUiController {
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
 
-                            if (exportedMessage.result) {
+                            if (exportedMessage.mode !== 'gui' && exportedMessage.result) {
                                 context.notifyCardResult(
                                     exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
                                         ? 'card-updated'
