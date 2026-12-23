@@ -13,6 +13,7 @@ import {
     maxSubtitlesWidth,
     subtitlesWidthCssValue,
     SubtitleListTimestampDisplay,
+    snapshotAnkiSettings,
     updateSeekableTracksValue,
 } from '.';
 import type { AutoPausePreferenceEdge } from '.';
@@ -20,6 +21,48 @@ import { describe, expect, it } from 'vitest';
 import { AutoPausePreference } from '@project/common/model';
 import { defaultSettings } from '@project/common/settings/settings-provider';
 import { isTrackSeekable } from '@project/common/util/bitset';
+
+describe('snapshotAnkiSettings', () => {
+    it('deep-copies nested Anki settings', () => {
+        const source = {
+            ...defaultSettings,
+            ankiConnectUrl: 'http://profile-a.example.com:1234',
+            customAnkiFields: { Extra: 'Hint' },
+            customAnkiFieldSettings: {
+                Extra: { order: 1, display: true, template: '{{ card_word }}' },
+            },
+            ankiFieldSettings: {
+                ...defaultSettings.ankiFieldSettings,
+                sentence: { ...defaultSettings.ankiFieldSettings.sentence },
+            },
+            tags: ['tag-a'],
+        };
+
+        const originalSentenceOrder = source.ankiFieldSettings.sentence.order;
+        const snapshot = snapshotAnkiSettings(source);
+
+        source.ankiConnectUrl = 'http://profile-b.example.com:1234';
+        source.customAnkiFields.Extra = 'Changed';
+        source.customAnkiFieldSettings.Extra.order = 99;
+        source.customAnkiFieldSettings.Extra.template = '{{ card_sentence }}';
+        source.ankiFieldSettings.sentence.order = 99;
+        source.tags.push('tag-b');
+
+        expect(snapshot.ankiConnectUrl).toBe('http://profile-a.example.com:1234');
+        expect(snapshot.customAnkiFields).toEqual({ Extra: 'Hint' });
+        expect(snapshot.customAnkiFieldSettings.Extra).toEqual({
+            order: 1,
+            display: true,
+            template: '{{ card_word }}',
+        });
+        expect(snapshot.ankiFieldSettings.sentence.order).toBe(originalSentenceOrder);
+        expect(snapshot.tags).toEqual(['tag-a']);
+        expect(snapshot.customAnkiFields).not.toBe(source.customAnkiFields);
+        expect(snapshot.customAnkiFieldSettings.Extra).not.toBe(source.customAnkiFieldSettings.Extra);
+        expect(snapshot.ankiFieldSettings.sentence).not.toBe(source.ankiFieldSettings.sentence);
+        expect(snapshot.tags).not.toBe(source.tags);
+    });
+});
 
 it('compares dictionary playback fields by value regardless of object key order', () => {
     const config = defaultSettings.dictionaryTracks[0].dictionaryPlaybackConfig;

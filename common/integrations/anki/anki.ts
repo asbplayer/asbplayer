@@ -4,7 +4,7 @@ import { AudioClip } from '@project/common/audio-clip';
 import type { AnkiExportMode, CardModel, Progress, Fetcher } from '@project/common';
 import { MediaFragment } from '@project/common/media-fragment';
 import { HttpFetcher } from '@project/common/fetcher';
-import { ankiSettingsFieldKeys, ankiSubtitleFieldKeys } from '@project/common/settings';
+import { ankiSettingsFieldKeys, ankiSubtitleFieldKeys, snapshotAnkiSettings } from '@project/common/settings';
 import type { AnkiSettings, AnkiSettingsFieldKey } from '@project/common/settings';
 import {
     FieldMap,
@@ -225,12 +225,13 @@ export async function prepareCardExportFields(
     exportMode: AnkiExportMode,
     noteId?: number
 ): Promise<PreparedCardExportFields> {
+    const settings = snapshotAnkiSettings(ankiSettings);
     const source = sourceString(card.subtitleFileName, card.mediaTimestamp);
     const text = card.text ?? extractText(card.subtitle, card.surroundingSubtitles);
     const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-    const templates = templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings);
+    const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings);
     const isUpdate = exportMode === 'updateLast' || exportMode === 'updateSpecific';
     // The target note only supplies word/definition fallbacks, so skip the lookup
     // when no template needs one.
@@ -256,12 +257,12 @@ export async function prepareCardExportFields(
         track1,
         track2,
         track3,
-        word: card.word || existingNote?.fields?.[ankiSettings.wordField]?.value || '',
-        definition: card.definition || existingNote?.fields?.[ankiSettings.definitionField]?.value || '',
+        word: card.word || existingNote?.fields?.[settings.wordField]?.value || '',
+        definition: card.definition || existingNote?.fields?.[settings.definitionField]?.value || '',
         source,
         url: card.url ?? '',
-        deck: ankiSettings.deck,
-        noteType: ankiSettings.noteType,
+        deck: settings.deck,
+        noteType: settings.noteType,
     });
     const customFieldOverrides = FieldMap.fromRecord(card.customFieldOverrides).filter((_, name) =>
         templates.has(name)
@@ -291,10 +292,11 @@ export async function exportCard(
     fetcher?: Fetcher,
     noteId?: number
 ): Promise<string> {
-    const anki = new Anki(ankiSettings, fetcher);
+    const settings = snapshotAnkiSettings(ankiSettings);
+    const anki = new Anki(settings, fetcher);
     const { text, track1, track2, track3, source, existingNote, customFieldValues } = await prepareCardExportFields(
         card,
-        ankiSettings,
+        settings,
         anki,
         exportMode,
         noteId
@@ -632,7 +634,12 @@ export class Anki {
         return result.requireApikey === true || result.requireApiKey === true || Anki.requiresApiKey(result.error);
     }
 
-    async export({
+    async export(params: ExportParams): Promise<any> {
+        const operation = new Anki(snapshotAnkiSettings(this.settingsProvider), this.fetcher);
+        return operation.exportWithSnapshot(params);
+    }
+
+    private async exportWithSnapshot({
         text,
         track1,
         track2,
@@ -649,7 +656,7 @@ export class Anki {
         ankiConnectUrl,
         noteId,
         note: existingNote,
-    }: ExportParams) {
+    }: ExportParams): Promise<any> {
         const subtitleTextByFieldKey: Record<(typeof ankiSubtitleFieldKeys)[number], string | undefined> = {
             sentenceField: text,
             track1Field: track1,

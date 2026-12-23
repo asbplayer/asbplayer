@@ -248,6 +248,55 @@ it('preserves target markup instead of replacing it with shallower source markup
     ).toEqual('a <d><b><c class="term">foo</c></b></d> <b>bar</b>');
 });
 
+it('snapshots getter-backed settings when export starts', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const first = {
+        ...testAnkiSettings,
+        ankiConnectUrl: 'http://profile-a.example.com:1234',
+        ankiConnectApiKey: 'key-a',
+        deck: 'Deck A',
+        noteType: 'Note A',
+        customAnkiFields: { Extra: 'Hint' },
+    };
+    const current = first;
+    const accessor = new Proxy({} as AnkiSettings, {
+        get: (_target, property: keyof AnkiSettings) => current[property],
+    });
+    const anki = new Anki(accessor, fetcher);
+    let resolveField!: (value: string) => void;
+    const resolvedField = new Promise<string>((resolve) => {
+        resolveField = resolve;
+    });
+
+    const exporting = anki.export(
+        makeExportArguments({ customFieldValues: { Extra: { resolve: () => resolvedField } } })
+    );
+    current.ankiConnectUrl = 'http://profile-b.example.com:1234';
+    current.ankiConnectApiKey = 'key-b';
+    current.deck = 'Deck B';
+    current.noteType = 'Note B';
+    current.customAnkiFields.Extra = 'OtherHint';
+    resolveField('value');
+
+    await expect(exporting).resolves.toBe(321);
+    expect(fetcher.fetch).toHaveBeenCalledTimes(1);
+    const [url, body] = fetcher.fetch.mock.calls[0];
+    expect(url).toBe('http://profile-a.example.com:1234');
+    expect(body).toMatchObject({
+        action: 'addNote',
+        key: 'key-a',
+        params: {
+            note: {
+                deckName: 'Deck A',
+                modelName: 'Note A',
+                fields: expect.objectContaining({ Hint: 'value' }),
+            },
+        },
+    });
+    expect(body.params.note.fields).not.toHaveProperty('OtherHint');
+});
+
 it('resolves lazy custom field values during export', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));

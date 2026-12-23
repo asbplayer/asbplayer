@@ -41,8 +41,9 @@ import { PostMineAction, MediaFragmentErrorCode, VideoDataUiOpenReason } from '@
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
+import { snapshotAnkiSettings } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
-import { prepareCardExportFields } from '@project/common/integrations/anki';
+import { Anki, prepareCardExportFields } from '@project/common/integrations/anki';
 import type { ExportParams } from '@project/common/integrations/anki';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
@@ -551,12 +552,17 @@ function App({
         [handleAnkiDialogRequest]
     );
 
+    // Avoid unnecessary re-renders by having handlers read the latest settings through a ref.
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
+
     const handleAnkiDialogProceed = useCallback(
-        async (params: ExportParams) => {
+        async (params: ExportParams, operationAnki?: Anki) => {
             setAnkiDialogDisabled(true);
 
             try {
-                const result = await anki.export(params);
+                const exportAnki = operationAnki ?? new Anki(snapshotAnkiSettings(settingsRef.current), fetcher);
+                const result = await exportAnki.export(params);
 
                 // guiAddCards only opens Anki's Add Cards dialog; its result is a provisional note ID, not an export.
                 if (result && params.mode !== 'gui') {
@@ -591,7 +597,7 @@ function App({
             }
         },
         [
-            anki,
+            fetcher,
             miningContext,
             settings.lastSelectedAnkiExportMode,
             onSettingsChanged,
@@ -600,10 +606,6 @@ function App({
             dictionaryProvider,
         ]
     );
-
-    // Avoid unnecessary re-renders by having handleCopy operate on a ref to settings
-    const settingsRef = useRef(settings);
-    settingsRef.current = settings;
 
     // Only the saved entry gets the serialized media; the dialog/export flows keep the unserialized card.
     const saveCopyHistoryItemWithForcedCapture = useCallback(
@@ -673,14 +675,16 @@ function App({
                 case PostMineAction.exportCard:
                 case PostMineAction.updateLastCard: {
                     miningContext.started();
+                    const exportSettings = snapshotAnkiSettings(settingsRef.current);
+                    const exportAnki = new Anki(exportSettings, fetcher);
                     let audioClip = AudioClip.fromCard(
                         newCard,
-                        settingsRef.current.audioPaddingStart,
-                        settingsRef.current.audioPaddingEnd,
-                        settingsRef.current.recordWithAudioPlayback
+                        exportSettings.audioPaddingStart,
+                        exportSettings.audioPaddingEnd,
+                        exportSettings.recordWithAudioPlayback
                     );
 
-                    if (audioClip && settingsRef.current.preferMp3) {
+                    if (audioClip && exportSettings.preferMp3) {
                         audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
                     }
 
@@ -689,33 +693,36 @@ function App({
                     try {
                         const mode = postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default';
                         const { text, track1, track2, track3, source, existingNote, customFieldValues } =
-                            await prepareCardExportFields(newCard, settingsRef.current, anki, mode);
+                            await prepareCardExportFields(newCard, exportSettings, exportAnki, mode);
 
-                        void handleAnkiDialogProceed({
-                            text,
-                            track1,
-                            track2,
-                            track3,
-                            definition: newCard.definition ?? '',
-                            audioClip: audioClip,
-                            image: MediaFragment.fromCard(
-                                newCard,
-                                settingsRef.current.maxImageWidth,
-                                settingsRef.current.maxImageHeight,
-                                settingsRef.current.mediaFragmentFormat,
-                                settingsRef.current.mediaFragmentTrimStart,
-                                settingsRef.current.mediaFragmentTrimEnd,
-                                settingsRef.current.mediaFragmentMaxClipLength,
-                                settingsRef.current.trimBlackBars
-                            ),
-                            word: newCard.word ?? '',
-                            source,
-                            url: newCard.url ?? '',
-                            customFieldValues,
-                            tags: settingsRef.current.tags,
-                            mode,
-                            note: existingNote,
-                        }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                        void handleAnkiDialogProceed(
+                            {
+                                text,
+                                track1,
+                                track2,
+                                track3,
+                                definition: newCard.definition ?? '',
+                                audioClip: audioClip,
+                                image: MediaFragment.fromCard(
+                                    newCard,
+                                    exportSettings.maxImageWidth,
+                                    exportSettings.maxImageHeight,
+                                    exportSettings.mediaFragmentFormat,
+                                    exportSettings.mediaFragmentTrimStart,
+                                    exportSettings.mediaFragmentTrimEnd,
+                                    exportSettings.mediaFragmentMaxClipLength,
+                                    exportSettings.trimBlackBars
+                                ),
+                                word: newCard.word ?? '',
+                                source,
+                                url: newCard.url ?? '',
+                                customFieldValues,
+                                tags: exportSettings.tags,
+                                mode,
+                                note: existingNote,
+                            },
+                            exportAnki
+                        ).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
                     } catch (e) {
                         setExportingCards((cards) => cards.filter((card) => card !== newCard));
                         handleError(e);
@@ -727,8 +734,8 @@ function App({
             }
         },
         [
+            fetcher,
             miningContext,
-            anki,
             retainCardAudioSource,
             handleError,
             saveCopyHistoryItemWithForcedCapture,
