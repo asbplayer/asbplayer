@@ -231,7 +231,7 @@ export async function prepareCardExportFields(
     const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-    const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings);
+    const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings, settings.customAnkiFields);
     const customFieldOverrides = FieldMap.fromRecord(card.customFieldOverrides).filter((_, name) =>
         templates.has(name)
     );
@@ -337,7 +337,7 @@ export async function exportCard(
         source: source,
         url: card.url,
         customFieldValues,
-        tags: ankiSettings.tags,
+        tags: settings.tags,
         mode: exportMode,
         noteId,
         note: existingNote,

@@ -258,6 +258,7 @@ it('rejects null values where an object is expected instead of repairing them', 
 it('validates custom Anki field settings', () => {
     const settings = {
         ...defaultSettings,
+        customAnkiFields: { myCustomField: 'MyCustomField', templatedField: 'TemplatedField' },
         customAnkiFieldSettings: {
             myCustomField: { order: 99, display: false },
             templatedField: { order: 100, display: true, template: '{{ trim(word) }}' },
@@ -267,9 +268,33 @@ it('validates custom Anki field settings', () => {
     expect(imported.customAnkiFieldSettings).toEqual(settings.customAnkiFieldSettings);
 });
 
+it('drops custom Anki field settings for fields that no longer exist', () => {
+    const settings = {
+        ...defaultSettings,
+        customAnkiFields: { kept: 'Kept' },
+        customAnkiFieldSettings: {
+            kept: { order: 1, display: true },
+            orphan: { order: 2, display: true, template: '{{ card_word }}' },
+        },
+    };
+    const imported = validateSettings(settingsForExport(settings));
+
+    expect(imported.customAnkiFieldSettings).toEqual({ kept: { order: 1, display: true } });
+});
+
+it('rejects non-object custom Anki field settings even when no fields exist', () => {
+    expect(() =>
+        validateSettings({ ...defaultSettings, customAnkiFields: {}, customAnkiFieldSettings: 'invalid' })
+    ).toThrow('Settings validation failed');
+    expect(() => validateSettings({ ...defaultSettings, customAnkiFields: {}, customAnkiFieldSettings: [] })).toThrow(
+        'Settings validation failed'
+    );
+});
+
 it('fails validation when a custom Anki field setting is malformed', () => {
     const settings = {
         ...defaultSettings,
+        customAnkiFields: { myCustomField: 'MyCustomField' },
         customAnkiFieldSettings: { myCustomField: { order: 'not-a-number', display: true } },
     };
     expect(() => validateSettings(settings)).toThrow('Settings validation failed');

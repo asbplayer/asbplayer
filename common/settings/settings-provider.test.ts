@@ -183,6 +183,57 @@ it('removes corresponding field settings when custom anki fields are removed', a
     });
 });
 
+it('prunes orphaned custom field settings when reading settings', async () => {
+    const storage = new MockSettingsStorage();
+    storage.setData({
+        customAnkiFields: { foo: 'Foo' },
+        customAnkiFieldSettings: {
+            foo: { order: 1, display: true },
+            orphan: { order: 2, display: true, template: '{{ card_word }}' },
+        },
+    });
+    const provider = new SettingsProvider(storage);
+
+    expect(await provider.get(['customAnkiFields', 'customAnkiFieldSettings'])).toEqual({
+        customAnkiFields: { foo: 'Foo' },
+        customAnkiFieldSettings: { foo: { order: 1, display: true } },
+    });
+});
+
+it('prunes custom field settings written without customAnkiFields', async () => {
+    const storage = new MockSettingsStorage();
+    const provider = new SettingsProvider(storage);
+    await provider.set({ customAnkiFields: { foo: 'Foo' } });
+    await provider.set({
+        customAnkiFieldSettings: {
+            foo: { order: 1, display: true },
+            orphan: { order: 2, display: true },
+        },
+    });
+
+    expect(await provider.get(['customAnkiFields', 'customAnkiFieldSettings'])).toEqual({
+        customAnkiFields: { foo: 'Foo' },
+        customAnkiFieldSettings: { foo: { order: 1, display: true } },
+    });
+});
+
+it('keeps own prototype-named custom field settings when pruning', async () => {
+    const storage = new MockSettingsStorage();
+    storage.setData({
+        customAnkiFields: Object.fromEntries([['__proto__', 'Proto']]),
+        customAnkiFieldSettings: Object.fromEntries([
+            ['__proto__', { order: 1, display: true }],
+            ['constructor', { order: 2, display: true }],
+        ]),
+    });
+    const provider = new SettingsProvider(storage);
+    const settings = await provider.get(['customAnkiFields', 'customAnkiFieldSettings']);
+
+    expect(Object.hasOwn(settings.customAnkiFieldSettings, '__proto__')).toBe(true);
+    expect(settings.customAnkiFieldSettings['__proto__']).toEqual({ order: 1, display: true });
+    expect(Object.hasOwn(settings.customAnkiFieldSettings, 'constructor')).toBe(false);
+});
+
 const subtitleSettings = {
     subtitleSize: 36,
     subtitleColor: '#ffffff',

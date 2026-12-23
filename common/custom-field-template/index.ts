@@ -2,7 +2,7 @@ import { buildExprContext, contextValues } from '@project/common/custom-field-te
 import type { ContextValueRequirement, FieldTemplateContext } from '@project/common/custom-field-template/context';
 import { FieldMap } from '@project/common/custom-field-template/field-map';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
-import type { CustomAnkiFieldSettings } from '@project/common/settings/settings';
+import type { AnkiSettings } from '@project/common/settings/settings';
 
 export type {
     ContextDependency,
@@ -42,10 +42,14 @@ export type {
  * Non-empty template sources by custom field name. A field with no template, or
  * with a whitespace-only one, is manual.
  */
-export function templatedCustomFieldSources(settings: CustomAnkiFieldSettings): FieldMap<string> {
+export function templatedCustomFieldSources(
+    customAnkiFieldSettings: AnkiSettings['customAnkiFieldSettings'],
+    customAnkiFields: AnkiSettings['customAnkiFields']
+): FieldMap<string> {
     const sources: [string, string][] = [];
 
-    for (const [name, field] of Object.entries(settings)) {
+    for (const [name, field] of Object.entries(customAnkiFieldSettings)) {
+        if (!Object.hasOwn(customAnkiFields, name)) continue;
         if (field.template !== undefined && field.template.trim() !== '') sources.push([name, field.template]);
     }
 

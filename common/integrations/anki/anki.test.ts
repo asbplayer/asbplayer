@@ -298,6 +298,28 @@ it('snapshots getter-backed settings when export starts', async () => {
     expect(body.params.note.fields).not.toHaveProperty('OtherHint');
 });
 
+it('snapshots getter-backed settings when exportCard starts', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));
+    const current = {
+        ...testAnkiSettings,
+        tags: ['tag-a'],
+    };
+    const accessor = new Proxy({} as AnkiSettings, {
+        get: (_target, property: keyof AnkiSettings) => current[property],
+    });
+
+    const exporting = exportCard(makeCardModel({ audio: undefined, image: undefined }), accessor, 'default', fetcher);
+    current.tags.push('tag-b');
+
+    await expect(exporting).resolves.toBe('stored-word');
+    const [, body] = fetcher.fetch.mock.calls[0];
+    expect(body).toMatchObject({
+        action: 'addNote',
+        params: { note: { tags: ['tag-a'] } },
+    });
+});
+
 it('resolves lazy custom field values during export', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));

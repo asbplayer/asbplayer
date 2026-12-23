@@ -557,6 +557,33 @@ const ensureTextSubtitleSettingsConsistency = (settings: Partial<AsbplayerSettin
     }
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+type CustomAnkiFieldSettingsRecord = AsbplayerSettings['customAnkiFieldSettings'];
+
+const prunedCustomAnkiFieldSettings = (
+    customAnkiFields: unknown,
+    customAnkiFieldSettings: unknown
+): CustomAnkiFieldSettingsRecord | undefined => {
+    if (!isRecord(customAnkiFields) || !isRecord(customAnkiFieldSettings)) return undefined;
+
+    const entries = Object.entries(customAnkiFieldSettings);
+    const kept = entries.filter(([name]) => Object.hasOwn(customAnkiFields, name));
+
+    return kept.length === entries.length
+        ? (customAnkiFieldSettings as CustomAnkiFieldSettingsRecord)
+        : (Object.fromEntries(kept) as CustomAnkiFieldSettingsRecord);
+};
+
+const pruneCustomAnkiFieldSettings = <T extends Partial<AsbplayerSettings>>(settings: T): T => {
+    const pruned = prunedCustomAnkiFieldSettings(settings.customAnkiFields, settings.customAnkiFieldSettings);
+
+    if (pruned === undefined || pruned === settings.customAnkiFieldSettings) return settings;
+
+    return { ...settings, customAnkiFieldSettings: pruned };
+};
+
 export const ensureConsistencyOnRead = (
     settings: Partial<AsbplayerSettings>,
     fillSource: AsbplayerSettings = defaultSettings
@@ -602,14 +629,14 @@ export const ensureConsistencyOnRead = (
     }
 
     if (!ankiFieldSettingsModified && !keyBindSetModified) {
-        return settings;
+        return pruneCustomAnkiFieldSettings(settings);
     }
 
-    return {
+    return pruneCustomAnkiFieldSettings({
         ...settings,
         ...(ankiFieldSettingsModified ? { ankiFieldSettings: newAnkiFieldSettings } : {}),
         ...(keyBindSetModified ? { keyBindSet: newKeyBindSet } : {}),
-    };
+    });
 };
 
 type SettingsKey = keyof AsbplayerSettings;
@@ -699,31 +726,32 @@ export class SettingsProvider {
         }
         ensureDictionaryTracksConsistency(settings, this._defaults);
 
-        if (settings.customAnkiFields === undefined) {
+        if (settings.customAnkiFields === undefined && settings.customAnkiFieldSettings === undefined) {
             return settings;
         }
+
+        const customAnkiFields =
+            settings.customAnkiFields ??
+            (
+                await this._storage.get({
+                    customAnkiFields: this._defaults.customAnkiFields,
+                })
+            ).customAnkiFields ??
+            this._defaults.customAnkiFields;
         const customAnkiFieldSettings =
             settings.customAnkiFieldSettings ??
             (
                 await this._storage.get({
                     customAnkiFieldSettings: this._defaults.customAnkiFieldSettings,
                 })
-            ).customAnkiFieldSettings!;
+            ).customAnkiFieldSettings ??
+            this._defaults.customAnkiFieldSettings;
 
-        let modifyCustomAnkiFieldSettings = false;
+        const pruned = prunedCustomAnkiFieldSettings(customAnkiFields, customAnkiFieldSettings);
 
-        for (const key of Object.keys(customAnkiFieldSettings)) {
-            if (!Object.hasOwn(settings.customAnkiFields, key)) {
-                delete customAnkiFieldSettings[key];
-                modifyCustomAnkiFieldSettings = true;
-            }
-        }
+        if (pruned === undefined || pruned === customAnkiFieldSettings) return settings;
 
-        if (modifyCustomAnkiFieldSettings) {
-            return { ...settings, customAnkiFieldSettings };
-        }
-
-        return settings;
+        return { ...settings, customAnkiFieldSettings: pruned };
     }
 
     async activeProfile() {

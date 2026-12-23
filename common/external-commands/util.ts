@@ -42,7 +42,10 @@ export const cardTextFieldValuesFromAnkiFields = (
 ): CardTextFieldValues => {
     const fields = receivedFields ?? {};
     const readField = (name: string) => (Object.hasOwn(fields, name) ? fields[name] : undefined);
-    const templatedFields = templatedCustomFieldSources(ankiSettings.customAnkiFieldSettings);
+    const templatedFields = templatedCustomFieldSources(
+        ankiSettings.customAnkiFieldSettings,
+        ankiSettings.customAnkiFields
+    );
     const customFieldValues: [string, string][] = [];
     const customFieldOverrides: [string, string][] = [];
 

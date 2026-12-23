@@ -271,7 +271,9 @@ const AnkiDialog = ({
     const [track2, setTrack2] = useState<string>('');
     const [track3, setTrack3] = useState<string>('');
     const [customFieldValues, setCustomFieldValues] = useState<FieldMap<string>>(() => FieldMap.empty());
-    const [customFieldOverrides, setCustomFieldOverrides] = useState<FieldMap<string>>(() => FieldMap.empty());
+    const [customFieldOverrides, setCustomFieldOverrides] = useState<FieldMap<string>>(() =>
+        FieldMap.fromRecord(card.customFieldOverrides)
+    );
     const [timestampInterval, setTimestampInterval] = useState<number[]>();
     const [selectedSubtitles, setSelectedSubtitles] = useState<SubtitleModel[]>([]);
     const [initialTimestampInterval, setInitialTimestampInterval] = useState<number[]>();
@@ -298,8 +300,8 @@ const AnkiDialog = ({
     // An empty template means the field is manual. Older settings and imports can
     // contain one.
     const templatedCustomFields = useMemo(
-        () => templatedCustomFieldSources(settings.customAnkiFieldSettings),
-        [settings.customAnkiFieldSettings]
+        () => templatedCustomFieldSources(settings.customAnkiFieldSettings, settings.customAnkiFields),
+        [settings.customAnkiFieldSettings, settings.customAnkiFields]
     );
     const fieldTemplateContext = useMemo(
         () =>
@@ -318,18 +320,22 @@ const AnkiDialog = ({
             }),
         [card, text, word, definition, source, url, track1, track2, track3, settings.deck, settings.noteType]
     );
+    const activeCustomFieldOverrides = useMemo(
+        () => templatedCustomFieldOverrides(customFieldOverrides, templatedCustomFields),
+        [customFieldOverrides, templatedCustomFields]
+    );
+    const templatesToRender = useMemo(
+        () => templatedCustomFields.filter((_, name) => !activeCustomFieldOverrides.has(name)),
+        [templatedCustomFields, activeCustomFieldOverrides]
+    );
     const renderedCustomFields = useRenderedCustomFields({
         session: customFieldSession,
-        templates: templatedCustomFields,
+        templates: templatesToRender,
         context: fieldTemplateContext,
     });
     const renderedFieldValues = useMemo(
         () => FieldMap.fromRecord(renderedCustomFields.values),
         [renderedCustomFields.values]
-    );
-    const activeCustomFieldOverrides = useMemo(
-        () => templatedCustomFieldOverrides(customFieldOverrides, templatedCustomFields),
-        [customFieldOverrides, templatedCustomFields]
     );
     const resolvedCustomFieldValues = useMemo(
         () =>

@@ -65,13 +65,39 @@ describe('prototype-named custom fields', () => {
             ['constructor', { order: 0, display: true }],
             ['__proto__', { order: 1, display: true, template: '{{ card_word }}' }],
         ]);
+        const fields = Object.fromEntries([
+            ['constructor', 'Word'],
+            ['__proto__', 'Proto'],
+        ]);
 
-        const sources = templatedCustomFieldSources(settings);
+        const sources = templatedCustomFieldSources(settings, fields);
 
         expect(sources.has('constructor')).toBe(false);
         expect(sources.get('constructor')).toBeUndefined();
         expect(sources.has('__proto__')).toBe(true);
         expect(sources.get('__proto__')).toBe('{{ card_word }}');
+    });
+
+    it('omits templates for fields that no longer exist', () => {
+        const settings = Object.fromEntries([
+            ['Hint', { order: 0, display: true, template: '{{ card_word }}' }],
+            ['Orphan', { order: 1, display: true, template: '{{ card_definition }}' }],
+            ['__proto__', { order: 2, display: true, template: '{{ card_sentence }}' }],
+        ]);
+        const fields = Object.fromEntries([
+            ['Hint', 'Hint'],
+            ['__proto__', 'Proto'],
+        ]);
+
+        const sources = templatedCustomFieldSources(settings, fields);
+
+        expect(sources.toRecord()).toEqual(
+            Object.fromEntries([
+                ['Hint', '{{ card_word }}'],
+                ['__proto__', '{{ card_sentence }}'],
+            ])
+        );
+        expect(sources.has('Orphan')).toBe(false);
     });
 
     it('keeps __proto__ and constructor output keys during direct rendering', async () => {
