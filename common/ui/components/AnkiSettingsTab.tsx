@@ -92,7 +92,7 @@ function AddCustomField({ customFields, onAddCustomField }: AddCustomFieldProps)
     return (
         <SettingsTextField
             label={t('settings.addCustomField')}
-            placeholder={t('settings.customFieldName')}
+            placeholder={t('customField.name')}
             fullWidth
             value={fieldName}
             color="primary"
