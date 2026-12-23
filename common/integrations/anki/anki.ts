@@ -232,12 +232,16 @@ export async function prepareCardExportFields(
     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
     const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings);
+    const customFieldOverrides = FieldMap.fromRecord(card.customFieldOverrides).filter((_, name) =>
+        templates.has(name)
+    );
+    const templatesToRender = templates.filter((_, name) => !customFieldOverrides.has(name));
     const isUpdate = exportMode === 'updateLast' || exportMode === 'updateSpecific';
     // The target note only supplies word/definition fallbacks, so skip the lookup
     // when no template needs one.
     const needsExistingNote =
         isUpdate &&
-        templatesMissingWordOrDefinition(templates, {
+        templatesMissingWordOrDefinition(templatesToRender, {
             word: card.word ?? '',
             definition: card.definition ?? '',
         });
@@ -251,7 +255,7 @@ export async function prepareCardExportFields(
         );
     }
 
-    const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
+    const templatedCustomFieldValues = await renderCustomFieldTemplates(templatesToRender, {
         card,
         text,
         track1,
@@ -264,9 +268,6 @@ export async function prepareCardExportFields(
         deck: settings.deck,
         noteType: settings.noteType,
     });
-    const customFieldOverrides = FieldMap.fromRecord(card.customFieldOverrides).filter((_, name) =>
-        templates.has(name)
-    );
 
     return {
         text,

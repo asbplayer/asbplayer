@@ -10,6 +10,7 @@ import {
 } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
+import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import { extractText, sourceString } from '@project/common/util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -337,6 +338,38 @@ it('prepares shared export fields with the canonical source string', async () =>
 
     expect(atZero.source).toBe('episode.ass');
     expect(timed.source).toBe(sourceString('episode.ass', 8250));
+});
+
+it('skips overridden templates when preparing direct export fields', async () => {
+    const fetcher = new MockFetcher();
+    const anki = new Anki(testAnkiSettings, fetcher);
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: {
+            Hint: { order: 10, display: true, template: '{{ replace card_word "a" "b" }}' },
+        },
+    };
+    const replaceSpy = vi.spyOn(expressionFunctions.replace, 'call');
+
+    try {
+        const prepared = await prepareCardExportFields(
+            makeCardModel({
+                word: undefined,
+                definition: undefined,
+                customFieldOverrides: { Hint: 'override' },
+            }),
+            settings,
+            anki,
+            'updateLast'
+        );
+
+        expect(prepared.customFieldValues).toEqual({ Hint: 'override' });
+        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(fetcher.fetch).not.toHaveBeenCalled();
+    } finally {
+        replaceSpy.mockRestore();
+    }
 });
 
 it('maps CardModel data into export params in exportCard', async () => {
