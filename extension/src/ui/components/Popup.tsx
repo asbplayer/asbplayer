@@ -40,12 +40,14 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { ToggleButtonProps } from '@mui/material/ToggleButton';
 import ExtensionIcon from '@mui/icons-material/Extension';
+import CloudIcon from '@mui/icons-material/Cloud';
 import Badge from '@mui/material/Badge';
 import { send, request } from '@project/extension/src/services/messaging';
+import Auth from '@/ui/components/Auth';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
-type SubView = 'settings' | 'statistics' | 'external-extensions';
+type SubView = 'settings' | 'statistics' | 'external-extensions' | 'account';
 
 interface Props {
     dictionaryProvider: DictionaryProvider;
@@ -256,6 +258,11 @@ const Popup = ({
                                 <ExtensionIcon />
                             </Badge>
                         </SubViewButton>
+                        {settings.streamingBackendUrl && (
+                            <SubViewButton subView="account" label={t('account.title')}>
+                                <CloudIcon />
+                            </SubViewButton>
+                        )}
                     </ToggleButtonGroup>
                     <ButtonGroup
                         size="small"
@@ -357,6 +364,7 @@ const Popup = ({
                         </Box>
                     )}
                     {subView === 'external-extensions' && <ExternalConnections lang={settings.language} />}
+                    {subView === 'account' && <Auth />}
                 </Box>
                 {subView === 'settings' && (
                     <Box>

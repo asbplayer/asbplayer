@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: asbplayer backend account API
+  version: 0.1.0
+servers:
+  - url: https://api.asbplayer.dev
+security:
+  - bearer: []
+paths:
+  /account/logout:
+    post:
+      operationId: logoutAccount
+      tags: [account]
+      summary: End session
+      description: >
+        Revokes the current session's refresh family identified by the access
+        token's family claim. The account and its auth methods are unaffected;
+        signing in again is via passkey/OIDC.
+      responses:
+        '204': { description: Logged out }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+  /account/sessions:
+    delete:
+      operationId: deleteAccountSessions
+      tags: [account]
+      summary: Log out everywhere (revoke all families for the account)
+      responses:
+        '204': { description: Revoked }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+  /account/auth-methods:
+    get:
+      operationId: listAuthMethods
+      tags: [account]
+      summary: List auth methods (passkeys, OIDC identities)
+      responses:
+        '200':
+          description: Auth methods
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auth_methods]
+                properties:
+                  auth_methods: { type: array, items: { $ref: './common.yaml#/components/schemas/AuthMethod' } }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+  /account/auth-methods/{id}:
+    delete:
+      operationId: deleteAuthMethod
+      tags: [account]
+      summary: Remove an auth method (rejected if it is the last one)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: './common.yaml#/components/responses/NotFound' }
+        '409': { $ref: './common.yaml#/components/responses/Conflict' }
+  /account/auth-methods/passkey/begin:
+    post:
+      operationId: beginLinkPasskey
+      tags: [account]
+      summary: Begin linking a passkey to the authenticated account
+      responses:
+        '200':
+          description: WebAuthn registration options
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/PasskeyLinkBeginResponse' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
+  /account/auth-methods/passkey/finish:
+    post:
+      operationId: finishLinkPasskey
+      tags: [account]
+      summary: Finish linking a passkey to the authenticated account
+      parameters:
+        - { name: ceremony_id, in: query, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Linked auth method
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/AuthMethod' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '409': { $ref: './common.yaml#/components/responses/Conflict' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
+  /account/auth-methods/oidc/begin:
+    post:
+      operationId: beginLinkOidc
+      tags: [account]
+      summary: Begin linking an OIDC identity to the authenticated account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, redirect_uri]
+              properties:
+                provider: { type: string }
+                redirect_uri: { type: string }
+      responses:
+        '200':
+          description: Authorization URL
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/OIDCAuthorizeResponse' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '409': { $ref: './common.yaml#/components/responses/Conflict' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
+  /account/auth-methods/oidc/finish:
+    post:
+      operationId: finishLinkOidc
+      tags: [account]
+      summary: Finish linking an OIDC identity from the account that started it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [link_flow_id]
+              properties:
+                link_flow_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Linked auth method
+          content:
+            application/json:
+              schema: { $ref: './common.yaml#/components/schemas/AuthMethod' }
+        '400': { $ref: './common.yaml#/components/responses/BadRequest' }
+        '401': { $ref: './common.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: './common.yaml#/components/responses/NotFound' }
+        '409': { $ref: './common.yaml#/components/responses/Conflict' }
+        '500': { $ref: './common.yaml#/components/responses/InternalError' }
+        '501': { $ref: './common.yaml#/components/responses/NotConfigured' }
+components:
+  securitySchemes:
+    bearer:
+      $ref: './common.yaml#/components/securitySchemes/bearer'

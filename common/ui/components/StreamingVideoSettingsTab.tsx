@@ -82,6 +82,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
         streamingAutoSync,
         streamingAutoSyncPromptOnFailure,
         streamingAppUrl,
+        streamingBackendUrl,
         streamingPages,
     } = settings;
     const [pageSettingsFormKey, setPageSettingsFormKey] = useState<keyof PageSettings>('netflix');
@@ -149,13 +150,22 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                     labelPlacement="start"
                 />
                 {!insideApp && (
-                    <SettingsTextField
-                        color="primary"
-                        fullWidth
-                        label={t('extension.settings.asbplayerUrl')}
-                        value={streamingAppUrl}
-                        onChange={(e) => onSettingChanged('streamingAppUrl', e.target.value)}
-                    />
+                    <>
+                        <SettingsTextField
+                            color="primary"
+                            fullWidth
+                            label={t('extension.settings.asbplayerUrl')}
+                            value={streamingAppUrl}
+                            onChange={(e) => onSettingChanged('streamingAppUrl', e.target.value)}
+                        />
+                        <SettingsTextField
+                            color="primary"
+                            fullWidth
+                            label={t('extension.settings.backendUrl')}
+                            value={streamingBackendUrl}
+                            onChange={(e) => onSettingChanged('streamingBackendUrl', e.target.value)}
+                        />
+                    </>
                 )}
                 <SettingsSection>{t('settings.ui')}</SettingsSection>
                 {extensionSupportsOverlay && (

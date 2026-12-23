@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: asbplayer backend common API types
+  version: 0.1.0
+  description: Shared components for the asbplayer backend OpenAPI documents.
+paths: {}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'Authorization: Bearer <access-token> (ES384 JWT from POST /token).'
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties: { status: { type: string, enum: [ok] } }
+    AuthMethod:
+      type: object
+      required: [id, kind, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [passkey, oidc, oauth2] }
+        created_at: { type: integer, format: int64 }
+        last_used_at: { type: [integer, 'null'], format: int64 }
+        backup_eligible: { type: [boolean, 'null'], description: Passkeys only }
+        backup_state: { type: [boolean, 'null'], description: Passkeys only }
+        issuer: { type: [string, 'null'], description: OIDC only }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: invalid_token }
+        error_description: { type: string }
+    SessionTokenPair:
+      type: object
+      required: [access_token, token_type, expires_in, refresh_token, account_id, amr, scope]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, format: int64 }
+        refresh_token: { type: string }
+        account_id: { type: string }
+        amr: { type: array, items: { type: string } }
+        scope: { type: string }
+    AuthStartRequest:
+      type: object
+      required: [redirect_uri, code_challenge]
+      properties:
+        redirect_uri: { type: string }
+        code_challenge: { type: string }
+    OIDCStartRequest:
+      type: object
+      required: [provider, redirect_uri, code_challenge]
+      properties:
+        provider: { type: string }
+        redirect_uri: { type: string }
+        code_challenge: { type: string }
+    OIDCStartResponse:
+      type: object
+      required: [redirect_url, state]
+      properties:
+        redirect_url: { type: string }
+        state: { type: string }
+    PasskeyStartResponse:
+      type: object
+      required: [ceremony_id, options, state]
+      properties:
+        ceremony_id: { type: string, format: uuid }
+        options: { type: object, additionalProperties: true }
+        state: { type: string }
+    PasskeyFinishRequest:
+      type: object
+      required: [ceremony_id, credential]
+      properties:
+        ceremony_id: { type: string, format: uuid }
+        credential: { type: object, additionalProperties: true }
+    PasskeyFinishResponse:
+      type: object
+      required: [redirect_url]
+      properties:
+        redirect_url: { type: string }
+    PasskeyLinkBeginResponse:
+      type: object
+      required: [ceremony_id, register_options]
+      properties:
+        ceremony_id: { type: string }
+        register_options: { type: object, additionalProperties: true }
+    OIDCAuthorizeResponse:
+      type: object
+      required: [authorize_url]
+      properties:
+        authorize_url: { type: string }
+  responses:
+    Unauthenticated:
+      description: Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Enrollment disabled
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Conflict (e.g. last auth method, already enrolled)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: Server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotConfigured:
+      description: Feature not configured
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Too many requests (may be returned by an edge/proxy limiter)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

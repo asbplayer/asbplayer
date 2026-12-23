@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "アプリのURL",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "字幕を探知したら自動的にロードする",
             "autoLoadDetectedSubsFailure": "字幕の自動ロードに失敗した時、字幕トラックウィンドウを表示",
             "cleanScreenshot": "マイニング時のスクリーンショットを綺麗にする",

@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "URL Aplikasi",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Muat otomatis takarir yang terdeteksi",
             "autoLoadDetectedSubsFailure": "Tampilkan peringatan jika gagal memuat takarir secara otomatis",
             "cleanScreenshot": "Bersihkan tangkapan layar saat menambang",

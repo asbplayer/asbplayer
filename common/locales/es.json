@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "URL de la Aplicación",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Cargar subtítulos detectados automáticamente",
             "autoLoadDetectedSubsFailure": "Error al cargar los subtítulos automáticamente",
             "cleanScreenshot": "Limpiar captura de pantalla al minar",

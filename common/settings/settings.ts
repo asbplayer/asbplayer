@@ -635,6 +635,7 @@ export type StreamingMediaFragmentFormatSetting = (typeof streamingMediaFragment
 
 export interface StreamingVideoSettings {
     readonly streamingAppUrl: string;
+    readonly streamingBackendUrl: string;
     readonly streamingDisplaySubtitles: boolean;
     readonly streamingRecordMedia: boolean;
     readonly streamingTakeScreenshot: boolean;

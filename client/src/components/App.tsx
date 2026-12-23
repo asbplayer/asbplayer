@@ -11,7 +11,6 @@ import type { ComponentProps } from 'react';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
-import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
 import type {
@@ -84,9 +83,8 @@ import { isAndroid, isMobile } from 'react-device-detect';
 import type { GlobalState } from '@project/common/global-state';
 import mp3WorkerFactory from '@project/common/audio-clip/mp3-encoder-worker.ts?worker';
 import pgsParserWorkerFactory from '@project/common/subtitle-reader/pgs-parser-worker.ts?worker';
-import CssBaseline from '@mui/material/CssBaseline';
-import { StyledEngineProvider } from '@mui/material/styles';
 import { useServiceWorker } from '@project/client/src/hooks/use-service-worker';
+import AppThemeProvider from '@project/client/src/components/AppThemeProvider';
 import NeedRefreshDialog from '@project/common/app/ui/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
@@ -1685,316 +1683,312 @@ function App({
             : 'default';
 
     return (
-        <StyledEngineProvider injectFirst>
-            <ThemeProvider theme={theme}>
-                <CssBaseline />
-                <div
-                    onDrop={handleDrop}
-                    onDragOver={handleDragOver}
-                    onDragEnter={handleDragEnter}
-                    onDragLeave={handleDragLeave}
-                >
-                    {!sources.videoFile && !inVideoPlayer && (
-                        <Alert open={alertOpen} useAppLogo={false} onClose={handleAlertClosed} severity={alertSeverity}>
-                            {alert}
-                        </Alert>
-                    )}
-                    {inVideoPlayer ? (
-                        <>
-                            <RenderVideo
-                                supportsDictionaryPlayback={supportsDictionaryPlayback}
-                                artworkUrl={logoUrl}
-                                searchParams={searchParams}
-                                settingsProvider={settingsProvider}
-                                settings={settings}
-                                extension={extension}
-                                miningContext={miningContext}
-                                ankiDialogOpen={ankiDialogOpen}
-                                seekRequest={videoPlayerSeekRequest}
-                                onSettingsChanged={onSettingsChanged}
-                                profile={profile}
-                                onAnkiDialogRequest={handleAnkiDialogRequestFromVideoPlayer}
-                                onAnkiDialogRewind={handleAnkiDialogRewindFromVideoPlayer}
-                                onError={handleError}
-                            />
-                            {ankiDialogCard && (
-                                <AnkiDialog
-                                    open={ankiDialogOpen}
-                                    disabled={ankiDialogDisabled}
-                                    card={ankiDialogCard}
-                                    anki={anki}
-                                    settings={settings}
-                                    lastSelectedExportMode={lastSelectedAnkiExportMode}
-                                    onCancel={handleAnkiDialogCancel}
-                                    onProceed={handleAnkiDialogProceed}
-                                    onCopyImageToClipboard={handleCopyImageToClipboard}
-                                    mp3Encoder={mp3Encoder}
-                                    showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
-                                    onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
-                                    {...profilesContext}
-                                />
-                            )}
-                        </>
-                    ) : (
-                        <Paper square sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
-                            <CopyHistory
-                                asDialog={isMobile}
-                                items={copyHistoryItems}
-                                open={copyHistoryOpen}
-                                drawerWidth={drawerWidth}
-                                sources={sources}
-                                onClose={handleCloseCopyHistory}
-                                onDelete={deleteCopyHistoryItem}
-                                onDeleteAll={deleteAllCopyHistoryItems}
-                                onClipAudio={handleDownloadAudio}
-                                onDownloadImage={handleDownloadImage}
-                                onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
-                                onSelect={handleSelectCopyHistoryItem}
-                                onAnki={handleAnki}
-                            />
-                            <StatisticsDrawer
-                                asDialog={isMobile}
-                                mediaId={extension.id}
-                                open={statisticsOpen}
-                                settings={settings}
-                                dictionaryProvider={dictionaryProvider}
-                                hasSubtitles={subtitles !== undefined && subtitles.length > 0}
-                                showBackButton
-                                drawerWidth={drawerWidth}
-                                onViewAnnotationSettings={handleViewAnnotationSettings}
-                                onOpenOverlay={handleOpenStatisticsOverlay}
-                                onSeekWasRequested={isMobile ? handleStatisticsSeekRequested : undefined}
-                                onClose={handleCloseStatistics}
-                                mediaInfoFetcher={fetchStatisticsMediaInfo}
-                                sx={isMobile ? undefined : { p: 2 }}
-                            />
-                            {ankiDialogCard && (
-                                <AnkiDialog
-                                    open={ankiDialogOpen}
-                                    disabled={ankiDialogDisabled}
-                                    card={ankiDialogCard}
-                                    anki={anki}
-                                    settings={settings}
-                                    lastSelectedExportMode={lastSelectedAnkiExportMode}
-                                    onCancel={handleAnkiDialogCancel}
-                                    onProceed={handleAnkiDialogProceed}
-                                    onOpenSettings={handleOpenSettings}
-                                    onCopyImageToClipboard={handleCopyImageToClipboard}
-                                    mp3Encoder={mp3Encoder}
-                                    showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
-                                    onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
-                                    {...profilesContext}
-                                />
-                            )}
-                            <SettingsDialog
-                                supportsDictionaryPlayback={supportsDictionaryPlayback}
+        <AppThemeProvider theme={theme}>
+            <div
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onDragEnter={handleDragEnter}
+                onDragLeave={handleDragLeave}
+            >
+                {!sources.videoFile && !inVideoPlayer && (
+                    <Alert open={alertOpen} useAppLogo={false} onClose={handleAlertClosed} severity={alertSeverity}>
+                        {alert}
+                    </Alert>
+                )}
+                {inVideoPlayer ? (
+                    <>
+                        <RenderVideo
+                            supportsDictionaryPlayback={supportsDictionaryPlayback}
+                            artworkUrl={logoUrl}
+                            searchParams={searchParams}
+                            settingsProvider={settingsProvider}
+                            settings={settings}
+                            extension={extension}
+                            miningContext={miningContext}
+                            ankiDialogOpen={ankiDialogOpen}
+                            seekRequest={videoPlayerSeekRequest}
+                            onSettingsChanged={onSettingsChanged}
+                            profile={profile}
+                            onAnkiDialogRequest={handleAnkiDialogRequestFromVideoPlayer}
+                            onAnkiDialogRewind={handleAnkiDialogRewindFromVideoPlayer}
+                            onError={handleError}
+                        />
+                        {ankiDialogCard && (
+                            <AnkiDialog
+                                open={ankiDialogOpen}
+                                disabled={ankiDialogDisabled}
+                                card={ankiDialogCard}
                                 anki={anki}
-                                extension={extension}
-                                open={settingsDialogOpen}
-                                onSettingsChanged={onSettingsChanged}
-                                onClose={handleCloseSettings}
-                                dictionaryProvider={dictionaryProvider}
-                                logProvider={logProvider}
                                 settings={settings}
-                                activeProfile={profilesContext.activeProfile}
-                                scrollToId={settingsDialogScrollToId}
+                                lastSelectedExportMode={lastSelectedAnkiExportMode}
+                                onCancel={handleAnkiDialogCancel}
+                                onProceed={handleAnkiDialogProceed}
+                                onCopyImageToClipboard={handleCopyImageToClipboard}
+                                mp3Encoder={mp3Encoder}
+                                showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
+                                onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
                                 {...profilesContext}
                             />
-                            {globalState && (
-                                <VideoDataSyncDialog
-                                    open={subtitlePicker.open}
-                                    disabled={subtitlePicker.confirming}
-                                    isLoading={subtitlePicker.confirming}
-                                    discovering={subtitlePicker.discovering}
-                                    suggestedName={sources.videoFile?.file.name ?? ''}
-                                    audioTracks={subtitlePicker.audioTracks}
-                                    audioTrackIndex={sources.audioTrackIndex}
-                                    subtitleTracks={subtitlePicker.tracks}
-                                    selectedSubtitleTrackIds={subtitlePicker.selectedTrackIds}
-                                    onSelectedSubtitleTrackIds={handleSelectedSubtitleTrackIds}
-                                    defaultCheckboxState={false}
-                                    error={subtitlePicker.errorMessage}
-                                    openReason={VideoDataUiOpenReason.userRequested}
-                                    profiles={profilesContext.profiles}
-                                    activeProfile={profilesContext.activeProfile}
-                                    onlineSubtitleSourceConfig={globalState.onlineSubtitleSourceConfig}
-                                    clientId="asbplayer-app"
-                                    hasSeenFtue={true}
-                                    hideRememberTrackPreferenceToggle={true}
-                                    hideVideoNameTextField={true}
-                                    fileSelector={fileSelector}
-                                    onCancel={handleCloseSubtitleTrackSelector}
-                                    onOpenFiles={handleOpenSubtitleTrackSelection}
-                                    onOpenSettings={handleOpenSettings}
-                                    onConfirm={handleConfirmSubtitleTrackSelection}
-                                    onDismissFtue={() => {}}
-                                    onOnlineSourceConfigChanged={(state) =>
-                                        onGlobalStateChanged({
-                                            onlineSubtitleSourceConfig: {
-                                                ...globalState.onlineSubtitleSourceConfig,
-                                                ...state,
-                                            },
-                                        })
+                        )}
+                    </>
+                ) : (
+                    <Paper square sx={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
+                        <CopyHistory
+                            asDialog={isMobile}
+                            items={copyHistoryItems}
+                            open={copyHistoryOpen}
+                            drawerWidth={drawerWidth}
+                            sources={sources}
+                            onClose={handleCloseCopyHistory}
+                            onDelete={deleteCopyHistoryItem}
+                            onDeleteAll={deleteAllCopyHistoryItems}
+                            onClipAudio={handleDownloadAudio}
+                            onDownloadImage={handleDownloadImage}
+                            onDownloadSectionAsSrt={handleDownloadCopyHistorySectionAsSrt}
+                            onSelect={handleSelectCopyHistoryItem}
+                            onAnki={handleAnki}
+                        />
+                        <StatisticsDrawer
+                            asDialog={isMobile}
+                            mediaId={extension.id}
+                            open={statisticsOpen}
+                            settings={settings}
+                            dictionaryProvider={dictionaryProvider}
+                            hasSubtitles={subtitles !== undefined && subtitles.length > 0}
+                            showBackButton
+                            drawerWidth={drawerWidth}
+                            onViewAnnotationSettings={handleViewAnnotationSettings}
+                            onOpenOverlay={handleOpenStatisticsOverlay}
+                            onSeekWasRequested={isMobile ? handleStatisticsSeekRequested : undefined}
+                            onClose={handleCloseStatistics}
+                            mediaInfoFetcher={fetchStatisticsMediaInfo}
+                            sx={isMobile ? undefined : { p: 2 }}
+                        />
+                        {ankiDialogCard && (
+                            <AnkiDialog
+                                open={ankiDialogOpen}
+                                disabled={ankiDialogDisabled}
+                                card={ankiDialogCard}
+                                anki={anki}
+                                settings={settings}
+                                lastSelectedExportMode={lastSelectedAnkiExportMode}
+                                onCancel={handleAnkiDialogCancel}
+                                onProceed={handleAnkiDialogProceed}
+                                onOpenSettings={handleOpenSettings}
+                                onCopyImageToClipboard={handleCopyImageToClipboard}
+                                mp3Encoder={mp3Encoder}
+                                showQuickSelectFtue={showAnkiDialogQuickSelectFtue}
+                                onDismissShowQuickSelectFtue={handleDismissShowAnkiDialogQuickSelectFtue}
+                                {...profilesContext}
+                            />
+                        )}
+                        <SettingsDialog
+                            supportsDictionaryPlayback={supportsDictionaryPlayback}
+                            anki={anki}
+                            extension={extension}
+                            open={settingsDialogOpen}
+                            onSettingsChanged={onSettingsChanged}
+                            onClose={handleCloseSettings}
+                            dictionaryProvider={dictionaryProvider}
+                            logProvider={logProvider}
+                            settings={settings}
+                            activeProfile={profilesContext.activeProfile}
+                            scrollToId={settingsDialogScrollToId}
+                            {...profilesContext}
+                        />
+                        {globalState && (
+                            <VideoDataSyncDialog
+                                open={subtitlePicker.open}
+                                disabled={subtitlePicker.confirming}
+                                isLoading={subtitlePicker.confirming}
+                                discovering={subtitlePicker.discovering}
+                                suggestedName={sources.videoFile?.file.name ?? ''}
+                                audioTracks={subtitlePicker.audioTracks}
+                                audioTrackIndex={sources.audioTrackIndex}
+                                subtitleTracks={subtitlePicker.tracks}
+                                selectedSubtitleTrackIds={subtitlePicker.selectedTrackIds}
+                                onSelectedSubtitleTrackIds={handleSelectedSubtitleTrackIds}
+                                defaultCheckboxState={false}
+                                error={subtitlePicker.errorMessage}
+                                openReason={VideoDataUiOpenReason.userRequested}
+                                profiles={profilesContext.profiles}
+                                activeProfile={profilesContext.activeProfile}
+                                onlineSubtitleSourceConfig={globalState.onlineSubtitleSourceConfig}
+                                clientId="asbplayer-app"
+                                hasSeenFtue={true}
+                                hideRememberTrackPreferenceToggle={true}
+                                hideVideoNameTextField={true}
+                                fileSelector={fileSelector}
+                                onCancel={handleCloseSubtitleTrackSelector}
+                                onOpenFiles={handleOpenSubtitleTrackSelection}
+                                onOpenSettings={handleOpenSettings}
+                                onConfirm={handleConfirmSubtitleTrackSelection}
+                                onDismissFtue={() => {}}
+                                onOnlineSourceConfigChanged={(state) =>
+                                    onGlobalStateChanged({
+                                        onlineSubtitleSourceConfig: {
+                                            ...globalState.onlineSubtitleSourceConfig,
+                                            ...state,
+                                        },
+                                    })
+                                }
+                                onSubtitleTracks={handleSubtitleTrackSelectorTracks}
+                                onSetActiveProfile={profilesContext.onSetActiveProfile}
+                            />
+                        )}
+                        <NeedRefreshDialog
+                            open={needRefreshDialogOpen}
+                            onRefresh={updateFromServiceWorker}
+                            onClose={handleCloseNeedRefreshDialog}
+                        />
+                        <Bar
+                            title={fileName || project.names.short}
+                            drawerWidth={drawerWidth}
+                            drawerOpen={effectiveDrawerOpen}
+                            hidden={appBarHidden}
+                            canDownloadSubtitles={sources.canDownloadSubtitles}
+                            onClose={nothingLoaded ? undefined : handleClose}
+                            onOpenCopyHistory={handleOpenCopyHistory}
+                            onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
+                            onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
+                            onDownloadSubtitleTimeline={handleDownloadSubtitleTimeline}
+                            onOpenSettings={handleOpenSettings}
+                            lastError={lastError}
+                            onCopyLastError={handleCopyLastError}
+                            lang={settings.language}
+                        />
+                        <input
+                            ref={fileInputRef}
+                            onChange={handleFileInputChange}
+                            type="file"
+                            accept={inputAcceptFileExtensions}
+                            multiple
+                            hidden
+                        />
+                        <input
+                            ref={draftFileInputRef}
+                            onChange={handleDraftFileInputChange}
+                            type="file"
+                            accept={inputAcceptFileExtensions}
+                            multiple
+                            hidden
+                        />
+                        <Content drawerWidth={drawerWidth} drawerOpen={effectiveDrawerOpen}>
+                            {nothingLoaded && (
+                                <LandingPage
+                                    latestExtensionVersion={project.releases.extension.publishedVersion}
+                                    extensionUrl={isMobile && !isFirefox ? undefined : extensionUrl}
+                                    mobileGuideUrl={
+                                        isMobile ? docsUrl(settings.language, 'docs/guides/mobile') : undefined
                                     }
-                                    onSubtitleTracks={handleSubtitleTrackSelectorTracks}
-                                    onSetActiveProfile={profilesContext.onSetActiveProfile}
+                                    extension={extension}
+                                    loading={loading}
+                                    dragging={dragging}
+                                    videoElements={availableTabs ?? []}
+                                    canRestoreLastSession={canRestoreLastFileSession}
+                                    onFileSelector={handleOpenFiles}
+                                    onVideoElementSelected={handleVideoElementSelected}
+                                    onRestoreLastSession={handleRestoreLastSession}
+                                    onOpenSubtitleTrackSelector={handleOpenSubtitleTrackSelector}
                                 />
                             )}
-                            <NeedRefreshDialog
-                                open={needRefreshDialogOpen}
-                                onRefresh={updateFromServiceWorker}
-                                onClose={handleCloseNeedRefreshDialog}
-                            />
-                            <Bar
-                                title={fileName || project.names.short}
-                                drawerWidth={drawerWidth}
-                                drawerOpen={effectiveDrawerOpen}
-                                hidden={appBarHidden}
-                                canDownloadSubtitles={sources.canDownloadSubtitles}
-                                onClose={nothingLoaded ? undefined : handleClose}
-                                onOpenCopyHistory={handleOpenCopyHistory}
-                                onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
-                                onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
-                                onDownloadSubtitleTimeline={handleDownloadSubtitleTimeline}
-                                onOpenSettings={handleOpenSettings}
-                                lastError={lastError}
-                                onCopyLastError={handleCopyLastError}
-                                lang={settings.language}
-                            />
-                            <input
-                                ref={fileInputRef}
-                                onChange={handleFileInputChange}
-                                type="file"
-                                accept={inputAcceptFileExtensions}
-                                multiple
-                                hidden
-                            />
-                            <input
-                                ref={draftFileInputRef}
-                                onChange={handleDraftFileInputChange}
-                                type="file"
-                                accept={inputAcceptFileExtensions}
-                                multiple
-                                hidden
-                            />
-                            <Content drawerWidth={drawerWidth} drawerOpen={effectiveDrawerOpen}>
-                                {nothingLoaded && (
-                                    <LandingPage
-                                        latestExtensionVersion={project.releases.extension.publishedVersion}
-                                        extensionUrl={isMobile && !isFirefox ? undefined : extensionUrl}
-                                        mobileGuideUrl={
-                                            isMobile ? docsUrl(settings.language, 'docs/guides/mobile') : undefined
-                                        }
-                                        extension={extension}
-                                        loading={loading}
-                                        dragging={dragging}
-                                        videoElements={availableTabs ?? []}
-                                        canRestoreLastSession={canRestoreLastFileSession}
-                                        onFileSelector={handleOpenFiles}
-                                        onVideoElementSelected={handleVideoElementSelected}
-                                        onRestoreLastSession={handleRestoreLastSession}
-                                        onOpenSubtitleTrackSelector={handleOpenSubtitleTrackSelector}
+                            <DragOverlay dragging={dragging} logoUrl={logoUrl} loading={loading} />
+                            <Player
+                                key={playerSessionKey}
+                                supportsDictionaryPlayback={supportsDictionaryPlayback}
+                                audioTranscodeHost={audioTranscodeHost}
+                                subtitlePickerOpen={subtitlePicker.open}
+                                resumePlaybackBlocked={subtitlePicker.open || subtitlePicker.discovering}
+                                ref={playerRef}
+                                origin={origin}
+                                subtitleReader={subtitleReader}
+                                subtitleProducer={subtitleProducer}
+                                subtitles={subtitles}
+                                mediaId={extension.id}
+                                settings={settings}
+                                dictionaryProvider={dictionaryProvider}
+                                settingsProvider={settingsProvider}
+                                onSettingsChanged={onSettingsChanged}
+                                profile={profile}
+                                playbackPreferences={playbackPreferences}
+                                onCopy={handleCopy}
+                                onError={handleError}
+                                onUnloadVideo={handleUnloadVideo}
+                                onLoaded={handleFilesLoaded}
+                                onSubtitleSourcesChanged={onSubtitleSourcesChanged}
+                                onTabSelected={handleTabSelected}
+                                onAnkiDialogRequest={handleAnkiDialogRequest}
+                                onAnkiDialogRewind={handleAnkiDialogRewind}
+                                onAppBarToggle={handleAppBarToggle}
+                                onHideSubtitlePlayer={handleHideSubtitlePlayer}
+                                onVideoPopOut={handleVideoPopOut}
+                                onSubtitles={
+                                    setSubtitles as React.Dispatch<
+                                        React.SetStateAction<DisplaySubtitleModel[] | undefined>
+                                    >
+                                }
+                                statisticsOverlay={
+                                    <AppStatisticsOverlay
+                                        open={statisticsOverlayOpen}
+                                        mediaId={extension.id}
+                                        dictionaryProvider={dictionaryProvider}
+                                        dictionaryTracks={settings.dictionaryTracks}
+                                        appBarHidden={appBarHidden}
+                                        onOpenStatistics={handleOpenStatistics}
+                                        onReceivedSnapshot={handleReceivedStatisticsSnapshot}
+                                        onSnapshotCleared={handleStatisticsOverlaySnapshotCleared}
+                                        onClose={handleCloseStatisticsOverlay}
                                     />
-                                )}
-                                <DragOverlay dragging={dragging} logoUrl={logoUrl} loading={loading} />
-                                <Player
-                                    key={playerSessionKey}
-                                    supportsDictionaryPlayback={supportsDictionaryPlayback}
-                                    audioTranscodeHost={audioTranscodeHost}
-                                    subtitlePickerOpen={subtitlePicker.open}
-                                    resumePlaybackBlocked={subtitlePicker.open || subtitlePicker.discovering}
-                                    ref={playerRef}
-                                    origin={origin}
-                                    subtitleReader={subtitleReader}
-                                    subtitleProducer={subtitleProducer}
-                                    subtitles={subtitles}
-                                    mediaId={extension.id}
-                                    settings={settings}
-                                    dictionaryProvider={dictionaryProvider}
-                                    settingsProvider={settingsProvider}
-                                    onSettingsChanged={onSettingsChanged}
-                                    profile={profile}
-                                    playbackPreferences={playbackPreferences}
-                                    onCopy={handleCopy}
-                                    onError={handleError}
-                                    onUnloadVideo={handleUnloadVideo}
-                                    onLoaded={handleFilesLoaded}
-                                    onSubtitleSourcesChanged={onSubtitleSourcesChanged}
-                                    onTabSelected={handleTabSelected}
-                                    onAnkiDialogRequest={handleAnkiDialogRequest}
-                                    onAnkiDialogRewind={handleAnkiDialogRewind}
-                                    onAppBarToggle={handleAppBarToggle}
-                                    onHideSubtitlePlayer={handleHideSubtitlePlayer}
-                                    onVideoPopOut={handleVideoPopOut}
-                                    onSubtitles={
-                                        setSubtitles as React.Dispatch<
-                                            React.SetStateAction<DisplaySubtitleModel[] | undefined>
-                                        >
-                                    }
-                                    statisticsOverlay={
-                                        <AppStatisticsOverlay
-                                            open={statisticsOverlayOpen}
-                                            mediaId={extension.id}
-                                            dictionaryProvider={dictionaryProvider}
-                                            dictionaryTracks={settings.dictionaryTracks}
-                                            appBarHidden={appBarHidden}
-                                            onOpenStatistics={handleOpenStatistics}
-                                            onReceivedSnapshot={handleReceivedStatisticsSnapshot}
-                                            onSnapshotCleared={handleStatisticsOverlaySnapshotCleared}
-                                            onClose={handleCloseStatisticsOverlay}
-                                        />
-                                    }
-                                    onLoadSubtitles={handleOpenSubtitleTrackSelector}
-                                    tab={tab}
-                                    availableTabs={availableTabs ?? []}
-                                    sources={sources}
-                                    jumpToSubtitle={jumpToSubtitle}
-                                    onJumpToSubtitleHandled={handleJumpToSubtitleHandled}
-                                    rewindSubtitle={rewindSubtitle}
-                                    videoFrameRef={videoFrameRef}
-                                    videoChannelRef={videoChannelRef}
-                                    extension={extension}
-                                    drawerOpen={effectiveDrawerOpen}
-                                    appBarHidden={appBarHidden}
-                                    showCopyButton={tab === undefined}
-                                    videoFullscreen={videoFullscreen}
-                                    hideSubtitlePlayer={hideSubtitlePlayer || videoFullscreen}
-                                    videoPopOut={videoPopOut}
-                                    disableKeyEvents={disableKeyEvents || subtitlePicker.open}
-                                    miningContext={miningContext}
-                                    keyBinder={keyBinder}
-                                    externalCommands={externalCommands}
-                                    playbackTimelineFileName={fileName}
-                                    playbackTimelineModeLabels={{
-                                        normal: t('controls.normalMode'),
-                                        fastForward: t('controls.fastForwardMode'),
-                                        condensed: t('controls.condensedMode'),
-                                        autoPauseAtStart: t('settings.autoPauseAtSubtitleStart'),
-                                        autoPauseAtEnd: t('settings.autoPauseAtSubtitleEnd'),
-                                        repeat: t('controls.repeatMode'),
-                                    }}
-                                    playbackTimelineOptionLabels={{
-                                        title: t('settings.playbackModes'),
-                                        subtitleTrack: (trackNumber) =>
-                                            t('settings.subtitleTrackChoice', { trackNumber }),
-                                        subtitleTriggerStartOffset: t('settings.subtitleTriggerStartOffset'),
-                                        subtitleTriggerEndOffset: t('settings.subtitleTriggerEndOffset'),
-                                        subtitleTriggerGapEndOffset: t('settings.subtitleTriggerGapEndOffset'),
-                                        subtitleTriggerGapStartOffset: t('settings.subtitleTriggerGapStartOffset'),
-                                        condensedPlaybackMinimumSkipInterval: t(
-                                            'settings.condensedPlaybackMinimumSkipInterval'
-                                        ),
-                                        fastForwardPlaybackMinimumSkipInterval: t(
-                                            'settings.fastForwardPlaybackMinimumSkipInterval'
-                                        ),
-                                    }}
-                                />
-                            </Content>
-                        </Paper>
-                    )}
-                </div>
-            </ThemeProvider>
-        </StyledEngineProvider>
+                                }
+                                onLoadSubtitles={handleOpenSubtitleTrackSelector}
+                                tab={tab}
+                                availableTabs={availableTabs ?? []}
+                                sources={sources}
+                                jumpToSubtitle={jumpToSubtitle}
+                                onJumpToSubtitleHandled={handleJumpToSubtitleHandled}
+                                rewindSubtitle={rewindSubtitle}
+                                videoFrameRef={videoFrameRef}
+                                videoChannelRef={videoChannelRef}
+                                extension={extension}
+                                drawerOpen={effectiveDrawerOpen}
+                                appBarHidden={appBarHidden}
+                                showCopyButton={tab === undefined}
+                                videoFullscreen={videoFullscreen}
+                                hideSubtitlePlayer={hideSubtitlePlayer || videoFullscreen}
+                                videoPopOut={videoPopOut}
+                                disableKeyEvents={disableKeyEvents || subtitlePicker.open}
+                                miningContext={miningContext}
+                                keyBinder={keyBinder}
+                                externalCommands={externalCommands}
+                                playbackTimelineFileName={fileName}
+                                playbackTimelineModeLabels={{
+                                    normal: t('controls.normalMode'),
+                                    fastForward: t('controls.fastForwardMode'),
+                                    condensed: t('controls.condensedMode'),
+                                    autoPauseAtStart: t('settings.autoPauseAtSubtitleStart'),
+                                    autoPauseAtEnd: t('settings.autoPauseAtSubtitleEnd'),
+                                    repeat: t('controls.repeatMode'),
+                                }}
+                                playbackTimelineOptionLabels={{
+                                    title: t('settings.playbackModes'),
+                                    subtitleTrack: (trackNumber) => t('settings.subtitleTrackChoice', { trackNumber }),
+                                    subtitleTriggerStartOffset: t('settings.subtitleTriggerStartOffset'),
+                                    subtitleTriggerEndOffset: t('settings.subtitleTriggerEndOffset'),
+                                    subtitleTriggerGapEndOffset: t('settings.subtitleTriggerGapEndOffset'),
+                                    subtitleTriggerGapStartOffset: t('settings.subtitleTriggerGapStartOffset'),
+                                    condensedPlaybackMinimumSkipInterval: t(
+                                        'settings.condensedPlaybackMinimumSkipInterval'
+                                    ),
+                                    fastForwardPlaybackMinimumSkipInterval: t(
+                                        'settings.fastForwardPlaybackMinimumSkipInterval'
+                                    ),
+                                }}
+                            />
+                        </Content>
+                    </Paper>
+                )}
+            </div>
+        </AppThemeProvider>
     );
 }
 

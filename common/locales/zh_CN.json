@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "客户端链接",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "自动加载检测到的字幕",
             "autoLoadDetectedSubsFailure": "自动加载字幕失败",
             "cleanScreenshot": "截图时隐藏界面元素",
