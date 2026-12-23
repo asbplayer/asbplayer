@@ -21,13 +21,25 @@ export default class BackgroundPlaybackController {
     private commandedPause?: { readonly forBuffering: boolean };
     private commandedPlay = false;
     private lastPauseDeliberate = false;
+    private wasVisible: boolean;
     private browserPauseAtMs?: number;
     private browserPlayAtMs?: number;
 
     constructor(
         private readonly enabled: boolean,
         private readonly callbacks: BackgroundPlaybackControllerCallbacks
-    ) {}
+    ) {
+        this.wasVisible = callbacks.videoIsVisible();
+    }
+
+    bind(): void {
+        this.wasVisible = this.callbacks.videoIsVisible();
+        this.browserPauseAtMs = undefined;
+        this.browserPlayAtMs = undefined;
+        this.commandedPause = undefined;
+        this.commandedPlay = false;
+        this.lastPauseDeliberate = false;
+    }
 
     pauseCommanded({ forBuffering }: { readonly forBuffering: boolean }): void {
         if (!this.callbacks.videoState().paused) this.commandedPause = { forBuffering };
@@ -51,8 +63,9 @@ export default class BackgroundPlaybackController {
                 this.commandedPlay = false;
                 this.browserPlayAtMs = undefined;
                 this.lastPauseDeliberate = !!commandedPause && !commandedPause.forBuffering;
-                this.browserPauseAtMs =
-                    commandedPause || !this.callbacks.videoIsVisible() ? undefined : performance.now();
+                // Check visibility as of the last visibilitychange: WebKit can flip document.hidden before dispatching
+                // `pause` and queue `visibilitychange` 100–300 ms later.
+                this.browserPauseAtMs = commandedPause || !this.wasVisible ? undefined : performance.now();
                 break;
             }
             case 'ended':
@@ -63,22 +76,30 @@ export default class BackgroundPlaybackController {
                 this.commandedPlay = false;
                 this.browserPauseAtMs = undefined;
                 this.browserPlayAtMs =
-                    !commanded && this.lastPauseDeliberate && !this.callbacks.videoIsVisible()
-                        ? performance.now()
-                        : undefined;
+                    !commanded && this.lastPauseDeliberate && !this.wasVisible ? performance.now() : undefined;
                 break;
             }
         }
     }
 
     visibilityChanged(): void {
+        const visible = this.callbacks.videoIsVisible();
+        const previouslyVisible = this.wasVisible;
+        this.wasVisible = visible;
         if (!this.enabled) return;
         const pauseAtMs = this.browserPauseAtMs;
         const playAtMs = this.browserPlayAtMs;
         this.browserPauseAtMs = undefined;
         this.browserPlayAtMs = undefined;
-        if (!this.callbacks.videoIsVisible()) {
-            if (pauseAtMs !== undefined) this.resumeAfterBrowserPause(pauseAtMs);
+        if (!visible) {
+            if (pauseAtMs !== undefined) {
+                this.resumeAfterBrowserPause(pauseAtMs);
+            } else if (this.callbacks.videoState().paused) {
+                asbTrace('playback/background', 'Skipped background resume on going hidden', {
+                    previouslyVisible,
+                    lastPauseDeliberate: this.lastPauseDeliberate,
+                });
+            }
         } else if (playAtMs !== undefined) {
             this.pauseAfterBrowserPlay(playAtMs);
         }

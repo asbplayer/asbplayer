@@ -256,6 +256,8 @@ describe('audio container parsing', () => {
     });
 });
 
+const signal = () => new AbortController().signal;
+
 describe('audioTrackRequiringTranscode', () => {
     // Like Chrome: opens the containers, decodes nothing patent-encumbered.
     const playsContainersButNoDolby = (playableContainers = ['video/x-matroska', 'video/mp4']) =>
@@ -269,7 +271,7 @@ describe('audioTrackRequiringTranscode', () => {
         const read = vi.spyOn(media, 'slice');
         const controller = new AbortController();
         const discovery = probeAudioTracks(media, controller.signal);
-        const playback = audioTrackRequiringTranscode(media);
+        const playback = audioTrackRequiringTranscode(media, signal());
 
         if (cancel) {
             const reason = new Error('Picker closed');
@@ -279,7 +281,7 @@ describe('audioTrackRequiringTranscode', () => {
             await expect(discovery).resolves.toMatchObject([{ trackIndex: 0, codec: 'eac3' }]);
         }
         expect(await playback).toEqual({ trackIndex: 0, codec: 'eac3' });
-        expect(await probeAudioTracks(media)).toMatchObject([{ trackIndex: 0, codec: 'eac3' }]);
+        expect(await probeAudioTracks(media, signal())).toMatchObject([{ trackIndex: 0, codec: 'eac3' }]);
         expect(read).toHaveBeenCalledTimes(1);
     });
 
@@ -304,7 +306,10 @@ describe('audioTrackRequiringTranscode', () => {
                           audioCodecIds: ['A_EAC3'],
                           subtitleTracks: [trackEntry(17, 'S_TEXT/UTF8', ebmlElement([0x53, 0x6e], title))],
                       });
-            expect(await audioTrackRequiringTranscode(blobOf(file))).toEqual({ trackIndex: 0, codec: 'eac3' });
+            expect(await audioTrackRequiringTranscode(blobOf(file), signal())).toEqual({
+                trackIndex: 0,
+                codec: 'eac3',
+            });
         }
     );
 
@@ -313,7 +318,7 @@ describe('audioTrackRequiringTranscode', () => {
         async (codecId) => {
             playsContainersButNoDolby();
             expect(
-                await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [codecId] })))
+                await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [codecId] })), signal())
             ).toBeUndefined();
         }
     );
@@ -325,7 +330,7 @@ describe('audioTrackRequiringTranscode', () => {
                 type === 'video/mp4' ? 'maybe' : type === 'audio/mp4; codecs="ec-3"' ? support : ''
             );
             expect(
-                await audioTrackRequiringTranscode(blobOf(isoBmffFile({ audioSampleFormats: ['ec-3'] })))
+                await audioTrackRequiringTranscode(blobOf(isoBmffFile({ audioSampleFormats: ['ec-3'] })), signal())
             ).toBeUndefined();
         }
     );
@@ -333,13 +338,13 @@ describe('audioTrackRequiringTranscode', () => {
     it('detects Matroska audio after more than 4096 padding elements', async () => {
         playsContainersButNoDolby();
         const file = matroskaFile({ audioCodecIds: ['A_EAC3'], paddingElements: 4097 });
-        expect(await audioTrackRequiringTranscode(blobOf(file))).toEqual({ trackIndex: 0, codec: 'eac3' });
+        expect(await audioTrackRequiringTranscode(blobOf(file), signal())).toEqual({ trackIndex: 0, codec: 'eac3' });
     });
 
     it('detects MP4 audio after more than 4096 padding boxes', async () => {
         playsContainersButNoDolby();
         const file = isoBmffFile({ audioSampleFormats: ['ec-3'], moovAtEnd: true, paddingBoxes: 4097 });
-        expect(await audioTrackRequiringTranscode(blobOf(file))).toEqual({ trackIndex: 0, codec: 'eac3' });
+        expect(await audioTrackRequiringTranscode(blobOf(file), signal())).toEqual({ trackIndex: 0, codec: 'eac3' });
     });
 
     it.each([
@@ -348,7 +353,9 @@ describe('audioTrackRequiringTranscode', () => {
         ['A_TRUEHD', 'truehd'],
     ])('normalizes Matroska %s for eligibility', async (codecId, codec) => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [codecId] })))).toEqual({
+        expect(
+            await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [codecId] })), signal())
+        ).toEqual({
             trackIndex: 0,
             codec,
         });
@@ -360,7 +367,9 @@ describe('audioTrackRequiringTranscode', () => {
         ['dtsc', 'dts'],
     ])('normalizes MP4 %s for eligibility', async (format, codec) => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(isoBmffFile({ audioSampleFormats: [format] })))).toEqual({
+        expect(
+            await audioTrackRequiringTranscode(blobOf(isoBmffFile({ audioSampleFormats: [format] })), signal())
+        ).toEqual({
             trackIndex: 0,
             codec,
         });
@@ -372,12 +381,15 @@ describe('audioTrackRequiringTranscode', () => {
         [0xa9, 'dts'],
     ])('identifies object type %i inside an MP4 mp4a entry', async (objectType, codec) => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(objectType, 0)))).toEqual({ trackIndex: 0, codec });
+        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(objectType, 0)), signal())).toEqual({
+            trackIndex: 0,
+            codec,
+        });
     });
 
     it('reads a decoder descriptor after the optional ES fields', async () => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(0xa9, 0xe0)))).toEqual({
+        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(0xa9, 0xe0)), signal())).toEqual({
             trackIndex: 0,
             codec: 'dts',
         });
@@ -385,7 +397,7 @@ describe('audioTrackRequiringTranscode', () => {
 
     it('leaves ordinary AAC mp4a entries alone', async () => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(0x40, 0)))).toBeUndefined();
+        expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(0x40, 0)), signal())).toBeUndefined();
     });
 
     it('does not identify a codec from a decoder descriptor outside its declared bounds', async () => {
@@ -397,13 +409,16 @@ describe('audioTrackRequiringTranscode', () => {
             );
             expect(decoder).toBeGreaterThan(0);
             file[decoder + 4] = length;
-            expect(await audioTrackRequiringTranscode(blobOf(file))).toBeUndefined();
+            expect(await audioTrackRequiringTranscode(blobOf(file), signal())).toBeUndefined();
         }
     });
 
     it('picks the first track when the browser can decode none of them', async () => {
         playsContainersButNoDolby();
-        const track = await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: ['A_EAC3', 'A_DTS'] })));
+        const track = await audioTrackRequiringTranscode(
+            blobOf(matroskaFile({ audioCodecIds: ['A_EAC3', 'A_DTS'] })),
+            signal()
+        );
         expect(track).toEqual({ trackIndex: 0, codec: 'eac3' });
     });
 
@@ -413,37 +428,48 @@ describe('audioTrackRequiringTranscode', () => {
             mkvTrack(2, 'A_EAC3', element('88', new Uint8Array([0]))),
             mkvTrack(2, 'A_DTS', element('88', new Uint8Array([1])))
         );
-        expect(await audioTrackRequiringTranscode(blobOf(withDefaultSecond))).toEqual({ trackIndex: 1, codec: 'dts' });
+        expect(await audioTrackRequiringTranscode(blobOf(withDefaultSecond), signal())).toEqual({
+            trackIndex: 1,
+            codec: 'dts',
+        });
 
         const allNonDefault = mkv(
             mkvTrack(2, 'A_EAC3', element('88', new Uint8Array([0]))),
             mkvTrack(2, 'A_DTS', element('88', new Uint8Array([0])))
         );
-        expect(await audioTrackRequiringTranscode(blobOf(allNonDefault))).toEqual({ trackIndex: 0, codec: 'eac3' });
+        expect(await audioTrackRequiringTranscode(blobOf(allNonDefault), signal())).toEqual({
+            trackIndex: 0,
+            codec: 'eac3',
+        });
     });
 
     // Browsers fall back to a track they can decode, so these files already play.
     it('leaves files alone when any track is playable', async () => {
         playsContainersButNoDolby();
-        const track = await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: ['A_EAC3', 'A_AAC'] })));
+        const track = await audioTrackRequiringTranscode(
+            blobOf(matroskaFile({ audioCodecIds: ['A_EAC3', 'A_AAC'] })),
+            signal()
+        );
         expect(track).toBeUndefined();
     });
 
     // Converting would leave the user with sound and no picture - Firefox with mkv.
     it('leaves files alone when the browser cannot open the container', async () => {
         playsContainersButNoDolby(['video/mp4']);
-        const track = await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: ['A_EAC3'] })));
+        const track = await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: ['A_EAC3'] })), signal());
         expect(track).toBeUndefined();
     });
 
     it('leaves files without audio alone', async () => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [] })))).toBeUndefined();
+        expect(
+            await audioTrackRequiringTranscode(blobOf(matroskaFile({ audioCodecIds: [] })), signal())
+        ).toBeUndefined();
     });
 
     it('leaves containers it cannot parse alone', async () => {
         playsContainersButNoDolby();
-        expect(await audioTrackRequiringTranscode(blobOf(ascii('not a media file')))).toBeUndefined();
+        expect(await audioTrackRequiringTranscode(blobOf(ascii('not a media file')), signal())).toBeUndefined();
     });
 });
 
@@ -465,8 +491,8 @@ describe('audio track discovery', () => {
         const read = vi.spyOn(media, 'slice').mockImplementationOnce(() => {
             throw new Error('File temporarily unavailable');
         });
-        await expect(probeAudioTracks(media)).rejects.toThrow('File temporarily unavailable');
-        await expect(probeAudioTracks(media)).resolves.toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
+        await expect(probeAudioTracks(media, signal())).rejects.toThrow('File temporarily unavailable');
+        await expect(probeAudioTracks(media, signal())).resolves.toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
         expect(read).toHaveBeenCalledTimes(2);
     });
 
@@ -483,10 +509,11 @@ describe('audio track discovery', () => {
                 )
             )
         );
-        expect(await probeAudioTracks(blobOf(bytes))).toEqual(
+        expect(await probeAudioTracks(blobOf(bytes), signal())).toEqual(
             Array.from({ length: count }, (_, trackIndex) => ({
                 trackIndex,
                 codec: trackIndex === 0 ? 'aac' : 'a_unlisted',
+                isDefault: true,
                 language: 'jpn',
                 title: 'Commentary',
             }))
@@ -501,7 +528,7 @@ describe('audio track discovery', () => {
             mp4Track('soun', 'Opus'),
             mp4Track('soun', 'mp4a')
         );
-        expect(await probeAudioTracks(blobOf(bytes))).toEqual([
+        expect(await probeAudioTracks(blobOf(bytes), signal())).toEqual([
             { trackIndex: 0, codec: 'opus', language: 'jpn', title: '日本語' },
             { trackIndex: 1, codec: 'aac', language: 'jpn', title: '日本語' },
         ]);
@@ -521,22 +548,24 @@ describe('audio track discovery', () => {
             box('ftyp', ascii('isom')),
             box('moov', concat(titledTrak, untitledTrak, new Uint8Array(4)))
         );
-        expect(await probeAudioTracks(blobOf(bytes))).toEqual([
+        expect(await probeAudioTracks(blobOf(bytes), signal())).toEqual([
             { trackIndex: 0, codec: 'aac', title: 'Director Commentary' },
             { trackIndex: 1, codec: 'pcm' },
         ]);
     });
 
     it('identifies MP3/Opus in mp4a descriptors, sac3/DTS MP4 FourCCs, and A_ALAC in Matroska', async () => {
-        expect(await probeAudioTracks(blobOf(mp4aFile(0x6b, 0)))).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
-        expect(await probeAudioTracks(blobOf(mp4aFile(0x69, 0)))).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
-        expect(await probeAudioTracks(blobOf(mp4aFile(0xad, 0)))).toEqual([{ trackIndex: 0, codec: 'opus' }]);
-        expect(await probeAudioTracks(blobOf(isoBmffFile({ audioSampleFormats: ['sac3', 'DTS '] })))).toEqual([
-            { trackIndex: 0, codec: 'ac3' },
-            { trackIndex: 1, codec: 'dts' },
-        ]);
-        expect(await probeAudioTracks(blobOf(matroskaFile({ audioCodecIds: ['A_ALAC'] })))).toEqual([
-            { trackIndex: 0, codec: 'alac', language: 'eng' },
+        expect(await probeAudioTracks(blobOf(mp4aFile(0x6b, 0)), signal())).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
+        expect(await probeAudioTracks(blobOf(mp4aFile(0x69, 0)), signal())).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
+        expect(await probeAudioTracks(blobOf(mp4aFile(0xad, 0)), signal())).toEqual([{ trackIndex: 0, codec: 'opus' }]);
+        expect(await probeAudioTracks(blobOf(isoBmffFile({ audioSampleFormats: ['sac3', 'DTS '] })), signal())).toEqual(
+            [
+                { trackIndex: 0, codec: 'ac3' },
+                { trackIndex: 1, codec: 'dts' },
+            ]
+        );
+        expect(await probeAudioTracks(blobOf(matroskaFile({ audioCodecIds: ['A_ALAC'] })), signal())).toEqual([
+            { trackIndex: 0, codec: 'alac', isDefault: true, language: 'eng' },
         ]);
     });
 });

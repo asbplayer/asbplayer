@@ -2,10 +2,10 @@ import { asbError } from '@project/common/util/log';
 import { download } from '@project/common/util';
 import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
 
-import type { AudioModel, CardModel, FileModel, TranscodedAudioModel, TranscodedAudioState } from '@project/common';
+import type { AudioModel, CardModel, FileModel } from '@project/common/model';
 import { AudioErrorCode } from '@project/common/model';
-import { snapshotMiningAudio } from '@project/common/audio-transcode/mining-audio';
-import { createBlobUrl, isActiveBlobUrl } from '@project/common/util/blob-url';
+import { getFfmpegAudioClipSource, hasFfmpegAudioClipSource } from '@project/common/audio-transcode';
+import { isActiveBlobUrl } from '@project/common/util/blob-url';
 import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
 import { isFirefox } from '@project/common/environment';
 
@@ -14,7 +14,7 @@ const maxPrefixLength = 24;
 /** Recording input after format-specific source and track selection have been resolved. */
 interface AudioSource {
     readonly name: string;
-    readonly audio: string | Blob;
+    readonly blobUrl: string;
     readonly trackId?: string;
 }
 
@@ -41,7 +41,6 @@ interface AudioData {
     base64: () => Promise<string>;
     slice: (start: number, end: number) => AudioData;
     isSliceable: () => boolean;
-    sourceDurationMs?: () => Promise<number | undefined>;
     error?: AudioErrorCode;
     playing: boolean;
     onEvent: (name: AudioClipEvent, callback: () => void) => () => void;
@@ -62,15 +61,28 @@ const invokeCallbacks = (eventName: AudioClipEvent, callbacks: AudioClipEventCal
     }
 };
 
-function recorderConfiguration() {
-    const AUDIO_TYPES: { [key: string]: 'ogg' | 'webm' } = {
+const supportsCaptureStream = (): boolean => {
+    if (typeof HTMLMediaElement === 'undefined') return false;
+    const proto = HTMLMediaElement.prototype as ExperimentalAudioElement;
+    return typeof proto.captureStream === 'function' || typeof proto.mozCaptureStream === 'function';
+};
+
+const findNativeRecorderFormat = (): { mimeType: string; extension: 'ogg' | 'webm' } | undefined => {
+    if (!supportsCaptureStream()) return;
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return;
+    const audioTypes: { [key: string]: 'ogg' | 'webm' } = {
         'audio/ogg;codecs=opus': 'ogg',
         'audio/webm;codecs=opus': 'webm',
     };
-    const mimeType = Object.keys(AUDIO_TYPES).find((type) => MediaRecorder.isTypeSupported(type));
-    if (mimeType === undefined) throw new Error('No supported audio recording format');
-    return { mimeType, extension: AUDIO_TYPES[mimeType] };
-}
+    const mimeType = Object.keys(audioTypes).find((type) => MediaRecorder.isTypeSupported(type));
+    return mimeType ? { mimeType, extension: audioTypes[mimeType] } : undefined;
+};
+
+/**
+ * Whether this browser can record audio from a local `<audio>` element via `captureStream` and
+ * `MediaRecorder` Opus (true on Chrome/Firefox; false on Safari/iOS).
+ */
+export const supportsNativeAudioRecording = (): boolean => Boolean(findNativeRecorderFormat());
 
 class Base64AudioData implements AudioData {
     private readonly _name: string;
@@ -218,7 +230,7 @@ const audioDataToBase64 = async (data: AudioData) => {
 };
 
 class FileAudioClipper {
-    private readonly _source: string | Blob;
+    private readonly _blobUrl: string;
     private readonly _start: number;
     private readonly _end: number;
     private readonly _playbackRate: number;
@@ -236,7 +248,7 @@ class FileAudioClipper {
     private _callbacks: AudioClipEventCallbacks;
 
     constructor(
-        source: string | Blob,
+        blobUrl: string,
         start: number,
         end: number,
         playbackRate: number,
@@ -244,7 +256,7 @@ class FileAudioClipper {
         callbacks: AudioClipEventCallbacks,
         trackId?: string
     ) {
-        this._source = source;
+        this._blobUrl = blobUrl;
         this._start = start;
         this._end = end;
         this._playbackRate = playbackRate;
@@ -273,7 +285,7 @@ class FileAudioClipper {
     }
 
     async play() {
-        if (this._end <= this._start) throw new Error('Requested audio is outside the converted portion');
+        if (this._end <= this._start) throw new Error('Requested audio clip has an empty range');
         if (this._playingAudioElement) {
             this._stopPlayingAudio();
             invokeCallbacks('pause', this._callbacks);
@@ -287,10 +299,7 @@ class FileAudioClipper {
             invokeCallbacks('play', this._callbacks);
             this._playingAudioElement = audio;
         } else {
-            const audio = await this._audioElement(
-                typeof this._source === 'string' ? this._source : URL.createObjectURL(this._source),
-                this._trackId
-            );
+            const audio = await this._audioElement(this._blobUrl, this._trackId);
             const ready = () => {
                 audio.oncanplay = null;
                 void audio.play();
@@ -316,15 +325,12 @@ class FileAudioClipper {
     }
 
     async clip(audible: boolean): Promise<Blob> {
-        if (this._end <= this._start) throw new Error('Requested audio is outside the converted portion');
+        if (this._end <= this._start) throw new Error('Requested audio clip has an empty range');
         this._stopClippingAudio();
         this._clippingAudibly = audible;
         this._blobPromise = new Promise((resolve, reject) => {
             void (async () => {
-                const audio = await this._audioElement(
-                    typeof this._source === 'string' ? this._source : URL.createObjectURL(this._source),
-                    this._trackId
-                );
+                const audio = await this._audioElement(this._blobUrl, this._trackId);
                 const ready = () => {
                     audio.oncanplay = null;
 
@@ -364,7 +370,7 @@ class FileAudioClipper {
                         };
                         recorder.onstop = () => {
                             if (cancelled) return;
-                            // A snapshot may reach EOF before our padded recording timer expires.
+                            // The local media file may reach EOF before the padded recording timer expires.
                             // Natural recorder completion is just as valid as a timed stop.
                             clearTimeout(this._stopClippingTimeout);
                             audio.onended = null;
@@ -476,7 +482,7 @@ class FileAudioClipper {
         audio.load();
 
         // A card owns its source URL; only revoke temporary playback URLs created by this clipper.
-        if (src !== this._source) {
+        if (src !== this._blobUrl) {
             URL.revokeObjectURL(src);
         }
     }
@@ -519,41 +525,36 @@ class FileAudioData implements AudioData {
     private readonly _playbackRate: number;
     private readonly _recordAudibly: boolean;
     private readonly _extension: 'ogg' | 'webm';
-    private readonly _recorderMimeType: string;
+    private readonly _recorderMimeType?: string;
     private _callbacks: AudioClipEventCallbacks;
 
-    private _blobClipper: FileAudioClipper;
+    private _blobClipper?: FileAudioClipper;
     private _playClipper?: FileAudioClipper;
 
-    constructor(
-        source: AudioSource,
-        start: number,
-        end: number,
-        playbackRate: number,
-        recordAudibly: boolean,
-        callbacks?: AudioClipEventCallbacks
-    ) {
+    constructor(source: AudioSource, start: number, end: number, playbackRate: number, recordAudibly: boolean) {
         start = Math.max(0, start);
         end = Math.max(start, end);
-        const { mimeType: recorderMimeType, extension: recorderExtension } = recorderConfiguration();
-        this._recorderMimeType = recorderMimeType;
+        const recorder = findNativeRecorderFormat();
+        this._recorderMimeType = recorder?.mimeType;
         this._source = source;
         this._name = makeFileName(source.name, start);
         this._start = start;
         this._end = end;
         this._playbackRate = playbackRate;
         this._recordAudibly = recordAudibly;
-        this._callbacks = callbacks ?? { play: [], pause: [], error: [] };
-        this._extension = recorderExtension;
-        this._blobClipper = new FileAudioClipper(
-            source.audio,
-            start,
-            end,
-            playbackRate,
-            recorderMimeType,
-            this._callbacks,
-            source.trackId
-        );
+        this._callbacks = { play: [], pause: [], error: [] };
+        this._extension = recorder?.extension ?? 'webm';
+        if (recorder) {
+            this._blobClipper = new FileAudioClipper(
+                source.blobUrl,
+                start,
+                end,
+                playbackRate,
+                recorder.mimeType,
+                this._callbacks,
+                source.trackId
+            );
+        }
     }
 
     get name(): string {
@@ -573,7 +574,7 @@ class FileAudioData implements AudioData {
     }
 
     get playing() {
-        return this._blobClipper.isPlayingAudibly || (this._playClipper?.isPlayingAudibly ?? false);
+        return (this._blobClipper?.isPlayingAudibly ?? false) || (this._playClipper?.isPlayingAudibly ?? false);
     }
 
     onEvent(event: AudioClipEvent, callback: () => void) {
@@ -584,7 +585,10 @@ class FileAudioData implements AudioData {
     }
 
     async play() {
-        if (this._end <= this._start) throw new Error('Requested audio is outside the converted portion');
+        if (this._end <= this._start) throw new Error('Requested audio clip has an empty range');
+        if (!this._blobClipper || !this._recorderMimeType) {
+            throw new AudioUnavailableError('Native audio recording is not supported in this browser');
+        }
         if (this._blobClipper.isPlayingAudibly) {
             this._blobClipper.stop();
             invokeCallbacks('pause', this._callbacks);
@@ -595,7 +599,7 @@ class FileAudioData implements AudioData {
             this._playClipper =
                 this._playClipper ??
                 new FileAudioClipper(
-                    this._source.audio,
+                    this._source.blobUrl,
                     this._start,
                     this._end,
                     this._playbackRate,
@@ -625,12 +629,15 @@ class FileAudioData implements AudioData {
     }
 
     stop() {
-        this._blobClipper.stop();
+        this._blobClipper?.stop();
         this._playClipper?.stop();
         invokeCallbacks('pause', this._callbacks);
     }
 
     async blob() {
+        if (!this._blobClipper) {
+            throw new AudioUnavailableError('Native audio recording is not supported in this browser');
+        }
         return this._blobClipper.latestBlobPromise() ?? this._blobClipper.clip(this._recordAudibly);
     }
 
@@ -643,53 +650,51 @@ class FileAudioData implements AudioData {
     }
 
     get error() {
-        const audio = this._source.audio;
-        if (typeof audio === 'string' && audio) {
-            return isActiveBlobUrl(audio) ? undefined : AudioErrorCode.fileLinkLost;
-        }
-
-        return undefined;
+        if (this._source.blobUrl && !isActiveBlobUrl(this._source.blobUrl)) return AudioErrorCode.fileLinkLost;
+        if (!this._recorderMimeType) return AudioErrorCode.captureFailed;
     }
 }
 
-class TranscodedAudioData implements AudioData {
+class FfmpegAudioClipData implements AudioData {
     private readonly _callbacks: AudioClipEventCallbacks = { play: [], pause: [], error: [] };
-    private readonly _snapshot: () => ReturnType<typeof snapshotMiningAudio>;
-    private _dataPromise?: Promise<FileAudioData>;
-    private _data?: FileAudioData;
+    private readonly _startMs: number;
+    private readonly _endMs: number;
+    private _clipBlobPromise?: Promise<Blob>;
+    private _clipAbortController?: AbortController;
+    private _playingClipAudio?: HTMLAudioElement;
     private _playRequest = 0;
     private _preparationError?: AudioErrorCode;
 
     constructor(
         private readonly _name: string,
-        private readonly _source: TranscodedAudioModel,
-        readonly start: number,
-        private readonly _end: number,
-        private readonly _playbackRate: number,
-        private readonly _recordAudibly: boolean,
-        snapshot?: () => ReturnType<typeof snapshotMiningAudio>
+        private readonly _clipKey: string,
+        startMs: number,
+        endMs: number,
+        private readonly _playbackRate: number
     ) {
-        let promise: ReturnType<typeof snapshotMiningAudio> | undefined;
-        this._snapshot = snapshot ?? (() => (promise ??= this._readSnapshot()));
+        this._startMs = Math.max(0, startMs);
+        this._endMs = Math.max(this._startMs, endMs);
+    }
+
+    get start() {
+        return this._startMs;
     }
 
     get name() {
-        return makeFileName(this._name, this.start);
+        return makeFileName(this._name, this._startMs);
     }
 
-    get extension() {
-        return recorderConfiguration().extension;
+    get extension(): AudioModel['extension'] {
+        return 'webm';
     }
 
     get playing() {
-        return this._data?.playing ?? false;
+        return this._playingClipAudio !== undefined;
     }
 
     get error() {
-        const source = this._source.blobUrl;
-        if (this._preparationError !== undefined) return this._preparationError;
-        if (source === undefined) return AudioErrorCode.captureFailed;
-        return isActiveBlobUrl(source) ? undefined : AudioErrorCode.fileLinkLost;
+        if (this._preparationError) return this._preparationError;
+        return hasFfmpegAudioClipSource(this._clipKey) ? undefined : AudioErrorCode.fileLinkLost;
     }
 
     onEvent(event: AudioClipEvent, callback: () => void) {
@@ -698,73 +703,119 @@ class TranscodedAudioData implements AudioData {
     }
 
     async play() {
+        if (this._playingClipAudio) {
+            this.stop();
+            return;
+        }
         const request = ++this._playRequest;
-        const data = await this._audioData();
-        if (request === this._playRequest) await data.play();
+        let blob: Blob;
+        try {
+            blob = await this.blob();
+        } catch (error) {
+            if (error instanceof ClippingCancelledError && request !== this._playRequest) return;
+            throw error;
+        }
+        if (request !== this._playRequest) return;
+        const audio = new Audio();
+        const url = URL.createObjectURL(blob);
+        audio.src = url;
+        audio.preload = 'auto';
+        audio.playbackRate = this._playbackRate;
+        this._playingClipAudio = audio;
+        const finish = () => {
+            if (this._playingClipAudio !== audio) return;
+            this._stopPlayingClip(audio);
+            invokeCallbacks('pause', this._callbacks);
+        };
+        audio.onended = finish;
+        audio.onerror = finish;
+        try {
+            await audio.play();
+            if (request !== this._playRequest) {
+                this._stopPlayingClip(audio);
+                return;
+            }
+            invokeCallbacks('play', this._callbacks);
+        } catch (error) {
+            this._stopPlayingClip(audio);
+            if (request !== this._playRequest) return;
+            throw error;
+        }
     }
 
     stop() {
         ++this._playRequest;
-        this._data?.stop();
+        this._clipAbortController?.abort();
+        this._clipAbortController = undefined;
+        if (this._playingClipAudio) {
+            this._stopPlayingClip(this._playingClipAudio);
+            invokeCallbacks('pause', this._callbacks);
+        }
     }
 
     async blob() {
-        return (await this._audioData()).blob();
+        if (!this._clipBlobPromise) {
+            this._preparationError = undefined;
+            const controller = new AbortController();
+            this._clipAbortController = controller;
+            const promise = this._extractOnDemandClip(controller.signal)
+                .catch((error) => {
+                    if (this._clipBlobPromise === promise) this._clipBlobPromise = undefined;
+                    throw error;
+                })
+                .finally(() => {
+                    if (this._clipAbortController === controller) this._clipAbortController = undefined;
+                });
+            this._clipBlobPromise = promise;
+        }
+        return this._clipBlobPromise;
     }
 
     async base64() {
         return audioDataToBase64(this);
     }
 
-    slice(start: number, end: number) {
-        return new TranscodedAudioData(
-            this._name,
-            this._source,
-            Math.max(0, start),
-            end,
-            this._playbackRate,
-            this._recordAudibly,
-            this._snapshot
-        );
+    slice(startMs: number, endMs: number) {
+        return new FfmpegAudioClipData(this._name, this._clipKey, startMs, endMs, this._playbackRate);
     }
 
     isSliceable() {
         return true;
     }
 
-    async sourceDurationMs() {
-        return (await this._snapshot()).durationMs;
+    private _stopPlayingClip(audio: HTMLAudioElement) {
+        if (this._playingClipAudio === audio) this._playingClipAudio = undefined;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        const src = audio.src;
+        audio.removeAttribute('src');
+        audio.load();
+        if (src) URL.revokeObjectURL(src);
     }
 
-    private async _readSnapshot() {
-        const source = this._source;
-        if (source.blobUrl === undefined) return { durationMs: 0 };
-        const audio = await (await fetch(source.blobUrl)).blob();
-        return snapshotMiningAudio({ audio, required: true, complete: source.complete });
-    }
-
-    private _audioData() {
-        return (this._dataPromise ??= this._snapshot()
-            .then(({ audio, durationMs }) => {
-                const start = Math.min(durationMs, Math.max(0, this.start));
-                const end = Math.max(start, Math.min(durationMs, this._end));
-                if (audio === undefined || end <= start) {
-                    throw new AudioUnavailableError('Requested audio is outside the converted portion');
-                }
-                return (this._data = new FileAudioData(
-                    { name: this._name, audio },
-                    start,
-                    end,
-                    this._playbackRate,
-                    this._recordAudibly,
-                    this._callbacks
-                ));
-            })
-            .catch((error) => {
-                this._preparationError = this.error ?? AudioErrorCode.captureFailed;
-                invokeCallbacks('error', this._callbacks);
-                throw error;
-            }));
+    private async _extractOnDemandClip(signal: AbortSignal): Promise<Blob> {
+        const source = getFfmpegAudioClipSource(this._clipKey);
+        if (!source) {
+            this._preparationError = AudioErrorCode.fileLinkLost;
+            invokeCallbacks('error', this._callbacks);
+            throw new AudioUnavailableError('The source file is no longer available for audio clipping');
+        }
+        if (this._endMs <= this._startMs) throw new Error('Requested audio clip has an empty range');
+        try {
+            return await source.clipAudio({
+                file: source.file,
+                trackIndex: source.trackIndex,
+                startMs: this._startMs,
+                endMs: this._endMs,
+                signal,
+            });
+        } catch (error) {
+            if (signal.aborted) throw new ClippingCancelledError();
+            this._preparationError = AudioErrorCode.captureFailed;
+            invokeCallbacks('error', this._callbacks);
+            throw error;
+        }
     }
 }
 
@@ -824,10 +875,6 @@ class Mp3AudioData implements AudioData {
 
     isSliceable() {
         return this.data.isSliceable();
-    }
-
-    async sourceDurationMs() {
-        return this.data.sourceDurationMs?.();
     }
 
     get error() {
@@ -895,10 +942,6 @@ class EncodedAudioData implements AudioData {
         return this._data.isSliceable();
     }
 
-    async sourceDurationMs() {
-        return this._data.sourceDurationMs?.();
-    }
-
     get error() {
         return this._data.error;
     }
@@ -911,23 +954,13 @@ export default class AudioClip {
         this.data = data;
     }
 
-    /** Capture the immutable prefix now; parse and seal it only when an audio clip is used. */
-    static createTranscodedAudioSource({
-        audio,
-        required,
-        complete,
-    }: TranscodedAudioState): FileModel['transcodedAudio'] {
-        if (!required) return undefined;
-        return { blobUrl: audio === undefined ? undefined : createBlobUrl(audio), complete };
-    }
-
     static fromCard(card: CardModel, paddingStart: number, paddingEnd: number, recordAudibly: boolean) {
-        const preferFile =
-            !card.audio || // No serialized audio - file is the only choice
-            (card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl)); // File pointer is alive
+        const fileSourceAlive = card.file?.audioClipKey
+            ? hasFfmpegAudioClipSource(card.file.audioClipKey)
+            : Boolean(card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl));
+        const preferFile = !card.audio || fileSourceAlive;
 
         if (card.file && preferFile) {
-            if (card.file.transcodedAudio !== undefined && card.file.transcodedAudio.blobUrl === undefined) return;
             return AudioClip.fromFile(
                 card.file,
                 Math.max(0, card.subtitle.start - paddingStart),
@@ -987,18 +1020,11 @@ export default class AudioClip {
         trackId?: string
     ) {
         return new AudioClip(
-            file.transcodedAudio === undefined
-                ? new FileAudioData(
-                      { name: file.name, audio: file.blobUrl, trackId },
+            file.audioClipKey
+                ? new FfmpegAudioClipData(file.name, file.audioClipKey, start, end, playbackRate)
+                : new FileAudioData(
+                      { name: file.name, blobUrl: file.blobUrl, trackId },
                       start,
-                      end,
-                      playbackRate,
-                      recordAudibly
-                  )
-                : new TranscodedAudioData(
-                      file.name,
-                      file.transcodedAudio,
-                      Math.max(0, start),
                       end,
                       playbackRate,
                       recordAudibly
@@ -1071,10 +1097,6 @@ export default class AudioClip {
         return this.data.isSliceable();
     }
 
-    async sourceDurationMs() {
-        return this.data.sourceDurationMs?.();
-    }
-
     get error() {
         return this.data.error;
     }
@@ -1130,14 +1152,24 @@ export const audioModelFromCard = async (
     const encoded = mp3WorkerFactory === undefined ? clip : clip.toMp3(mp3WorkerFactory);
 
     try {
+        const base64 = await encoded.base64();
+        if (clip.error !== undefined) {
+            return { base64: '', extension: 'webm', paddingStart, paddingEnd, error: clip.error };
+        }
         return {
-            base64: await encoded.base64(),
+            base64,
             extension: encoded.extension,
             paddingStart,
             paddingEnd,
             playbackRate: card.file?.playbackRate ?? 1,
         };
     } catch {
-        return { base64: '', extension: 'webm', paddingStart, paddingEnd, error: AudioErrorCode.captureFailed };
+        return {
+            base64: '',
+            extension: 'webm',
+            paddingStart,
+            paddingEnd,
+            error: clip.error ?? AudioErrorCode.captureFailed,
+        };
     }
 };

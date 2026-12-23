@@ -1821,4 +1821,82 @@ describe('PlaybackPlanExecutor', () => {
 
         expect(harness.seeks).toEqual([6999]);
     });
+
+    it('builds repeat-pinned and condensed-gap-skipping buffer plans', async () => {
+        const repeatSubtitles = [
+            makeSubtitle({ start: 10_000, end: 28_000, originalStart: 10_000, originalEnd: 28_000, index: 0 }),
+        ];
+        const repeatHarness = executorHarness([PlayMode.repeat], 25_000, {
+            subtitles: repeatSubtitles,
+            durationMs: 120_000,
+            repeatCountPreference: 1,
+        });
+        const duringRepeat = repeatHarness.executor.bufferPlan(25_000, {
+            behindMs: 10_000,
+            aheadMs: 30_000,
+            durationMs: 120_000,
+            minGapSkipMs: 3_000,
+        });
+        // Keeps the repeat block start (10s - 1s pad = 9s) instead of evicting at 25s - 10s = 15s, and caps ahead buffering.
+        expect(duringRepeat.keepBehindMs).toBeLessThanOrEqual(9_000);
+        expect(duringRepeat.aheadSpans).toEqual([{ startMs: 25_000, endMs: 30_000 }]);
+
+        // Once the finite repeat has fired once, the final pass resumes full 30s ahead buffering.
+        await repeatHarness.executor.update(28_000, { lookaheadTimestampMs: undefined });
+        const finalPass = repeatHarness.executor.bufferPlan(25_000, {
+            behindMs: 10_000,
+            aheadMs: 30_000,
+            durationMs: 120_000,
+            minGapSkipMs: 3_000,
+        });
+        expect(finalPass.aheadSpans).toEqual([{ startMs: 25_000, endMs: 55_000 }]);
+
+        // Condensed mode skips large gaps (>= minGapSkipMs) while filling up to aheadMs of playable non-gap content.
+        const condensedSubtitles = [
+            makeSubtitle({ start: 0, end: 5_000, originalStart: 0, originalEnd: 5_000, index: 0 }),
+            makeSubtitle({ start: 60_000, end: 70_000, originalStart: 60_000, originalEnd: 70_000, index: 1 }),
+            makeSubtitle({ start: 120_000, end: 135_000, originalStart: 120_000, originalEnd: 135_000, index: 2 }),
+        ];
+        const condensedHarness = executorHarness([PlayMode.condensed], 1_000, {
+            subtitles: condensedSubtitles,
+            durationMs: 200_000,
+        });
+        const condensedPlan = condensedHarness.executor.bufferPlan(1_000, {
+            behindMs: 10_000,
+            aheadMs: 20_000,
+            durationMs: 200_000,
+            minGapSkipMs: 3_000,
+        });
+        expect(condensedPlan.aheadSpans.length).toBe(3);
+        expect(condensedPlan.aheadSpans[0]).toEqual({ startMs: 1_000, endMs: 5_000 });
+        expect(condensedPlan.aheadSpans[1].startMs).toBeCloseTo(60_000, -2);
+        expect(condensedPlan.aheadSpans[1].endMs).toBeCloseTo(70_000, -2);
+        expect(condensedPlan.aheadSpans[2].startMs).toBeCloseTo(120_000, -2);
+        expect(condensedPlan.aheadSpans[2].endMs).toBeCloseTo(126_000, -3);
+
+        // Auto-pause + repeat keeps the repeat start pinned even when paused slightly past the block end.
+        const autoPauseRepeat = executorHarness([PlayMode.autoPause, PlayMode.repeat], 15_000, {
+            subtitles: repeatSubtitles,
+            durationMs: 120_000,
+            autoPausePreference: AutoPausePreference.atEnd,
+            repeatCountPreference: 1,
+        });
+        await autoPauseRepeat.executor.update(28_050, { lookaheadTimestampMs: undefined });
+        const pausedAtEndPlan = autoPauseRepeat.executor.bufferPlan(28_050, {
+            behindMs: 10_000,
+            aheadMs: 30_000,
+            durationMs: 120_000,
+            minGapSkipMs: 3_000,
+        });
+        expect(pausedAtEndPlan.keepBehindMs).toBeLessThanOrEqual(9_000);
+
+        // Fractional remainder below 1ms never produces a span extending past durationMs.
+        const nearEndPlan = condensedHarness.executor.bufferPlan(199_999.6, {
+            behindMs: 10_000,
+            aheadMs: 20_000,
+            durationMs: 200_000,
+            minGapSkipMs: 3_000,
+        });
+        for (const span of nearEndPlan.aheadSpans) expect(span.endMs).toBeLessThanOrEqual(200_000);
+    });
 });

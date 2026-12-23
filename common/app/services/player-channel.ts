@@ -1,5 +1,7 @@
 import type {
     AudioConversionFailedFromVideoMessage,
+    MediaBufferedFromVideoMessage,
+    RequestTranscodedAudioFromVideoMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
     AnkiSettingsToVideoMessage,
@@ -53,6 +55,7 @@ import type {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
+import type { MediaTimeRange } from '@project/common/playback/media/media';
 
 export default class PlayerChannel {
     private channel?: BroadcastChannel;
@@ -168,7 +171,7 @@ export default class PlayerChannel {
                     break;
                 }
                 case 'transcodedAudio': {
-                    // Strip the wire command without flattening the state/audio union.
+                    // Strip the wire command without flattening the discriminated union.
                     // eslint-disable-next-line @typescript-eslint/no-unused-vars
                     const { command, ...payload } = event.data as TranscodedAudioToVideoMessage;
 
@@ -352,11 +355,13 @@ export default class PlayerChannel {
     }
 
     requestTranscodedAudio() {
-        this.channel?.postMessage({ command: 'requestTranscodedAudio' });
+        const message: RequestTranscodedAudioFromVideoMessage = { command: 'requestTranscodedAudio' };
+        this.channel?.postMessage(message);
     }
 
-    audioBuffered(range: { readonly start: number; readonly end: number } | undefined) {
-        this.channel?.postMessage({ command: 'audioBuffered', range });
+    mediaBuffered(range: MediaTimeRange | undefined) {
+        const message: MediaBufferedFromVideoMessage = { command: 'mediaBuffered', range };
+        this.channel?.postMessage(message);
     }
 
     onTranscodedAudio(callback: (audio: TranscodedAudioPayload) => void) {

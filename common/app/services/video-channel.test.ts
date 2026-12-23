@@ -42,25 +42,25 @@ const authoritativeModeSets: { name: string; modes: PlayMode[] }[] = [
 ];
 
 describe('VideoChannel playback intents', () => {
-    it('shares incomplete audio and applies the player-owned seek boundary', () => {
+    it('shares on-demand audio state and updates the buffered range', () => {
         const protocol = new TestVideoProtocol();
         const channel = new VideoChannel(protocol);
-        const audio = new Blob(['prefix']);
-        channel.transcodedAudio({ audio, state: 'transcoding', conversionId: 1, required: true, codecName: 'E-AC-3' });
-        expect(protocol.sent).toEqual([
-            {
-                command: 'transcodedAudio',
-                required: true,
-                audio,
-                state: 'transcoding',
-                conversionId: 1,
-                codecName: 'E-AC-3',
-            },
-        ]);
-        protocol.receive({ command: 'audioBuffered', range: { start: 0, end: 12_000 } });
-        expect(channel.audioSeekableRange).toEqual({ start: 0, end: 12_000 });
-        protocol.receive({ command: 'audioBuffered', range: undefined });
-        expect(channel.audioSeekableRange).toBeUndefined();
+        const file = new File(['media'], 'episode.mkv');
+        const audio = {
+            state: 'on-demand',
+            conversionId: 1,
+            file,
+            trackIndex: 0,
+            ffmpegClip: { file, trackIndex: 0, clipKey: 'clip-1' },
+            required: true,
+            codecName: 'E-AC-3',
+        } as const;
+        channel.transcodedAudio(audio);
+        expect(protocol.sent).toEqual([{ command: 'transcodedAudio', ...audio }]);
+        protocol.receive({ command: 'mediaBuffered', range: { startMs: 0, endMs: 12_000 } });
+        expect(channel.mediaBufferedRange).toEqual({ startMs: 0, endMs: 12_000 });
+        protocol.receive({ command: 'mediaBuffered', range: undefined });
+        expect(channel.mediaBufferedRange).toBeUndefined();
     });
 
     it('forwards playback settings used by the video-owned timeline', () => {

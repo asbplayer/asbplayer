@@ -9,7 +9,7 @@ const delayedNoticeMinimumDurationMs = 7_000;
 /**
  * Time video startup from actual loading, including loading already underway on attachment.
  * Conversion feedback has one 5s window per active conversion, extended while open if video loading is slow.
- * A deferred loadstart, conversion completion, or mounting after completion must not start or restart that window.
+ * A deferred loadstart must not start or restart that window.
  */
 export const useVideoLoadNotifications = ({
     video,
@@ -37,14 +37,7 @@ export const useVideoLoadNotifications = ({
         expired: boolean;
     }>();
     const extendConversionRef = useRef<() => void>(undefined);
-    const startedConversionIdRef = useRef<number>(undefined);
-    if (conversion.state === 'transcoding') startedConversionIdRef.current = conversion.conversionId;
-    else if (conversion.state !== 'ready') startedConversionIdRef.current = undefined;
-    const conversionId =
-        conversion.state === 'transcoding' ||
-        (conversion.state === 'ready' && startedConversionIdRef.current === conversion.conversionId)
-            ? conversion.conversionId
-            : undefined;
+    const conversionId = conversion.state === 'on-demand' ? conversion.conversionId : undefined;
 
     useEffect(() => {
         if (!video || !source || conversionId === undefined) {

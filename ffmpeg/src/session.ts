@@ -1,11 +1,18 @@
 import type { PreparedFfmpegAssets } from '@project/ffmpeg/assets';
 import { ffmpegMetadata } from '@project/ffmpeg/metadata';
-import { isWorkerReply, mimeTypeForSubtitleFormat } from '@project/ffmpeg/protocol';
+import {
+    isMediaStreamChunkInfo,
+    isMediaStreamInfo,
+    isWorkerReply,
+    mimeTypeForSubtitleFormat,
+} from '@project/ffmpeg/protocol';
 import type {
     ExtractedSubtitle,
     FfmpegErrorCode,
     FfmpegDiagnostics,
     FfmpegRuntimeInfo,
+    MediaStreamChunkInfo,
+    MediaStreamInfo,
     WorkerReply,
     WorkerRequest,
     WorkerRequestBody,
@@ -39,10 +46,26 @@ export type FfmpegRuntime = {
     }): Promise<ExtractedSubtitle[]>;
     /** Aborting inspection cancels only that inspection; use session.dispose() to stop the shared worker. */
     inspect(options?: { signal?: AbortSignal }): Promise<FfmpegRuntimeInfo>;
-    /** Selects a zero-based position among audio tracks. */
-    transcodeAudio(options: {
+    /** Opens a pull-based WebM/Opus stream for `trackIndex` (zero-based position among audio tracks). */
+    openAudioStream(options: {
         input: Blob;
         trackIndex: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<MediaStreamInfo>;
+    readAudioStream(options: {
+        handle: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<MediaStreamChunkInfo>;
+    seekAudioStream(options: { handle: number; targetSeconds: number; signal?: AbortSignal }): Promise<void>;
+    closeAudioStream(options: { handle: number }): Promise<void>;
+    /** Extracts `[startSeconds, endSeconds]` from `trackIndex` (zero-based audio track) and returns duration in seconds. */
+    clipAudio(options: {
+        input: Blob;
+        trackIndex: number;
+        startSeconds: number;
+        endSeconds: number;
         signal?: AbortSignal;
         onChunk: (chunk: ArrayBuffer) => void;
     }): Promise<number>;
@@ -82,6 +105,9 @@ type ChunkReply = Extract<WorkerReply, { type: 'chunk' }>;
 type SessionRequest = WorkerRequestBody & { onChunk?: (chunk: ArrayBuffer, trackKey?: number) => void };
 const abortError = () => new FfmpegError('aborted', 'The FFmpeg session was aborted');
 
+const closeOpForOpenOperation = (operation: WorkerRequestBody['operation']): 'closeAudioStream' | undefined =>
+    operation === 'openAudioStream' ? 'closeAudioStream' : undefined;
+
 export const createFfmpegSession = ({
     workerFactory,
     signal: lifetimeSignal,
@@ -90,6 +116,7 @@ export const createFfmpegSession = ({
 }: CreateFfmpegSessionOptions): FfmpegSession => {
     const sessionId = uuidv4();
     const pending = new Map<number, Pending>();
+    const abortedOpenCloseOpByRequestId = new Map<number, 'closeAudioStream'>();
     const initializationController = new AbortController();
     let state: FfmpegSessionState = 'new';
     let worker: FfmpegWorker | undefined;
@@ -120,6 +147,7 @@ export const createFfmpegSession = ({
         removeListeners();
         worker?.terminate();
         worker = undefined;
+        abortedOpenCloseOpByRequestId.clear();
         settleAll(error);
         preparedAssets?.dispose();
         preparedAssets = undefined;
@@ -149,6 +177,8 @@ export const createFfmpegSession = ({
             pendingRequest.onChunk(reply.chunk, reply.trackKey);
         } catch (error) {
             pending.delete(reply.requestId);
+            const closeOp = closeOpForOpenOperation(pendingRequest.operation);
+            if (closeOp) abortedOpenCloseOpByRequestId.set(reply.requestId, closeOp);
             pendingRequest.cleanup();
             pendingRequest.reject(error);
         }
@@ -165,7 +195,28 @@ export const createFfmpegSession = ({
             return;
         }
         const pendingRequest = pending.get(reply.requestId);
-        if (pendingRequest === undefined) return; // Replies to aborted requests can arrive after the request was removed from pending.
+        if (pendingRequest === undefined) {
+            // If an open* request was aborted in flight and later succeeds, close the orphaned handle immediately.
+            if (!('type' in reply)) {
+                const closeOp = abortedOpenCloseOpByRequestId.get(reply.requestId);
+                if (closeOp) {
+                    abortedOpenCloseOpByRequestId.delete(reply.requestId);
+                    if (reply.ok && isMediaStreamInfo(reply.result) && worker && !isTerminal()) {
+                        try {
+                            worker.postMessage({
+                                sessionId,
+                                requestId: ++requestId,
+                                operation: closeOp,
+                                handle: reply.result.handle,
+                            });
+                        } catch {
+                            // Session teardown or worker failure will reclaim the handle.
+                        }
+                    }
+                }
+            }
+            return;
+        }
 
         if ('type' in reply) {
             onChunkReply(reply, pendingRequest);
@@ -201,6 +252,8 @@ export const createFfmpegSession = ({
                 if (!pending.has(id)) return;
                 pending.delete(id);
                 cleanup();
+                const closeOp = closeOpForOpenOperation(operation.operation);
+                if (closeOp) abortedOpenCloseOpByRequestId.set(id, closeOp);
                 reject(abortError());
             };
             const cleanup = () => signal?.removeEventListener('abort', cancel);
@@ -255,9 +308,21 @@ export const createFfmpegSession = ({
         });
     };
 
+    const requireReady = () => {
+        if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+    };
+
+    const singleStreamChunkHandler =
+        (label: string, onChunk: (chunk: ArrayBuffer) => void) => (chunk: ArrayBuffer, trackKey?: number) => {
+            if (trackKey !== undefined) {
+                throw new FfmpegError('protocol', `Unexpected subtitle chunk for ${label}`);
+            }
+            onChunk(chunk);
+        };
+
     const runtime: FfmpegRuntime = {
         extractSubtitles: async ({ input, trackKeys, signal, onChunk }) => {
-            if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+            requireReady();
             const uniqueTrackKeys = [...new Set(trackKeys)];
             if (uniqueTrackKeys.some((trackKey) => !Number.isSafeInteger(trackKey) || trackKey < 0)) {
                 throw new FfmpegError('protocol', 'Invalid subtitle track index');
@@ -291,30 +356,62 @@ export const createFfmpegSession = ({
             }
             return result;
         },
-        inspect: ({ signal } = {}) => {
-            if (state !== 'ready') {
-                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
-            }
-            return request({ operation: 'inspect' }, signal);
+        inspect: async ({ signal } = {}) => {
+            requireReady();
+            return request<FfmpegRuntimeInfo>({ operation: 'inspect' }, signal);
         },
-        transcodeAudio: ({ input, trackIndex, signal, onChunk }) => {
-            if (state !== 'ready') {
-                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
-            }
-            return request<number>(
+        openAudioStream: async ({ input, trackIndex, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
                 {
-                    operation: 'transcodeAudio',
+                    operation: 'openAudioStream',
                     input,
                     trackIndex,
-                    onChunk: (chunk, trackKey) => {
-                        if (trackKey !== undefined) {
-                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio');
-                        }
-                        onChunk(chunk);
-                    },
+                    onChunk: singleStreamChunkHandler('audio stream', onChunk),
                 },
                 signal
             );
+            if (!isMediaStreamInfo(result)) throw new FfmpegError('protocol', 'Invalid audio stream open result');
+            return result;
+        },
+        readAudioStream: async ({ handle, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
+                {
+                    operation: 'readAudioStream',
+                    handle,
+                    onChunk: singleStreamChunkHandler('audio stream', onChunk),
+                },
+                signal
+            );
+            if (!isMediaStreamChunkInfo(result)) throw new FfmpegError('protocol', 'Invalid audio stream chunk result');
+            return result;
+        },
+        seekAudioStream: async ({ handle, targetSeconds, signal }) => {
+            requireReady();
+            await request<null>({ operation: 'seekAudioStream', handle, targetSeconds }, signal);
+        },
+        closeAudioStream: async ({ handle }) => {
+            requireReady();
+            await request<null>({ operation: 'closeAudioStream', handle });
+        },
+        clipAudio: async ({ input, trackIndex, startSeconds, endSeconds, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
+                {
+                    operation: 'clipAudio',
+                    input,
+                    trackIndex,
+                    startSeconds,
+                    endSeconds,
+                    onChunk: singleStreamChunkHandler('audio clip', onChunk),
+                },
+                signal
+            );
+            if (typeof result !== 'number' || !Number.isFinite(result) || result <= 0) {
+                throw new FfmpegError('protocol', 'Invalid audio clip result');
+            }
+            return result;
         },
     };
 

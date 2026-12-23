@@ -13,9 +13,14 @@ export interface ProbedAudioTrack {
     /** Position among the audio tracks, matching ffmpeg's `0:a:<index>` stream specifier. */
     readonly trackIndex: number;
     readonly codec: string;
+    readonly isDefault?: boolean;
     readonly language?: string;
     readonly title?: string;
 }
+
+/** Return the audio track marked default, or the first track when none is explicitly marked default. */
+export const defaultAudioTrack = (tracks: readonly ProbedAudioTrack[]): ProbedAudioTrack | undefined =>
+    tracks.find((track) => track.isDefault) ?? tracks[0];
 
 const containerProbeBytes = 12;
 
@@ -94,7 +99,6 @@ interface ProbedContainer {
     /** MIME type used to ask the browser whether it can play this container at all. */
     readonly mimeType: string;
     readonly audioTracks: readonly ProbedAudioTrack[];
-    readonly defaultAudioTrackIndex?: number;
 }
 
 /** Recognizes the container signature and normalizes its format-specific audio codec IDs. */
@@ -107,14 +111,13 @@ const probeContainer = async (reader: ByteReader): Promise<ProbedContainer | und
 
     if ((await reader.unsignedInt(0, ebmlHeaderIdBytes)) === ebmlHeaderId) {
         const tracks = await matroskaAudioTracks(reader);
-        const defaultIndex = tracks?.findIndex((track) => track.isDefault) ?? -1;
         return (
             tracks && {
                 mimeType: 'video/x-matroska',
-                defaultAudioTrackIndex: defaultIndex === -1 ? undefined : defaultIndex,
                 audioTracks: tracks.map((track, trackIndex) => ({
                     trackIndex,
                     codec: codecFromMatroskaCodecId(track.codecId),
+                    isDefault: track.isDefault,
                     language: track.language,
                     title: track.title,
                 })),
@@ -167,13 +170,14 @@ const probeAudioContainer = async (blob: Blob, signal?: AbortSignal): Promise<Pr
 };
 
 /** Discover audio choices without loading FFmpeg or guessing the browser's selected track. */
-export const probeAudioTracks = async (blob: Blob, signal?: AbortSignal): Promise<readonly ProbedAudioTrack[]> =>
+export const probeAudioTracks = async (blob: Blob, signal: AbortSignal): Promise<readonly ProbedAudioTrack[]> =>
     (await probeAudioContainer(blob, signal))?.audioTracks ?? [];
 
 // A video element, since this is asked about video containers as well as audio codecs.
 let probeElement: HTMLVideoElement | undefined;
 
 const canPlayType = (mimeType: string) => {
+    if (typeof document === 'undefined') return false;
     probeElement = probeElement ?? document.createElement('video');
     const result = probeElement.canPlayType(mimeType);
     asbTrace('media/probe', 'Browser media capability check', { mimeType, result });
@@ -186,7 +190,16 @@ const canPlayType = (mimeType: string) => {
  */
 const browserCanDecodeAudioCodec = (codec: string) => {
     const mimeType = mimeTypesByCodec[codec];
-    return mimeType === undefined || canPlayType(mimeType);
+    return !mimeType || canPlayType(mimeType);
+};
+
+/**
+ * Return the default audio track the browser can decode natively, falling back to the container default
+ * when none match. Matches browser track fallback on mixed playable/unplayable files.
+ */
+export const defaultPlayableAudioTrack = (tracks: readonly ProbedAudioTrack[]): ProbedAudioTrack | undefined => {
+    const playable = tracks.filter((track) => browserCanDecodeAudioCodec(track.codec));
+    return defaultAudioTrack(playable) ?? defaultAudioTrack(tracks);
 };
 
 /** Human-readable names for conversion notices, with an uppercase fallback for other codecs. */
@@ -202,14 +215,18 @@ export const audioCodecDisplayName = (codec: string) => displayNamesByCodec[code
  * @returns the track to transcode, or undefined when the file plays fine, has no audio, or is in a
  * container that could not be parsed.
  */
-export const audioTrackRequiringTranscode = async (blob: Blob): Promise<ProbedAudioTrack | undefined> => {
+export const audioTrackRequiringTranscode = async (
+    blob: Blob,
+    signal: AbortSignal
+): Promise<ProbedAudioTrack | undefined> => {
     const startedAt = performance.now();
     asbTrace('media/probe', 'Probing source audio', { inputBytes: blob.size, inputType: blob.type });
     let container: ProbedContainer | undefined;
 
     try {
-        container = await probeAudioContainer(blob);
+        container = await probeAudioContainer(blob, signal);
     } catch (e) {
+        if (signal.aborted) throw e;
         asbWarn('media/probe', 'Failed to probe audio codecs:', e);
         return;
     }
@@ -241,7 +258,8 @@ export const audioTrackRequiringTranscode = async (blob: Blob): Promise<ProbedAu
         return;
     }
 
-    const selected = container.audioTracks[container.defaultAudioTrackIndex ?? 0];
+    const selected = defaultAudioTrack(container.audioTracks);
+    if (!selected) return;
     asbTrace('media/probe', 'Audio conversion required', { trackIndex: selected.trackIndex, codec: selected.codec });
     return { trackIndex: selected.trackIndex, codec: selected.codec };
 };

@@ -162,7 +162,11 @@ const exports = new Set(WebAssembly.Module.exports(wasm).map(({ name }) => name)
 const glue = await readFile(resolve(destination, 'ffmpeg-core.js'), 'utf8');
 const requiredExports = [
     'asb_runtime_info_json',
-    'asb_transcode_audio',
+    'asb_audio_stream_open',
+    'asb_audio_stream_read',
+    'asb_audio_stream_seek',
+    'asb_audio_stream_close',
+    'asb_clip_audio',
     'asb_extract_subtitles',
     'asb_last_error',
     'malloc',
