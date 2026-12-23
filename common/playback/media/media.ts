@@ -1,6 +1,27 @@
-import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
+/** Shared tolerance for aligning playback start against the start of a buffered range (e.g. Opus framing offsets). */
+export const mediaBufferedStartToleranceMs = 350;
 
 /** Browser-independent media state; all positions and durations are milliseconds. */
+export interface MediaTimeRange {
+    readonly startMs: number;
+    readonly endMs: number;
+}
+
+export interface MediaBufferPlan {
+    /** Earliest timestamp in ms that must not be evicted behind playback (e.g. pinned to an active repeat block). */
+    readonly keepBehindMs: number;
+    /** Ordered playable spans ahead of currentTimeMs to buffer (skipping large condensed gaps). */
+    readonly aheadSpans: readonly MediaTimeRange[];
+}
+
+export interface MediaBufferPlanQuery {
+    readonly behindMs: number;
+    readonly aheadMs: number;
+    readonly durationMs: number;
+    /** Condensed gaps shorter than this are buffered contiguously instead of issuing an FFmpeg seek. */
+    readonly minGapSkipMs: number;
+}
+
 export interface VideoPlaybackState {
     readonly currentTimeMs: number;
     readonly paused: boolean;
@@ -18,10 +39,11 @@ export interface AudioPlaybackState {
     readonly currentTimeMs: number;
     readonly durationMs: number;
     readonly paused: boolean;
+    readonly seeking: boolean;
     readonly ended: boolean;
     readonly hasMetadata: boolean;
     readonly ready: boolean;
-    readonly buffered: AudioSeekableRange;
+    readonly buffered: MediaTimeRange;
 }
 
 export type VideoPlaybackEvent =

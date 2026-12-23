@@ -139,13 +139,27 @@ try {
             module.HEAPU8.set(bytes, pointer);
             return bytes.length;
         };
-        module.asbWriteOutput = (index, pointer, length) => {
-            assert.equal(index, trackIndex, 'Audio chunks must belong to the selected audio track');
+        module.asbWriteOutput = (_handle, pointer, length) => {
             chunks.push(Buffer.from(module.HEAPU8.slice(pointer, pointer + length)));
             return length;
         };
-        const duration = module._asb_transcode_audio(input.length, trackIndex);
-        assert.ok(duration > 0, module.UTF8ToString(module._asb_last_error()));
+        const openPtr = module._asb_audio_stream_open(input.length, trackIndex);
+        assert.ok(openPtr, module.UTF8ToString(module._asb_last_error()));
+        const opened = JSON.parse(module.UTF8ToString(openPtr));
+        let duration = 0;
+        try {
+            let eof = false;
+            while (!eof) {
+                const readPtr = module._asb_audio_stream_read(opened.handle);
+                assert.ok(readPtr, module.UTF8ToString(module._asb_last_error()));
+                const chunk = JSON.parse(module.UTF8ToString(readPtr));
+                duration = chunk.end;
+                eof = chunk.eof;
+            }
+        } finally {
+            module._asb_audio_stream_close(opened.handle);
+        }
+        assert.ok(duration > 0, 'stream must report positive duration');
         const output = `${file}.webm`;
         await writeFile(output, Buffer.concat(chunks));
         const audio = decode(output);
@@ -584,7 +598,21 @@ try {
         return bytes.length;
     };
     module.asbWriteOutput = (_trackIndex, _pointer, length) => length;
-    assert.equal(module._asb_transcode_audio(invalidClock.length, 0), -1, 'unrepresentable sample clock is rejected');
+    const drainExpectError = (size) => {
+        const ptr = module._asb_audio_stream_open(size, 0);
+        if (!ptr) return true;
+        const { handle } = JSON.parse(module.UTF8ToString(ptr));
+        try {
+            while (true) {
+                const readPtr = module._asb_audio_stream_read(handle);
+                if (!readPtr) return true;
+                if (JSON.parse(module.UTF8ToString(readPtr)).eof) return false;
+            }
+        } finally {
+            module._asb_audio_stream_close(handle);
+        }
+    };
+    assert.equal(drainExpectError(invalidClock.length), true, 'unrepresentable sample clock is rejected');
     assert.match(module.UTF8ToString(module._asb_last_error()), /Invalid data/, 'invalid clock reports a native error');
     checkSampleCount(await transcode(intact), undamaged.audio.length / channels, 'recovery after invalid timestamps');
 
@@ -601,7 +629,7 @@ try {
         outputBytes += length;
         return length;
     };
-    assert.equal(module._asb_transcode_audio(largeGapBytes.length, 0), -1, 'reject a ten-minute audio gap');
+    assert.equal(drainExpectError(largeGapBytes.length), true, 'reject a ten-minute audio gap');
     assert.ok(outputBytes < 4_096, 'reject the gap before encoding silence');
     assert.match(module.UTF8ToString(module._asb_last_error()), /Invalid data/);
 
@@ -636,8 +664,216 @@ try {
         'throwing diagnostic sink preserves native conversion and cleanup'
     );
 
+    // Stateful pull-based WebM/Opus audio streaming and on-demand clipping.
+    const multiTone = join(root, 'stream-multitone.mkv');
+    ffmpeg(
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:sample_rate=48000:duration=5',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=997:sample_rate=48000:duration=5',
+        '-filter_complex',
+        '[0:a][1:a]concat=n=2:v=0:a=1[a]',
+        '-map',
+        '[a]',
+        '-ac',
+        `${channels}`,
+        '-c:a',
+        'ac3',
+        multiTone
+    );
+    const multiToneBytes = await readFile(multiTone);
+    const ffprobeStartTime = (file) => {
+        const result = spawnSync(
+            'ffprobe',
+            ['-v', 'error', '-show_entries', 'stream=start_time', '-of', 'default=nw=1:nk=1', file],
+            { encoding: 'utf8' }
+        );
+        if (result.error) throw result.error;
+        assert.equal(result.status, 0, result.stderr);
+        return Number.parseFloat(result.stdout.trim());
+    };
+
+    {
+        const chunks = [];
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = multiToneBytes.subarray(offset, offset + length);
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        module.asbWriteOutput = (_handle, pointer, length) => {
+            chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+            return length;
+        };
+
+        const openPtr = module._asb_audio_stream_open(multiToneBytes.length, 0);
+        assert.ok(openPtr, `audio_stream_open(webm) failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const opened = JSON.parse(module.UTF8ToString(openPtr));
+        try {
+            assert.ok(opened.duration > 9.5 && opened.duration < 10.5, `webm duration=${opened.duration}`);
+            const initSegment = Buffer.concat(chunks.splice(0));
+            assert.ok(initSegment.length > 0, 'webm init segment must be non-empty');
+
+            // Read two sequential ~2s chunks (440 Hz) and verify strictly monotonic packet DTS & 20ms Opus grid.
+            const read0Ptr = module._asb_audio_stream_read(opened.handle);
+            assert.ok(read0Ptr, `audio_stream_read(webm) failed: ${module.UTF8ToString(module._asb_last_error())}`);
+            const read0 = JSON.parse(module.UTF8ToString(read0Ptr));
+            assert.ok(read0.end >= 1.9 && !read0.eof, `webm initial chunk bounds: ${JSON.stringify(read0)}`);
+            const frag0 = Buffer.concat(chunks.splice(0));
+            const read1SeqPtr = module._asb_audio_stream_read(opened.handle);
+            assert.ok(read1SeqPtr, 'audio_stream_read(webm) chunk 1 failed');
+            const read1Seq = JSON.parse(module.UTF8ToString(read1SeqPtr));
+            assert.ok(read1Seq.end >= 3.9 && !read1Seq.eof, `webm chunk 1 bounds: ${JSON.stringify(read1Seq)}`);
+            const frag1 = Buffer.concat(chunks.splice(0));
+            const file0 = join(root, 'stream-0.webm');
+            await writeFile(file0, Buffer.concat([initSegment, frag0, frag1]));
+            checkTone(decode(file0), 0.3, 3.5, 'webm sequential stream chunks', 440);
+            const pktProbe = spawnSync(
+                'ffprobe',
+                ['-v', 'error', '-show_entries', 'packet=dts,duration', '-of', 'json', file0],
+                { encoding: 'utf8' }
+            );
+            if (pktProbe.error) throw pktProbe.error;
+            assert.equal(pktProbe.status, 0, pktProbe.stderr);
+            const packets = JSON.parse(pktProbe.stdout).packets;
+            assert.ok(packets.length > 50, `webm: expected >50 audio packets, got ${packets.length}`);
+            assert.equal(Number(packets[0].dts), -7, `webm unexpected packet 0 dts=${packets[0].dts}`);
+            for (let i = 1; i < packets.length; ++i) {
+                const dts = Number(packets[i].dts);
+                const prevDts = Number(packets[i - 1].dts);
+                assert.ok(dts > prevDts, `webm non-monotonic dts at packet ${i}`);
+                assert.equal(dts - prevDts, 20, `webm unexpected dts step at packet ${i}`);
+            }
+
+            // Seek forward to 6.0s (997 Hz) and check non-zero media timeline timestamp.
+            assert.equal(module._asb_audio_stream_seek(opened.handle, 6.0), 0, 'webm forward seek failed');
+            const read6Ptr = module._asb_audio_stream_read(opened.handle);
+            assert.ok(read6Ptr, 'audio_stream_read after forward seek failed');
+            const read6 = JSON.parse(module.UTF8ToString(read6Ptr));
+            assert.ok(read6.start >= 5.9 && read6.end >= 7.9, `webm forward seek bounds: ${JSON.stringify(read6)}`);
+            const file6 = join(root, 'stream-6.webm');
+            await writeFile(file6, Buffer.concat([initSegment, ...chunks.splice(0)]));
+            const start6 = ffprobeStartTime(file6);
+            assert.ok(Math.abs(start6 - 6.0) < 0.15, `webm forward seek start_time expected ~6.0, got ${start6}`);
+            checkTone(decode(file6), 0.3, 1.5, 'webm forward seek chunk', 997);
+
+            // Seek backward to 1.0s (440 Hz) to verify non-monotonic backward seeks succeed.
+            assert.equal(module._asb_audio_stream_seek(opened.handle, 1.0), 0, 'webm backward seek failed');
+            const read1Ptr = module._asb_audio_stream_read(opened.handle);
+            assert.ok(read1Ptr, 'audio_stream_read after backward seek failed');
+            const read1 = JSON.parse(module.UTF8ToString(read1Ptr));
+            assert.ok(read1.start >= 0.9 && read1.end >= 2.9, `webm backward seek bounds: ${JSON.stringify(read1)}`);
+            const file1 = join(root, 'stream-1.webm');
+            await writeFile(file1, Buffer.concat([initSegment, ...chunks.splice(0)]));
+            const start1 = ffprobeStartTime(file1);
+            assert.ok(Math.abs(start1 - 1.0) < 0.15, `webm backward seek start_time expected ~1.0, got ${start1}`);
+            checkTone(decode(file1), 0.3, 1.5, 'webm backward seek chunk', 440);
+        } finally {
+            module._asb_audio_stream_close(opened.handle);
+        }
+    }
+
+    // On-demand [6.0, 8.5] WebM/Opus audio clip extraction.
+    {
+        const clipChunks = [];
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = multiToneBytes.subarray(offset, offset + length);
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        module.asbWriteOutput = (_trackIndex, pointer, length) => {
+            clipChunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+            return length;
+        };
+        const clipDuration = module._asb_clip_audio(multiToneBytes.length, 0, 6.0, 8.5);
+        assert.ok(
+            Math.abs(clipDuration - 2.5) < 0.05,
+            `clip_audio expected ~2.5s, got ${clipDuration}: ${module.UTF8ToString(module._asb_last_error())}`
+        );
+        const clipFile = join(root, 'clip-6-8.5.webm');
+        await writeFile(clipFile, Buffer.concat(clipChunks));
+        const clippedAudio = decode(clipFile);
+        checkTone(clippedAudio, 0.2, 2.2, 'on-demand audio clip [6.0, 8.5]', 997);
+    }
+
+    // Forward seek in a video+audio MKV must use Matroska video Cues instead of scanning clusters linearly from 0s.
+    {
+        const avMkv = join(root, 'video-audio-seek.mkv');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc=size=160x90:rate=10:duration=40',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=440:sample_rate=48000:duration=20',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=997:sample_rate=48000:duration=20',
+            '-filter_complex',
+            '[1:a][2:a]concat=n=2:v=0:a=1[a]',
+            '-map',
+            '0:v',
+            '-map',
+            '[a]',
+            '-c:v',
+            'mpeg4',
+            '-q:v',
+            '3',
+            '-g',
+            '20',
+            '-c:a',
+            'ac3',
+            '-b:a',
+            '192k',
+            avMkv
+        );
+        const avBytes = await readFile(avMkv);
+        let bytesRead = 0;
+        const chunks = [];
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = avBytes.subarray(offset, offset + length);
+            bytesRead += bytes.length;
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        module.asbWriteOutput = (_handle, pointer, length) => {
+            chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+            return length;
+        };
+
+        const openPtr = module._asb_audio_stream_open(avBytes.length, 0);
+        assert.ok(openPtr, `av mkv audio_stream_open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const opened = JSON.parse(module.UTF8ToString(openPtr));
+        try {
+            const initSegment = Buffer.concat(chunks.splice(0));
+
+            bytesRead = 0;
+            assert.equal(module._asb_audio_stream_seek(opened.handle, 32.0), 0, 'av mkv forward seek failed');
+            const readPtr = module._asb_audio_stream_read(opened.handle);
+            assert.ok(readPtr, 'av mkv audio_stream_read after seek failed');
+            const read = JSON.parse(module.UTF8ToString(readPtr));
+            assert.ok(read.start >= 31.9 && read.end >= 33.9, `av mkv seek bounds: ${JSON.stringify(read)}`);
+            assert.ok(
+                bytesRead < avBytes.length * 0.4,
+                `Expected O(1) MKV Cue seek (<40% of ${avBytes.length} bytes), read ${bytesRead} bytes`
+            );
+
+            const seekFile = join(root, 'av-seek-32.webm');
+            await writeFile(seekFile, Buffer.concat([initSegment, ...chunks.splice(0)]));
+            checkTone(decode(seekFile), 0.3, 1.5, 'video+audio MKV forward seek via video Cues', 997);
+        } finally {
+            module._asb_audio_stream_close(opened.handle);
+        }
+    }
+
     process.stdout.write(
-        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization\n'
+        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization, stateful WebM/Opus audio streaming & seeking, and on-demand audio clipping\n'
     );
 } finally {
     await rm(root, { recursive: true, force: true });

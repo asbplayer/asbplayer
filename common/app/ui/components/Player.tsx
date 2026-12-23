@@ -1,8 +1,7 @@
 import { resolveSubtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceProducer, SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
 import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
-import { AudioClip } from '@project/common/audio-clip';
-import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
+import { supportsNativeAudioRecording } from '@project/common/audio-clip';
 import React, { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
 import type { MutableRefObject } from 'react';
 
@@ -23,8 +22,11 @@ import type {
     DisplaySubtitleModel,
     RequestSubtitlesResponse,
     VideoTabModel,
+    FfmpegAudioClip,
     TranscodedAudioPayload,
 } from '@project/common';
+import { useFfmpegAudioClip } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
+import type { FfmpegAudioClipTarget } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
@@ -99,7 +101,7 @@ import { createTheme } from '@project/common/ui/theme/theme';
 import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
 import type { AlertNotification } from '@project/common/app/ui/components/Alert';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
-import { clampAudioSeekMs } from '@project/common/audio-transcode/streaming-audio';
+import type { MediaTimeRange } from '@project/common/playback/media/media';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import useSnackbar from '@project/common/ui/hooks/use-snackbar';
 import {
@@ -214,31 +216,24 @@ export interface PlayerRef {
 
 const Player = React.memo(React.forwardRef<PlayerRef, PlayerProps>(PlayerComponent));
 
-/** Send only playback data across documents, preserving the relationship between state and audio. */
-function toTranscodedAudioPayload(conversion: ReturnType<typeof useTranscodedAudio>): TranscodedAudioPayload {
+/** Send only cross-document playback and FFmpeg clip state across the channel. */
+function toTranscodedAudioPayload(
+    conversion: ReturnType<typeof useTranscodedAudio>,
+    ffmpegClip: FfmpegAudioClip | undefined
+): TranscodedAudioPayload {
     const { required, codecName } = conversion;
-    switch (conversion.state) {
-        case 'idle':
-        case 'pending':
-        case 'failed':
-            return { state: conversion.state, required, codecName };
-        case 'transcoding':
-            return {
-                state: 'transcoding',
-                conversionId: conversion.conversionId,
-                audio: conversion.blob,
-                required,
-                codecName,
-            };
-        case 'ready':
-            return {
-                state: 'ready',
-                conversionId: conversion.conversionId,
-                audio: conversion.blob,
-                required,
-                codecName,
-            };
+    if (conversion.state === 'on-demand') {
+        return {
+            state: 'on-demand',
+            conversionId: conversion.conversionId,
+            file: conversion.file,
+            trackIndex: conversion.trackIndex,
+            required,
+            codecName,
+            ffmpegClip,
+        };
     }
+    return { state: conversion.state, required, codecName, ffmpegClip };
 }
 
 // Apply offsets to the latest state so late offset messages preserve newly loaded subtitles.
@@ -356,7 +351,27 @@ function PlayerComponent(
         notifications: [],
     });
     const [audioTracks, setAudioTracks] = useState<AudioTrackModel[]>();
+    const [mediaBufferedRange, setMediaBufferedRange] = useState<MediaTimeRange>();
     const [selectedAudioTrack, setSelectedAudioTrack] = useState<string>();
+    const nativeAudioTrackIndex = useMemo(() => {
+        if (!audioTracks?.length || !selectedAudioTrack) return;
+        const index = audioTracks.findIndex((track) => track.id === selectedAudioTrack);
+        return index >= 0 ? index : undefined;
+    }, [audioTracks, selectedAudioTrack]);
+    const ffmpegAudioClipTarget = useMemo<FfmpegAudioClipTarget>(() => {
+        if (transcodedAudio.state === 'on-demand') return { mode: 'track', trackIndex: transcodedAudio.trackIndex };
+        if (transcodedAudio.state === 'idle' && !transcodedAudio.required && !supportsNativeAudioRecording()) {
+            return { mode: 'native', trackIndex: nativeAudioTrackIndex };
+        }
+        return { mode: 'disabled' };
+    }, [transcodedAudio.state, transcodedAudio.trackIndex, transcodedAudio.required, nativeAudioTrackIndex]);
+    const ffmpegAudioClip = useFfmpegAudioClip({
+        videoFile,
+        host: audioTranscodeHost,
+        target: ffmpegAudioClipTarget,
+    });
+    const ffmpegAudioClipRef = useRef(ffmpegAudioClip);
+    ffmpegAudioClipRef.current = ffmpegAudioClip;
     const [channelId, setChannelId] = useState<string>();
     const [channel, setChannel] = useState<VideoChannel>();
     const videoDurationRef = useRef<number>(0);
@@ -479,10 +494,7 @@ function PlayerComponent(
     const seek = useCallback(
         async (time: number, clock: Clock, forwardToMedia: boolean, options: { readonly paused: boolean }) => {
             if (forwardToMedia && !canSeek()) return;
-            const clampedTime = clampAudioSeekMs(
-                clampMediaTimestamp(time, (channelRef.current?.duration ?? 0) * 1000),
-                forwardToMedia ? channelRef.current?.audioSeekableRange : undefined
-            );
+            const clampedTime = clampMediaTimestamp(time, (channelRef.current?.duration ?? 0) * 1000);
             clock.setTime(clampedTime, options);
 
             if (forwardToMedia) {
@@ -1096,16 +1108,20 @@ function PlayerComponent(
         if (channel === undefined) return;
 
         // The channel caches this state so a newly subscribed frame can request it before video readiness.
-        channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio));
-    }, [channel, transcodedAudio]);
+        channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio, ffmpegAudioClip));
+    }, [channel, transcodedAudio, ffmpegAudioClip]);
     useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
         () =>
             channel?.onAudioConversionFailed((conversionId) =>
-                failAudioConversion(conversionId, new Error('Opus playback failed'))
+                failAudioConversion(conversionId, new Error('On-demand audio playback failed'))
             ),
         [channel, failAudioConversion]
     );
+    useEffect(() => {
+        setMediaBufferedRange(channel?.mediaBufferedRange);
+        return channel?.onMediaBuffered(setMediaBufferedRange);
+    }, [channel]);
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
     useEffect(() => channel?.miscSettings(settings), [channel, settings]);
     useEffect(
@@ -1189,12 +1205,7 @@ function PlayerComponent(
                     forceCapture
                 ) => {
                     try {
-                        const currentAudio = transcodedAudioRef.current;
-                        const transcodedAudioSource = AudioClip.createTranscodedAudioSource({
-                            audio: currentAudio.blob,
-                            required: currentAudio.required,
-                            complete: currentAudio.state === 'ready',
-                        });
+                        if (videoFile && transcodedAudioRef.current.required && !ffmpegAudioClipRef.current) return;
                         onCopy(
                             {
                                 subtitle,
@@ -1208,7 +1219,7 @@ function PlayerComponent(
                                           blobUrl: createBlobUrl(videoFile.file),
                                           audioTrack: channel?.selectedAudioTrack,
                                           playbackRate: channel?.playbackRate,
-                                          transcodedAudio: transcodedAudioSource,
+                                          audioClipKey: ffmpegAudioClipRef.current?.clipKey,
                                       }
                                     : undefined,
                                 audio,
@@ -1353,7 +1364,7 @@ function PlayerComponent(
     );
 
     const handleCopyFromSubtitlePlayer = useCallback(
-        async (
+        (
             subtitle: SubtitleModel,
             surroundingSubtitles: SubtitleModel[],
             postMineAction: PostMineAction,
@@ -1378,20 +1389,6 @@ function PlayerComponent(
                 }
             } else {
                 try {
-                    const miningAudio = transcodedAudioRef.current;
-                    const audioSource = toTranscodedAudioPayload(miningAudio);
-                    if (!(await canMineWithAudio(audioSource, subtitle.end))) {
-                        setAlert({
-                            open: true,
-                            notifications: [
-                                {
-                                    message: { locKey: 'info.audioNotReadyForMining', replacements: {} },
-                                    severity: 'info',
-                                },
-                            ],
-                        });
-                        return;
-                    }
                     onCopy(
                         {
                             id: cardId,
@@ -1399,19 +1396,6 @@ function PlayerComponent(
                             surroundingSubtitles,
                             subtitleFileName: subtitleFileNames[subtitle.track] ?? '',
                             mediaTimestamp: clock.time({ maxMs: calculateLengthMs(videoDurationRef) }),
-                            file:
-                                videoFile === undefined
-                                    ? undefined
-                                    : {
-                                          name: videoFile.file.name,
-                                          audioTrack: selectedAudioTrack,
-                                          playbackRate,
-                                          blobUrl: createBlobUrl(videoFile.file),
-                                          transcodedAudio: AudioClip.createTranscodedAudioSource({
-                                              ...audioSource,
-                                              complete: miningAudio.state === 'ready',
-                                          }),
-                                      },
                             ...cardTextFieldValues,
                         },
                         postMineAction,
@@ -1422,7 +1406,7 @@ function PlayerComponent(
                 }
             }
         },
-        [channel, onCopy, clock, videoFile, videoFileUrl, subtitleFileNames, selectedAudioTrack, playbackRate, onError]
+        [channel, onCopy, clock, videoFileUrl, subtitleFileNames, onError]
     );
 
     const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -1665,7 +1649,7 @@ function PlayerComponent(
             if (!subtitles) return;
             const subtitle = resolveSubtitleReference(subtitles, reference);
             if (!subtitle) return;
-            void handleCopyFromSubtitlePlayer(
+            handleCopyFromSubtitlePlayer(
                 subtitle,
                 surroundingSubtitles(
                     subtitles,
@@ -1844,7 +1828,7 @@ function PlayerComponent(
                     disableAutoHide={true}
                     severity="error"
                 >
-                    {t('error.audioConversionFailed', { codec: transcodedAudio.codecName })}
+                    {t('error.audioConversionFailed', { codec: transcodedAudio.codecName ?? '' })}
                 </Alert>
             </AlertStack>
             {!videoInWindow && statisticsOverlay}
@@ -1915,11 +1899,7 @@ function PlayerComponent(
                             clock={clock}
                             length={calculateLengthMs(videoDurationRef)}
                             displayLength={calculateLengthMs(videoDurationRef, subtitles)}
-                            bufferedMs={
-                                transcodedAudio.state === 'transcoding'
-                                    ? (channel?.audioSeekableRange?.end ?? 0)
-                                    : undefined
-                            }
+                            bufferedRange={transcodedAudio.state === 'on-demand' ? mediaBufferedRange : undefined}
                             audioTracks={transcodedAudio.required ? undefined : audioTracks}
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}

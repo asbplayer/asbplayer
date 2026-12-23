@@ -37,7 +37,7 @@ afterEach(() => {
 
 it('has no playable state without an element or source', async () => {
     playbackAudio.bind();
-    expect(playbackAudio.state()).toMatchObject({ attached: false, ready: false, buffered: { start: 0, end: 0 } });
+    expect(playbackAudio.state()).toMatchObject({ attached: false, ready: false, buffered: { startMs: 0, endMs: 0 } });
     expect(await playbackAudio.play()).toBe(false);
     const audio = element();
     playbackAudio.sourceChanged({ element: audio, source: undefined });
@@ -60,7 +60,7 @@ it('attaches audio, exposes millisecond state and applies media operations', asy
         durationMs: 12_000,
         ready: true,
         hasMetadata: true,
-        buffered: { start: 2_000, end: 10_000 },
+        buffered: { startMs: 2_000, endMs: 10_000 },
     });
     expect([audio.playbackRate, audio.preservesPitch, audio.volume, audio.muted]).toEqual([1.5, false, 0.4, true]);
     playbackAudio.settingsChanged({ playbackRate: 1.5, preservesPitch: false, volume: 0.4, muted: false });
@@ -132,4 +132,30 @@ it('ignores interrupted plays and propagates actual playback failures', async ()
     const error = new DOMException('Denied', 'NotAllowedError');
     vi.mocked(audio.play).mockRejectedValue(error);
     await expect(playbackAudio.play()).rejects.toBe(error);
+});
+
+it('reports seeking state and resolves the range covering currentTime across multiple TimeRanges', () => {
+    const audio = document.createElement('audio');
+    Object.defineProperties(audio, {
+        paused: { value: true },
+        seeking: { value: true },
+        readyState: { value: HTMLMediaElement.HAVE_FUTURE_DATA },
+        duration: { value: 30 },
+        buffered: {
+            value: {
+                length: 2,
+                start: (index: number) => (index === 0 ? 0 : 12),
+                end: (index: number) => (index === 0 ? 5 : 22),
+            },
+        },
+    });
+    playbackAudio.sourceChanged({ element: audio, source: 'blob:audio' });
+    playbackAudio.bind();
+    playbackAudio.seek(15_000);
+    expect(playbackAudio.state()).toMatchObject({
+        seeking: true,
+        buffered: { startMs: 12_000, endMs: 22_000 },
+    });
+    playbackAudio.seek(8_000);
+    expect(playbackAudio.state().buffered).toEqual({ startMs: 0, endMs: 0 });
 });

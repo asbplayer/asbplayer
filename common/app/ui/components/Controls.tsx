@@ -37,6 +37,7 @@ import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import type { AudioTrackModel, PlayMode, VideoTabModel } from '@project/common';
 import type { Recipe, SubtitleAlignment } from '@project/common/settings';
 import type Clock from '@project/common/playback/media/clock';
+import type { MediaTimeRange } from '@project/common/playback/media/media';
 import type PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 import Tooltip from '@project/common/ui/components/Tooltip';
 import Menu from '@mui/material/Menu';
@@ -317,7 +318,7 @@ interface ProgressBarProps {
     onSeek: (progress: number) => void;
     onSeekPreview?: (progress: number) => string | undefined;
     value: number;
-    bufferedMs?: number;
+    bufferedRange?: MediaTimeRange;
     length: number;
     videoHeight: number | undefined;
     videoWidth: number | undefined;
@@ -329,7 +330,7 @@ function ProgressBar({
     onSeek,
     onSeekPreview,
     value,
-    bufferedMs,
+    bufferedRange,
     length,
     videoHeight,
     videoWidth,
@@ -475,14 +476,18 @@ function ProgressBar({
             )}
             <div ref={containerRef} className={classes.container}>
                 <div className={fillContainerClassName}>
-                    {bufferedMs !== undefined && (
-                        <div
-                            className={classes.buffered}
-                            style={{
-                                width: `${length > 0 ? Math.min(100, Math.max(0, (100 * bufferedMs) / length)) : 0}%`,
-                            }}
-                        />
-                    )}
+                    {bufferedRange &&
+                        length > 0 &&
+                        (() => {
+                            const leftPct = Math.min(100, Math.max(0, (100 * bufferedRange.startMs) / length));
+                            const rightPct = Math.min(100, Math.max(leftPct, (100 * bufferedRange.endMs) / length));
+                            return (
+                                <div
+                                    className={classes.buffered}
+                                    style={{ left: `${leftPct}%`, width: `${rightPct - leftPct}%` }}
+                                />
+                            );
+                        })()}
                     <div className={classes.fill} style={fillStyle}></div>
                     <div className={classes.handleContainer}>
                         <div className={handleClassName} style={handleStyle} />
@@ -663,7 +668,7 @@ interface ControlsProps {
     length: number;
     offsetEnabled?: boolean;
     displayLength?: number;
-    bufferedMs?: number;
+    bufferedRange?: MediaTimeRange;
     offset: number;
     playbackRate: number;
     playbackRateEnabled?: boolean;
@@ -729,7 +734,7 @@ export default function Controls({
     length,
     offsetEnabled,
     displayLength,
-    bufferedMs,
+    bufferedRange,
     offset,
     playbackRate,
     playbackRateEnabled,
@@ -1147,7 +1152,7 @@ export default function Controls({
                             onSeekPreview={onSeekPreview}
                             onSeek={handleSeek}
                             value={progress * 100}
-                            bufferedMs={bufferedMs}
+                            bufferedRange={bufferedRange}
                             length={length}
                             videoHeight={videoHeight}
                             videoWidth={videoWidth}

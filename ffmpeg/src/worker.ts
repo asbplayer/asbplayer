@@ -1,6 +1,7 @@
 import { NativeBridge } from '@project/ffmpeg/native';
 import type { NativeModule } from '@project/ffmpeg/native';
 import { createInputReader } from '@project/ffmpeg/input-reader';
+import type { InputReader } from '@project/ffmpeg/input-reader';
 import type { FfmpegDiagnostics, WorkerReply, WorkerReplyBody, WorkerRequest } from '@project/ffmpeg/protocol';
 
 // The package also compiles its main-thread API with DOM types, without WebWorker globals.
@@ -11,9 +12,21 @@ type WorkerScope = {
     onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
 };
 
+const uint32Max = 0xffffffff;
+const isUint32 = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= uint32Max;
+
 const scope = self as unknown as WorkerScope;
 let bridge: NativeBridge | undefined;
 let sessionId: string | undefined;
+let fileReader: { readAsArrayBuffer(blob: Blob): ArrayBuffer } | undefined;
+const audioStreamReadersByHandle = new Map<number, InputReader>();
+
+const openReader = (input: Blob): InputReader => {
+    fileReader ??= new FileReaderSync();
+    const reader = fileReader;
+    return createInputReader(input, (slice) => reader.readAsArrayBuffer(slice));
+};
 
 const reply = (request: WorkerRequest, value: WorkerReplyBody, transfer?: Transferable[]) =>
     scope.postMessage({ sessionId: request.sessionId, requestId: request.requestId, ...value }, transfer);
@@ -31,20 +44,85 @@ const handleInitialize = async (request: Extract<WorkerRequest, { operation: 'in
     return bridge.inspect();
 };
 
-const handleTranscodeAudio = (
-    request: Extract<WorkerRequest, { operation: 'transcodeAudio' }>,
+const handleOpenAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'openAudioStream' }>,
     bridge: NativeBridge,
     onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
 ) => {
-    if (!(request.input instanceof Blob) || !Number.isInteger(request.trackIndex) || request.trackIndex < 0) {
-        throw new Error('Invalid FFmpeg audio transcode request');
+    if (!(request.input instanceof Blob) || !isUint32(request.trackIndex)) {
+        throw new Error('Invalid FFmpeg audio stream request');
     }
-    return bridge.transcodeAudio(
-        createInputReader(request.input, (slice) => new FileReaderSync().readAsArrayBuffer(slice)),
+    const reader = openReader(request.input);
+    const info = bridge.openAudioStream(
+        reader,
         request.trackIndex,
-        (chunk) => {
-            reply(request, { type: 'chunk', chunk }, [chunk]);
-        },
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+    audioStreamReadersByHandle.set(info.handle, reader);
+    return info;
+};
+
+const handleReadAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'readAudioStream' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = audioStreamReadersByHandle.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg audio stream handle');
+    return bridge.readAudioStream(
+        request.handle,
+        reader,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+};
+
+const handleSeekAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'seekAudioStream' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = audioStreamReadersByHandle.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg audio stream handle');
+    if (!Number.isFinite(request.targetSeconds) || request.targetSeconds < 0) {
+        throw new Error('Invalid FFmpeg audio seek request');
+    }
+    bridge.seekAudioStream(request.handle, reader, request.targetSeconds, onDiagnostics);
+    return null;
+};
+
+const handleCloseAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'closeAudioStream' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    audioStreamReadersByHandle.delete(request.handle);
+    bridge.closeAudioStream(request.handle, onDiagnostics);
+    return null;
+};
+
+const handleClipAudio = (
+    request: Extract<WorkerRequest, { operation: 'clipAudio' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    if (
+        !(request.input instanceof Blob) ||
+        !isUint32(request.trackIndex) ||
+        !Number.isFinite(request.startSeconds) ||
+        !Number.isFinite(request.endSeconds) ||
+        request.startSeconds < 0 ||
+        request.endSeconds <= request.startSeconds
+    ) {
+        throw new Error('Invalid FFmpeg audio clip request');
+    }
+    return bridge.clipAudio(
+        openReader(request.input),
+        request.trackIndex,
+        request.startSeconds,
+        request.endSeconds,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
         onDiagnostics
     );
 };
@@ -58,17 +136,42 @@ const handleExtractSubtitles = (
         !(request.input instanceof Blob) ||
         !Array.isArray(request.trackKeys) ||
         !request.trackKeys.length ||
-        request.trackKeys.some((trackKey) => !Number.isSafeInteger(trackKey) || trackKey < 0) ||
+        request.trackKeys.some((trackKey) => !isUint32(trackKey)) ||
         new Set(request.trackKeys).size !== request.trackKeys.length
     ) {
         throw new Error('Invalid subtitle extraction request');
     }
     return bridge.extractSubtitles(
-        createInputReader(request.input, (slice) => new FileReaderSync().readAsArrayBuffer(slice)),
+        openReader(request.input),
         request.trackKeys,
         (trackKey, chunk) => reply(request, { type: 'chunk', trackKey, chunk }, [chunk]),
         onDiagnostics
     );
+};
+
+const dispatchOperation = (
+    request: Exclude<WorkerRequest, { operation: 'initialize' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+): { supported: true; result: unknown } | { supported: false } => {
+    switch (request.operation) {
+        case 'inspect':
+            return { supported: true, result: bridge.inspect() };
+        case 'openAudioStream':
+            return { supported: true, result: handleOpenAudioStream(request, bridge, onDiagnostics) };
+        case 'readAudioStream':
+            return { supported: true, result: handleReadAudioStream(request, bridge, onDiagnostics) };
+        case 'seekAudioStream':
+            return { supported: true, result: handleSeekAudioStream(request, bridge, onDiagnostics) };
+        case 'closeAudioStream':
+            return { supported: true, result: handleCloseAudioStream(request, bridge, onDiagnostics) };
+        case 'clipAudio':
+            return { supported: true, result: handleClipAudio(request, bridge, onDiagnostics) };
+        case 'extractSubtitles':
+            return { supported: true, result: handleExtractSubtitles(request, bridge, onDiagnostics) };
+        default:
+            return { supported: false };
+    }
 };
 
 const handleRequest = async (request: WorkerRequest) => {
@@ -81,6 +184,9 @@ const handleRequest = async (request: WorkerRequest) => {
         return;
     }
     let diagnostics: FfmpegDiagnostics = { messages: [], omittedMessages: 0 };
+    const setDiagnostics = (value: FfmpegDiagnostics) => {
+        diagnostics = value;
+    };
     try {
         if (request.operation === 'initialize') {
             const result = await handleInitialize(request);
@@ -90,31 +196,16 @@ const handleRequest = async (request: WorkerRequest) => {
         if (request.sessionId !== sessionId || bridge === undefined) {
             throw new Error('Worker session identity mismatch');
         }
-        switch (request.operation) {
-            case 'inspect':
-                reply(request, { ok: true, result: bridge.inspect(), diagnostics });
-                break;
-            case 'transcodeAudio': {
-                const result = handleTranscodeAudio(request, bridge, (value) => {
-                    diagnostics = value;
-                });
-                reply(request, { ok: true, result, diagnostics });
-                break;
-            }
-            case 'extractSubtitles': {
-                const result = handleExtractSubtitles(request, bridge, (value) => {
-                    diagnostics = value;
-                });
-                reply(request, { ok: true, result, diagnostics });
-                break;
-            }
-            default:
-                reply(request, {
-                    ok: false,
-                    error: { code: 'unsupported', message: 'Unsupported FFmpeg operation' },
-                    diagnostics,
-                });
+        const outcome = dispatchOperation(request, bridge, setDiagnostics);
+        if (!outcome.supported) {
+            reply(request, {
+                ok: false,
+                error: { code: 'unsupported', message: 'Unsupported FFmpeg operation' },
+                diagnostics,
+            });
+            return;
         }
+        reply(request, { ok: true, result: outcome.result, diagnostics });
     } catch (error) {
         reply(request, {
             ok: false,

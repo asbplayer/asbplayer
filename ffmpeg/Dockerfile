@@ -50,7 +50,7 @@ RUN em++ -std=c++23 -O3 -fno-exceptions -fno-rtti \
         -sFILESYSTEM=0 -sDYNAMIC_EXECUTION=0 \
         -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=${ASB_INITIAL_MEMORY_BYTES} \
         -sMAXIMUM_MEMORY=${ASB_MAXIMUM_MEMORY_BYTES} -sSTACK_SIZE=${ASB_STACK_BYTES} \
-        -sEXPORTED_FUNCTIONS='["_asb_runtime_info_json","_asb_transcode_audio","_asb_last_error","_asb_extract_subtitles","_malloc","_free"]' \
+        -sEXPORTED_FUNCTIONS='["_asb_runtime_info_json","_asb_audio_stream_open","_asb_audio_stream_read","_asb_audio_stream_seek","_asb_audio_stream_close","_asb_clip_audio","_asb_last_error","_asb_extract_subtitles","_malloc","_free"]' \
         -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","HEAPU8"]' \
         -Wl,-Map=/output/ffmpeg-core.map \
     && em++ --version > /output/compiler-version.txt

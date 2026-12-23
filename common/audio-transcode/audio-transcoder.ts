@@ -1,45 +1,46 @@
-export interface AudioTranscodeOptions {
+import type { TranscodedAudioPayload } from '@project/common/protocol/message';
+import type { OnDemandMediaStream, OnDemandMediaStreamOptions } from '@project/common/media-stream/ffmpeg-runtime';
+
+export interface AudioClipOptions {
     readonly file: File;
-    readonly fileId: string;
-    /** Zero-based position among audio tracks. */
     readonly trackIndex: number;
+    readonly startMs: number;
+    readonly endMs: number;
     readonly signal: AbortSignal;
-    /** Cumulative immutable audio prefix; the host owns chunk accumulation. */
-    readonly onAudio: (audio: Blob) => void;
 }
 
 /** Shared UI depends on this interface; the website supplies the FFmpeg implementation. */
 export interface AudioTranscodeHost {
     supportsAudioPlayback(): boolean;
-    transcodeAudio(options: AudioTranscodeOptions): Promise<Blob>;
+    openAudioStream(options: OnDemandMediaStreamOptions): Promise<OnDemandMediaStream>;
+    clipAudio(options: AudioClipOptions): Promise<Blob>;
 }
 
 /** Conversion data is carried only by the state that can use it. */
 export type AudioConversion =
+    | { readonly state: 'idle'; readonly conversionId?: never; readonly file?: never; readonly trackIndex?: never }
+    /** Probing or opening an explicit audio track choice before streaming begins. */
+    | { readonly state: 'pending'; readonly conversionId?: never; readonly file?: never; readonly trackIndex?: never }
     | {
-          readonly state: 'idle' | 'pending';
-          readonly conversionId?: never;
-          readonly blob?: never;
-          readonly error?: never;
+          readonly state: 'on-demand';
+          readonly conversionId: number;
+          readonly file: File;
+          readonly trackIndex: number;
       }
-    | { readonly state: 'transcoding'; readonly conversionId: number; readonly blob?: Blob; readonly error?: never }
-    | { readonly state: 'ready'; readonly conversionId: number; readonly blob: Blob; readonly error?: never }
-    | { readonly state: 'failed'; readonly conversionId?: never; readonly blob?: never; readonly error: unknown };
+    | { readonly state: 'failed'; readonly conversionId?: never; readonly file?: never; readonly trackIndex?: never };
 
-export type AudioConversionState = AudioConversion['state'];
-
-/**
- * Select converted audio before its first playable chunk, so playback waits instead of using the original track.
- * Keep the switch exhaustive so new lifecycle states require a source-selection decision.
- */
-export const usesConvertedAudio = (state: AudioConversionState): boolean => {
+/** True while playback must use converted audio instead of the video element's own audio track. */
+export const usesConvertedAudio = (state: AudioConversion['state']): boolean => {
     switch (state) {
         case 'pending':
-        case 'transcoding':
-        case 'ready':
+        case 'on-demand':
             return true;
         case 'idle':
         case 'failed':
             return false;
     }
 };
+
+/** Mining can proceed immediately when no conversion is required or the on-demand clip source is ready. */
+export const canMineWithAudio = (source: TranscodedAudioPayload): boolean =>
+    !source.required || (source.state === 'on-demand' && Boolean(source.ffmpegClip));

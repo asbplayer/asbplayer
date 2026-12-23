@@ -158,4 +158,9 @@ export default class PlaybackTimeline<T extends IndexedSubtitleModel> {
     hasStartActionAt(timestampMs: number): boolean {
         return this.startActionsAt(timestampMs).length > 0;
     }
+
+    nextSegmentStartAfter(timestampMs: number): number | undefined {
+        const index = firstTimestampIndex(this.segments, timestampMs, (segment) => segment.startMs, 'after');
+        return this.segments[index]?.startMs;
+    }
 }

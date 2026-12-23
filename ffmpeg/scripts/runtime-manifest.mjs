@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { runtimeFiles, sha256 } from './lib.mjs';
 
-const requiredOperations = ['inspect', 'transcodeAudio', 'extractSubtitles'];
+const requiredOperations = ['inspect', 'streamAudio', 'clipAudio', 'extractSubtitles'];
 
 /** Validate the common release contract, independently of local build inputs or the selected lock. */
 export const verifyRuntimeManifest = (manifest, version) => {

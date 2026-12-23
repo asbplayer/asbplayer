@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AudioTranscodeHost, AudioConversion } from '@project/common/audio-transcode';
+import type { AudioConversion, AudioTranscodeHost } from '@project/common/audio-transcode';
 import type { FileWithId } from '@project/common/file-selector';
 import { audioCodecDisplayName, audioTrackRequiringTranscode, probeAudioTracks } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
@@ -13,22 +13,39 @@ type TranscodedAudio = AudioConversion & {
     readonly fail: (conversionId: number, error: unknown) => void;
 };
 
-/**
- * Transcodes an explicit audio choice to Opus, or automatically converts unsupported source audio.
- */
+interface TranscodedAudioRequest {
+    readonly videoFile: FileWithId | undefined;
+    readonly host: AudioTranscodeHost | undefined;
+    readonly audioTrackIndex: number | undefined;
+}
+
+/** Selects an explicit audio choice or unsupported source audio for on-demand windowed playback streaming. */
 export const useTranscodedAudio = (
     videoFile: FileWithId | undefined,
     host: AudioTranscodeHost | undefined,
     audioTrackIndex?: number
 ): TranscodedAudio => {
-    const request = useMemo(() => ({ videoFile, host, audioTrackIndex }), [videoFile, host, audioTrackIndex]);
     const [result, setResult] = useState<{
-        request: typeof request;
+        request: TranscodedAudioRequest;
         conversion: AudioConversion;
         track?: ProbedAudioTrack;
         required: boolean;
     }>();
-    const active = useRef<{ conversionId: number; controller: AbortController }>(undefined);
+    // Confirming the track that auto-selection already resolved (undefined -> default trackIndex) keeps the live stream
+    // and preserves its terminal state if playback later fails.
+    const effectiveAudioTrackIndex =
+        audioTrackIndex !== undefined &&
+        result &&
+        result.request.videoFile === videoFile &&
+        result.request.host === host &&
+        result.request.audioTrackIndex === undefined &&
+        result.track?.trackIndex === audioTrackIndex
+            ? undefined
+            : audioTrackIndex;
+    const request = useMemo<TranscodedAudioRequest>(
+        () => ({ videoFile, host, audioTrackIndex: effectiveAudioTrackIndex }),
+        [videoFile, host, effectiveAudioTrackIndex]
+    );
     const nextConversionId = useRef(0);
 
     useEffect(() => {
@@ -50,7 +67,7 @@ export const useTranscodedAudio = (
                     );
                 }
                 if (signal.aborted) return;
-                if (!track) track = await audioTrackRequiringTranscode(videoFile.file);
+                if (!track) track = await audioTrackRequiringTranscode(videoFile.file, signal);
                 if (signal.aborted) return;
                 required = track !== undefined;
                 if (!track || !host.supportsAudioPlayback()) {
@@ -58,68 +75,50 @@ export const useTranscodedAudio = (
                     return;
                 }
 
-                active.current = { conversionId, controller };
-                update({ state: 'transcoding', conversionId });
-                asbTrace('audio/transcode', 'Starting audio conversion', {
+                asbTrace('audio/transcode', 'Using on-demand audio stream', {
                     fileId: videoFile.id,
                     trackIndex: track.trackIndex,
                     codec: track.codec,
                 });
-                const blob = await host.transcodeAudio({
+                update({
+                    state: 'on-demand',
+                    conversionId,
                     file: videoFile.file,
-                    fileId: videoFile.id,
                     trackIndex: track.trackIndex,
-                    onAudio: (audio) => {
-                        if (!signal.aborted) update({ state: 'transcoding', conversionId, blob: audio });
-                    },
-                    signal,
-                });
-                if (signal.aborted) return;
-                update({ state: 'ready', conversionId, blob });
-                asbTrace('audio/transcode', 'Converted audio is ready for playback', {
-                    fileId: videoFile.id,
-                    outputBytes: blob.size,
                 });
             } catch (error) {
                 if (signal.aborted) return;
-                if (active.current?.controller === controller) active.current = undefined;
-                if (required) {
-                    asbError('audio/transcode', 'Failed to transcode audio', {
-                        fileId: videoFile.id,
-                        trackIndex: track?.trackIndex ?? audioTrackIndex,
-                        errorCode: error instanceof Error && 'code' in error ? error.code : undefined,
-                        error,
-                    });
-                    update({ state: 'failed', error });
-                } else {
-                    asbWarn('audio/transcode', 'Could not determine whether audio needs conversion', { error });
-                    update({ state: 'idle' });
-                }
+                asbError('audio/transcode', 'Failed to prepare on-demand audio stream', {
+                    fileId: videoFile.id,
+                    trackIndex: track?.trackIndex,
+                    codec: track?.codec,
+                    error,
+                });
+                update(required ? { state: 'failed' } : { state: 'idle' });
             }
         })();
 
-        return () => {
-            controller.abort();
-            if (active.current?.controller === controller) active.current = undefined;
-        };
+        return () => controller.abort();
     }, [request]);
 
     const fail = useCallback(
         (conversionId: number, error: unknown) => {
-            if (active.current?.conversionId !== conversionId) return;
-            active.current.controller.abort();
-            active.current = undefined;
+            asbWarn('audio/transcode', 'On-demand audio stream failed during playback', { conversionId, error });
             setResult((current) =>
-                current?.request === request ? { ...current, conversion: { state: 'failed', error } } : current
+                current?.request === request && current.conversion.conversionId === conversionId
+                    ? { ...current, conversion: { state: 'failed' } }
+                    : current
             );
         },
         [request]
     );
 
-    return useMemo(() => {
+    return useMemo<TranscodedAudio>(() => {
+        if (!videoFile || !host) return { state: 'idle', required: false, fail };
         if (result?.request !== request) {
-            const required = audioTrackIndex !== undefined;
-            return { state: required && videoFile && host ? 'pending' : 'idle', required, fail };
+            return audioTrackIndex !== undefined
+                ? { state: 'pending', required: true, fail }
+                : { state: 'idle', required: false, fail };
         }
         return {
             ...result.conversion,
@@ -127,5 +126,5 @@ export const useTranscodedAudio = (
             codecName: result.track ? audioCodecDisplayName(result.track.codec) : undefined,
             fail,
         };
-    }, [request, result, audioTrackIndex, videoFile, host, fail]);
+    }, [videoFile, host, result, request, audioTrackIndex, fail]);
 };

@@ -10,7 +10,7 @@ The worker, its request/reply protocol, the native bridge, and runtime verificat
 
 ## Browser integration
 
-Shared UI receives a host interface for each operation. FFmpeg imports, runtime metadata, and session creation belong in website-loaded adapters, keeping shared UI usable in the extension without loading the runtime. The website adapters in [`client/src/services/ffmpeg.ts`](../../client/src/services/ffmpeg.ts) compose the worker factory, verified asset preparation, and diagnostic logging, creating and disposing a separate session for each audio conversion or subtitle extraction.
+Shared UI receives a host interface for each operation. FFmpeg imports, runtime metadata, and session creation belong in website-loaded adapters, keeping shared UI usable in the extension without loading the runtime. The website adapters in [`client/src/services/ffmpeg.ts`](../../client/src/services/ffmpeg.ts) compose the worker factory, verified asset preparation, and diagnostic logging, creating and disposing sessions for media operations.
 
 An adapter creates a session with `createFfmpegSession` from `@project/ffmpeg`. Supply `workerFactory`, `prepareAssets`, and `onDiagnostics` callbacks as defined by [`CreateFfmpegSessionOptions`](../src/session.ts), and dispose the session when its work completes or fails:
 
@@ -53,4 +53,4 @@ The [input reader](../src/input-reader.ts) provides synchronous worker-side rand
 3. **Dispatch operations.** Feature requests pass through the session using message types from [protocol.ts](../src/protocol.ts). The worker validates session identity and dispatches operations. Substantial operations get handler functions in `worker.ts`; request validation, replies, and error handling remain centralized.
 4. **Call native code and reply.** [native.ts](../src/native.ts) owns JavaScript/WASM interop and calls the C API declared in [asb_ffmpeg.h](../native/asb_ffmpeg.h), implemented by [runtime.cpp](../native/runtime.cpp). The worker sends the result or error back, and the session resolves or rejects the feature's pending Promise.
 
-The native build compiles `runtime.cpp`, which contains the C exports called by TypeScript and the JavaScript I/O bindings. Private implementation headers separate runtime inspection (`runtime_info.hpp`), error storage and formatting (`error.hpp`), and AVIO adapters (`host_io.hpp`) from individual operations: audio conversion in `audio_transcoder.hpp` and subtitle extraction in `subtitles.hpp`. Each operation owns its FFmpeg resources and processing stages together.
+The native build compiles `runtime.cpp`, which contains the C exports called by TypeScript and the JavaScript I/O bindings. Private implementation headers separate shared helpers (`runtime_info.hpp`, `error.hpp`, `diagnostics.hpp`, `host_io.hpp`, `media_helpers.hpp`) from individual media operations, each owning its FFmpeg resources and processing stages together.
