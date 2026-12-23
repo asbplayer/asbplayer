@@ -247,7 +247,7 @@ const CustomFieldDialog: React.FC<CustomFieldTemplateDialogProps> = ({
                 }}
             >
                 <SettingsTextField
-                    label={t('customField.name')}
+                    label={t('settings.customFieldName')}
                     value={nameValue}
                     onChange={(event) => setNameValue(event.target.value)}
                     error={hasNameError}
