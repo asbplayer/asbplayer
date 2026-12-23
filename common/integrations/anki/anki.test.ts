@@ -575,6 +575,36 @@ it('throws when an update-last export has no note to update', async () => {
     await expect(exportCard(card, settings, 'updateLast', fetcher)).rejects.toThrow('Could not find note to update');
 });
 
+it('terminates when a required update-last lookup finds no note', async () => {
+    const fetcher = new MockFetcher();
+    let findCalls = 0;
+    fetcher.fetch.mockImplementation(async (_url, body) => {
+        const action = (body as { action?: string }).action;
+
+        if (action === 'findNotes') {
+            ++findCalls;
+            return ankiConnectResponse(findCalls === 1 ? [] : [11]);
+        }
+        if (action === 'notesInfo') return ankiConnectResponse([makeNoteInfo({ noteId: 11 })]);
+        if (action === 'updateNoteFields') return ankiConnectResponse(null);
+
+        throw new Error(`Unexpected action ${action}`);
+    });
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 10, display: true, template: '{{ card_word }}' } },
+    };
+    const card = makeCardModel({ audio: undefined, image: undefined, word: undefined, definition: undefined });
+
+    await expect(exportCard(card, settings, 'updateLast', fetcher)).rejects.toThrow('Could not find note to update');
+
+    expect(findNotesCalls(fetcher)).toHaveLength(1);
+    expect(
+        fetcher.fetch.mock.calls.filter(([, body]) => (body as { action?: string }).action === 'updateNoteFields')
+    ).toHaveLength(0);
+});
+
 it('forwards GUI export mode in exportCard', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));

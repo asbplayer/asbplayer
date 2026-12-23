@@ -241,6 +241,15 @@ export async function prepareCardExportFields(
             definition: card.definition ?? '',
         });
     const existingNote = needsExistingNote ? await anki.updateTargetInfo(exportMode, noteId) : undefined;
+
+    if (needsExistingNote && existingNote === undefined) {
+        throw new Error(
+            exportMode === 'updateSpecific' && noteId === undefined
+                ? 'noteId is required for updateSpecific mode'
+                : 'Could not find note to update'
+        );
+    }
+
     const templatedCustomFieldValues = await renderCustomFieldTemplates(templates, {
         card,
         text,
