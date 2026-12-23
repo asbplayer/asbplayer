@@ -1,0 +1,39 @@
+name: Deploy docs
+
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+        inputs:
+            ref:
+                description: Git ref to build; leave empty to use the selected branch
+                type: string
+                default: ''
+
+permissions:
+    contents: read
+
+concurrency:
+    group: deploy-docs-pages
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        env:
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+            CLOUDFLARE_ACCOUNT_ID: 4ce9b8ec0ad52cc7de0c08f37492cf42
+            SKIP_DEPENDENCY_INSTALL: 'true'
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.ref || github.ref }}
+
+            - name: Setup Node.js and pnpm
+              uses: ./.github/actions/setup-node-pnpm
+
+            - name: Build docs
+              run: bash docs/cloudflare-build.sh
+
+            - name: Deploy to Cloudflare Pages
+              run: pnpm dlx wrangler@4.177.0 pages deploy docs/build --project-name asbplayer-docs-prod --branch main
