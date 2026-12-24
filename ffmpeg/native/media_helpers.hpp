@@ -15,11 +15,13 @@
 extern "C" {
 #include <libavcodec/packet.h>
 #include <libavformat/avformat.h>
+#include <libavutil/avstring.h>
 }
 
 namespace asb::detail {
 
 inline constexpr double maximum_duration_seconds = 1e9;
+inline constexpr double start_of_stream_epsilon_seconds = 0.001;
 
 inline bool valid_input_size(double input_size) {
     return std::isfinite(input_size) && input_size > 0 && input_size <= javascript_max_safe_integer &&
@@ -37,6 +39,11 @@ inline double sanitize_json_seconds(double seconds) {
 inline bool is_playback_video(const AVStream* stream) {
     return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
            !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC);
+}
+
+inline bool is_mpegts_format(const AVFormatContext* format) {
+    return format != nullptr && format->iformat != nullptr && format->iformat->name != nullptr &&
+           av_match_name("mpegts", format->iformat->name) != 0;
 }
 
 struct StreamOutputSink {

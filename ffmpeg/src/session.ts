@@ -39,7 +39,7 @@ export class FfmpegError extends Error {
 }
 
 export type FfmpegRuntime = {
-    /** Selects MP4 track IDs or zero-based Matroska subtitle positions. */
+    /** Selects MP4 track IDs, MPEG-TS/M2TS elementary stream PIDs, or zero-based Matroska subtitle positions. */
     extractSubtitles(options: {
         input: Blob;
         trackKeys: readonly number[];

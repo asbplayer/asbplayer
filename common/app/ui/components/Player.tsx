@@ -227,7 +227,7 @@ function toTranscodedAudioPayload(
     conversion: ReturnType<typeof useTranscodedAudio>,
     ffmpegClip: FfmpegAudioClip | undefined
 ): TranscodedAudioPayload {
-    const { required, codecName } = conversion;
+    const { required, replacesMediaSource, codecName } = conversion;
     if (conversion.state === 'on-demand') {
         return {
             state: 'on-demand',
@@ -235,11 +235,12 @@ function toTranscodedAudioPayload(
             file: conversion.file,
             trackIndex: conversion.trackIndex,
             required,
+            replacesMediaSource,
             codecName,
             ffmpegClip,
         };
     }
-    return { state: conversion.state, required, codecName, ffmpegClip };
+    return { state: conversion.state, required, replacesMediaSource, codecName, ffmpegClip };
 }
 
 function toRemuxedVideoPayload(remux: ReturnType<typeof useRemuxedVideo>): RemuxedVideoPayload {
@@ -259,13 +260,13 @@ function buildVideoPlayerUrl({
     videoFileUrl,
     channelId,
     popOut,
-    remuxMode,
+    replaceMediaSource,
 }: {
     origin: string;
     videoFileUrl: string;
     channelId: string;
     popOut: boolean;
-    remuxMode: boolean;
+    replaceMediaSource: boolean;
 }) {
     return (
         origin +
@@ -275,7 +276,7 @@ function buildVideoPlayerUrl({
         channelId +
         '&popout=' +
         String(popOut) +
-        (remuxMode ? '&remux=true' : '')
+        (replaceMediaSource ? '&replace-source=true' : '')
     );
 }
 
@@ -384,10 +385,6 @@ function PlayerComponent(
         [videoFile, audioTranscodeHost, videoRemuxHost]
     );
     const remuxedVideo = useRemuxedVideo(ffmpegSource);
-    const remuxReady = remuxedVideo.state !== 'probing';
-    // Keep remuxMode enabled on 'failed' so the iframe never falls back to loading an unplayable
-    // container/codec blob URL directly while the error alert is shown.
-    const remuxMode = remuxedVideo.state === 'on-demand' || remuxedVideo.state === 'failed';
     const failVideoRemux = remuxedVideo.fail;
     const remuxedVideoRef = useRef(remuxedVideo);
     remuxedVideoRef.current = remuxedVideo;
@@ -397,6 +394,18 @@ function PlayerComponent(
         audioTrackIndex: sources?.audioTrackIndex,
         requireExternalAudio: remuxedVideo.state === 'on-demand',
     });
+    const mediaProbeReady =
+        remuxedVideo.state !== 'probing' &&
+        (remuxedVideo.state === 'failed' ||
+            !videoFile ||
+            !audioTranscodeHost ||
+            transcodedAudio.probedFile === videoFile);
+    // Keep replaceMediaSource enabled on failure so the iframe never falls back to loading an unplayable
+    // container/codec blob URL directly while the error alert is shown.
+    const replaceMediaSource =
+        remuxedVideo.state === 'on-demand' ||
+        remuxedVideo.state === 'failed' ||
+        Boolean(transcodedAudio.replacesMediaSource);
     const failAudioConversion = transcodedAudio.fail;
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
@@ -948,7 +957,7 @@ function PlayerComponent(
     const videoInWindow = Boolean(videoFileUrl && !videoPopOut);
 
     useEffect(() => {
-        if (!channel || !videoFrameRef || !remuxReady || !channelId || !videoInWindow) return;
+        if (!channel || !videoFrameRef || !mediaProbeReady || !channelId || !videoInWindow) return;
 
         const frame = videoFrameRef.current;
         if (!frame) return;
@@ -966,7 +975,7 @@ function PlayerComponent(
             window.removeEventListener('focus', restoreVideoFocus);
             releaseTokenSelectionFocus(frame);
         };
-    }, [channel, videoFrameRef, remuxReady, channelId, videoInWindow]);
+    }, [channel, videoFrameRef, mediaProbeReady, channelId, videoInWindow]);
 
     useEffect(() => {
         if (tab) {
@@ -1420,16 +1429,16 @@ function PlayerComponent(
     }, [miningContext, clock, mediaAdapter]);
 
     useEffect(() => {
-        if (videoPopOut && videoFileUrl && channelId && remuxReady) {
+        if (videoPopOut && videoFileUrl && channelId && mediaProbeReady) {
             window.open(
-                buildVideoPlayerUrl({ origin, videoFileUrl, channelId, popOut: true, remuxMode }),
+                buildVideoPlayerUrl({ origin, videoFileUrl, channelId, popOut: true, replaceMediaSource }),
                 'asbplayer-video-' + videoFileUrl,
                 'resizable,width=800,height=450'
             );
         }
 
         setLastJumpToTopTimestamp(Date.now());
-    }, [videoPopOut, channelId, videoFileUrl, origin, remuxReady, remuxMode]);
+    }, [videoPopOut, channelId, videoFileUrl, origin, mediaProbeReady, replaceMediaSource]);
 
     const handlePlay = useCallback(() => play(clock, mediaAdapter, true), [clock, mediaAdapter, play]);
     const handlePause = useCallback(() => pause(clock, mediaAdapter, true), [clock, mediaAdapter]);
@@ -1968,7 +1977,7 @@ function PlayerComponent(
                         }
                     >
                         {statisticsOverlay}
-                        {remuxReady && channelId && (
+                        {mediaProbeReady && channelId && (
                             <iframe
                                 ref={videoFrameRef}
                                 className={classes.videoFrame}
@@ -1980,7 +1989,7 @@ function PlayerComponent(
                                     videoFileUrl: videoFileUrl!,
                                     channelId,
                                     popOut: false,
-                                    remuxMode,
+                                    replaceMediaSource,
                                 })}
                                 title="asbplayer"
                             />

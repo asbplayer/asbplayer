@@ -193,13 +193,21 @@ function RenderVideo({ searchParams, ...props }: RenderVideoProps) {
     const videoFile = searchParams.get('video')!;
     const channel = searchParams.get('channel')!;
     const popOut = searchParams.get('popout')! === 'true';
-    const remux = searchParams.get('remux') === 'true';
+    const replaceMediaSource = searchParams.get('replace-source') === 'true';
 
     useEffect(() => {
         addBlobUrl(videoFile);
     }, [videoFile]);
 
-    return <VideoPlayer videoFile={videoFile} channel={channel} popOut={popOut} remux={remux} {...props} />;
+    return (
+        <VideoPlayer
+            videoFile={videoFile}
+            channel={channel}
+            popOut={popOut}
+            replaceMediaSource={replaceMediaSource}
+            {...props}
+        />
+    );
 }
 
 interface ContentProps {

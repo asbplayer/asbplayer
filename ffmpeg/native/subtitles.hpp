@@ -4,7 +4,7 @@
 #include "bitmap-subtitles.hpp"
 #include "diagnostics.hpp"
 #include "error.hpp"
-#include "host_io.hpp"
+#include "media_helpers.hpp"
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -289,6 +289,7 @@ struct SubtitleOutput {
     };
 
     uint32_t track_key;
+    int64_t origin_ms;
     AVCodecContext* decoder = nullptr;
     AVCodecContext* encoder = nullptr;
     AVFormatContext* format = nullptr;
@@ -304,7 +305,8 @@ struct SubtitleOutput {
     size_t decoded_cues = 0;
     size_t decode_errors = 0;
 
-    SubtitleOutput(uint32_t track_key, AVStream* stream) : track_key(track_key), source(stream) {}
+    SubtitleOutput(uint32_t track_key, AVStream* stream, int64_t origin_ms)
+        : track_key(track_key), origin_ms(origin_ms), source(stream) {}
 
     ~SubtitleOutput() {
         if (this->decode_errors > 0) {
@@ -526,9 +528,15 @@ struct SubtitleOutput {
                     return error;
                 }
 
-                const int64_t boundary = packet->pts == AV_NOPTS_VALUE
+                int64_t boundary = packet->pts == AV_NOPTS_VALUE
                     ? AV_NOPTS_VALUE
                     : av_rescale_q(packet->pts, this->source->time_base, milliseconds);
+                if (boundary != AV_NOPTS_VALUE) {
+                    int64_t shifted = 0;
+                    boundary = __builtin_sub_overflow(boundary, this->origin_ms, &shifted)
+                                   ? AV_NOPTS_VALUE
+                                   : std::max<int64_t>(0, shifted);
+                }
                 if ((error = this->bitmap->interrupt(boundary)) < 0) return error;
                 ++this->decode_errors;
                 // PGS and DVB can leave partially updated state and have no decoder flush callback.
@@ -558,9 +566,10 @@ struct SubtitleOutput {
             return AVERROR_INVALIDDATA;
         }
 
-        const int64_t base_ms = av_rescale_q(pts, AV_TIME_BASE_Q, milliseconds);
+        const int64_t raw_base_ms = av_rescale_q(pts, AV_TIME_BASE_Q, milliseconds);
+        int64_t base_ms = 0;
         int64_t start = 0;
-        if (base_ms == AV_NOPTS_VALUE ||
+        if (raw_base_ms == AV_NOPTS_VALUE || __builtin_sub_overflow(raw_base_ms, this->origin_ms, &base_ms) ||
             __builtin_add_overflow(base_ms, static_cast<int64_t>(subtitle.start_display_time), &start)) {
             avsubtitle_free(&subtitle);
             return AVERROR_INVALIDDATA;
@@ -717,8 +726,20 @@ inline const char* extract_subtitles(double size, const uint32_t* track_keys, si
     if (error < 0) return subtitle_failure("Could not open subtitle input", error);
 
     // The MP4 probe uses file track IDs because FFmpeg may classify some entries as data.
+    // MPEG-TS/M2TS uses elementary stream PIDs (stream->id) for the same reason.
     // Matroska uses the ordinal among FFmpeg subtitle streams, including unsupported codecs.
     const bool mp4 = av_match_name("mov", input.format->iformat->name) != 0;
+    const bool is_mpegts = is_mpegts_format(input.format);
+    int64_t origin_ms = 0;
+    if (is_mpegts) {
+        error = avformat_find_stream_info(input.format, nullptr);
+        if (error < 0) return subtitle_failure("Could not inspect subtitle input", error);
+        if (input.format->start_time != AV_NOPTS_VALUE) {
+            const int64_t start_ms = av_rescale_q(input.format->start_time, AV_TIME_BASE_Q, milliseconds);
+            if (start_ms != AV_NOPTS_VALUE && start_ms > 0) origin_ms = start_ms;
+        }
+    }
+    const bool by_stream_id = mp4 || is_mpegts;
     std::map<uint32_t, AVStream*> subtitle_streams_by_key;
     uint32_t subtitle_index = 0;
     int video_width = 0, video_height = 0;
@@ -730,7 +751,7 @@ inline const char* extract_subtitles(double size, const uint32_t* track_keys, si
             av_freep(&stream->codecpar->extradata);
             stream->codecpar->extradata_size = 0;
         } else if (type == AVMEDIA_TYPE_SUBTITLE) {
-            const uint32_t key = mp4 ? static_cast<uint32_t>(stream->id) : subtitle_index++;
+            const uint32_t key = by_stream_id ? static_cast<uint32_t>(stream->id) : subtitle_index++;
             subtitle_streams_by_key.emplace(key, stream);
         } else if (type == AVMEDIA_TYPE_VIDEO && !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC) &&
                    video_width <= 0 && video_height <= 0) {
@@ -765,7 +786,7 @@ inline const char* extract_subtitles(double size, const uint32_t* track_keys, si
                       track_key, stream->index, avcodec_get_name(stream->codecpar->codec_id),
                       stream->time_base.num, stream->time_base.den, bitmap ? "asbimg" : "srt");
         runtime_diagnostic(DiagnosticLevel::trace, message);
-        auto output = std::make_unique<SubtitleOutput>(track_key, stream);
+        auto output = std::make_unique<SubtitleOutput>(track_key, stream, origin_ms);
         if ((error = output->open(video_width, video_height)) < 0) {
             return subtitle_failure("Could not open subtitle output", error);
         }

@@ -268,8 +268,119 @@ try {
         ],
         'An oversized bitmap closes the previous cue and leaves the next display intact'
     );
+    // MPEG-TS/M2TS PGS extraction by elementary stream PID with non-zero Blu-ray PTS offset (600s).
+    const m2tsPgs = resolve(root, 'pgs-offset.m2ts');
+    execFileSync('ffmpeg', [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-copyts',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=size=320x180:rate=25:duration=10',
+        '-i',
+        resolve(root, 'repeated-pgs.mkv'),
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:s:0',
+        '-c:v',
+        'libx264',
+        '-g',
+        '25',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:s',
+        'copy',
+        '-f',
+        'mpegts',
+        '-mpegts_m2ts_mode',
+        '1',
+        '-output_ts_offset',
+        '600',
+        m2tsPgs,
+    ]);
+    const pgsProbe = JSON.parse(
+        execFileSync('ffprobe', [
+            '-v',
+            'error',
+            '-select_streams',
+            's:0',
+            '-show_entries',
+            'stream=id',
+            '-of',
+            'json',
+            m2tsPgs,
+        ]).toString('utf8')
+    );
+    const pgsPid = Number(pgsProbe.streams?.[0]?.id);
+    assert.ok(Number.isInteger(pgsPid) && pgsPid > 0, `Expected valid M2TS PGS PID, got ${pgsPid}`);
+    await load('pgs-offset.m2ts');
+    const m2tsRecords = imageRecords(pgsPid);
+    assert.ok(m2tsRecords.length >= 2, `Expected M2TS PGS cues, got ${m2tsRecords.length}`);
+    assert.ok(
+        Math.abs(m2tsRecords[0].start - 2000) < 200,
+        `M2TS PGS cue start must be normalized to ~2000ms (not 602000ms), got ${m2tsRecords[0].start}`
+    );
+    // MPEG-TS DVB subtitle extraction by elementary stream PID with PES framing (requires dvbsub parser) and PTS offset.
+    const tsDvb = resolve(root, 'dvb-offset.ts');
+    execFileSync('ffmpeg', [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-y',
+        '-copyts',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc=size=320x240:rate=25:duration=10',
+        '-fix_sub_duration',
+        '-i',
+        resolve(root, 'bitmap.sup'),
+        '-map',
+        '0:v:0',
+        '-map',
+        '1:s:0',
+        '-c:v',
+        'libx264',
+        '-g',
+        '25',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:s',
+        'dvbsub',
+        '-f',
+        'mpegts',
+        '-output_ts_offset',
+        '600',
+        tsDvb,
+    ]);
+    const dvbProbe = JSON.parse(
+        execFileSync('ffprobe', [
+            '-v',
+            'error',
+            '-select_streams',
+            's:0',
+            '-show_entries',
+            'stream=id',
+            '-of',
+            'json',
+            tsDvb,
+        ]).toString('utf8')
+    );
+    const dvbPid = Number(dvbProbe.streams?.[0]?.id);
+    assert.ok(Number.isInteger(dvbPid) && dvbPid > 0, `Expected valid MPEG-TS DVB PID, got ${dvbPid}`);
+    await load('dvb-offset.ts');
+    const tsDvbRecords = imageRecords(dvbPid);
+    assert.equal(tsDvbRecords.length, 2, `Expected 2 MPEG-TS DVB cues, got ${tsDvbRecords.length}`);
+    assert.ok(
+        Math.abs(tsDvbRecords[0].start - 2000) < 200,
+        `MPEG-TS DVB cue start must be normalized to ~2000ms (not 602000ms), got ${tsDvbRecords[0].start}`
+    );
     process.stdout.write(
-        'WASM subtitle regressions passed: track identity, presentation timing, reordered cues, text normalization, slow reads, zlib, PGS/DVD/DVB bitmaps\n'
+        'WASM subtitle regressions passed: track identity, presentation timing, reordered cues, text normalization, slow reads, zlib, PGS/DVD/DVB bitmaps, and MPEG-TS/M2TS PID extraction\n'
     );
 } finally {
     await rm(root, { recursive: true, force: true });

@@ -530,6 +530,156 @@ try {
         checkTone(result.audio, 4, 5, `${format} after repeated timestamp rounding`);
     }
 
+    // Real-world mkvmerge MKVs pack 8 AAC frames per laced Matroska block, causing matroskadec's
+    // integer-ms lace interpolation to drift by ~1.3-2 ms per lace (e.g. 0, 21, ..., 148, 171 ms).
+    // Mid-stream jitter must not trigger sample trims or zero-silence splices (audible pops).
+    {
+        const cleanAac = join(root, 'laced-source.mkv');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=${toneHz}:sample_rate=${sampleRate}:duration=4`,
+            '-ac',
+            `${channels}`,
+            '-c:a',
+            'aac',
+            cleanAac
+        );
+        const bytes = await readFile(cleanAac);
+        const readVint = (buf, offset) => {
+            const first = buf[offset];
+            let length = 1;
+            while (length <= 8 && !(first & (0x80 >> (length - 1)))) ++length;
+            let value = first & ((1 << (8 - length)) - 1);
+            for (let index = 1; index < length; ++index) value = value * 256 + buf[offset + index];
+            return { value, length };
+        };
+        const encodeVintSize = (size) => {
+            if (size < 0x7f) return Buffer.from([0x80 | size]);
+            if (size < 0x3fff) return Buffer.from([0x40 | (size >> 8), size & 0xff]);
+            if (size < 0x1fffff) return Buffer.from([0x20 | (size >> 16), (size >> 8) & 0xff, size & 0xff]);
+            return Buffer.from([0x10 | (size >> 24), (size >> 16) & 0xff, (size >> 8) & 0xff, size & 0xff]);
+        };
+        const clusterIndex = bytes.indexOf(Buffer.from([0x1f, 0x43, 0xb6, 0x75]));
+        assert.ok(clusterIndex >= 0, 'laced fixture source has a Cluster');
+        const clusterSize = readVint(bytes, clusterIndex + 4);
+        let cursor = clusterIndex + 4 + clusterSize.length;
+        const clusterEnd = cursor + clusterSize.value;
+        const frames = [];
+        while (cursor < clusterEnd) {
+            const id = bytes[cursor];
+            const size = readVint(bytes, cursor + 1);
+            const bodyStart = cursor + 1 + size.length;
+            const bodyEnd = bodyStart + size.value;
+            if (id === 0xa3) {
+                const track = readVint(bytes, bodyStart);
+                frames.push({
+                    trackBytes: bytes.subarray(bodyStart, bodyStart + track.length),
+                    payload: bytes.subarray(bodyStart + track.length + 3, bodyEnd),
+                });
+            }
+            cursor = bodyEnd;
+        }
+        assert.ok(frames.length >= 160, `laced fixture expected >=160 AAC frames, got ${frames.length}`);
+
+        const lacedElements = [Buffer.from([0xe7, 0x81, 0x00])];
+        for (let group = 0; group * 8 < frames.length; ++group) {
+            const slice = frames.slice(group * 8, group * 8 + 8);
+            const blockTimecode = Math.round((group * 8 * 1024 * 1000) / sampleRate);
+            const blockDuration = Math.floor((slice.length * 1024 * 1000) / sampleRate);
+            const xiphSizes = [slice.length - 1];
+            for (let index = 0; index < slice.length - 1; ++index) {
+                let remaining = slice[index].payload.length;
+                while (remaining >= 255) {
+                    xiphSizes.push(255);
+                    remaining -= 255;
+                }
+                xiphSizes.push(remaining);
+            }
+            const header = Buffer.alloc(slice[0].trackBytes.length + 3);
+            slice[0].trackBytes.copy(header, 0);
+            header.writeInt16BE(blockTimecode, slice[0].trackBytes.length);
+            header[slice[0].trackBytes.length + 2] = slice.length > 1 ? 0x02 : 0x00;
+            const blockData = Buffer.concat([
+                header,
+                ...(slice.length > 1 ? [Buffer.from(xiphSizes)] : []),
+                ...slice.map((frame) => frame.payload),
+            ]);
+            const blockElement = Buffer.concat([Buffer.from([0xa1]), encodeVintSize(blockData.length), blockData]);
+            const durationElement = Buffer.from([0x9b, 0x81, blockDuration]);
+            const groupBody = Buffer.concat([blockElement, durationElement]);
+            lacedElements.push(Buffer.concat([Buffer.from([0xa0]), encodeVintSize(groupBody.length), groupBody]));
+        }
+        const lacedClusterBody = Buffer.concat(lacedElements);
+        const lacedCluster = Buffer.concat([
+            Buffer.from([0x1f, 0x43, 0xb6, 0x75]),
+            encodeVintSize(lacedClusterBody.length),
+            lacedClusterBody,
+        ]);
+        const lacedMkv = Buffer.concat([bytes.subarray(0, clusterIndex), lacedCluster]);
+        const segmentIndex = lacedMkv.indexOf(Buffer.from([0x18, 0x53, 0x80, 0x67]));
+        const segmentSize = readVint(lacedMkv, segmentIndex + 4);
+        if (segmentSize.length === 8) {
+            lacedMkv.set([0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff], segmentIndex + 4);
+        }
+        const lacedAac = join(root, 'laced-aac.mkv');
+        await writeFile(lacedAac, lacedMkv);
+
+        const cleanResult = await transcode(cleanAac);
+        const lacedResult = await transcode(lacedAac);
+        checkTone(lacedResult.audio, 0.3, 3.5, 'laced Matroska AAC tone');
+        checkSampleCount(lacedResult, cleanResult.audio.length / channels, 'laced Matroska AAC sample count');
+        assert.ok(
+            maximumSampleStep(lacedResult.audio, 0.3, 3.5) < 2 * maximumSampleStep(cleanResult.audio, 0.3, 3.5),
+            'laced Matroska AAC must not introduce discontinuity clicks into a steady tone'
+        );
+        assert.ok(
+            !lacedResult.diagnostics.some(
+                ({ source, message }) =>
+                    source === 'runtime' && /inserted [1-9]\d* silence|trimmed [1-9]\d*/.test(message)
+            ),
+            `laced Matroska AAC must not splice mid-stream: ${JSON.stringify(lacedResult.diagnostics)}`
+        );
+    }
+
+    // Small leading A/V offsets (<50 ms) must still be preserved by initial alignment.
+    {
+        const smallOffset = join(root, 'small-offset.mkv');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'color=c=black:s=32x32:r=25:d=2',
+            '-itsoffset',
+            '0.025',
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=${toneHz}:sample_rate=${sampleRate}:duration=1.5`,
+            '-c:v',
+            'mpeg4',
+            '-c:a',
+            'eac3',
+            smallOffset
+        );
+        const smallOffsetResult = await transcode(smallOffset);
+        assert.ok(
+            smallOffsetResult.audio
+                .subarray(0, 0.02 * sampleRate * channels)
+                .every((sample) => Math.abs(sample) < 0.001),
+            '25 ms leading offset retains leading silence'
+        );
+        checkTone(smallOffsetResult.audio, 0.2, 1.0, '25 ms leading offset');
+        assert.ok(
+            smallOffsetResult.diagnostics.some(
+                ({ source, level, message }) =>
+                    source === 'runtime' && level === 'trace' && /inserted [1-9]\d* silence samples/.test(message)
+            ),
+            '25 ms leading offset records initial silence padding'
+        );
+    }
+
     // Like the ffmpeg CLI, damaged frames must not discard the track. Their timestamp gap keeps sync.
     const intact = join(root, 'intact.mkv');
     ffmpeg(
@@ -872,8 +1022,459 @@ try {
         }
     }
 
+    // MPEG-TS/M2TS with 600s Blu-ray PTS offset: verify 0-based audio streaming, seeking, and clipping.
+    {
+        const m2tsFile = join(root, 'bluray-offset.m2ts');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc=size=160x90:rate=25:duration=10',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=440:sample_rate=48000:duration=5',
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=997:sample_rate=48000:duration=5',
+            '-filter_complex',
+            '[1:a][2:a]concat=n=2:v=0:a=1[a]',
+            '-map',
+            '0:v',
+            '-map',
+            '[a]',
+            '-c:v',
+            'libx264',
+            '-g',
+            '25',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            'ac3',
+            '-b:a',
+            '192k',
+            '-f',
+            'mpegts',
+            '-mpegts_m2ts_mode',
+            '1',
+            '-output_ts_offset',
+            '600',
+            m2tsFile
+        );
+        const m2tsBytes = await readFile(m2tsFile);
+        const chunks = [];
+        module.asbReadInput = (offset, pointer, length) => {
+            const bytes = m2tsBytes.subarray(offset, offset + length);
+            module.HEAPU8.set(bytes, pointer);
+            return bytes.length;
+        };
+        module.asbWriteOutput = (_handle, pointer, length) => {
+            chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+            return length;
+        };
+        const openPtr = module._asb_audio_stream_open(m2tsBytes.length, 0);
+        assert.ok(openPtr, `m2ts audio_stream_open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const opened = JSON.parse(module.UTF8ToString(openPtr));
+        assert.ok(opened.duration >= 9.0 && opened.duration <= 11.0, `m2ts duration: ${opened.duration}`);
+        const initSegment = Buffer.concat(chunks.splice(0));
+
+        const read0Ptr = module._asb_audio_stream_read(opened.handle);
+        assert.ok(read0Ptr, `m2ts initial read failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const read0 = JSON.parse(module.UTF8ToString(read0Ptr));
+        assert.ok(read0.start < 0.2 && read0.end >= 1.8, `m2ts initial bounds: ${JSON.stringify(read0)}`);
+        const chunk0File = join(root, 'm2ts-chunk-0.webm');
+        await writeFile(chunk0File, Buffer.concat([initSegment, ...chunks.splice(0)]));
+        checkTone(decode(chunk0File), 0.3, 1.5, 'm2ts 600s-offset initial chunk', 440);
+
+        assert.equal(module._asb_audio_stream_seek(opened.handle, 6.0), 0, 'm2ts forward seek failed');
+        const read6Ptr = module._asb_audio_stream_read(opened.handle);
+        assert.ok(read6Ptr, `m2ts forward seek read failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const read6 = JSON.parse(module.UTF8ToString(read6Ptr));
+        assert.ok(read6.start >= 5.8 && read6.end >= 7.8, `m2ts seek bounds: ${JSON.stringify(read6)}`);
+        const chunk6File = join(root, 'm2ts-chunk-6.webm');
+        await writeFile(chunk6File, Buffer.concat([initSegment, ...chunks.splice(0)]));
+        checkTone(decode(chunk6File), 0.3, 1.5, 'm2ts 600s-offset seek chunk', 997);
+        module._asb_audio_stream_close(opened.handle);
+
+        const clipDuration = module._asb_clip_audio(m2tsBytes.length, 0, 6.0, 8.5);
+        assert.ok(
+            Math.abs(clipDuration - 2.5) < 0.1,
+            `m2ts clip_audio expected ~2.5s, got ${clipDuration}: ${module.UTF8ToString(module._asb_last_error())}`
+        );
+        const m2tsClipFile = join(root, 'm2ts-clip.webm');
+        await writeFile(m2tsClipFile, Buffer.concat(chunks.splice(0)));
+        checkTone(decode(m2tsClipFile), 0.2, 2.0, 'm2ts 600s-offset audio clip [6.0, 8.5]', 997);
+    }
+
+    // AAC-LATM (stream_type 0x11) inside MPEG-TS.
+    {
+        const latmTs = join(root, 'aac-latm.ts');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=f=${toneHz}:sample_rate=${sampleRate}:duration=2`,
+            '-ac',
+            '2',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '128k',
+            '-f',
+            'mpegts',
+            '-mpegts_flags',
+            '+latm',
+            latmTs
+        );
+        const result = await transcode(latmTs);
+        checkTone(result.audio, 0.2, 1.8, 'MPEG-TS AAC-LATM');
+    }
+
+    // Plain 188-byte .ts (no HDMV descriptor) with DTS (0x82), TrueHD (0x83), and Opus (requires opus parser).
+    for (const [codec, label] of [
+        ['dca', 'Plain MPEG-TS DTS (0x82)'],
+        ['truehd', 'Plain MPEG-TS TrueHD (0x83)'],
+        ['libopus', 'Plain MPEG-TS Opus'],
+    ]) {
+        const tsFile = join(root, `plain-${codec}.ts`);
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc=size=160x90:rate=25:duration=3',
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=f=${toneHz}:sample_rate=${sampleRate}:duration=3`,
+            '-ac',
+            '2',
+            '-c:v',
+            'libx264',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            codec,
+            '-strict',
+            'experimental',
+            '-f',
+            'mpegts',
+            tsFile
+        );
+        const result = await transcode(tsFile);
+        checkTone(result.audio, 0.3, 2.5, label);
+    }
+
+    // Blu-ray LPCM (pcm_bluray, stream_type 0x80) inside a 192-byte BDAV M2TS fixture.
+    {
+        const crc32Mpeg = (bytes) => {
+            let crc = 0xffffffff;
+            for (const byte of bytes) {
+                crc ^= byte << 24;
+                for (let bit = 0; bit < 8; ++bit) {
+                    crc = crc & 0x80000000 ? ((crc << 1) ^ 0x04c11db7) >>> 0 : (crc << 1) >>> 0;
+                }
+            }
+            return crc >>> 0;
+        };
+        const m2tsPacket = (pid, payload, { pusi = false, cc = 0 } = {}) => {
+            const packet = Buffer.alloc(192, 0xff);
+            packet.writeUInt32BE(0, 0);
+            packet[4] = 0x47;
+            packet[5] = (pusi ? 0x40 : 0x00) | ((pid >> 8) & 0x1f);
+            packet[6] = pid & 0xff;
+            const space = 184;
+            if (payload.length < space) {
+                const stuff = space - payload.length;
+                packet[7] = 0x30 | (cc & 0x0f);
+                packet[8] = stuff - 1;
+                if (stuff > 1) packet[9] = 0x00;
+                payload.copy(packet, 8 + stuff);
+            } else {
+                packet[7] = 0x10 | (cc & 0x0f);
+                payload.copy(packet, 8, 0, space);
+            }
+            return packet;
+        };
+        const psiSection = (tableId, body) => {
+            const len = body.length + 4;
+            const header = Buffer.from([tableId, 0xb0 | ((len >> 8) & 0x0f), len & 0xff]);
+            const withoutCrc = Buffer.concat([header, body]);
+            const crc = Buffer.alloc(4);
+            crc.writeUInt32BE(crc32Mpeg(withoutCrc), 0);
+            return Buffer.concat([Buffer.from([0x00]), withoutCrc, crc]);
+        };
+        const encodePts = (pts90k) => {
+            const v = BigInt(pts90k);
+            return Buffer.from([
+                Number(0x21n | (((v >> 30n) & 0x07n) << 1n)),
+                Number((v >> 22n) & 0xffn),
+                Number(0x01n | (((v >> 15n) & 0x7fn) << 1n)),
+                Number((v >> 7n) & 0xffn),
+                Number(0x01n | ((v & 0x7fn) << 1n)),
+            ]);
+        };
+        const pat = psiSection(0x00, Buffer.from([0x00, 0x01, 0xc1, 0x00, 0x00, 0x00, 0x01, 0xe1, 0x00]));
+        const pmtBody = Buffer.from([
+            0x00,
+            0x01,
+            0xc1,
+            0x00,
+            0x00,
+            0xe1,
+            0x01,
+            0xf0,
+            0x06,
+            0x05,
+            0x04,
+            0x48,
+            0x44,
+            0x4d,
+            0x56, // registration descriptor "HDMV"
+            0x80,
+            0xf1,
+            0x00,
+            0xf0,
+            0x00, // stream_type 0x80 (Blu-ray LPCM) on PID 0x1100
+        ]);
+        const pmt = psiSection(0x02, pmtBody);
+
+        const outPackets = [];
+        let ccPat = 0;
+        let ccPmt = 0;
+        let ccAudio = 0;
+        const frames = 200; // 200 * 5ms = 1.0s at 48 kHz
+        const samplesPerFrame = 240;
+        for (let frame = 0; frame < frames; ++frame) {
+            if (frame % 40 === 0) {
+                outPackets.push(m2tsPacket(0x0000, pat, { pusi: true, cc: ccPat++ }));
+                outPackets.push(m2tsPacket(0x0100, pmt, { pusi: true, cc: ccPmt++ }));
+            }
+            const pcmBytes = samplesPerFrame * channels * 2;
+            const lpcm = Buffer.alloc(4 + pcmBytes);
+            lpcm.writeUInt16BE(pcmBytes, 0);
+            lpcm[2] = 0x31; // stereo (3), 48 kHz (1)
+            lpcm[3] = 0x40; // 16-bit (1)
+            for (let s = 0; s < samplesPerFrame; ++s) {
+                const sampleIndex = frame * samplesPerFrame + s;
+                const sample = Math.round(0.25 * 32767 * Math.sin((2 * Math.PI * toneHz * sampleIndex) / sampleRate));
+                lpcm.writeInt16BE(sample, 4 + s * 4);
+                lpcm.writeInt16BE(sample, 4 + s * 4 + 2);
+            }
+            const pts90k = 54000000 + frame * 450; // 600s offset + 5ms/frame at 90 kHz
+            const pesHeader = Buffer.concat([
+                Buffer.from([0x00, 0x00, 0x01, 0xbd]),
+                Buffer.from([((8 + lpcm.length) >> 8) & 0xff, (8 + lpcm.length) & 0xff]),
+                Buffer.from([0x80, 0x80, 0x05]),
+                encodePts(pts90k),
+            ]);
+            const pes = Buffer.concat([pesHeader, lpcm]);
+            for (let offset = 0; offset < pes.length; offset += 184) {
+                outPackets.push(
+                    m2tsPacket(0x1100, pes.subarray(offset, Math.min(offset + 184, pes.length)), {
+                        pusi: offset === 0,
+                        cc: ccAudio++,
+                    })
+                );
+            }
+        }
+        const lpcmM2ts = join(root, 'bluray-lpcm.m2ts');
+        await writeFile(lpcmM2ts, Buffer.concat(outPackets));
+        const result = await transcode(lpcmM2ts);
+        checkTone(result.audio, 0.15, 0.85, 'Blu-ray M2TS LPCM (pcm_bluray)');
+    }
+
+    // Multi-track TrueHD + AC-3 track indexing alignment (ensures trackIndex 0 selects TrueHD and trackIndex 1 selects AC-3).
+    {
+        const truehdMulti = join(root, 'truehd-ac3-multi.mkv');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'color=c=black:s=32x32:r=25:d=2',
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=${toneHz}:sample_rate=${sampleRate}:duration=2`,
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=${secondToneHz}:sample_rate=${sampleRate}:duration=2`,
+            '-map',
+            '0:v',
+            '-map',
+            '1:a',
+            '-map',
+            '2:a',
+            '-c:v',
+            'mpeg4',
+            '-c:a:0',
+            'truehd',
+            '-strict',
+            'experimental',
+            '-c:a:1',
+            'ac3',
+            truehdMulti
+        );
+        checkTone((await transcode(truehdMulti, { trackIndex: 0 })).audio, 0.2, 1.5, 'TrueHD track 0', toneHz);
+        checkTone(
+            (await transcode(truehdMulti, { trackIndex: 1 })).audio,
+            0.2,
+            1.5,
+            'AC-3 track 1 after TrueHD',
+            secondToneHz
+        );
+    }
+
+    // Standalone audio containers: MP3 (with ID3v2 + cover art), WAV (PCM + IMA ADPCM), FLAC, Ogg (Vorbis + Opus), and raw ADTS AAC.
+    {
+        const coverPng = join(root, 'cover.png');
+        ffmpeg('-f', 'lavfi', '-i', 'color=c=blue:s=32x32:d=0.1', '-frames:v', '1', coverPng);
+
+        const buildTwoTone = (outputPath, ...extraArgs) => {
+            ffmpeg(
+                '-f',
+                'lavfi',
+                '-i',
+                'sine=f=440:sample_rate=48000:duration=5',
+                '-f',
+                'lavfi',
+                '-i',
+                `sine=f=${toneHz}:sample_rate=48000:duration=5`,
+                '-filter_complex',
+                '[0:a][1:a]concat=n=2:v=0:a=1[a]',
+                '-map',
+                '[a]',
+                ...extraArgs,
+                outputPath
+            );
+        };
+
+        const mp3File = join(root, 'standalone.mp3');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=440:sample_rate=48000:duration=5',
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=f=${toneHz}:sample_rate=48000:duration=5`,
+            '-i',
+            coverPng,
+            '-filter_complex',
+            '[0:a][1:a]concat=n=2:v=0:a=1[a]',
+            '-map',
+            '[a]',
+            '-map',
+            '2:v',
+            '-c:a',
+            'libmp3lame',
+            '-b:a',
+            '128k',
+            '-c:v',
+            'copy',
+            '-disposition:v:0',
+            'attached_pic',
+            '-metadata',
+            'title=Test MP3',
+            mp3File
+        );
+
+        const wavPcmFile = join(root, 'standalone-pcm.wav');
+        buildTwoTone(wavPcmFile, '-c:a', 'pcm_s16le');
+
+        const wavAdpcmFile = join(root, 'standalone-adpcm.wav');
+        buildTwoTone(wavAdpcmFile, '-c:a', 'adpcm_ima_wav');
+
+        const flacFile = join(root, 'standalone.flac');
+        buildTwoTone(flacFile, '-c:a', 'flac');
+
+        const oggVorbisFile = join(root, 'standalone-vorbis.ogg');
+        buildTwoTone(oggVorbisFile, '-c:a', 'libvorbis', '-q:a', '4');
+
+        const oggOpusFile = join(root, 'standalone.opus');
+        buildTwoTone(oggOpusFile, '-c:a', 'libopus', '-b:a', '96k');
+
+        const adtsAacFile = join(root, 'standalone.aac');
+        buildTwoTone(adtsAacFile, '-c:a', 'aac', '-b:a', '128k', '-f', 'adts');
+
+        const clipStandalone = async (file, label) => {
+            const bytes = await readFile(file);
+            const chunks = [];
+            module.asbReadInput = (offset, pointer, length) => {
+                const slice = bytes.subarray(offset, offset + length);
+                module.HEAPU8.set(slice, pointer);
+                return slice.length;
+            };
+            module.asbWriteOutput = (_handle, pointer, length) => {
+                chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+                return length;
+            };
+            const clipDuration = module._asb_clip_audio(bytes.length, 0, 6.0, 8.5);
+            assert.ok(
+                Math.abs(clipDuration - 2.5) < 0.1,
+                `${label} clip_audio expected ~2.5s, got ${clipDuration}: ${module.UTF8ToString(module._asb_last_error())}`
+            );
+            const outFile = join(root, `${label.replace(/[^a-z0-9]+/gi, '-')}-clip.webm`);
+            await writeFile(outFile, Buffer.concat(chunks));
+            checkTone(decode(outFile), 0.2, 2.0, `${label} clip [6.0, 8.5]`, toneHz);
+        };
+
+        await clipStandalone(mp3File, 'MP3 with ID3v2 and cover art');
+        await clipStandalone(wavPcmFile, 'WAV PCM');
+        await clipStandalone(wavAdpcmFile, 'WAV IMA ADPCM');
+        await clipStandalone(flacFile, 'FLAC');
+        await clipStandalone(oggVorbisFile, 'Ogg Vorbis');
+        await clipStandalone(oggOpusFile, 'Ogg Opus');
+        await clipStandalone(adtsAacFile, 'ADTS AAC');
+
+        // Verify stateful on-demand streaming + seeking for Ogg Vorbis & Ogg Opus (Safari Ogg playback path).
+        for (const [file, label] of [
+            [oggVorbisFile, 'Ogg Vorbis'],
+            [oggOpusFile, 'Ogg Opus'],
+        ]) {
+            const bytes = await readFile(file);
+            const chunks = [];
+            module.asbReadInput = (offset, pointer, length) => {
+                const slice = bytes.subarray(offset, offset + length);
+                module.HEAPU8.set(slice, pointer);
+                return slice.length;
+            };
+            module.asbWriteOutput = (_handle, pointer, length) => {
+                chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
+                return length;
+            };
+            const openPtr = module._asb_audio_stream_open(bytes.length, 0);
+            assert.ok(openPtr, `${label} audio_stream_open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+            const opened = JSON.parse(module.UTF8ToString(openPtr));
+            assert.ok(opened.duration >= 9.5 && opened.duration <= 10.5, `${label} duration: ${opened.duration}`);
+            try {
+                const initSegment = Buffer.concat(chunks.splice(0));
+                const read0Ptr = module._asb_audio_stream_read(opened.handle);
+                assert.ok(read0Ptr, `${label} initial read failed: ${module.UTF8ToString(module._asb_last_error())}`);
+                const read0 = JSON.parse(module.UTF8ToString(read0Ptr));
+                assert.ok(read0.start < 0.2 && read0.end >= 1.8, `${label} initial bounds: ${JSON.stringify(read0)}`);
+                const chunk0File = join(root, `${label.replace(/[^a-z0-9]+/gi, '-')}-0.webm`);
+                await writeFile(chunk0File, Buffer.concat([initSegment, ...chunks.splice(0)]));
+                checkTone(decode(chunk0File), 0.3, 1.5, `${label} initial chunk`, 440);
+
+                assert.equal(module._asb_audio_stream_seek(opened.handle, 6.0), 0, `${label} forward seek failed`);
+                const read6Ptr = module._asb_audio_stream_read(opened.handle);
+                assert.ok(read6Ptr, `${label} seek read failed: ${module.UTF8ToString(module._asb_last_error())}`);
+                const read6 = JSON.parse(module.UTF8ToString(read6Ptr));
+                assert.ok(read6.start >= 5.8 && read6.end >= 7.8, `${label} seek bounds: ${JSON.stringify(read6)}`);
+                const chunk6File = join(root, `${label.replace(/[^a-z0-9]+/gi, '-')}-6.webm`);
+                await writeFile(chunk6File, Buffer.concat([initSegment, ...chunks.splice(0)]));
+                checkTone(decode(chunk6File), 0.3, 1.5, `${label} seek chunk`, toneHz);
+            } finally {
+                module._asb_audio_stream_close(opened.handle);
+            }
+        }
+    }
+
     process.stdout.write(
-        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization, stateful WebM/Opus audio streaming & seeking, and on-demand audio clipping\n'
+        'WASM audio regressions passed: common audio formats, MP4/MKV AAC track selection, MP4 preroll/positive start, negative audio preroll, remuxed timestamp rounding, Matroska offset, AC3 layout/rate changes, DTS/TrueHD timestamp rounding, corrupt frames/timestamps, resampler/Opus finalization, stateful WebM/Opus/MPEG-TS/M2TS/Ogg audio streaming & seeking, on-demand audio clipping (including MP3/WAV/FLAC/Ogg/ADTS), AAC-LATM, and Blu-ray LPCM\n'
     );
 } finally {
     await rm(root, { recursive: true, force: true });

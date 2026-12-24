@@ -41,3 +41,122 @@ export const mp4Track = (handler: string, format: string, version = 0, id = 1, t
         )
     );
 };
+
+export interface MpegTsTestStream {
+    readonly streamType: number;
+    readonly pid: number;
+    readonly descriptors?: Uint8Array;
+}
+
+export interface MpegTsTestPes {
+    readonly pid: number;
+    readonly data: Uint8Array;
+}
+
+export const tsRegistrationDescriptor = (fourcc: string) => concat(Buffer.from([0x05, fourcc.length]), utf8(fourcc));
+
+export const tsIso639Descriptor = (language: string) =>
+    concat(Buffer.from([0x0a, 4]), utf8(language), Buffer.from([0x00]));
+
+export const tsDvbSubtitlingDescriptor = (language: string) =>
+    concat(Buffer.from([0x59, 8]), utf8(language), Buffer.from([0x10, 0x00, 0x01, 0x00, 0x01]));
+
+const packetizeTs = (pid: number, payload: Uint8Array, { m2ts }: { m2ts: boolean }): Uint8Array[] => {
+    const packets: Uint8Array[] = [];
+    const packetSize = m2ts ? 192 : 188;
+    const syncOffset = m2ts ? 4 : 0;
+    for (let offset = 0, cc = 0; offset < payload.length; offset += 184, ++cc) {
+        const chunk = payload.subarray(offset, Math.min(offset + 184, payload.length));
+        const packet = Buffer.alloc(packetSize, 0xff);
+        if (m2ts) packet.writeUInt32BE(0, 0);
+        packet[syncOffset] = 0x47;
+        packet[syncOffset + 1] = (offset === 0 ? 0x40 : 0x00) | ((pid >> 8) & 0x1f);
+        packet[syncOffset + 2] = pid & 0xff;
+        if (chunk.length < 184) {
+            const stuff = 184 - chunk.length;
+            packet[syncOffset + 3] = 0x30 | (cc & 0x0f);
+            packet[syncOffset + 4] = stuff - 1;
+            if (stuff > 1) packet[syncOffset + 5] = 0x00;
+            packet.set(chunk, syncOffset + 4 + stuff);
+        } else {
+            packet[syncOffset + 3] = 0x10 | (cc & 0x0f);
+            packet.set(chunk, syncOffset + 4);
+        }
+        packets.push(packet);
+    }
+    return packets;
+};
+
+const psiTable = (tableId: number, body: Uint8Array): Uint8Array => {
+    const sectionLength = body.length + 4;
+    return concat(
+        Buffer.from([0x00, tableId, 0xb0 | ((sectionLength >> 8) & 0x0f), sectionLength & 0xff]),
+        body,
+        Buffer.alloc(4)
+    );
+};
+
+/** Builds a minimal 188-byte MPEG-TS or 192-byte BDAV M2TS container with PAT, PMT, and PES payloads. */
+export const mpegTs = ({
+    m2ts = false,
+    pmtPid = 0x0100,
+    programDescriptors = new Uint8Array(0),
+    streams = [],
+    pes = [],
+}: {
+    m2ts?: boolean;
+    pmtPid?: number;
+    programDescriptors?: Uint8Array;
+    streams?: readonly MpegTsTestStream[];
+    pes?: readonly MpegTsTestPes[];
+}): Uint8Array => {
+    const patBody = Buffer.from([
+        0x00,
+        0x01,
+        0xc1,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0xe0 | ((pmtPid >> 8) & 0x1f),
+        pmtPid & 0xff,
+    ]);
+    const esEntries = streams.map(({ streamType, pid, descriptors = new Uint8Array(0) }) =>
+        concat(
+            Buffer.from([
+                streamType,
+                0xe0 | ((pid >> 8) & 0x1f),
+                pid & 0xff,
+                0xf0 | ((descriptors.length >> 8) & 0x0f),
+                descriptors.length & 0xff,
+            ]),
+            descriptors
+        )
+    );
+    const pmtHeader = Buffer.from([
+        0x00,
+        0x01,
+        0xc1,
+        0x00,
+        0x00,
+        0xe1,
+        0x01,
+        0xf0 | ((programDescriptors.length >> 8) & 0x0f),
+        programDescriptors.length & 0xff,
+    ]);
+    const pmtBody = concat(pmtHeader, programDescriptors, ...esEntries);
+
+    const packets: Uint8Array[] = [
+        ...packetizeTs(0x0000, psiTable(0x00, patBody), { m2ts }),
+        ...packetizeTs(pmtPid, psiTable(0x02, pmtBody), { m2ts }),
+    ];
+    for (const { pid, data } of pes) {
+        const pesPayload = concat(Buffer.from([0x00, 0x00, 0x01, 0xe0, 0x00, 0x00, 0x80, 0x00, 0x00]), data);
+        packets.push(...packetizeTs(pid, pesPayload, { m2ts }));
+    }
+    // Pad to at least 4 packets so stride detection verifies 4 consecutive sync bytes.
+    while (packets.length < 4) {
+        packets.push(...packetizeTs(0x1fff, Buffer.alloc(184, 0xff), { m2ts }));
+    }
+    return concat(...packets);
+};
