@@ -34,6 +34,8 @@ const Harness = ({
                 data-conversion-id={conversion.conversionId}
                 data-track-index={conversion.trackIndex}
                 data-required={conversion.required}
+                data-replaces-media-source={conversion.replacesMediaSource ? 'true' : 'false'}
+                data-probed-file-id={conversion.probedFile?.id}
             >
                 {conversion.codecName}
             </output>
@@ -233,4 +235,27 @@ it('keeps the live stream when confirming the default track under requireExterna
     await render(multi, host, 0, undefined, true);
     expect(state()).toBe('on-demand');
     expect(output().getAttribute('data-conversion-id')).toBe(initialConversionId);
+});
+
+it('replaces the primary media source for unplayable Ogg audio and preserves that flag on failure', async () => {
+    const host = new TestHost();
+    const oggHeader = new Uint8Array(36);
+    oggHeader.set([0x4f, 0x67, 0x67, 0x53], 0); // OggS
+    oggHeader[5] = 0x02;
+    oggHeader[26] = 1;
+    oggHeader[27] = 8;
+    oggHeader.set([0x01, 0x76, 0x6f, 0x72, 0x62, 0x69, 0x73, 0x00], 28); // \x01vorbis
+    const oggFile: FileWithId = { id: 'podcast', file: new File([oggHeader], 'podcast.ogg') };
+
+    await render(oggFile, host);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-required')).toBe('true');
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
+    expect(output().getAttribute('data-probed-file-id')).toBe('podcast');
+    expect(output().textContent).toBe('VORBIS');
+
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-fail]')!.click());
+    expect(state()).toBe('failed');
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
+    expect(output().getAttribute('data-probed-file-id')).toBe('podcast');
 });

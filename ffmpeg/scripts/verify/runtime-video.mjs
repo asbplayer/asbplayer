@@ -234,7 +234,107 @@ try {
         expectedTag: 'hvc1',
     });
 
-    // 3. HEVC Main 10 hev1 MP4 with repeated in-band headers + B-frames + audio -> strict hvc1 fMP4
+    // 3. H.264 MPEG-TS (.ts) with B-frames + audio (tests Annex B -> AVCC and default 1.4s TS start_time)
+    const h264Ts = resolve(workspace, 'h264-bframes.ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=8',
+        '-c:v',
+        'libx264',
+        '-g',
+        '50',
+        '-keyint_min',
+        '50',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-f',
+        'mpegts',
+        h264Ts,
+    ]);
+    await verifyStreamCase({
+        name: 'h264-ts',
+        inputPath: h264Ts,
+        expectedCodecName: 'h264',
+        expectedTag: 'avc1',
+    });
+
+    // 4. H.264 Blu-ray M2TS (.m2ts, 192-byte BDAV packets + 600s PTS offset)
+    const h264M2ts = resolve(workspace, 'h264-bluray.m2ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=8',
+        '-c:v',
+        'libx264',
+        '-g',
+        '50',
+        '-keyint_min',
+        '50',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'ac3',
+        '-f',
+        'mpegts',
+        '-mpegts_m2ts_mode',
+        '1',
+        '-output_ts_offset',
+        '600',
+        h264M2ts,
+    ]);
+    await verifyStreamCase({
+        name: 'h264-m2ts',
+        inputPath: h264M2ts,
+        expectedCodecName: 'h264',
+        expectedTag: 'avc1',
+    });
+
+    // 5. HEVC Main 10 MPEG-TS (.ts, Annex B -> hvc1 extradata + seeking + 1-GOP)
+    const hevcTs = resolve(workspace, 'hevc-main10.ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-c:v',
+        'libx265',
+        '-x265-params',
+        'keyint=50:min-keyint=50:scenecut=0:bframes=2:log-level=error',
+        '-pix_fmt',
+        'yuv420p10le',
+        '-f',
+        'mpegts',
+        hevcTs,
+    ]);
+    await verifyStreamCase({
+        name: 'hevc-ts',
+        inputPath: hevcTs,
+        expectedCodecName: 'hevc',
+        expectedTag: 'hvc1',
+    });
+
+    // 6. HEVC Main 10 hev1 MP4 with repeated in-band headers + B-frames + audio -> strict hvc1 fMP4
     const hevcHev1Mp4 = resolve(workspace, 'hevc-hev1-repeat.mp4');
     await runFfmpeg([
         '-f',
@@ -302,7 +402,80 @@ try {
         'remuxed hvc1 output must strip in-band VPS/SPS/PPS'
     );
 
-    process.stdout.write('WASM video remux runtime tests passed (MKV + hev1 MP4 -> H.264/HEVC hvc1 + seeks + 1-GOP)\n');
+    // 7. Long-GOP B-frame M2TS: verifies backward seek into GOP 0 never skips frame 0 (DTS < container start_time)
+    // and mid-GOP seeks land on the latest keyframe <= target rather than overshooting by multiple GOPs.
+    const longGopM2ts = resolve(workspace, 'h264-long-gop-bframes.m2ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=20',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=20',
+        '-c:v',
+        'libx264',
+        '-g',
+        '125',
+        '-keyint_min',
+        '125',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'ac3',
+        '-f',
+        'mpegts',
+        '-mpegts_m2ts_mode',
+        '1',
+        '-output_ts_offset',
+        '600',
+        longGopM2ts,
+    ]);
+    {
+        const inputBytes = await readFile(longGopM2ts);
+        activeInput = inputBytes;
+        outputChunks = [];
+        const openPtr = module._asb_video_remux_open(inputBytes.byteLength, 0);
+        assert.ok(openPtr, `long-gop-m2ts: open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const openInfo = JSON.parse(module.UTF8ToString(openPtr));
+        try {
+            takeOutput();
+            // Seek to 12.5s (inside GOP 2: [10s..15s]); must land on GOP 2, not GOP 0 or GOP 1.
+            assert.equal(module._asb_video_remux_seek(openInfo.handle, 12.5), 0);
+            const midPtr = module._asb_video_remux_read(openInfo.handle);
+            assert.ok(midPtr, 'long-gop-m2ts: mid read failed');
+            const midInfo = JSON.parse(module.UTF8ToString(midPtr));
+            takeOutput();
+            assert.ok(
+                midInfo.start >= 9.5 && midInfo.start <= 10.5 && midInfo.end >= 14.5,
+                `long-gop-m2ts: seek(12.5s) should cover GOP [10..15], got ${JSON.stringify(midInfo)}`
+            );
+
+            // Seek backward near the start (0.5s and 0.0s, inside GOP 0: [0s..5s]); must return GOP 0, never GOP 1 [5..10].
+            for (const nearStart of [0.5, 0.0]) {
+                assert.equal(module._asb_video_remux_seek(openInfo.handle, nearStart), 0);
+                const ptr = module._asb_video_remux_read(openInfo.handle);
+                assert.ok(ptr, `long-gop-m2ts: near-start read (${nearStart}s) failed`);
+                const info = JSON.parse(module.UTF8ToString(ptr));
+                takeOutput();
+                assert.ok(
+                    info.start < 0.25 && info.end >= 4.5,
+                    `long-gop-m2ts: seek(${nearStart}s) should return GOP 0 [0..5], got ${JSON.stringify(info)}`
+                );
+            }
+        } finally {
+            module._asb_video_remux_close(openInfo.handle);
+        }
+    }
+
+    process.stdout.write(
+        'WASM video remux runtime tests passed (MKV + MPEG-TS + M2TS + hev1 MP4 -> H.264/HEVC hvc1 + seeks + 1-GOP)\n'
+    );
 } finally {
     await rm(workspace, { recursive: true, force: true });
 }

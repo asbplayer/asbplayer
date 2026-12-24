@@ -2,6 +2,7 @@ import { preferredMediaSource } from '@project/common/media-stream/media-source-
 import ByteReader from '@project/common/media-probe/byte-reader';
 import { isoBmffVideoTracks } from '@project/common/media-probe/iso-bmff';
 import { matroskaVideoTracks } from '@project/common/media-probe/matroska';
+import { probeMpegTs } from '@project/common/media-probe/mpeg-ts';
 import { browserCanPlayType, memoizeProbeByBlob, sniffContainer } from '@project/common/media-probe/probe-helpers';
 import { asbTrace, asbWarn } from '@project/common/util/log';
 
@@ -19,7 +20,8 @@ interface ProbedVideoTrack {
 
 type ProbedVideoContainer =
     | { readonly format: 'matroska'; readonly tracks: readonly ProbedVideoTrack[] }
-    | { readonly format: 'iso-bmff'; readonly tracks: readonly ProbedVideoTrack[] };
+    | { readonly format: 'iso-bmff'; readonly tracks: readonly ProbedVideoTrack[] }
+    | { readonly format: 'mpeg-ts'; readonly tracks: readonly ProbedVideoTrack[] };
 
 export interface RemuxVideoTarget {
     readonly trackIndex: number;
@@ -189,6 +191,24 @@ const probeVideoContainer = memoizeProbeByBlob(async (blob: Blob): Promise<Probe
             }),
         };
     }
+
+    const mpegTs = await probeMpegTs(blob);
+    if (mpegTs) {
+        return {
+            format: 'mpeg-ts',
+            tracks: mpegTs.videoTracks.map((track, trackIndex) => ({
+                trackIndex,
+                codec: track.codec,
+                codecId: track.codecId,
+                isDefault: trackIndex === 0,
+                fmp4MimeType: track.avcProfileBytes
+                    ? formatAvcFmp4MimeType(track.avcProfileBytes)
+                    : track.hevcProfileTierLevel
+                      ? formatHevcFmp4MimeType(track.hevcProfileTierLevel)
+                      : undefined,
+            })),
+        };
+    }
 });
 
 const selectSupportedRemuxTarget = (
@@ -227,6 +247,8 @@ const selectSupportedRemuxTarget = (
  * - Matroska is remuxed when the browser cannot play Matroska natively (e.g. Safari/iOS).
  * - `hev1`-tagged HEVC MP4s are remuxed to `hvc1` when the browser rejects `hev1` natively
  *   but supports `hvc1` in MSE/ManagedMediaSource (Safari/iOS).
+ * - MPEG-TS and Blu-ray M2TS are remuxed on all browsers because raw TS/M2TS blobs are not
+ *   natively playable in HTMLVideoElement (even when Safari advertises video/mp2t for HLS).
  */
 export const videoRequiresRemux = async (blob: Blob, signal: AbortSignal): Promise<RemuxVideoTarget | undefined> => {
     if (!preferredMediaSource()) return;
@@ -245,6 +267,8 @@ export const videoRequiresRemux = async (blob: Blob, signal: AbortSignal): Promi
         if (browserCanPlayType(matroskaMimeType)) return;
         return selectSupportedRemuxTarget('MKV', container.tracks);
     }
+
+    if (container.format === 'mpeg-ts') return selectSupportedRemuxTarget('MPEG-TS', container.tracks);
 
     const selected = container.tracks[0];
     if (selected?.codecId !== 'hev1') return;

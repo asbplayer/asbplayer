@@ -11,7 +11,7 @@ type RemuxedVideoResult = (
     readonly fail: (remuxId: number, error: unknown) => void;
 };
 
-/** Probes whether a Matroska or `hev1` MP4 video needs copy-only fMP4 remuxing (e.g. on Safari/iOS). */
+/** Probes whether a Matroska, MPEG-TS/M2TS, or `hev1` MP4 video needs copy-only fMP4 remuxing. */
 export const useRemuxedVideo = (source: FfmpegSourcePayload | undefined): RemuxedVideoResult => {
     const [result, setResult] = useState<{
         id: string;

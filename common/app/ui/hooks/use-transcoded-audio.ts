@@ -7,12 +7,19 @@ import {
     defaultAudioTrack,
     probeAudioTracks,
 } from '@project/common/media-probe';
-import type { ProbedAudioTrack } from '@project/common/media-probe';
+import type { AudioTranscodeTarget, ProbedAudioTrack } from '@project/common/media-probe';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 
 type TranscodedAudio = AudioConversion & {
     /** Mining must use the chosen audio, even if conversion is unavailable or fails. */
     readonly required: boolean;
+    /**
+     * True when the transcoded audio stream replaces the primary `<video>` element's `src`
+     * (audio-only containers the browser cannot play natively, such as `.ogg`/`.opus` on Safari).
+     */
+    readonly replacesMediaSource?: boolean;
+    /** The file whose latest audio probe has settled; stays set across track switches on the same file. */
+    readonly probedFile?: FileWithId;
     /** Display name of the source codec being converted, e.g. "E-AC-3". */
     readonly codecName?: string;
     readonly fail: (conversionId: number, error: unknown) => void;
@@ -37,6 +44,7 @@ export const useTranscodedAudio = ({
         conversion: AudioConversion;
         track?: ProbedAudioTrack;
         required: boolean;
+        replacesMediaSource?: boolean;
     }>();
     // Confirming the track that auto-selection already resolved (undefined -> default trackIndex) keeps the live stream
     // and preserves its terminal state if playback later fails.
@@ -63,9 +71,17 @@ export const useTranscodedAudio = ({
         const controller = new AbortController();
         const { signal } = controller;
         const conversionId = ++nextConversionId.current;
-        let track: ProbedAudioTrack | undefined;
+        let track: AudioTranscodeTarget | undefined;
         let required = audioTrackIndex !== undefined || requireExternalAudio;
-        const update = (conversion: AudioConversion) => setResult({ request, conversion, track, required });
+        let replacesMediaSource = false;
+        const update = (conversion: AudioConversion) =>
+            setResult({
+                request,
+                conversion,
+                track,
+                required,
+                replacesMediaSource: replacesMediaSource || undefined,
+            });
 
         void (async () => {
             try {
@@ -84,11 +100,13 @@ export const useTranscodedAudio = ({
                     update({ state: 'idle' });
                     return;
                 }
+                replacesMediaSource = Boolean(track.replacesMediaSource);
 
                 asbTrace('audio/transcode', 'Using on-demand audio stream', {
                     fileId: videoFile.id,
                     trackIndex: track.trackIndex,
                     codec: track.codec,
+                    replacesMediaSource,
                 });
                 update({
                     state: 'on-demand',
@@ -126,13 +144,16 @@ export const useTranscodedAudio = ({
     return useMemo<TranscodedAudio>(() => {
         if (!videoFile || !host) return { state: 'idle', required: false, fail };
         if (result?.request !== request) {
+            const probedFile = result?.request.videoFile === videoFile ? videoFile : undefined;
             return audioTrackIndex !== undefined || requireExternalAudio
-                ? { state: 'pending', required: true, fail }
-                : { state: 'idle', required: false, fail };
+                ? { state: 'pending', required: true, probedFile, fail }
+                : { state: 'idle', required: false, probedFile, fail };
         }
         return {
             ...result.conversion,
             required: result.required,
+            replacesMediaSource: result.replacesMediaSource,
+            probedFile: videoFile,
             codecName: result.track ? audioCodecDisplayName(result.track.codec) : undefined,
             fail,
         };

@@ -127,6 +127,12 @@ describe('MediaSources', () => {
         ]);
     });
 
+    it.each(['broadcast.ts', 'disc.m2ts', 'camera.MTS'])('accepts %s as a video file', (name) => {
+        const video = source(name);
+        const sources = MediaSources.fromFiles([video], { pendingEmbedded: false });
+        expect(sources.videoFile).toBe(video);
+    });
+
     it('groups interleaved fragments in track order and uses their first filenames as track names', () => {
         const sources = MediaSources.fromFiles(
             [

@@ -3,6 +3,7 @@ import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 const videoFileTypes = {
     'video/x-matroska': ['.mkv'],
     'video/mp4': ['.mp4', '.m4v'],
+    'video/mp2t': ['.ts', '.m2ts', '.mts'],
     'video/x-msvideo': ['.avi'],
     'video/webm': ['.webm'],
 };

@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { createInputReader } from '@project/ffmpeg';
 
 const maximumReadBytes = 64 * 1024;
-const readAheadBytes = 4 * 1024 * 1024;
+const initialReadAheadBytes = 256 * 1024;
+const maximumReadAheadBytes = 4 * 1024 * 1024;
 
 // Model the synchronous browser file boundary with bytes, without mocking the reader.
 class MemoryBlob extends Blob {
@@ -58,34 +59,78 @@ it('rejects an incomplete host file read', () => {
     expect(() => reader.readAt(0, 3)).toThrow('unexpected number of bytes');
 });
 
-it('reuses the 4 MiB window across 64 KiB reads and seeks, then clips read-ahead at EOF', () => {
-    const file = new MemoryBlob(bytesAt(0, 2 * readAheadBytes + 32));
+it('ramps sequential read-ahead up to 4 MiB and resets to 256 KiB on random seeks', () => {
+    const file = new MemoryBlob(bytesAt(0, 3 * maximumReadAheadBytes + 1024));
     const reads: number[] = [];
     const reader = createInputReader(file, (slice) => {
         reads.push(slice.size);
         return readSlice(slice);
     });
+
+    // Random probes stay bounded at initialReadAheadBytes (256 KiB) instead of pulling 4 MiB.
     const first = reader.readAt(0, 3);
     expect(first).toEqual(bytesAt(0, 3));
-    expect(reader.readAt(3, maximumReadBytes)).toEqual(bytesAt(3, maximumReadBytes));
+    expect(reader.readAt(3, maximumReadBytes - 3)).toEqual(bytesAt(3, maximumReadBytes - 3));
     expect(reader.readAt(1, 2)).toEqual(bytesAt(1, 2));
-    expect(reads).toEqual([readAheadBytes]);
+    expect(reads).toEqual([initialReadAheadBytes]);
 
-    const crossing = readAheadBytes - 2;
-    expect(reader.readAt(crossing, 4)).toEqual(bytesAt(crossing, 4));
-    expect(reader.readAt(readAheadBytes + 17, 7)).toEqual(bytesAt(readAheadBytes + 17, 7));
-    expect(reads).toEqual([readAheadBytes, readAheadBytes]);
+    // Sequential continuation doubles read-ahead: 256K -> 512K -> 1M -> 2M -> 4M -> 4M.
+    const sequentialLimit = 2 * maximumReadAheadBytes;
+    let cursor = initialReadAheadBytes;
+    while (cursor < sequentialLimit) {
+        const chunk = Math.min(maximumReadBytes, sequentialLimit - cursor);
+        expect(reader.readAt(cursor, chunk)).toEqual(bytesAt(cursor, chunk));
+        cursor += chunk;
+    }
+    expect(reads).toEqual([
+        256 * 1024,
+        512 * 1024,
+        1024 * 1024,
+        2 * 1024 * 1024,
+        maximumReadAheadBytes,
+        maximumReadAheadBytes,
+    ]);
 
+    // Random jump resets read-ahead back to 256 KiB, and EOF clips cleanly.
+    reads.length = 0;
     expect(reader.readAt(2, 4)).toEqual(bytesAt(2, 4));
     expect(reader.readAt(file.size - 2, 4)).toEqual(bytesAt(file.size - 2, 2));
     expect(reader.readAt(file.size, maximumReadBytes)).toHaveLength(0);
-    expect(reads).toEqual([readAheadBytes, readAheadBytes, readAheadBytes, 2]);
+    expect(reads).toEqual([initialReadAheadBytes, 2]);
     expect(first).toEqual(bytesAt(0, 3));
+});
+
+it('coalesces backward-stepping EOF probes into backward-aligned slices', () => {
+    const fileSize = 1024 * 1024;
+    const file = new MemoryBlob(bytesAt(0, fileSize));
+    const slices: [number, number][] = [];
+    const reader = createInputReader(
+        {
+            size: fileSize,
+            slice: (start = 0, end = fileSize) => {
+                slices.push([start, end]);
+                return file.slice(start, end);
+            },
+        } as unknown as Blob,
+        readSlice
+    );
+
+    // Model FFmpeg ff_find_last_ts stepping backward exponentially from EOF: -2K .. -512K.
+    for (const back of [2, 4, 8, 16, 32, 64, 128, 256, 512]) {
+        const offset = fileSize - back * 1024;
+        expect(reader.readAt(offset, 2048)).toEqual(bytesAt(offset, 2048));
+    }
+
+    expect(slices).toEqual([
+        [fileSize - 2 * 1024, fileSize],
+        [fileSize - 258 * 1024, fileSize - 2 * 1024],
+        [fileSize - 770 * 1024, fileSize - 258 * 1024],
+    ]);
 });
 
 it('keeps read-ahead bounded and accurate when seeking above 4 GiB', () => {
     const start = 2 ** 32 + 1;
-    const end = start + readAheadBytes + 40;
+    const end = start + initialReadAheadBytes + 40;
     const slices: [number, number][] = [];
     const file = {
         size: end,
@@ -97,10 +142,10 @@ it('keeps read-ahead bounded and accurate when seeking above 4 GiB', () => {
     const reader = createInputReader(file, readSlice);
     expect(reader.readAt(start, 2)).toEqual(bytesAt(start, 2));
     expect(reader.readAt(start + 3, 2)).toEqual(bytesAt(start + 3, 2));
-    const crossing = start + readAheadBytes - 2;
+    const crossing = start + initialReadAheadBytes - 2;
     expect(reader.readAt(crossing, 4)).toEqual(bytesAt(crossing, 4));
     expect(slices).toEqual([
-        [start, start + readAheadBytes],
+        [start, start + initialReadAheadBytes],
         [crossing, end],
     ]);
 });

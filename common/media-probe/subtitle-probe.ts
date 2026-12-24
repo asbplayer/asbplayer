@@ -1,6 +1,7 @@
 import ByteReader from '@project/common/media-probe/byte-reader';
 import { isMatroskaWebVttCodec, matroskaSubtitleTracks } from '@project/common/media-probe/matroska';
 import { isoBmffSubtitleTracks } from '@project/common/media-probe/iso-bmff';
+import { probeMpegTs } from '@project/common/media-probe/mpeg-ts';
 import { sniffContainer } from '@project/common/media-probe/probe-helpers';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import type { SubtitleOutputFormat } from '@project/ffmpeg/protocol';
@@ -8,7 +9,7 @@ import type { SubtitleOutputFormat } from '@project/ffmpeg/protocol';
 export interface EmbeddedSubtitleTrack {
     /** Zero-based position among subtitle tracks, including unsupported codecs. */
     readonly trackIndex: number;
-    /** Native extraction identity: MP4 track ID or Matroska subtitle ordinal. */
+    /** Native extraction identity: MP4 track ID, MPEG-TS elementary stream PID, or Matroska subtitle ordinal. */
     readonly trackKey: number | undefined;
     readonly codec: string;
     readonly language?: string;
@@ -122,6 +123,23 @@ export const probeSubtitleTracks = async (
                 supported:
                     trackKey !== undefined &&
                     (track.format === 'tx3g' || track.format === 'text' || track.format === 'dvd_subtitle'),
+            });
+        });
+    }
+    const mpegTs = await probeMpegTs(blob, signal);
+    if (mpegTs) {
+        const seenTrackKeys = new Set<number>();
+        return mpegTs.subtitleTracks.map((track, index) => {
+            const trackKey = track.pid > 0 && !seenTrackKeys.has(track.pid) ? track.pid : undefined;
+            if (trackKey !== undefined) seenTrackKeys.add(trackKey);
+            return subtitle({
+                trackIndex: index,
+                trackKey,
+                codec: track.codec,
+                language: track.language,
+                title: undefined,
+                supported:
+                    trackKey !== undefined && (track.codec === 'hdmv_pgs_subtitle' || track.codec === 'dvb_subtitle'),
             });
         });
     }
