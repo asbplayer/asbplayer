@@ -51,6 +51,7 @@ interface HarnessOptions {
     videoElementSubtitles?: { [tabId: number]: SubtitleModel[] };
     videoElementPlaybackStates?: { [tabId: number]: RequestPlaybackStateResponse };
     asbplayerSubtitles?: { [asbplayerId: string]: SubtitleModel[] };
+    asbplayerPlaybackStates?: { [asbplayerId: string]: RequestPlaybackStateResponse };
     asbplayerPublishes?: boolean;
     asbplayerResponds?: boolean;
     unreachableTabIds?: number[];
@@ -63,6 +64,7 @@ const harness = ({
     videoElementSubtitles = {},
     videoElementPlaybackStates = {},
     asbplayerSubtitles = {},
+    asbplayerPlaybackStates = {},
     asbplayerPublishes = true,
     asbplayerResponds = true,
     unreachableTabIds = [],
@@ -132,7 +134,9 @@ const harness = ({
                     ? { subtitles: toSubtitleCues(filterByTracks(subtitles, externalCommand.body.trackNumbers)) }
                     : externalCommand.command === 'mine-subtitle'
                       ? { published: asbplayerPublishes }
-                      : {};
+                      : externalCommand.command === 'get-playback-state'
+                        ? { playbackState: asbplayerPlaybackStates[asbplayerId] }
+                        : {};
             return {
                 command: 'external-command-response',
                 messageId: 'forwarded',
@@ -711,9 +715,39 @@ describe('get-playback-state', () => {
         expect(await handlers.onGetPlaybackState('unknown')).toBeUndefined();
     });
 
-    it('returns undefined for local media', async () => {
+    it('forwards local media to the asbplayer app that plays it', async () => {
         const asbplayer = asbplayerInstance('app', 3);
-        const { handlers } = harness({ asbplayers: [asbplayer], activeTabId: 3 });
+        const { handlers, asbplayerCommands } = harness({
+            asbplayers: [asbplayer, asbplayerInstance('other-app', 4)],
+            activeTabId: 3,
+            asbplayerPlaybackStates: { app: playbackState(3000), 'other-app': playbackState(4000) },
+        });
+
+        expect(await handlers.onGetPlaybackState(localMediaId(asbplayer.id))).toEqual(playbackState(3000));
+        expect(asbplayerCommands).toEqual([
+            {
+                asbplayerId: 'app',
+                externalCommand: expect.objectContaining({
+                    command: 'get-playback-state',
+                    body: { mediaId: localMediaId(asbplayer.id) },
+                }),
+            },
+        ]);
+    });
+
+    it("defaults to the active tab's asbplayer app", async () => {
+        const { handlers } = harness({
+            asbplayers: [asbplayerInstance('app', 3), asbplayerInstance('other-app', 4)],
+            activeTabId: 4,
+            asbplayerPlaybackStates: { app: playbackState(3000), 'other-app': playbackState(4000) },
+        });
+
+        expect((await handlers.onGetPlaybackState(undefined))?.currentTimeMs).toBe(4000);
+    });
+
+    it('returns undefined when the asbplayer app does not answer', async () => {
+        const asbplayer = asbplayerInstance('app', 3);
+        const { handlers } = harness({ asbplayers: [asbplayer], activeTabId: 3, asbplayerResponds: false });
 
         expect(await handlers.onGetPlaybackState(localMediaId(asbplayer.id))).toBeUndefined();
     });
