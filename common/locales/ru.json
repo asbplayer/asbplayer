@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "При включении asbplayer предварительно рендерит элементы текста субтитров вне экрана, повторно используя эти элементы для отображения субтитров. Это позволяет постоянно менять текст субтитров с помощью внешнего кода перед их отображением.",
         "recordingBind": "Запись",
         "recordWithAudioPlayback": "Запись с аудиовоспроизведением",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Запомнить задержку субтитров",
         "sentenceField": "Поле предложения (все дорожки)",
         "streamingVideo": "Потоковое видео",

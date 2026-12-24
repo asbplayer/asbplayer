@@ -435,7 +435,7 @@ function PlayerComponent(
             remuxedVideo.state === 'idle' &&
             transcodedAudio.state === 'idle' &&
             !transcodedAudio.required &&
-            !supportsNativeAudioRecording()
+            (settings.useFfmpegForAudioCapture || !supportsNativeAudioRecording())
         ) {
             return { mode: 'native', trackIndex: nativeAudioTrackIndex };
         }
@@ -445,6 +445,7 @@ function PlayerComponent(
         transcodedAudio.trackIndex,
         transcodedAudio.required,
         remuxedVideo.state,
+        settings.useFfmpegForAudioCapture,
         nativeAudioTrackIndex,
     ]);
     const ffmpegAudioClip = useFfmpegAudioClip(ffmpegSource, ffmpegAudioClipTarget);
@@ -1324,7 +1325,6 @@ function PlayerComponent(
                                           name: videoFile.file.name,
                                           blobUrl: createBlobUrl(videoFile.file),
                                           audioTrack: channel?.selectedAudioTrack,
-                                          playbackRate: channel?.playbackRate,
                                           ffmpegAudioTrackIndex: ffmpegClip?.trackIndex,
                                           ffmpegVideoTrackIndex: remuxedVideo.trackIndex,
                                           audioUnavailable: miningAudio.required && !ffmpegClip ? true : undefined,

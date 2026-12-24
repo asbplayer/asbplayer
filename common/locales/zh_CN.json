@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "启用后在后台预渲染字幕元素，便于外部脚本进行预处理。",
         "recordingBind": "录音快捷键",
         "recordWithAudioPlayback": "录制并监听音频",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "记住字幕偏移量",
         "sentenceField": "例句字段",
         "streamingVideo": "在线视频",

@@ -98,6 +98,10 @@ The search includes notes added within the last two Anki days and stops at the f
 
 asbplayer uses the browser's built-in [MediaRecorder](https://developer.mozilla.org/ja/docs/Web/API/MediaRecorder) API to record audio from local video files. This setting configures whether sound should play during recording.
 
+### Use FFmpeg to capture audio from local video {#use-ffmpeg-to-capture-audio-from-local-video}
+
+When enabled, asbplayer extracts audio clips from supported local media containers directly with FFmpeg instead of recording in real time through the browser, falling back to browser recording for unsupported containers or codecs. This avoids real-time waiting and browser-specific recording glitches. FFmpeg is only downloaded on first use when triggered (and also automatically used when the browser does not support real-time recording).
+
 ### Re-encode audio as mp3 {#re-encode-audio-as-mp3}
 
 Recorded audio is not encoded as an `mp3` by default. This setting will cause audio to be re-encoded as an `mp3`. In general there's no reason to turn this setting off, especially for users who want to review their cards on iOS.

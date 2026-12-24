@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "Jos käytössä, asbplayer ennakoi tekstityksen tekstielementit offscreen elementissä, ja käyttää uudelleen näitä elementtejä tekstityksen näyttöön. Tämä sallii ulkoisen koodin pysyvästi muokata tekstityksen tekstiä ennen kuin se näytetään.",
         "recordingBind": "Tallennetaan",
         "recordWithAudioPlayback": "Toista ääntä tallennettaessa paikallista videota",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Muista tekstityksen siirtymä",
         "sentenceField": "Laitekenttä (kaikki kappaleet)",
         "streamingVideo": "Videon striimaus",

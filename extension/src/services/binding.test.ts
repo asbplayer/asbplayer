@@ -82,7 +82,10 @@ vi.mock('@project/extension/src/controllers/anki-ui-controller', () => ({
 }));
 vi.mock('@project/extension/src/controllers/controls-controller', () => ({
     __esModule: true,
-    default: class ControlsController {},
+    default: class ControlsController {
+        show() {}
+        async hide() {}
+    },
 }));
 vi.mock('@project/extension/src/controllers/drag-controller', () => ({
     __esModule: true,
@@ -104,6 +107,7 @@ vi.mock('@project/extension/src/controllers/mobile-video-overlay-controller', ()
         disposeOverlay() {}
         setPlaybackModes() {}
         show() {}
+        hide() {}
         async updateModel() {}
     },
 }));
@@ -3214,4 +3218,199 @@ describe('Binding playback mode integration', () => {
             binding.unbind();
         }
     );
+
+    it('records streaming audio at 1x and restores the previous playback rate when finished', async () => {
+        await storage.set({
+            playbackRate: 1.5,
+            rememberPlaybackRate: true,
+            playbackRateNotificationEnabled: true,
+            streamingRecordMedia: true,
+            streamingTakeScreenshot: false,
+        });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const subtitle = makeSubtitle({ text: 'Fast line' });
+        sendSubtitles(binding, [subtitle]);
+        expect(video.playbackRate).toBe(1.5);
+        notification.mockClear();
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'copy-subtitle',
+                        postMineAction: PostMineAction.none,
+                        subtitle,
+                        surroundingSubtitles: [subtitle],
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(video.playbackRate).toBe(1);
+        video.dispatchEvent(new Event('ratechange'));
+        expect(browser.runtime.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.objectContaining({
+                    command: 'record-media-and-forward-subtitle',
+                    playbackRate: 1,
+                }),
+            })
+        );
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: { command: 'recording-finished' },
+                },
+                {},
+                () => undefined
+            );
+        }
+        await flushPlaybackTiming();
+
+        expect(video.playbackRate).toBe(1.5);
+        video.dispatchEvent(new Event('ratechange'));
+        expect(await storage.get('playbackRate')).toEqual({ playbackRate: 1.5 });
+        expect(notification).not.toHaveBeenCalled();
+        binding.unbind();
+    });
+
+    it('restores playback rate if play fails before streaming rerecord starts', async () => {
+        await storage.set({ playbackRate: 1.4, streamingRecordMedia: true });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        sendSubtitles(binding, [makeSubtitle()]);
+        expect(video.playbackRate).toBe(1.4);
+
+        vi.spyOn(binding, 'play').mockRejectedValueOnce(new Error('Autoplay blocked'));
+        await expect(
+            binding.rerecord(0, 1000, {
+                type: 'initial',
+                open: true,
+                canRerecord: true,
+                text: '',
+                subtitle: makeSubtitle(),
+                surroundingSubtitles: [makeSubtitle()],
+                source: '',
+                url: '',
+                subtitleFileName: 'test.srt',
+                mediaTimestamp: 0,
+            } as any)
+        ).rejects.toThrow('Autoplay blocked');
+
+        expect(binding.recordingMedia).toBe(false);
+        expect(binding.recordingPostMineAction).toBeUndefined();
+        expect(video.playbackRate).toBe(1.4);
+        binding.unbind();
+    });
+
+    it('restores hidden screenshot UI and clears recording metadata if _copySubtitle fails before recording starts', async () => {
+        await storage.set({
+            playbackRate: 1.4,
+            streamingRecordMedia: true,
+            streamingTakeScreenshot: true,
+            streamingCleanScreenshot: true,
+        });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        const showControlsSpy = vi.spyOn(binding.controlsController, 'show');
+        vi.spyOn(binding.controlsController, 'hide').mockResolvedValue(undefined);
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const subtitle = makeSubtitle();
+        sendSubtitles(binding, [subtitle]);
+        await vi.advanceTimersByTimeAsync(1100);
+        video.presentFrame(500);
+        await flushPlaybackTiming();
+        expect(displayedSubtitleTexts()).toContain('subtitle');
+
+        let subtitlesHiddenDuringPlay = false;
+        vi.spyOn(binding, 'play').mockImplementationOnce(async () => {
+            subtitlesHiddenDuringPlay = !displayedSubtitleTexts().includes('subtitle');
+            throw new Error('Autoplay blocked');
+        });
+        await expect(
+            binding.copySubtitleForBulk({
+                command: 'copy-subtitle',
+                postMineAction: PostMineAction.exportCard,
+                subtitle,
+                surroundingSubtitles: [subtitle],
+                id: 'card-1',
+            })
+        ).rejects.toThrow('Autoplay blocked');
+        await flushPlaybackTiming();
+
+        expect(subtitlesHiddenDuringPlay).toBe(true);
+        expect(binding.recordingMedia).toBe(false);
+        expect(binding.recordingPostMineAction).toBeUndefined();
+        expect(binding.recordingCardId).toBeUndefined();
+        expect(binding.wasPlayingBeforeRecordingMedia).toBeUndefined();
+        expect(displayedSubtitleTexts()).toContain('subtitle');
+        expect(binding.mobileVideoOverlayController.forceHide).toBe(false);
+        expect(showControlsSpy).toHaveBeenCalledTimes(1);
+        expect(video.playbackRate).toBe(1.4);
+        binding.unbind();
+    });
+
+    it('records manual streaming audio at 1x and restores the previous rate even without loaded subtitles', async () => {
+        await storage.set({ streamingRecordMedia: true, streamingTakeScreenshot: false });
+        const video = createVideo();
+        video.playbackRate = 1.6;
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(binding.synced).toBe(false);
+        expect(video.playbackRate).toBe(1.6);
+
+        await binding._toggleRecordingMedia(PostMineAction.none);
+        expect(video.playbackRate).toBe(1);
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: { command: 'recording-started' },
+                },
+                {},
+                () => undefined
+            );
+        }
+        await binding._toggleRecordingMedia(PostMineAction.none);
+        expect(browser.runtime.sendMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                message: expect.objectContaining({
+                    command: 'stop-recording-media',
+                    playbackRate: 1,
+                }),
+            })
+        );
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: { command: 'recording-finished' },
+                },
+                {},
+                () => undefined
+            );
+        }
+        expect(video.playbackRate).toBe(1.6);
+        binding.unbind();
+    });
 });

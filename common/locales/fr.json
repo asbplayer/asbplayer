@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "Si activé, asbplayer pré-rendra les éléments de texte des sous-titres dans un conteneur hors écran, puis réutilisera ces éléments pour l’affichage des sous-titres. Cela permet à du code externe de modifier de façon persistante le texte des sous-titres avant leur affichage.",
         "recordingBind": "Enregistrement",
         "recordWithAudioPlayback": "Lire l’audio pendant l’enregistrement à partir de la vidéo locale",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Mémoriser le décalage des sous-titres",
         "sentenceField": "Champ Phrase (toutes les pistes)",
         "streamingVideo": "Streaming vidéo",

@@ -774,6 +774,7 @@ export default class VideoChannel {
             ankiFieldSettings,
             customAnkiFieldSettings,
             recordWithAudioPlayback,
+            useFfmpegForAudioCapture,
         } = settings;
         const message: AnkiSettingsToVideoMessage = {
             command: 'ankiSettings',
@@ -813,6 +814,7 @@ export default class VideoChannel {
                 ankiFieldSettings,
                 customAnkiFieldSettings,
                 recordWithAudioPlayback,
+                useFfmpegForAudioCapture,
             },
         };
         this.protocol.postMessage(message);

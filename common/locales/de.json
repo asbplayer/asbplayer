@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "If enabled, asbplayer will pre-render subtitle text elements in an offscreen document, and re-use those elements for subtitle display. This allows external code to persistently modify subtitle text before it is displayed.",
         "recordingBind": "Aufnahme...",
         "recordWithAudioPlayback": "Audiowiedergabe während der Aufnahme von lokalem Video",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Untertiteloffset merken",
         "sentenceField": "Satz-Feld",
         "streamingVideo": "Streaming Video",

@@ -3,6 +3,7 @@ export {
     audioTrackRequiringTranscode,
     defaultAudioTrack,
     defaultPlayableAudioTrack,
+    isFfmpegAudioCodecSupported,
     probeAudioTracks,
 } from './audio-codec-probe';
 export type { AudioTranscodeTarget, ProbedAudioTrack } from './audio-codec-probe';

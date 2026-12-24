@@ -353,6 +353,7 @@ export const settingsSchema = z
             jumpToPreviousTokenState0: keyBindSchema,
         }),
         recordWithAudioPlayback: z.boolean(),
+        useFfmpegForAudioCapture: z.boolean(),
         preferMp3: z.boolean(),
         alwaysUseSubtitleForSentence: z.boolean(),
         tabName: z.string(),

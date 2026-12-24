@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "Jika diaktifkan, asbplayer akan merender teks takarir terlebih dahulu di elemen tersembunyi, lalu menggunakannya kembali untuk ditampilkan. Cara ini memungkinkan kode eksternal memodifikasi teks takarir secara permanen sebelum ditampilkan.",
         "recordingBind": "Perekaman",
         "recordWithAudioPlayback": "Putar audio saat merekam dari video lokal",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Ingat offset takarir",
         "sentenceField": "Kolom Kalimat (semua trek)",
         "streamingVideo": "Video Streaming",
