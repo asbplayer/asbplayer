@@ -115,6 +115,9 @@ class SettingsAccessor {
     get recordWithAudioPlayback() {
         return this.settings.recordWithAudioPlayback;
     }
+    get useFfmpegForAudioCapture() {
+        return this.settings.useFfmpegForAudioCapture;
+    }
     get ankiRefreshBrowserAfterUpdate() {
         return this.settings.ankiRefreshBrowserAfterUpdate;
     }

@@ -63,7 +63,7 @@ it('download calls download once per invocation', async () => {
 });
 
 describe('audio clips from a file', () => {
-    const clipFor = (file: FileModel) => AudioClip.fromFile(file, 0, 1000, 1, false, undefined);
+    const clipFor = (file: FileModel) => AudioClip.fromFile(file, 0, 1000, false);
 
     it('reports no error while the file blob is alive', () => {
         const blobUrl = 'blob:live-video';
@@ -81,6 +81,76 @@ describe('audio clips from a file', () => {
         const file = { id: 'missing-source', name: 'a.mkv', blobUrl };
         expect(clipFor(file).error).toBeUndefined();
         expect(clipFor({ ...file, ffmpegAudioTrackIndex: 0 }).error).toBe(AudioErrorCode.fileLinkLost);
+    });
+
+    it('always records local clips at 1x', async () => {
+        vi.useFakeTimers();
+        const blobUrl = 'blob:live-1x-video';
+        addBlobUrl(blobUrl);
+        const clip = clipFor({ name: 'a.mkv', blobUrl });
+        const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+        let observedPlaybackRate: number | undefined;
+        try {
+            class FakeMediaStream {
+                getVideoTracks() {
+                    return [];
+                }
+                getAudioTracks() {
+                    return [{ enabled: true, stop() {} }];
+                }
+                addTrack() {}
+            }
+            class FakeMediaRecorder {
+                static isTypeSupported = () => true;
+                state = 'inactive';
+                ondataavailable: ((event: { data: Blob }) => void) | null = null;
+                onstop: (() => void) | null = null;
+                start() {
+                    this.state = 'recording';
+                }
+                stop() {
+                    this.state = 'inactive';
+                    this.ondataavailable?.({ data: new Blob(['audio']) });
+                    this.onstop?.();
+                }
+            }
+            class FakeAudio {
+                preload = '';
+                src = '';
+                currentTime = 0;
+                playbackRate = 1;
+                duration = 10;
+                readyState = 4;
+                seeking = false;
+                seekable = { length: 1, end: () => 10 };
+                oncanplay: (() => void) | null = null;
+                onerror: (() => void) | null = null;
+                onended: (() => void) | null = null;
+                pause() {}
+                load() {}
+                removeAttribute() {}
+                captureStream() {
+                    return new FakeMediaStream();
+                }
+                async play() {
+                    observedPlaybackRate = this.playbackRate;
+                }
+            }
+            vi.stubGlobal('Audio', FakeAudio);
+            vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+            vi.stubGlobal('MediaStream', FakeMediaStream);
+            const playPromise = clip.play();
+            await vi.advanceTimersByTimeAsync(150);
+            await playPromise;
+            clip.stop();
+            expect(observedPlaybackRate).toBe(1);
+            // Stop timer should match 1x duration (1000ms + 100ms).
+            expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1100);
+        } finally {
+            vi.unstubAllGlobals();
+            setTimeoutSpy.mockRestore();
+            vi.useRealTimers();
+        }
     });
 });
 

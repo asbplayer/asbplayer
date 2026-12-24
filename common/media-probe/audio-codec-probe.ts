@@ -81,6 +81,7 @@ const ffmpegSupportedAudioCodecs = new Set([
 ]);
 
 export const isFfmpegAudioCodecSupported = (codec: string): boolean => ffmpegSupportedAudioCodecs.has(codec);
+
 const displayNamesByCodec: { [codec: string]: string } = {
     eac3: 'E-AC-3',
     ac3: 'AC-3',
@@ -119,6 +120,8 @@ const isoBmffCodecs: { [format: string]: string } = {
     fl32: 'pcm',
     fl64: 'pcm',
     'raw ': 'pcm',
+    alaw: 'pcm',
+    ulaw: 'pcm',
 };
 
 const matroskaCodecPrefixes: { prefix: string; codec: string }[] = [

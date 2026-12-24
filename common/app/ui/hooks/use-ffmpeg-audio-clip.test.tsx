@@ -146,6 +146,20 @@ it('returns no clip when disabled or when the container has no FFmpeg-demuxable 
     expect(sourceId()).toBeNull();
 });
 
+it('falls back to native capture for an unsupported codec and resumes FFmpeg capture on a supported track', async () => {
+    const mixed = sourceFor('mixed-codecs', ['mp4a', 'samr']);
+    await render(mixed, { mode: 'native', trackIndex: 0 });
+    expect(await waitForSourceId()).toBe('mixed-codecs');
+    expect(trackIndex()).toBe('0');
+
+    await render(mixed, { mode: 'native', trackIndex: 1 });
+    expect(sourceId()).toBeNull();
+
+    await render(mixed, { mode: 'native', trackIndex: 0 });
+    expect(sourceId()).toBe('mixed-codecs');
+    expect(trackIndex()).toBe('0');
+});
+
 it('selects the browser-playable track instead of an unplayable default track in native mode', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
         mime === 'audio/mp4; codecs="ac-3"' ? '' : 'probably'

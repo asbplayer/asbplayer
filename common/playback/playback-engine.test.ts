@@ -2820,6 +2820,57 @@ describe('PlaybackEngine', () => {
         expect(harness.driver.playbackRateValue).toBe(harness.settings.playbackRate);
     });
 
+    it('forces 1x playback rate while modes are suppressed and restores normal, fast-forward, and recipe rates cleanly', async () => {
+        const harness = await makePlaybackEngine([PlayMode.normal], {
+            timestampMs: 1500,
+            subtitles: [subtitle],
+            settings: { playbackRate: 1.5, rememberPlaybackRate: true, playbackRateNotificationEnabled: true },
+        });
+        harness.playbackEngine.bind();
+        await flushPlaybackInitialization();
+        expect(harness.driver.playbackRateValue).toBe(1.5);
+
+        harness.playbackEngine.playbackModesSuppressedChanged(true);
+        expect(harness.driver.playbackRateValue).toBe(1);
+
+        // Rate-change observations and adjustments during suppression must not overwrite or notify.
+        expect(harness.playbackEngine.playbackRateChanged(1)).toBeUndefined();
+        expect(harness.playbackEngine.adjustPlaybackRate(0.2)).toBeUndefined();
+        expect(harness.savedSettings).toEqual([]);
+
+        harness.playbackEngine.playbackModesSuppressedChanged(false);
+        expect(harness.driver.playbackRateValue).toBe(1.5);
+        expect(harness.playbackEngine.playbackRateChanged(1.5)).toMatchObject({ notify: false, playbackRate: 1.5 });
+        expect(harness.savedSettings).toEqual([]);
+
+        // Active recipe rate is also temporarily forced to 1x during suppression and restored afterward without blocking.
+        const lockedRecipe = {
+            name: 'Locked',
+            playbackModes: [PlayMode.normal],
+            settings: { playbackRate: 0.8 },
+        };
+        harness.playbackEngine.settingsChanged({ ...harness.settings, recipes: [lockedRecipe], activeRecipeId: 0 });
+        expect(harness.driver.playbackRateValue).toBe(0.8);
+
+        harness.playbackEngine.playbackModesSuppressedChanged(true);
+        expect(harness.driver.playbackRateValue).toBe(1);
+        expect(harness.playbackEngine.playbackRateChanged(1)).toBeUndefined();
+        // Speed hotkeys during suppression with an active recipe must be ignored silently, not flagged as recipe-blocked.
+        expect(harness.playbackEngine.adjustPlaybackRate(0.2)).toBeUndefined();
+        expect(harness.blockedSettings).toEqual([]);
+        // External rate mutations during suppression must be snapped back to 1x.
+        harness.driver.playbackRateValue = 1.75;
+        expect(harness.playbackEngine.playbackRateChanged(1.75)).toBeUndefined();
+        expect(harness.driver.playbackRateValue).toBe(1);
+        expect(harness.blockedSettings).toEqual([]);
+
+        harness.playbackEngine.playbackModesSuppressedChanged(false);
+        expect(harness.driver.playbackRateValue).toBe(0.8);
+        expect(harness.blockedSettings).toEqual([]);
+        expect(harness.savedSettings).toEqual([]);
+        harness.playbackEngine.unbind();
+    });
+
     it('updates and remembers the normal plan rate while fast-forward is enabled but inactive', async () => {
         const harness = await makePlaybackEngine([PlayMode.fastForward], {
             timestampMs: 1500,

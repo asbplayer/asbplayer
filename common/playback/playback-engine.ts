@@ -1001,6 +1001,20 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         ) {
             return;
         }
+        if (this.playbackModesSuppressed) {
+            asbTrace('playback/rate', 'Ignoring playback rate change while playback modes are suppressed', {
+                playbackRate,
+                expectedPlaybackRate: this.executor.playbackRate,
+            });
+            if (
+                Math.abs(
+                    (this.timingDriver.playbackRate() ?? 0) - this.executor.playbackRate * this.videoSyncRateFactor
+                ) >= videoSyncRateComparisonEpsilon
+            ) {
+                this.executor.reconcileAt(this.timingDriver.currentTimeMs(), { forcePlaybackRate: true });
+            }
+            return;
+        }
         if (this.recipe) {
             this.recipeBlocks('settings.playbackRate', {
                 action: 'change-playback-rate',
@@ -1112,13 +1126,19 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     }
 
     adjustPlaybackRate(delta: number): ReturnType<typeof this.playbackRateChanged> {
-        if (this.recipeBlocks('settings.playbackRate', { action: 'adjust-playback-rate', requestedValue: delta })) {
-            return;
-        }
         if (!this.playbackSettingsActive) {
             asbTrace('playback/rate', 'Ignoring playback rate adjustment before playback settings are active', {
                 delta,
             });
+            return;
+        }
+        if (this.playbackModesSuppressed) {
+            asbTrace('playback/rate', 'Ignoring playback rate adjustment while playback modes are suppressed', {
+                delta,
+            });
+            return;
+        }
+        if (this.recipeBlocks('settings.playbackRate', { action: 'adjust-playback-rate', requestedValue: delta })) {
             return;
         }
         const setting = this.playbackRateSetting();
@@ -1163,7 +1183,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             suppressed,
         });
         this.playbackModesSuppressed = suppressed;
-        this.rebuildPlan();
+        this.rebuildPlan({ initializePlaybackRate: true });
     }
 
     togglePlaybackMode(targetMode: PlayMode): void {
@@ -1313,7 +1333,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             repeatCountPreference: this.settings.repeatCountPreference,
             repeatsBeforeShowingSubtitles: this.settings.repeatsBeforeShowingSubtitles,
             condensedPlaybackMinimumSkipIntervalMs: this.settings.streamingCondensedPlaybackMinimumSkipIntervalMs,
-            playbackRate: this.settings.playbackRate,
+            playbackRate: this.playbackModesSuppressed ? 1 : this.settings.playbackRate,
             fastForwardModePlaybackRate: this.settings.fastForwardModePlaybackRate,
             fastForwardPlaybackMinimumSkipIntervalMs: this.settings.fastForwardPlaybackMinimumSkipIntervalMs,
             autoPauseResumeMode: this.settings.autoPauseResumeMode,
