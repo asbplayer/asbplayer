@@ -115,9 +115,10 @@ describe('rendering', () => {
         expect((await render('{{format "%s" 42}}', exprContext())).value).toBe('42');
     });
 
-    it('keeps string literals literal except for quote escapes', async () => {
-        expect((await render('{{ trim "a\\tb" }}', exprContext())).value).toBe('a\\tb');
+    it('decodes string literal escapes', async () => {
+        expect((await render('{{ trim "a\\tb" }}', exprContext())).value).toBe('a\tb');
         expect((await render('{{ trim "a\\"b" }}', exprContext())).value).toBe('a"b');
+        expect((await render('{{ trim "a\\\\b" }}', exprContext())).value).toBe('a\\b');
     });
 });
 

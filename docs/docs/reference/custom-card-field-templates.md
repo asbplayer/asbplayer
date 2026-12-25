@@ -30,7 +30,7 @@ Values and helper results are inserted as raw text without HTML escaping. Anki r
 
 A `\{{` sequence writes a literal `{{`. Comments (`{{! ...}}` and `{{!-- ... --}}`) are ignored. Single braces and stray `}}` are ordinary text.
 
-Arguments are values, quoted text, numbers, or booleans (`true`, `false`). Quoted text does not interpolate other values. Inside double quotes, `\"` produces a double quote; inside single quotes, `\'` produces a single quote. Other backslashes are literal, so `\n` is a backslash followed by `n`. Only the final rendered result is trimmed.
+Arguments are values, quoted text, numbers, or booleans (`true`, `false`). Quoted text does not interpolate other values. Inside quotes, `\n`, `\t`, and `\r` produce a newline, a tab, and a carriage return; `\\` produces a backslash; and `\"` or `\'` produces the matching quote. Other backslashes are literal. Only the final rendered result is trimmed.
 
 ```
 {{ replace card_sentence card_word "＿＿" }}

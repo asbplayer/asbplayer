@@ -1,4 +1,4 @@
-import { contextReferenceName, pathName } from '@project/common/custom-field-template/ast';
+import { contextReferenceName, pathName, stringLiteralValue } from '@project/common/custom-field-template/ast';
 import { contextValues } from '@project/common/custom-field-template/context';
 import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
 import { expressionFunctions, functionFor, isTruthy } from '@project/common/custom-field-template/functions';
@@ -188,7 +188,7 @@ class Renderer {
 
         switch (expression.type) {
             case 'StringLiteral':
-                return (expression as hbs.AST.StringLiteral).value;
+                return stringLiteralValue(expression as hbs.AST.StringLiteral);
             case 'NumberLiteral':
                 return String((expression as hbs.AST.NumberLiteral).value);
             case 'BooleanLiteral':

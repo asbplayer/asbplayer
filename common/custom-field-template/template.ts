@@ -1,6 +1,6 @@
 import { contextValues } from '@project/common/custom-field-template/context';
 import type { ContextDependency, ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
-import { pathExpression } from '@project/common/custom-field-template/ast';
+import { pathExpression, stringLiteralValue } from '@project/common/custom-field-template/ast';
 import { expressionFunctions, functionFor } from '@project/common/custom-field-template/functions';
 import type { ExprFunction, FunctionRegistry } from '@project/common/custom-field-template/functions';
 import { errorMessage, formatCompileError, parse } from '@project/common/custom-field-template/handlebars';
@@ -62,7 +62,7 @@ const validateFormatParams = (params: readonly hbs.AST.Expression[], errors: str
         return;
     }
 
-    const formatValue = (format as hbs.AST.StringLiteral).value;
+    const formatValue = stringLiteralValue(format as hbs.AST.StringLiteral);
     let placeholders = 0;
 
     for (let index = 0; index < formatValue.length; ++index) {
