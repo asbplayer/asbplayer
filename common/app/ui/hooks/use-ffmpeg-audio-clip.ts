@@ -1,128 +1,45 @@
-import { useEffect, useRef, useState } from 'react';
-import type { FfmpegAudioClip } from '@project/common/protocol/message';
-import { registerFfmpegAudioClipSource } from '@project/common/audio-transcode';
-import type { AudioTranscodeHost } from '@project/common/audio-transcode';
-import type { FileWithId } from '@project/common/file-selector';
+import { useEffect, useMemo, useState } from 'react';
+import type { FfmpegAudioClip, FfmpegSourcePayload } from '@project/common/protocol/message';
 import { defaultPlayableAudioTrack, probeAudioTracks } from '@project/common/media-probe';
-import { asbTrace, asbWarn } from '@project/common/util/log';
+import type { ProbedAudioTrack } from '@project/common/media-probe';
+import { asbWarn } from '@project/common/util/log';
 
 export type FfmpegAudioClipTarget =
     | { readonly mode: 'disabled' }
-    /** Register an already-resolved track directly (e.g. active on-demand transcoded playback). */
     | { readonly mode: 'track'; readonly trackIndex: number }
-    /** Probe the natively played track and register it lazily for FFmpeg clip extraction. */
     | { readonly mode: 'native'; readonly trackIndex: number | undefined };
 
-/**
- * Sole owner of FFmpeg audio clip source registration for both transcoded and natively played local files.
- *
- * FFmpeg is never downloaded or started during native playback; it loads only if the user mines,
- * previews, or exports an audio clip. Registered track keys remain alive until the video file unloads
- * so switching audio tracks preserves copy-history clips from earlier tracks.
- */
-export const useFfmpegAudioClip = ({
-    videoFile,
-    host,
-    target,
-}: {
-    videoFile: FileWithId | undefined;
-    host: AudioTranscodeHost | undefined;
-    target: FfmpegAudioClipTarget;
-}): FfmpegAudioClip | undefined => {
-    const mode = target.mode;
-    const targetTrackIndex = target.mode === 'disabled' ? undefined : target.trackIndex;
-    const [clip, setClip] = useState<{
-        videoFile: FileWithId;
-        host: AudioTranscodeHost;
-        mode: FfmpegAudioClipTarget['mode'];
-        targetTrackIndex: number | undefined;
-        value: FfmpegAudioClip;
-    }>();
-    const nextRegistrationId = useRef(0);
-    const registrationsByTrackRef = useRef(new Map<number, { value: FfmpegAudioClip; unregister: () => void }>());
-
-    // Unregister every clip key only when the loaded video file or host changes / unmounts.
-    useEffect(() => {
-        const registrationsByTrack = registrationsByTrackRef.current;
-        return () => {
-            for (const { unregister } of registrationsByTrack.values()) unregister();
-            registrationsByTrack.clear();
-        };
-    }, [videoFile, host]);
+/** Transcoded playback already resolved the track. Native playback needs only a container probe until capture. */
+export const useFfmpegAudioClip = (
+    source: FfmpegSourcePayload | undefined,
+    target: FfmpegAudioClipTarget
+): FfmpegAudioClip | undefined => {
+    const [probe, setProbe] = useState<{ key: string; tracks: readonly ProbedAudioTrack[] }>();
+    const nativeSource = target.mode === 'native' ? source : undefined;
 
     useEffect(() => {
-        if (mode === 'disabled' || !videoFile || !host) return;
-
-        const registerTrack = (trackIndex: number, codec?: string) => {
-            let registration = registrationsByTrackRef.current.get(trackIndex);
-            if (!registration) {
-                const clipKey = `ffmpeg-audio-clip:${videoFile.id}:${trackIndex}:${++nextRegistrationId.current}`;
-                const unregister = registerFfmpegAudioClipSource(clipKey, {
-                    file: videoFile.file,
-                    trackIndex,
-                    clipAudio: host.clipAudio,
-                });
-                registration = {
-                    value: { file: videoFile.file, trackIndex, clipKey },
-                    unregister,
-                };
-                registrationsByTrackRef.current.set(trackIndex, registration);
-                asbTrace('audio/clip', 'Registered FFmpeg audio clip source', {
-                    fileId: videoFile.id,
-                    trackIndex,
-                    mode,
-                    ...(codec ? { codec } : {}),
-                });
-            }
-
-            const { value } = registration;
-            setClip((current) =>
-                current?.videoFile === videoFile &&
-                current.host === host &&
-                current.mode === mode &&
-                current.targetTrackIndex === targetTrackIndex &&
-                current.value === value
-                    ? current
-                    : { videoFile, host, mode, targetTrackIndex, value }
-            );
-        };
-
-        if (mode === 'track') {
-            if (targetTrackIndex !== undefined) registerTrack(targetTrackIndex);
-            return;
-        }
-
+        if (!nativeSource) return;
         const controller = new AbortController();
         const { signal } = controller;
-
-        void (async () => {
-            try {
-                const tracks = await probeAudioTracks(videoFile.file, signal);
-                if (signal.aborted || !tracks.length) return;
-
-                const selected =
-                    targetTrackIndex !== undefined && targetTrackIndex >= 0 && targetTrackIndex < tracks.length
-                        ? tracks[targetTrackIndex]
-                        : defaultPlayableAudioTrack(tracks);
-                if (!selected) return;
-                registerTrack(selected.trackIndex, selected.codec);
-            } catch (error) {
-                if (signal.aborted) return;
-                asbWarn('audio/clip', 'Failed to prepare FFmpeg audio clip source', { error });
-            }
-        })();
-
+        void probeAudioTracks(nativeSource.file, signal)
+            .then((tracks) => {
+                if (!signal.aborted) setProbe({ key: nativeSource.key, tracks });
+            })
+            .catch((error) => {
+                if (!signal.aborted) asbWarn('audio/clip', 'Failed to probe audio tracks for clipping', { error });
+            });
         return () => controller.abort();
-    }, [mode, targetTrackIndex, videoFile, host]);
+    }, [nativeSource]);
 
-    if (mode === 'disabled' || !videoFile || !host) return;
-    if (
-        clip?.videoFile !== videoFile ||
-        clip.host !== host ||
-        clip.mode !== mode ||
-        clip.targetTrackIndex !== targetTrackIndex
-    ) {
-        return;
-    }
-    return clip.value;
+    return useMemo(() => {
+        if (!source || target.mode === 'disabled') return;
+        if (target.mode === 'track') return { source, trackIndex: target.trackIndex };
+        if (probe?.key !== source.key) return;
+
+        const { tracks } = probe;
+        const selected =
+            (target.trackIndex !== undefined ? tracks[target.trackIndex] : undefined) ??
+            defaultPlayableAudioTrack(tracks);
+        if (selected) return { source, trackIndex: selected.trackIndex };
+    }, [source, target, probe]);
 };

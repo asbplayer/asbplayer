@@ -30,11 +30,7 @@ const conversionFor = (state: AudioConversion['state'], conversionId = 1): Trans
                 conversionId,
                 file,
                 trackIndex: 0,
-                ffmpegClip: {
-                    file,
-                    trackIndex: 0,
-                    clipKey: `clip-${conversionId}`,
-                },
+                ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
                 required: true,
             };
         }

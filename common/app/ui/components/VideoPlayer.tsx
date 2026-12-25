@@ -1,5 +1,6 @@
 import { displaySubtitleSnapshot, SubtitleStream, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
-import { canMineWithAudio, registerFfmpegAudioClipSource, usesConvertedAudio } from '@project/common/audio-transcode';
+import { canMineWithAudio, usesConvertedAudio } from '@project/common/audio-transcode';
+import { useRegisterFfmpegMediaSource } from '@project/common/app/ui/hooks/use-ffmpeg-media-source';
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -103,7 +104,7 @@ import type { AlertNotification } from '@project/common/app/ui/components/Alert'
 import { useMediaSourceWindow } from '@project/common/app/ui/hooks/use-media-source-window';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 import type { MediaBufferPlanQuery, MediaTimeRange } from '@project/common/playback/media/media';
-import type { TranscodedAudioPayload } from '@project/common/protocol/message';
+import type { FfmpegSourcePayload, TranscodedAudioPayload } from '@project/common/protocol/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import FastForwardIcon from '@mui/icons-material/FastForward';
@@ -574,23 +575,8 @@ export default function VideoPlayer({
         onBuffered: handleAudioBuffered,
         onError: handleAudioStreamError,
     });
-    const registeredClipUnregistersRef = useRef(new Map<string, () => void>());
-    useEffect(() => {
-        const unregisters = registeredClipUnregistersRef.current;
-        return () => {
-            for (const unregister of unregisters.values()) unregister();
-            unregisters.clear();
-        };
-    }, [audioTranscodeHost]);
-    useEffect(() => {
-        const clipSource = transcodedAudio.ffmpegClip;
-        if (!clipSource || registeredClipUnregistersRef.current.has(clipSource.clipKey)) return;
-        const { clipKey, file, trackIndex } = clipSource;
-        registeredClipUnregistersRef.current.set(
-            clipKey,
-            registerFfmpegAudioClipSource(clipKey, { file, trackIndex, clipAudio: audioTranscodeHost.clipAudio })
-        );
-    }, [transcodedAudio, audioTranscodeHost]);
+    const [ffmpegSource, setFfmpegSource] = useState<FfmpegSourcePayload>();
+    useRegisterFfmpegMediaSource(ffmpegSource, audioTranscodeHost);
     const externalAudioState = {
         element: externalAudio,
         source: audioFile,
@@ -1271,6 +1257,9 @@ export default function VideoPlayer({
                 });
             }
             transcodedAudioRef.current = audio;
+            // Channel messages clone the File. Keep the same source across track changes and disabled capture.
+            const source = audio.ffmpegClip?.source;
+            if (source) setFfmpegSource((current) => (current?.key === source.key ? current : source));
             if (audio.state === 'pending') {
                 // The play command that closes the picker can arrive before React commits the new source.
                 playbackEngineRef.current?.externalAudioChanged({
@@ -1927,7 +1916,8 @@ export default function VideoPlayer({
                             blobUrl: videoFileUrl,
                             audioTrack: selectedAudioTrack,
                             playbackRate,
-                            audioClipKey: miningAudio.ffmpegClip?.clipKey,
+                            ffmpegSourceKey: miningAudio.ffmpegClip?.source.key,
+                            ffmpegAudioTrackIndex: miningAudio.ffmpegClip?.trackIndex,
                         },
                         subtitle,
                         surroundingSubtitles,

@@ -4,7 +4,7 @@ import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
 
 import type { AudioModel, CardModel, FileModel } from '@project/common/model';
 import { AudioErrorCode } from '@project/common/model';
-import { getFfmpegAudioClipSource, hasFfmpegAudioClipSource } from '@project/common/audio-transcode';
+import { getFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 import { isActiveBlobUrl } from '@project/common/util/blob-url';
 import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
 import { isFirefox } from '@project/common/environment';
@@ -655,6 +655,11 @@ class FileAudioData implements AudioData {
     }
 }
 
+type FfmpegAudioFile = FileModel & { readonly ffmpegSourceKey: string; readonly ffmpegAudioTrackIndex: number };
+
+const usesFfmpegAudio = (file: FileModel | undefined): file is FfmpegAudioFile =>
+    file?.ffmpegAudioTrackIndex !== undefined && file.ffmpegSourceKey !== undefined;
+
 class FfmpegAudioClipData implements AudioData {
     private readonly _callbacks: AudioClipEventCallbacks = { play: [], pause: [], error: [] };
     private readonly _startMs: number;
@@ -666,8 +671,7 @@ class FfmpegAudioClipData implements AudioData {
     private _preparationError?: AudioErrorCode;
 
     constructor(
-        private readonly _name: string,
-        private readonly _clipKey: string,
+        private readonly _file: FfmpegAudioFile,
         startMs: number,
         endMs: number,
         private readonly _playbackRate: number
@@ -681,7 +685,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     get name() {
-        return makeFileName(this._name, this._startMs);
+        return makeFileName(this._file.name, this._startMs);
     }
 
     get extension(): AudioModel['extension'] {
@@ -694,7 +698,7 @@ class FfmpegAudioClipData implements AudioData {
 
     get error() {
         if (this._preparationError) return this._preparationError;
-        return hasFfmpegAudioClipSource(this._clipKey) ? undefined : AudioErrorCode.fileLinkLost;
+        return getFfmpegMediaSource(this._file.ffmpegSourceKey) ? undefined : AudioErrorCode.fileLinkLost;
     }
 
     onEvent(event: AudioClipEvent, callback: () => void) {
@@ -776,7 +780,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     slice(startMs: number, endMs: number) {
-        return new FfmpegAudioClipData(this._name, this._clipKey, startMs, endMs, this._playbackRate);
+        return new FfmpegAudioClipData(this._file, startMs, endMs, this._playbackRate);
     }
 
     isSliceable() {
@@ -795,7 +799,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     private async _extractOnDemandClip(signal: AbortSignal): Promise<Blob> {
-        const source = getFfmpegAudioClipSource(this._clipKey);
+        const source = getFfmpegMediaSource(this._file.ffmpegSourceKey);
         if (!source) {
             this._preparationError = AudioErrorCode.fileLinkLost;
             invokeCallbacks('error', this._callbacks);
@@ -805,7 +809,7 @@ class FfmpegAudioClipData implements AudioData {
         try {
             return await source.clipAudio({
                 file: source.file,
-                trackIndex: source.trackIndex,
+                trackIndex: this._file.ffmpegAudioTrackIndex,
                 startMs: this._startMs,
                 endMs: this._endMs,
                 signal,
@@ -955,8 +959,8 @@ export default class AudioClip {
     }
 
     static fromCard(card: CardModel, paddingStart: number, paddingEnd: number, recordAudibly: boolean) {
-        const fileSourceAlive = card.file?.audioClipKey
-            ? hasFfmpegAudioClipSource(card.file.audioClipKey)
+        const fileSourceAlive = usesFfmpegAudio(card.file)
+            ? Boolean(getFfmpegMediaSource(card.file.ffmpegSourceKey))
             : Boolean(card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl));
         const preferFile = !card.audio || fileSourceAlive;
 
@@ -1020,8 +1024,8 @@ export default class AudioClip {
         trackId?: string
     ) {
         return new AudioClip(
-            file.audioClipKey
-                ? new FfmpegAudioClipData(file.name, file.audioClipKey, start, end, playbackRate)
+            usesFfmpegAudio(file)
+                ? new FfmpegAudioClipData(file, start, end, playbackRate)
                 : new FileAudioData(
                       { name: file.name, blobUrl: file.blobUrl, trackId },
                       start,

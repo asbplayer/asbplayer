@@ -27,6 +27,7 @@ import type {
 } from '@project/common';
 import { useFfmpegAudioClip } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 import type { FfmpegAudioClipTarget } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
+import { useFfmpegMediaSource } from '@project/common/app/ui/hooks/use-ffmpeg-media-source';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
@@ -365,11 +366,8 @@ function PlayerComponent(
         }
         return { mode: 'disabled' };
     }, [transcodedAudio.state, transcodedAudio.trackIndex, transcodedAudio.required, nativeAudioTrackIndex]);
-    const ffmpegAudioClip = useFfmpegAudioClip({
-        videoFile,
-        host: audioTranscodeHost,
-        target: ffmpegAudioClipTarget,
-    });
+    const ffmpegSource = useFfmpegMediaSource(videoFile?.file, audioTranscodeHost);
+    const ffmpegAudioClip = useFfmpegAudioClip(ffmpegSource, ffmpegAudioClipTarget);
     const ffmpegAudioClipRef = useRef(ffmpegAudioClip);
     ffmpegAudioClipRef.current = ffmpegAudioClip;
     const [channelId, setChannelId] = useState<string>();
@@ -1219,7 +1217,8 @@ function PlayerComponent(
                                           blobUrl: createBlobUrl(videoFile.file),
                                           audioTrack: channel?.selectedAudioTrack,
                                           playbackRate: channel?.playbackRate,
-                                          audioClipKey: ffmpegAudioClipRef.current?.clipKey,
+                                          ffmpegSourceKey: ffmpegAudioClipRef.current?.source.key,
+                                          ffmpegAudioTrackIndex: ffmpegAudioClipRef.current?.trackIndex,
                                       }
                                     : undefined,
                                 audio,

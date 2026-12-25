@@ -122,8 +122,10 @@ export interface FileModel {
     readonly blobUrl: string;
     readonly playbackRate?: number;
     readonly audioTrack?: string;
-    /** Session-scoped key for on-demand FFmpeg audio clip extraction. */
-    readonly audioClipKey?: string;
+    /** Identifies the loaded file for as long as its FFmpeg source is available. */
+    readonly ffmpegSourceKey?: string;
+    /** Set only when this card uses FFmpeg for audio capture. */
+    readonly ffmpegAudioTrackIndex?: number;
 }
 
 export interface CopyHistoryItem extends CardModel {
