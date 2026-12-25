@@ -25,6 +25,9 @@ import { ExtensionGlobalStateProvider } from '@project/extension/src/services/ex
 import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { send, request } from '@project/extension/src/services/messaging';
+import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import i18n from 'i18next';
+import { i18nInit } from '@project/extension/src/services/i18n';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -56,10 +59,13 @@ export class TabAnkiUiController {
     private readonly _frame: UiFrame;
     private readonly _settings: SettingsProvider;
     private readonly _inTutorial = isOnTutorialPage();
+    private readonly _viewportNotificationStack: ViewportNotificationStack;
+    private _unbound = false;
 
-    constructor(settings: SettingsProvider) {
-        this._frame = uiFrameForHtml(html);
+    constructor(settings: SettingsProvider, viewportNotificationStack: ViewportNotificationStack, frame?: UiFrame) {
+        this._frame = frame ?? uiFrameForHtml(html);
         this._settings = settings;
+        this._viewportNotificationStack = viewportNotificationStack;
     }
 
     async show(card: CardModel) {
@@ -191,6 +197,7 @@ export class TabAnkiUiController {
                             return;
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
+                            this._notifyExported(exportedMessage);
                             void this._settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
                                 .then(() => {
@@ -230,7 +237,27 @@ export class TabAnkiUiController {
         return client;
     }
 
+    private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
+        if (this._unbound || exportedMessage.mode === 'gui' || !exportedMessage.result) return;
+        void (async () => {
+            try {
+                const language = await this._settings.getSingle('language');
+                await i18nInit(language);
+                if (this._unbound) return;
+                const locKey =
+                    exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
+                        ? 'info.updatedCard'
+                        : 'info.exportedCard';
+                const text = i18n.t(locKey, { result: exportedMessage.result });
+                this._viewportNotificationStack.notify({ severity: 'info', text });
+            } catch (error) {
+                asbError('anki/ui', 'Failed to show export notification:', error);
+            }
+        })();
+    }
+
     unbind() {
+        this._unbound = true;
         this._frame.unbind();
     }
 }

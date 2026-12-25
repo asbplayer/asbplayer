@@ -17,7 +17,9 @@
         "compile": "tsc --noEmit",
         "postinstall": "wxt prepare",
         "check": "pnpm --workspace-root run verify:app",
-        "test": "vitest run"
+        "test:unit": "vitest run",
+        "test:wxt": "vitest run --config vitest.wxt.config.ts",
+        "test": "pnpm run test:unit && pnpm run test:wxt"
     },
     "dependencies": {
         "@emotion/react": "^11.14.0",

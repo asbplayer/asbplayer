@@ -14,7 +14,7 @@ export default class ControlsController {
 
     show() {
         for (const e of this.elements) {
-            e.classList.remove('asbplayer-hide');
+            e.classList.remove('asbplayer-screenshot-hide');
         }
     }
 
@@ -23,7 +23,7 @@ export default class ControlsController {
         this._findElements();
 
         for (const e of this.elements) {
-            e.classList.add('asbplayer-hide');
+            e.classList.add('asbplayer-screenshot-hide');
         }
 
         return new Promise((resolve) => {

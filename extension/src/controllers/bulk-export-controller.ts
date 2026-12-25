@@ -55,7 +55,7 @@ export default class BulkExportController {
                 if (exported.exportError) {
                     asbError('anki/export', 'Bulk export error:', exported.exportError);
                 } else if (exported.skippedDuplicate) {
-                    this._context.subtitleController.notification({
+                    this._context.notification({
                         locKey: 'info.cardNotExported',
                         replacements: {
                             reason: 'Duplicate',
@@ -228,7 +228,7 @@ export default class BulkExportController {
         }
         const total = this._queue.length;
         const current = Math.min(this._currentIndex, total);
-        this._context.subtitleController.notification({
+        this._context.notification({
             locKey: 'info.exportedCard',
             replacements: {
                 result: `${current}/${total}`,

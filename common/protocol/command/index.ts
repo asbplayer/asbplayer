@@ -73,6 +73,18 @@ export interface MobileOverlayToVideoCommand<T extends Message> extends Command<
     readonly src: string;
 }
 
+export interface NotificationStackToVideoCommand<T extends Message> extends Command<T> {
+    readonly sender: 'asbplayer-notification-stack-to-video';
+}
+
+export interface VideoToNotificationStackCommand<T extends Message> extends Command<T> {
+    readonly sender: 'asbplayer-video-to-notification-stack';
+}
+
+export interface NotificationStackHostToExtensionCommand<T extends Message> extends Command<T> {
+    readonly sender: 'asbplayer-notification-stack-host';
+}
+
 export interface StatisticsOverlayToTabCommand<T extends Message> extends Command<T> {
     readonly sender: 'asbplayer-statistics-overlay-to-tab';
 }

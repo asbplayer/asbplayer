@@ -90,6 +90,9 @@ import { enqueueUpdateAlert } from '@/services/update-alert';
 import RequestSubtitlesHandler from '@/handlers/asbplayerv2/request-subtitles-handler';
 import RequestCurrentSubtitleHandler from '@/handlers/asbplayerv2/request-current-subtitle-handler';
 import MobileOverlayForwarderHandler from '@/handlers/mobile-overlay/mobile-overlay-forwarder-handler';
+import RequestNotificationStackModelHandler from '@/handlers/notification-stack/request-model-handler';
+import UpdateNotificationStackModelHandler from '@/handlers/notification-stack/update-model-handler';
+import NotificationStackForwarderHandler from '@/handlers/notification-stack/notification-stack-forwarder-handler';
 import RequestCopyHistoryHandler from '@/handlers/asbplayerv2/request-copy-history-handler';
 import DeleteCopyHistoryHandler from '@/handlers/asbplayerv2/delete-copy-history-handler';
 import ClearCopyHistoryHandler from '@/handlers/asbplayerv2/clear-copy-history-handler';
@@ -265,6 +268,9 @@ export default defineBackground(() => {
         new RequestModelHandler(),
         new CurrentTabHandler(),
         new MobileOverlayForwarderHandler(),
+        new RequestNotificationStackModelHandler(),
+        new UpdateNotificationStackModelHandler(),
+        new NotificationStackForwarderHandler(),
         new StatisticsOverlayForwarderHandler(),
     ];
 

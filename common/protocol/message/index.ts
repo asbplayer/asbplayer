@@ -29,6 +29,8 @@ import type {
     CardModel,
     CardTextFieldValues,
     MobileOverlayModel,
+    NotificationStackModel,
+    NotificationStackEvent,
     VideoTabModel,
     CopyHistoryItem,
     AnkiDialogSettings,
@@ -1016,14 +1018,31 @@ export interface UpdateMobileOverlayModelMessage extends Message {
     readonly model: MobileOverlayModel;
 }
 
-export interface CurrentTabMessage extends Message {
-    readonly command: 'current-tab';
+export interface RequestNotificationStackModelMessage extends Message {
+    readonly command: 'request-notification-stack-model';
+    readonly stackId: string;
 }
 
-export interface NotificationDialogMessage extends Message {
-    readonly command: 'notification-dialog';
-    readonly titleLocKey: string;
-    readonly messageLocKey: string;
+export interface UpdateNotificationStackModelMessage extends Message {
+    readonly command: 'update-notification-stack-model';
+    readonly model: NotificationStackModel;
+}
+
+export interface NotificationStackEventMessage extends Message {
+    readonly command: 'notification-stack-event';
+    readonly stackId: string;
+    readonly event: NotificationStackEvent;
+}
+
+export interface NotificationStackResizeMessage extends Message {
+    readonly command: 'notification-stack-resize';
+    readonly stackId: string;
+    readonly width: number;
+    readonly height: number;
+}
+
+export interface CurrentTabMessage extends Message {
+    readonly command: 'current-tab';
 }
 
 export interface HiddenMessage extends Message {

@@ -169,6 +169,7 @@ export default defineConfig({
                         'video-data-sync-ui.js',
                         'video-select-ui.js',
                         'notification-ui.js',
+                        'notification-stack-ui.html',
                         'mobile-video-overlay-ui.html',
                         'statistics-overlay-ui.html',
                         'statistics-overlay-one-uncollected-ui.html',
