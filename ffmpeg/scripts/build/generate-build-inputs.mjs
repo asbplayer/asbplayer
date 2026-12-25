@@ -49,6 +49,7 @@ const ffmpegConfigureArguments = [
     '--enable-demuxer=matroska',
     '--enable-demuxer=mov',
     '--enable-muxer=webm',
+    '--enable-muxer=mp4',
     '--extra-cflags=-I/build/opus/include -I/build/zlib/include',
     '--extra-ldflags=-L/build/opus/lib -L/build/zlib/lib',
     '--pkg-config-flags=--static',

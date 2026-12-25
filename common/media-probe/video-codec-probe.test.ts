@@ -1,0 +1,179 @@
+import { TextDecoder } from 'util';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { videoRequiresRemux } from '@project/common/media-probe/video-codec-probe';
+import { box, concat, element, mkv, mkvTrack, utf8 } from '@project/common/media-probe/test-media';
+
+beforeAll(() => {
+    Object.assign(globalThis, { TextDecoder });
+    if (Blob.prototype.arrayBuffer === undefined) {
+        Blob.prototype.arrayBuffer = function () {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result as ArrayBuffer);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsArrayBuffer(this);
+            });
+        };
+    }
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+const avcCHigh8Bit = new Uint8Array([0x01, 0x64, 0x00, 0x28, 0xff, 0xe1]);
+const avcCHigh10Bit = new Uint8Array([0x01, 0x6e, 0x00, 0x28, 0xff, 0xe1]);
+// HEVC Main 10 (profile_idc=2, compat bit 2 = 0x20000000 -> reversed 0x4, L150, constraints 0x90)
+const hvcCMain10L150 = new Uint8Array([0x01, 0x02, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 150]);
+// HEVC Main 10 High tier L5.1 (tier=1 -> 0x20 | 0x02 = 0x22, level=153)
+const hvcCMain10H153 = new Uint8Array([0x01, 0x22, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 153]);
+// AV1 Main profile=0, level=8, tier=M, 10-bit
+const av1C10Bit = new Uint8Array([0x81, 0x08, 0x40, 0x00]);
+// AV1 Main profile=0 with twelve_bit=1 bit set (invalid outside profile 2 -> must remain 10-bit)
+const av1CProfile0TwelveBitFlag = new Uint8Array([0x81, 0x08, 0x60, 0x00]);
+// AV1 Professional profile=2, level=8, tier=M, 12-bit
+const av1CProfile212Bit = new Uint8Array([0x81, 0x48, 0x60, 0x00]);
+// VP9 TLV: profile=2, level=51, bitDepth=10
+const vp9Tlv10Bit = new Uint8Array([0x01, 0x01, 0x02, 0x02, 0x01, 51, 0x03, 0x01, 10]);
+
+const signal = () => new AbortController().signal;
+
+const stubSafariRemux = (isTypeSupported: (mime: string) => boolean = () => true) => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+    vi.stubGlobal('MediaSource', undefined);
+    vi.stubGlobal('ManagedMediaSource', { isTypeSupported });
+};
+
+describe('Matroska videoRequiresRemux', () => {
+    it.each([
+        ['V_MPEG4/ISO/AVC', avcCHigh8Bit, 'h264', 'video/mp4; codecs="avc1.640028"'],
+        ['V_MPEG4/ISO/AVC', avcCHigh10Bit, 'h264', 'video/mp4; codecs="avc1.6e0028"'],
+        ['V_MPEGH/ISO/HEVC', hvcCMain10L150, 'hevc', 'video/mp4; codecs="hvc1.2.4.L150.90"'],
+        ['V_MPEGH/ISO/HEVC', hvcCMain10H153, 'hevc', 'video/mp4; codecs="hvc1.2.4.H153.90"'],
+        ['V_AV1', av1C10Bit, 'av1', 'video/mp4; codecs="av01.0.08M.10"'],
+        ['V_AV1', av1CProfile0TwelveBitFlag, 'av1', 'video/mp4; codecs="av01.0.08M.10"'],
+        ['V_AV1', av1CProfile212Bit, 'av1', 'video/mp4; codecs="av01.2.08M.12"'],
+        ['V_VP9', vp9Tlv10Bit, 'vp9', 'video/mp4; codecs="vp09.02.51.10"'],
+        ['V_VP9', undefined, 'vp9', 'video/mp4; codecs="vp09.00.41.08"'],
+    ])('builds RFC 6381 MIME string for %s -> %s', async (codecId, codecPrivate, expectedCodec, expectedMimeType) => {
+        const isTypeSupported = vi.fn((mime: string) => mime === expectedMimeType);
+        stubSafariRemux(isTypeSupported);
+        const bytes = mkv(mkvTrack(1, codecId, ...(codecPrivate ? [element('63a2', codecPrivate)] : [])));
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toEqual({
+            trackIndex: 0,
+            codec: expectedCodec,
+            mimeType: expectedMimeType,
+        });
+        expect(isTypeSupported).toHaveBeenCalledWith(expectedMimeType);
+    });
+
+    it.each([
+        ['V_MPEG2', undefined],
+        ['V_THEORA', undefined],
+        ['V_MPEG4/ISO/AVC', undefined],
+        ['V_MPEG4/ISO/AVC', new Uint8Array([0x02, 0x64, 0x00, 0x28])],
+        ['V_MPEGH/ISO/HEVC', new Uint8Array(5)],
+        ['V_MPEGH/ISO/HEVC', new Uint8Array([0x02, ...hvcCMain10L150.subarray(1)])],
+        ['V_AV1', new Uint8Array([0x82, 0x08, 0x40, 0x00])],
+    ])('skips uncopyable codec or invalid CodecPrivate (%s)', async (codecId, codecPrivate) => {
+        stubSafariRemux();
+        const bytes = mkv(mkvTrack(1, codecId, ...(codecPrivate ? [element('63a2', codecPrivate)] : [])));
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toBeUndefined();
+    });
+
+    it('selects the default video track in video-relative index order while ignoring audio tracks and oversized video names', async () => {
+        stubSafariRemux();
+        const oversizedName = utf8('x'.repeat(66_000));
+        const bytes = mkv(
+            mkvTrack(2, 'A_AAC'),
+            mkvTrack(
+                1,
+                'V_MPEGH/ISO/HEVC',
+                element('88', new Uint8Array([0])),
+                element('536e', oversizedName),
+                element('63a2', hvcCMain10L150)
+            ),
+            mkvTrack(1, 'V_MPEG4/ISO/AVC', element('88', new Uint8Array([1])), element('63a2', avcCHigh8Bit))
+        );
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toEqual({
+            trackIndex: 1,
+            codec: 'h264',
+            mimeType: 'video/mp4; codecs="avc1.640028"',
+        });
+    });
+
+    it('skips remuxing when the browser already plays MKV natively or rejects the codec (e.g. Hi10p)', async () => {
+        const bytes = mkv(mkvTrack(1, 'V_MPEG4/ISO/AVC', element('63a2', avcCHigh10Bit)));
+        const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+        vi.stubGlobal('MediaSource', undefined);
+        vi.stubGlobal('ManagedMediaSource', { isTypeSupported: () => true });
+
+        const nativeBlob = new Blob([bytes]);
+        expect(await videoRequiresRemux(nativeBlob, signal())).toBeUndefined();
+
+        canPlayType.mockReturnValue('');
+        vi.stubGlobal('ManagedMediaSource', { isTypeSupported: () => false });
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toBeUndefined();
+    });
+});
+
+// Full 23-byte+ hvcC record for HEVC Main 10 L5.0 with 1 parameter-set array (numOfArrays=1).
+const fullHvccMain10L150 = new Uint8Array([
+    0x01, 0x02, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 150, 0xf0, 0x00, 0xfc, 0xfd, 0xfa, 0xfa,
+    0x00, 0x00, 0x0f, 0x01,
+]);
+const emptyArraysHvccMain10L150 = new Uint8Array([...fullHvccMain10L150.subarray(0, 22), 0x00]);
+
+const mp4WithVideo = (format: string, childBoxes: Uint8Array[] = []) => {
+    const sampleEntry = box(format, new Uint8Array(78), ...childBoxes);
+    const stsd = box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), sampleEntry);
+    const trak = box(
+        'trak',
+        box('mdia', box('hdlr', new Uint8Array(8), utf8('vide'), new Uint8Array(12)), box('minf', box('stbl', stsd)))
+    );
+    return concat(box('ftyp', utf8('isom')), box('moov', trak));
+};
+
+describe('hev1 MP4 videoRequiresRemux', () => {
+    it('remuxes hev1 MP4 to hvc1 when the browser rejects hev1 natively but ManagedMediaSource supports hvc1', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime: string) =>
+            mime.includes('hev1') ? '' : 'maybe'
+        );
+        const isTypeSupported = vi.fn((mime: string) => mime === 'video/mp4; codecs="hvc1.2.4.L150.90"');
+        vi.stubGlobal('MediaSource', undefined);
+        vi.stubGlobal('ManagedMediaSource', { isTypeSupported });
+
+        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', fullHvccMain10L150)])]);
+        expect(await videoRequiresRemux(blob, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'hevc',
+            mimeType: 'video/mp4; codecs="hvc1.2.4.L150.90"',
+        });
+        expect(isTypeSupported).toHaveBeenCalledWith('video/mp4; codecs="hvc1.2.4.L150.90"');
+    });
+
+    it('skips remuxing hev1 MP4 when the browser plays hev1 natively or rejects hvc1', async () => {
+        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', fullHvccMain10L150)])]);
+        const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+
+        expect(await videoRequiresRemux(blob, signal())).toBeUndefined();
+
+        canPlayType.mockReturnValue('');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => false });
+        expect(await videoRequiresRemux(blob, signal())).toBeUndefined();
+    });
+
+    it('skips remuxing hev1 MP4 with empty hvcC arrays and leaves hvc1/avc1 MP4s alone', async () => {
+        stubSafariRemux();
+
+        const emptyHvcc = new Blob([mp4WithVideo('hev1', [box('hvcC', emptyArraysHvccMain10L150)])]);
+        const nativeHvc1 = new Blob([mp4WithVideo('hvc1', [box('hvcC', fullHvccMain10L150)])]);
+        const nativeAvc1 = new Blob([mp4WithVideo('avc1')]);
+
+        expect(await videoRequiresRemux(emptyHvcc, signal())).toBeUndefined();
+        expect(await videoRequiresRemux(nativeHvc1, signal())).toBeUndefined();
+        expect(await videoRequiresRemux(nativeAvc1, signal())).toBeUndefined();
+    });
+});

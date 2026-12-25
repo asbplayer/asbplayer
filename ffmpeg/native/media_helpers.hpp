@@ -13,6 +13,7 @@
 #include <string>
 
 extern "C" {
+#include <libavcodec/packet.h>
 #include <libavformat/avformat.h>
 }
 
@@ -159,6 +160,12 @@ inline const char* format_stream_open_json(uint32_t handle, double duration) {
     return json.c_str();
 }
 
+struct PacketDeleter {
+    void operator()(AVPacket* packet) const noexcept { av_packet_free(&packet); }
+};
+
+using PacketPtr = std::unique_ptr<AVPacket, PacketDeleter>;
+
 inline const char* format_stream_chunk_json(double start, double end, bool eof) {
     auto& json = stream_result_json_buffer();
     const double safe_start = sanitize_json_seconds(start);
@@ -166,6 +173,16 @@ inline const char* format_stream_chunk_json(double start, double end, bool eof) 
     char buffer[128] = {};
     std::snprintf(buffer, sizeof(buffer), "{\"start\":%.6f,\"end\":%.6f,\"eof\":%s}", safe_start, safe_end,
                   eof ? "true" : "false");
+    json = buffer;
+    return json.c_str();
+}
+
+inline const char* format_gop_json(double start, double end) {
+    auto& json = stream_result_json_buffer();
+    const double safe_start = sanitize_json_seconds(start);
+    const double safe_end = std::max(safe_start, sanitize_json_seconds(end));
+    char buffer[128] = {};
+    std::snprintf(buffer, sizeof(buffer), "{\"start\":%.6f,\"end\":%.6f}", safe_start, safe_end);
     json = buffer;
     return json.c_str();
 }

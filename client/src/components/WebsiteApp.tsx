@@ -12,7 +12,7 @@ import { LocalDictionaryStorage } from '@project/client/src/local-dictionary-sto
 import { LocalSettingsStorage } from '@project/client/src/local-settings-storage';
 import { LocalLogStorage } from '@project/client/src/local-log-storage';
 import { AppExtensionLogStorage } from '@project/common/app/services/app-extension-log-storage';
-import { webAudioTranscodeHost, webSubtitleHost } from '@project/client/src/services/ffmpeg';
+import { webAudioTranscodeHost, webSubtitleHost, webVideoRemuxHost } from '@project/client/src/services/ffmpeg';
 import { subscribeToFileLaunches } from '@project/client/src/pwa/subscribe-to-file-launches';
 
 interface Props {
@@ -60,6 +60,7 @@ const WebsiteApp = (props: Props) => {
             globalStateProvider={globalStateProvider}
             logProvider={logProvider}
             audioTranscodeHost={webAudioTranscodeHost}
+            videoRemuxHost={webVideoRemuxHost}
             subtitleHost={webSubtitleHost}
             subscribeToFileLaunches={subscribeToFileLaunches}
         />

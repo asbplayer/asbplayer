@@ -1,5 +1,5 @@
 import { FfmpegError } from '@project/ffmpeg/session';
-import type { FfmpegRuntime } from '@project/ffmpeg/session';
+import type { FfmpegRuntime, FfmpegSession } from '@project/ffmpeg/session';
 import type { MediaStreamChunkInfo, MediaStreamInfo } from '@project/ffmpeg/protocol';
 import { asbTrace } from '@project/common/util/log';
 
@@ -142,4 +142,46 @@ export const openFfmpegMediaStream = async ({
         }
         throw error;
     }
+};
+
+/**
+ * Creates a reference-counted runtime acquirer that shares one FFmpeg worker across
+ * concurrent playback streams (video remux and audio transcode) and disposes it when all release.
+ */
+export const createSharedPlaybackRuntimeAcquirer = (createPlaybackSession: () => FfmpegSession) => {
+    let sharedPlaybackSession: FfmpegSession | undefined;
+    let sharedPlaybackRefs = 0;
+
+    return async (signal: AbortSignal): Promise<AcquiredFfmpegRuntime> => {
+        signal.throwIfAborted();
+        if (
+            !sharedPlaybackSession ||
+            sharedPlaybackSession.state === 'failed' ||
+            sharedPlaybackSession.state === 'disposed'
+        ) {
+            sharedPlaybackSession = createPlaybackSession();
+            sharedPlaybackRefs = 0;
+        }
+        const session = sharedPlaybackSession;
+        ++sharedPlaybackRefs;
+        let released = false;
+        const release = () => {
+            if (released) return;
+            released = true;
+            if (sharedPlaybackSession !== session) return;
+            --sharedPlaybackRefs;
+            if (sharedPlaybackRefs <= 0) {
+                sharedPlaybackRefs = 0;
+                sharedPlaybackSession = undefined;
+                session.dispose();
+            }
+        };
+        try {
+            const runtime = await session.load({ signal });
+            return { sessionId: session.id, runtime, release };
+        } catch (error) {
+            release();
+            throw error;
+        }
+    };
 };

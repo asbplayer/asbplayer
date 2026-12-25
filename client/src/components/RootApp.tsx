@@ -14,6 +14,7 @@ import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { LogProvider } from '@project/common/util/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import type { SubscribeToFileLaunches } from '@project/common/media-sources';
+import type { VideoRemuxHost } from '@project/common/video-remux';
 
 interface Props {
     origin: string;
@@ -26,6 +27,7 @@ interface Props {
     extension: ChromeExtension;
     logProvider: LogProvider;
     audioTranscodeHost: AudioTranscodeHost;
+    videoRemuxHost: VideoRemuxHost;
     subtitleHost: SubtitleHost;
     subscribeToFileLaunches: SubscribeToFileLaunches;
 }
@@ -41,6 +43,7 @@ const RootApp = ({
     fetcher,
     logProvider,
     audioTranscodeHost,
+    videoRemuxHost,
     subtitleHost,
     subscribeToFileLaunches,
 }: Props) => {
@@ -121,6 +124,7 @@ const RootApp = ({
             dictionaryProvider={dictionaryProvider}
             logProvider={logProvider}
             audioTranscodeHost={audioTranscodeHost}
+            videoRemuxHost={videoRemuxHost}
             subtitleHost={subtitleHost}
             subscribeToFileLaunches={subscribeToFileLaunches}
             settingsProvider={settingsProvider}

@@ -63,6 +63,31 @@ describe('VideoChannel playback intents', () => {
         expect(channel.mediaBufferedRange).toBeUndefined();
     });
 
+    it('shares remuxed video state, replays it on requestRemuxedVideo, and forwards videoRemuxFailed', () => {
+        const protocol = new TestVideoProtocol();
+        const channel = new VideoChannel(protocol);
+        const file = new File(['video'], 'episode.mkv');
+        const remux = {
+            state: 'on-demand',
+            remuxId: 3,
+            source: { id: 'episode', file },
+            trackIndex: 0,
+            mimeType: 'video/mp4; codecs="hvc1.2.4.L150.90"',
+        } as const;
+        const failedIds: number[] = [];
+        channel.onVideoRemuxFailed((id) => failedIds.push(id));
+
+        channel.remuxedVideo(remux);
+        protocol.receive({ command: 'requestRemuxedVideo' });
+        protocol.receive({ command: 'videoRemuxFailed', remuxId: 3 });
+
+        expect(protocol.sent).toEqual([
+            { command: 'remuxedVideo', ...remux },
+            { command: 'remuxedVideo', ...remux },
+        ]);
+        expect(failedIds).toEqual([3]);
+    });
+
     it('forwards playback settings used by the video-owned timeline', () => {
         const protocol = new TestVideoProtocol();
         const channel = new VideoChannel(protocol);

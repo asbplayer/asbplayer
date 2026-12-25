@@ -2,6 +2,7 @@ import { asbWarn } from '@project/common/util/log';
 import type { FileModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
 import { isActiveBlobUrl } from '@project/common/util/blob-url';
+import { getFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 
 const maxPrefixLength = 24;
 const videoReadyTimeoutMs = 5_000;
@@ -21,12 +22,19 @@ export const makeMediaFragmentFileName = (prefix: string, timestamp: number) => 
     )}`;
 };
 
-export const mediaFragmentErrorForFile = (file: FileModel): MediaFragmentErrorCode | undefined => {
-    if (file.blobUrl) {
-        return isActiveBlobUrl(file.blobUrl) ? undefined : MediaFragmentErrorCode.fileLinkLost;
-    }
+type FfmpegVideoFile = FileModel & { readonly id: string; readonly ffmpegVideoTrackIndex: number };
 
-    return undefined;
+export const usesFfmpegVideo = (file: FileModel): file is FfmpegVideoFile =>
+    file.ffmpegVideoTrackIndex !== undefined && file.id !== undefined;
+
+export const isMediaFragmentFileAvailable = (file: FileModel) =>
+    usesFfmpegVideo(file)
+        ? Boolean(getFfmpegMediaSource(file.id))
+        : Boolean(file.blobUrl && isActiveBlobUrl(file.blobUrl));
+
+export const mediaFragmentErrorForFile = (file: FileModel): MediaFragmentErrorCode | undefined => {
+    if (!file.blobUrl && !usesFfmpegVideo(file)) return;
+    return isMediaFragmentFileAvailable(file) ? undefined : MediaFragmentErrorCode.fileLinkLost;
 };
 
 export const preferredWebmMediaFragmentMimeType = () => {

@@ -7,7 +7,7 @@ import { embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-
 import { EmbeddedSubtitles } from '@project/common/embedded-subtitles/embedded-subtitles';
 import { embeddedSubtitleProducer } from '@project/common/embedded-subtitles/embedded-subtitle-producer';
 import type { EmbeddedSubtitleTrack } from '@project/common/media-probe/subtitle-probe';
-import { probeAudioTracks } from '@project/common/media-probe';
+import { probeAudioTracks, videoRequiresRemux } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
 import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { FileSession } from '@project/common/app/services/file-session';
@@ -37,6 +37,7 @@ export interface SubtitlePickerState {
     readonly externalTracks: readonly VideoDataSubtitleTrack[];
     readonly embeddedTracks: readonly EmbeddedSubtitleTrack[] | undefined;
     readonly audioTracks: readonly ProbedAudioTrack[] | undefined;
+    readonly requireAudioTrackSelection: boolean;
     readonly selectedTrackIds: readonly string[];
     readonly discovering: boolean;
     readonly discoveryError: boolean;
@@ -82,6 +83,7 @@ const initialPickerState: SubtitlePickerState = {
     externalTracks: [],
     embeddedTracks: undefined,
     audioTracks: undefined,
+    requireAudioTrackSelection: false,
     selectedTrackIds: initialTrackIds,
     discovering: false,
     discoveryError: false,
@@ -354,6 +356,7 @@ export class MediaSourcesController {
                 selectedTrackIds,
                 embeddedTracks: undefined,
                 audioTracks: undefined,
+                requireAudioTrackSelection: false,
                 discovering: false,
                 discoveryError: false,
                 confirming: false,
@@ -737,6 +740,8 @@ export class MediaSourcesController {
                           ? this.state.picker.embeddedTracks
                           : undefined,
                   audioTracks: newVideo || !nextSources.videoFile ? undefined : this.state.picker.audioTracks,
+                  requireAudioTrackSelection:
+                      newVideo || !nextSources.videoFile ? false : this.state.picker.requireAudioTrackSelection,
                   discovering: false,
                   discoveryError: false,
                   confirming: false,
@@ -791,9 +796,10 @@ export class MediaSourcesController {
         this.discovery = entry;
         const { signal } = controller;
         this.updatePicker({ discovering: true, discoveryError: false });
-        const [subtitles, audio] = await Promise.allSettled([
+        const [subtitles, audio, remuxTarget] = await Promise.allSettled([
             needsSubtitleProbe ? this.embeddedSubtitles.discover(video, signal) : cachedSubtitles,
             cachedAudio ?? probeAudioTracks(video.file, signal),
+            videoRequiresRemux(video.file, signal),
         ]);
         if (signal.aborted || this.discovery !== entry) return;
         this.discovery = undefined;
@@ -803,11 +809,17 @@ export class MediaSourcesController {
         if (audio.status === 'rejected') {
             asbWarn('media/probe', 'Could not discover audio tracks:', audio.reason);
         }
+        if (remuxTarget.status === 'rejected') {
+            asbWarn('media/probe', 'Could not determine video remux requirement:', remuxTarget.reason);
+        }
         const embeddedTracks = subtitles.status === 'fulfilled' ? subtitles.value : undefined;
         const audioTracks = audio.status === 'fulfilled' ? audio.value : undefined;
+        const requireAudioTrackSelection =
+            remuxTarget.status === 'fulfilled' && Boolean(remuxTarget.value) && (audioTracks?.length ?? 0) > 1;
         this.updatePicker({
             embeddedTracks,
             audioTracks,
+            requireAudioTrackSelection,
             discovering: false,
             discoveryError: subtitles.status === 'rejected',
         });

@@ -15,6 +15,11 @@ const nativeModule = (run: (module: NativeModule) => number): NativeModule => {
         _asb_audio_stream_seek: () => 0,
         _asb_audio_stream_close: () => {},
         _asb_clip_audio: () => run(module),
+        _asb_video_remux_open: () => 0,
+        _asb_video_remux_read: () => 0,
+        _asb_video_remux_seek: () => 0,
+        _asb_video_remux_close: () => {},
+        _asb_video_remux_gop: () => 0,
         _asb_extract_subtitles: () => 0,
         _malloc: () => 0,
         _free: () => {},
@@ -426,6 +431,147 @@ it('counts clipAudio bytes before onChunk transfers/detaches the ArrayBuffer', (
         structuredClone(chunk, { transfer: [chunk] });
     };
     expect(bridge.clipAudio(input, 0, 0, 2.5, detach, () => {})).toBe(2.5);
+});
+
+it('remuxes video open, read, seek, close with diagnostics, and standalone GOPs', () => {
+    const reports: FfmpegDiagnostics[] = [];
+    const chunks: number[][] = [];
+    const module = nativeModule(() => 1);
+    let currentJson = '';
+    module.UTF8ToString = () => currentJson;
+    module._asb_video_remux_open = (size, trackIndex) => {
+        expect(size).toBe(input.size);
+        expect(trackIndex).toBe(0);
+        module.asbWriteOutput!(4, 0, 2);
+        currentJson = JSON.stringify({ handle: 4, duration: 20 });
+        return 1;
+    };
+    module._asb_video_remux_read = (handle) => {
+        expect(handle).toBe(4);
+        module.asbWriteOutput!(4, 0, 3);
+        currentJson = JSON.stringify({ start: 0, end: 2.0, eof: false });
+        return 1;
+    };
+    module._asb_video_remux_seek = (handle, targetSeconds) => {
+        expect(handle).toBe(4);
+        expect(targetSeconds).toBe(6.0);
+        return 0;
+    };
+    module._asb_video_remux_close = (handle) => {
+        expect(handle).toBe(4);
+        module.asbDiagnostic!('runtime', 'trace', 'Closed video remux session');
+    };
+    module._asb_video_remux_gop = (size, trackIndex, targetSeconds) => {
+        expect(size).toBe(input.size);
+        expect(trackIndex).toBe(0);
+        expect(targetSeconds).toBe(4.5);
+        module.asbWriteOutput!(0, 0, 2);
+        currentJson = JSON.stringify({ start: 4.0, end: 6.0 });
+        return 1;
+    };
+    const bridge = NativeBridge.create(module);
+    expect(
+        bridge.openVideoRemux(
+            input,
+            0,
+            (chunk) => chunks.push([...new Uint8Array(chunk)]),
+            (report) => reports.push(report)
+        )
+    ).toEqual({ handle: 4, duration: 20 });
+    expect(
+        bridge.readVideoRemux(
+            4,
+            input,
+            (chunk) => chunks.push([...new Uint8Array(chunk)]),
+            (report) => reports.push(report)
+        )
+    ).toEqual({ start: 0, end: 2.0, eof: false });
+    bridge.seekVideoRemux(4, input, 6.0, (report) => reports.push(report));
+    bridge.closeVideoRemux(4, (report) => reports.push(report));
+    expect(
+        bridge.remuxVideoGop(
+            input,
+            0,
+            4.5,
+            (chunk) => chunks.push([...new Uint8Array(chunk)]),
+            (report) => reports.push(report)
+        )
+    ).toEqual({ start: 4.0, end: 6.0 });
+    expect(chunks).toEqual([
+        [1, 2],
+        [1, 2, 3],
+        [1, 2],
+    ]);
+    expect(reports[3]).toEqual({
+        messages: [{ source: 'runtime', level: 'trace', message: 'Closed video remux session', occurrences: 1 }],
+        omittedMessages: 0,
+    });
+    expect(module.asbDiagnostic).toBeUndefined();
+});
+
+it('validates video remux handles, timestamps, and empty GOP output', () => {
+    const module = nativeModule(() => 1);
+    let currentJson = JSON.stringify({ start: 0, end: 2 });
+    module.UTF8ToString = () => currentJson;
+    module._asb_video_remux_gop = () => 1;
+    const bridge = NativeBridge.create(module);
+    expect(() =>
+        bridge.readVideoRemux(
+            0,
+            input,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid video remux handle');
+    expect(() => bridge.seekVideoRemux(1, input, -1, () => {})).toThrow('Invalid video seek target');
+    expect(() =>
+        bridge.remuxVideoGop(
+            input,
+            0,
+            NaN,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid video GOP timestamp');
+    expect(() =>
+        bridge.remuxVideoGop(
+            input,
+            0,
+            1,
+            () => {},
+            () => {}
+        )
+    ).toThrow('FFmpeg produced an empty video GOP fragment');
+    currentJson = JSON.stringify({ start: -1, end: 2 });
+    module._asb_video_remux_gop = () => {
+        module.asbWriteOutput!(0, 0, 1);
+        return 1;
+    };
+    expect(() =>
+        bridge.remuxVideoGop(
+            input,
+            0,
+            1,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid FFmpeg video GOP result');
+});
+
+it('counts remuxVideoGop bytes before onChunk transfers/detaches the ArrayBuffer', () => {
+    const module = nativeModule(() => 1);
+    let currentJson = '';
+    module.UTF8ToString = () => currentJson;
+    module._asb_video_remux_gop = () => {
+        module.asbWriteOutput!(0, 0, 4);
+        currentJson = JSON.stringify({ start: 4.0, end: 6.0 });
+        return 1;
+    };
+    const bridge = NativeBridge.create(module);
+    const detach = (chunk: ArrayBuffer) => {
+        structuredClone(chunk, { transfer: [chunk] });
+    };
+    expect(bridge.remuxVideoGop(input, 0, 4.5, detach, () => {})).toEqual({ start: 4.0, end: 6.0 });
 });
 
 it.each([
