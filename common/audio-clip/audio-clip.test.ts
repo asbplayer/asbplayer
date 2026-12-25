@@ -75,12 +75,12 @@ describe('audio clips from a file', () => {
         expect(clipFor({ name: 'a.mkv', blobUrl: 'blob:never-registered' }).error).toBe(AudioErrorCode.fileLinkLost);
     });
 
-    it('depends on the FFmpeg audio clip source when audioClipKey is present', () => {
+    it('uses the native blob unless the card specified an FFmpeg audio track', () => {
         const blobUrl = 'blob:live-video-2';
         addBlobUrl(blobUrl);
-        expect(clipFor({ name: 'a.mkv', blobUrl, audioClipKey: 'missing-clip' }).error).toBe(
-            AudioErrorCode.fileLinkLost
-        );
+        const file = { name: 'a.mkv', blobUrl, ffmpegSourceKey: 'missing-source' };
+        expect(clipFor(file).error).toBeUndefined();
+        expect(clipFor({ ...file, ffmpegAudioTrackIndex: 0 }).error).toBe(AudioErrorCode.fileLinkLost);
     });
 });
 

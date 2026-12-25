@@ -474,10 +474,14 @@ export interface AudioTrackSelectedToVideoMessage extends Message {
     readonly id: string;
 }
 
-export interface FfmpegAudioClip {
+export interface FfmpegSourcePayload {
+    readonly key: string;
     readonly file: File;
+}
+
+export interface FfmpegAudioClip {
+    readonly source: FfmpegSourcePayload;
     readonly trackIndex: number;
-    readonly clipKey: string;
 }
 
 /** Live conversion lifecycle shared with the playback document. */
