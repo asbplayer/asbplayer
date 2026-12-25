@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 import { expect, it, vi } from 'vitest';
+import { canMineWithAudio } from '@project/common/audio-transcode/audio-transcoder';
 import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 import { TestHost, webmHeader } from '@project/common/audio-transcode/test-host';
 
@@ -104,4 +105,16 @@ it('releases a failed stream open and allows retry with a fresh session', async 
     await flushMicrotasks();
     expect(host.workers).toHaveLength(2);
     expect(host.workers[1].active).toBe(false);
+});
+
+it('canMineWithAudio blocks only while required conversion is initializing and allows text-only mining on failure or unsupported hosts', () => {
+    const clip = { source: { id: 'file-1', file }, trackIndex: 0 };
+    expect(canMineWithAudio({ required: false, state: 'idle' })).toBe(true);
+    expect(canMineWithAudio({ required: true, state: 'idle' })).toBe(true);
+    expect(canMineWithAudio({ required: true, state: 'failed', codecName: 'AC-3' })).toBe(true);
+    expect(canMineWithAudio({ required: true, state: 'pending', codecName: 'AC-3' })).toBe(false);
+    expect(canMineWithAudio({ required: true, state: 'on-demand', conversionId: 1, file, trackIndex: 0 })).toBe(false);
+    expect(
+        canMineWithAudio({ required: true, state: 'on-demand', conversionId: 1, file, trackIndex: 0, ffmpegClip: clip })
+    ).toBe(true);
 });

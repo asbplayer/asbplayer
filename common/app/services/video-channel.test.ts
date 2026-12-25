@@ -51,7 +51,7 @@ describe('VideoChannel playback intents', () => {
             conversionId: 1,
             file,
             trackIndex: 0,
-            ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
+            ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
             required: true,
             codecName: 'E-AC-3',
         } as const;

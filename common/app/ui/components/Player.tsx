@@ -25,9 +25,10 @@ import type {
     FfmpegAudioClip,
     TranscodedAudioPayload,
 } from '@project/common';
+import { canMineWithAudio } from '@project/common/audio-transcode';
+import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 import { useFfmpegAudioClip } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 import type { FfmpegAudioClipTarget } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
-import { useFfmpegMediaSource } from '@project/common/app/ui/hooks/use-ffmpeg-media-source';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
@@ -366,7 +367,10 @@ function PlayerComponent(
         }
         return { mode: 'disabled' };
     }, [transcodedAudio.state, transcodedAudio.trackIndex, transcodedAudio.required, nativeAudioTrackIndex]);
-    const ffmpegSource = useFfmpegMediaSource(videoFile?.file, audioTranscodeHost);
+    const ffmpegSource = useMemo(
+        () => (videoFile && audioTranscodeHost ? { id: videoFile.id, file: videoFile.file } : undefined),
+        [videoFile, audioTranscodeHost]
+    );
     const ffmpegAudioClip = useFfmpegAudioClip(ffmpegSource, ffmpegAudioClipTarget);
     const ffmpegAudioClipRef = useRef(ffmpegAudioClip);
     ffmpegAudioClipRef.current = ffmpegAudioClip;
@@ -1203,7 +1207,15 @@ function PlayerComponent(
                     forceCapture
                 ) => {
                     try {
-                        if (videoFile && transcodedAudioRef.current.required && !ffmpegAudioClipRef.current) return;
+                        const ffmpegClip = ffmpegAudioClipRef.current;
+                        const miningAudio = toTranscodedAudioPayload(transcodedAudioRef.current, ffmpegClip);
+                        if (videoFile && !canMineWithAudio(miningAudio)) return;
+                        if (videoFile && ffmpegClip && audioTranscodeHost) {
+                            registerFfmpegMediaSource(videoFile.id, {
+                                file: videoFile.file,
+                                clipAudio: audioTranscodeHost.clipAudio,
+                            });
+                        }
                         onCopy(
                             {
                                 subtitle,
@@ -1213,12 +1225,13 @@ function PlayerComponent(
                                 mediaTimestamp: mediaTimestamp ?? 0,
                                 file: videoFile
                                     ? {
+                                          id: videoFile.id,
                                           name: videoFile.file.name,
                                           blobUrl: createBlobUrl(videoFile.file),
                                           audioTrack: channel?.selectedAudioTrack,
                                           playbackRate: channel?.playbackRate,
-                                          ffmpegSourceKey: ffmpegAudioClipRef.current?.source.key,
-                                          ffmpegAudioTrackIndex: ffmpegAudioClipRef.current?.trackIndex,
+                                          ffmpegAudioTrackIndex: ffmpegClip?.trackIndex,
+                                          audioUnavailable: miningAudio.required && !ffmpegClip ? true : undefined,
                                       }
                                     : undefined,
                                 audio,
@@ -1234,7 +1247,7 @@ function PlayerComponent(
                     }
                 }
             ),
-        [channel, onCopy, videoFile, subtitleFileNames, onError]
+        [channel, onCopy, videoFile, audioTranscodeHost, subtitleFileNames, onError]
     );
     useEffect(() => {
         if (channel === undefined) return;

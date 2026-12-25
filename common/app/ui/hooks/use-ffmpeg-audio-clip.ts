@@ -14,7 +14,7 @@ export const useFfmpegAudioClip = (
     source: FfmpegSourcePayload | undefined,
     target: FfmpegAudioClipTarget
 ): FfmpegAudioClip | undefined => {
-    const [probe, setProbe] = useState<{ key: string; tracks: readonly ProbedAudioTrack[] }>();
+    const [probe, setProbe] = useState<{ id: string; tracks: readonly ProbedAudioTrack[] }>();
     const nativeSource = target.mode === 'native' ? source : undefined;
 
     useEffect(() => {
@@ -23,7 +23,7 @@ export const useFfmpegAudioClip = (
         const { signal } = controller;
         void probeAudioTracks(nativeSource.file, signal)
             .then((tracks) => {
-                if (!signal.aborted) setProbe({ key: nativeSource.key, tracks });
+                if (!signal.aborted) setProbe({ id: nativeSource.id, tracks });
             })
             .catch((error) => {
                 if (!signal.aborted) asbWarn('audio/clip', 'Failed to probe audio tracks for clipping', { error });
@@ -34,7 +34,7 @@ export const useFfmpegAudioClip = (
     return useMemo(() => {
         if (!source || target.mode === 'disabled') return;
         if (target.mode === 'track') return { source, trackIndex: target.trackIndex };
-        if (probe?.key !== source.key) return;
+        if (probe?.id !== source.id) return;
 
         const { tracks } = probe;
         const selected =

@@ -1,6 +1,6 @@
 import { displaySubtitleSnapshot, SubtitleStream, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import { canMineWithAudio, usesConvertedAudio } from '@project/common/audio-transcode';
-import { useRegisterFfmpegMediaSource } from '@project/common/app/ui/hooks/use-ffmpeg-media-source';
+import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -104,7 +104,7 @@ import type { AlertNotification } from '@project/common/app/ui/components/Alert'
 import { useMediaSourceWindow } from '@project/common/app/ui/hooks/use-media-source-window';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 import type { MediaBufferPlanQuery, MediaTimeRange } from '@project/common/playback/media/media';
-import type { FfmpegSourcePayload, TranscodedAudioPayload } from '@project/common/protocol/message';
+import type { TranscodedAudioPayload } from '@project/common/protocol/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import FastForwardIcon from '@mui/icons-material/FastForward';
@@ -575,8 +575,6 @@ export default function VideoPlayer({
         onBuffered: handleAudioBuffered,
         onError: handleAudioStreamError,
     });
-    const [ffmpegSource, setFfmpegSource] = useState<FfmpegSourcePayload>();
-    useRegisterFfmpegMediaSource(ffmpegSource, audioTranscodeHost);
     const externalAudioState = {
         element: externalAudio,
         source: audioFile,
@@ -1257,9 +1255,6 @@ export default function VideoPlayer({
                 });
             }
             transcodedAudioRef.current = audio;
-            // Channel messages clone the File. Keep the same source across track changes and disabled capture.
-            const source = audio.ffmpegClip?.source;
-            if (source) setFfmpegSource((current) => (current?.key === source.key ? current : source));
             if (audio.state === 'pending') {
                 // The play command that closes the picker can arrive before React commits the new source.
                 playbackEngineRef.current?.externalAudioChanged({
@@ -1876,18 +1871,10 @@ export default function VideoPlayer({
                     setAlert({
                         open: true,
                         notifications: [
-                            miningAudio.state === 'pending' || miningAudio.state === 'on-demand'
-                                ? {
-                                      message: { locKey: 'info.audioNotReadyForMining', replacements: {} },
-                                      severity: 'info',
-                                  }
-                                : {
-                                      message: {
-                                          locKey: 'error.audioConversionFailed',
-                                          replacements: { codec: miningAudio.codecName ?? '' },
-                                      },
-                                      severity: 'error',
-                                  },
+                            {
+                                message: { locKey: 'info.audioNotReadyForMining', replacements: {} },
+                                severity: 'info',
+                            },
                         ],
                     });
                     return;
@@ -1910,14 +1897,22 @@ export default function VideoPlayer({
                     forceCapture
                 );
                 if (showLocalAnkiDialog) {
+                    const ffmpegClip = miningAudio.ffmpegClip;
+                    if (ffmpegClip) {
+                        registerFfmpegMediaSource(ffmpegClip.source.id, {
+                            file: ffmpegClip.source.file,
+                            clipAudio: audioTranscodeHost.clipAudio,
+                        });
+                    }
                     onAnkiDialogRequest({
                         file: {
+                            id: ffmpegClip?.source.id,
                             name: videoFileName ?? '',
                             blobUrl: videoFileUrl,
                             audioTrack: selectedAudioTrack,
                             playbackRate,
-                            ffmpegSourceKey: miningAudio.ffmpegClip?.source.key,
-                            ffmpegAudioTrackIndex: miningAudio.ffmpegClip?.trackIndex,
+                            ffmpegAudioTrackIndex: ffmpegClip?.trackIndex,
+                            audioUnavailable: miningAudio.required && !ffmpegClip ? true : undefined,
                         },
                         subtitle,
                         surroundingSubtitles,
@@ -1938,7 +1933,7 @@ export default function VideoPlayer({
                 onErrorRef.current?.(String(error));
             }
         },
-        [fullscreen, onAnkiDialogRequest, playerChannel, popOut]
+        [audioTranscodeHost, fullscreen, onAnkiDialogRequest, playerChannel, popOut]
     );
 
     const mineCurrentSubtitle = useCallback(

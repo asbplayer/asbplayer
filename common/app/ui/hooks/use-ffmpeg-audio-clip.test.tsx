@@ -2,9 +2,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { getFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
-import { useFfmpegMediaSource } from '@project/common/app/ui/hooks/use-ffmpeg-media-source';
-import { TestHost } from '@project/common/audio-transcode/test-host';
+import type { FfmpegSourcePayload } from '@project/common/protocol/message';
 import { useFfmpegAudioClip } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 import type { FfmpegAudioClipTarget } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 
@@ -40,42 +38,36 @@ const mp4WithAudio = (...formats: string[]) =>
         )
     );
 
-const file = (id: string, formats = ['mp4a']) => new File([mp4WithAudio(...formats)], `${id}.mp4`);
+const sourceFor = (id: string, formats = ['mp4a']): FfmpegSourcePayload => ({
+    id,
+    file: new File([mp4WithAudio(...formats)], `${id}.mp4`),
+});
 
-const Harness = ({
-    videoFile,
-    host,
-    target,
-}: {
-    videoFile: File | undefined;
-    host: TestHost;
-    target: FfmpegAudioClipTarget;
-}) => {
-    const source = useFfmpegMediaSource(videoFile, host);
+const Harness = ({ source, target }: { source: FfmpegSourcePayload | undefined; target: FfmpegAudioClipTarget }) => {
     const clip = useFfmpegAudioClip(source, target);
-    return <output data-source-key={clip?.source.key} data-track-index={clip?.trackIndex} />;
+    return <output data-source-id={clip?.source.id} data-track-index={clip?.trackIndex} />;
 };
 
 let container: HTMLDivElement;
 let root: Root;
 
 const output = () => container.querySelector('output')!;
-const sourceKey = () => output().getAttribute('data-source-key');
+const sourceId = () => output().getAttribute('data-source-id');
 const trackIndex = () => output().getAttribute('data-track-index');
 
-const render = async (videoFile: File | undefined, host: TestHost, target: FfmpegAudioClipTarget) => {
-    await act(async () => root.render(<Harness videoFile={videoFile} host={host} target={target} />));
+const render = async (source: FfmpegSourcePayload | undefined, target: FfmpegAudioClipTarget) => {
+    await act(async () => root.render(<Harness source={source} target={target} />));
 };
 
-const waitForSourceKey = async () => {
+const waitForSourceId = async () => {
     const deadline = Date.now() + 2000;
-    while (!sourceKey() && Date.now() < deadline) {
+    while (!sourceId() && Date.now() < deadline) {
         await act(async () => {
             await new Promise((resolve) => setTimeout(resolve, 5));
         });
     }
-    expect(sourceKey()).toBeTruthy();
-    return sourceKey()!;
+    expect(sourceId()).toBeTruthy();
+    return sourceId()!;
 };
 
 beforeAll(() => {
@@ -100,96 +92,67 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
-it('keeps the source available to history when capture is disabled without starting FFmpeg', async () => {
-    const host = new TestHost();
-    const openSpy = vi.spyOn(host, 'openAudioStream');
-    const clipSpy = vi.spyOn(host, 'clipAudio');
-    const mp4 = file('native-aac');
+it('resolves native and explicit audio tracks using the source file ID', async () => {
+    const multi = sourceFor('multi', ['mp4a', 'mp4a']);
 
-    await render(mp4, host, { mode: 'native', trackIndex: undefined });
-    const key = await waitForSourceKey();
+    await render(multi, { mode: 'native', trackIndex: 0 });
+    expect(await waitForSourceId()).toBe('multi');
     expect(trackIndex()).toBe('0');
-    const source = getFfmpegMediaSource(key);
-    expect(source?.file).toBe(mp4);
-    expect(openSpy).not.toHaveBeenCalled();
-    expect(clipSpy).not.toHaveBeenCalled();
 
-    await render(mp4, host, { mode: 'disabled' });
-    expect(sourceKey()).toBeNull();
-    expect(getFfmpegMediaSource(key)).toBe(source);
+    await render(multi, { mode: 'native', trackIndex: 1 });
+    expect(sourceId()).toBe('multi');
+    expect(trackIndex()).toBe('1');
 
-    await render(undefined, host, { mode: 'native', trackIndex: undefined });
-    expect(sourceKey()).toBeNull();
-    expect(getFfmpegMediaSource(key)).toBeUndefined();
+    await render(multi, { mode: 'track', trackIndex: 0 });
+    expect(sourceId()).toBe('multi');
+    expect(trackIndex()).toBe('0');
+
+    await render(multi, { mode: 'track', trackIndex: 1 });
+    expect(sourceId()).toBe('multi');
+    expect(trackIndex()).toBe('1');
+
+    await render(multi, { mode: 'disabled' });
+    expect(sourceId()).toBeNull();
 });
 
-it('reuses one registration across native and transcoded track changes', async () => {
-    const host = new TestHost();
-    const multi = file('multi', ['mp4a', 'mp4a']);
+it('re-probes when the source ID changes', async () => {
+    const first = sourceFor('episode-1', ['mp4a']);
+    const second = sourceFor('episode-2', ['mp4a', 'mp4a']);
 
-    await render(multi, host, { mode: 'native', trackIndex: 0 });
-    const key = await waitForSourceKey();
-    const source = getFfmpegMediaSource(key);
-    expect(source?.file).toBe(multi);
+    await render(first, { mode: 'native', trackIndex: undefined });
+    expect(await waitForSourceId()).toBe('episode-1');
     expect(trackIndex()).toBe('0');
 
-    await render(multi, host, { mode: 'native', trackIndex: 1 });
+    await render(second, { mode: 'native', trackIndex: 1 });
+    const deadline = Date.now() + 2000;
+    while (sourceId() !== 'episode-2' && Date.now() < deadline) {
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+        });
+    }
+    expect(sourceId()).toBe('episode-2');
     expect(trackIndex()).toBe('1');
-    expect(sourceKey()).toBe(key);
-    expect(getFfmpegMediaSource(key)).toBe(source);
-
-    await render(multi, host, { mode: 'track', trackIndex: 0 });
-    expect(trackIndex()).toBe('0');
-    await render(multi, host, { mode: 'track', trackIndex: 1 });
-    expect(trackIndex()).toBe('1');
-    expect(sourceKey()).toBe(key);
-    expect(getFfmpegMediaSource(key)).toBe(source);
-});
-
-it('invalidates the previous source when the file or host changes and on unmount', async () => {
-    const host = new TestHost();
-    const target = { mode: 'track', trackIndex: 0 } as const;
-    await render(file('episode'), host, target);
-    const firstKey = sourceKey()!;
-    expect(getFfmpegMediaSource(firstKey)).toBeDefined();
-
-    const replacement = file('episode');
-    await render(replacement, host, target);
-    const secondKey = sourceKey()!;
-    expect(getFfmpegMediaSource(firstKey)).toBeUndefined();
-    expect(getFfmpegMediaSource(secondKey)?.file).toBe(replacement);
-
-    const replacementHost = new TestHost();
-    await render(replacement, replacementHost, target);
-    const thirdKey = sourceKey()!;
-    expect(getFfmpegMediaSource(secondKey)).toBeUndefined();
-    expect(getFfmpegMediaSource(thirdKey)?.clipAudio).toBe(replacementHost.clipAudio);
-
-    await act(async () => root.render(null));
-    expect(getFfmpegMediaSource(thirdKey)).toBeUndefined();
 });
 
 it('returns no clip when disabled or when the container has no FFmpeg-demuxable audio tracks', async () => {
-    const host = new TestHost();
-    await render(file('desktop-mp4'), host, { mode: 'disabled' });
-    expect(sourceKey()).toBeNull();
+    await render(sourceFor('desktop-mp4'), { mode: 'disabled' });
+    expect(sourceId()).toBeNull();
 
-    const standaloneMp3 = new File([new Uint8Array([0x49, 0x44, 0x33, 0x03])], 'a.mp3');
-    await render(standaloneMp3, host, { mode: 'native', trackIndex: undefined });
+    const standaloneMp3 = { id: 'mp3', file: new File([new Uint8Array([0x49, 0x44, 0x33, 0x03])], 'a.mp3') };
+    await render(standaloneMp3, { mode: 'native', trackIndex: undefined });
     await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(sourceKey()).toBeNull();
+    expect(sourceId()).toBeNull();
 });
 
 it('selects the browser-playable track instead of an unplayable default track in native mode', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
         mime === 'audio/mp4; codecs="ac-3"' ? '' : 'probably'
     );
-    const host = new TestHost();
-    const mixed = file('mixed-native', ['ac-3', 'mp4a']);
+    const mixed = sourceFor('mixed-native', ['ac-3', 'mp4a']);
 
-    await render(mixed, host, { mode: 'native', trackIndex: undefined });
-    await waitForSourceKey();
+    await render(mixed, { mode: 'native', trackIndex: undefined });
+    expect(await waitForSourceId()).toBe('mixed-native');
     expect(trackIndex()).toBe('1');
 });

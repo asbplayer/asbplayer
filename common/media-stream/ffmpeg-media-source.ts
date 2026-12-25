@@ -5,14 +5,11 @@ interface FfmpegMediaSource {
     readonly clipAudio: AudioTranscodeHost['clipAudio'];
 }
 
-const sourcesByKey = new Map<string, FfmpegMediaSource>();
+const sourcesById = new Map<string, FfmpegMediaSource>();
 
-/** History cards retain only the key and their track selection. Each document owns its live file and callbacks. */
-export const registerFfmpegMediaSource = (key: string, source: FfmpegMediaSource) => {
-    sourcesByKey.set(key, source);
-    return () => {
-        if (sourcesByKey.get(key) === source) sourcesByKey.delete(key);
-    };
+/** History cards retain only the file ID and track selection; sources are registered on mine for the tab lifetime. */
+export const registerFfmpegMediaSource = (id: string, source: FfmpegMediaSource): void => {
+    sourcesById.set(id, source);
 };
 
-export const getFfmpegMediaSource = (key: string) => sourcesByKey.get(key);
+export const getFfmpegMediaSource = (id: string) => sourcesById.get(id);

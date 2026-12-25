@@ -78,7 +78,7 @@ describe('audio clips from a file', () => {
     it('uses the native blob unless the card specified an FFmpeg audio track', () => {
         const blobUrl = 'blob:live-video-2';
         addBlobUrl(blobUrl);
-        const file = { name: 'a.mkv', blobUrl, ffmpegSourceKey: 'missing-source' };
+        const file = { id: 'missing-source', name: 'a.mkv', blobUrl };
         expect(clipFor(file).error).toBeUndefined();
         expect(clipFor({ ...file, ffmpegAudioTrackIndex: 0 }).error).toBe(AudioErrorCode.fileLinkLost);
     });
