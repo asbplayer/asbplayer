@@ -13,35 +13,31 @@ it('extracts on-demand FFmpeg audio clips directly without captureStream and sup
     const clipAudio = vi.fn(async ({ startMs, endMs }: { startMs: number; endMs: number }) => {
         return new Blob([`clip:${startMs}-${endMs}`], { type: 'audio/webm; codecs="opus"' });
     });
-    const key = 'episode';
-    const unregister = registerFfmpegMediaSource(key, {
+    const id = 'audio-clip-test-episode';
+    registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
     });
-    try {
-        const file: FileModel = {
-            name: 'episode.mkv',
-            blobUrl: 'blob:episode',
-            ffmpegSourceKey: key,
-            ffmpegAudioTrackIndex: 0,
-        };
-        const clip = AudioClip.fromFile(file, 10_000, 14_000, 1, false);
-        expect(clip.extension).toBe('webm');
-        expect(clip.error).toBeUndefined();
+    const file: FileModel = {
+        id,
+        name: 'episode.mkv',
+        blobUrl: 'blob:episode',
+        ffmpegAudioTrackIndex: 0,
+    };
+    const clip = AudioClip.fromFile(file, 10_000, 14_000, 1, false);
+    expect(clip.extension).toBe('webm');
+    expect(clip.error).toBeUndefined();
 
-        const blob = await clip.blob();
-        expect(await blob.text()).toBe('clip:10000-14000');
-        expect(clipAudio).toHaveBeenCalledTimes(1);
+    const blob = await clip.blob();
+    expect(await blob.text()).toBe('clip:10000-14000');
+    expect(clipAudio).toHaveBeenCalledTimes(1);
 
-        const sliced = clip.slice(12_000, 15_500);
-        expect(await (await sliced.blob()).text()).toBe('clip:12000-15500');
-        expect(clipAudio).toHaveBeenCalledTimes(2);
-    } finally {
-        unregister();
-    }
+    const sliced = clip.slice(12_000, 15_500);
+    expect(await (await sliced.blob()).text()).toBe('clip:12000-15500');
+    expect(clipAudio).toHaveBeenCalledTimes(2);
 
     const lostClip = AudioClip.fromFile(
-        { name: 'episode.mkv', blobUrl: 'blob:episode', ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
+        { id: 'audio-clip-test-missing', name: 'episode.mkv', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
         0,
         1_000,
         1,
@@ -50,30 +46,31 @@ it('extracts on-demand FFmpeg audio clips directly without captureStream and sup
     expect(lostClip.error).toBe(AudioErrorCode.fileLinkLost);
 });
 
-it('extracts and trims history cards using the track each card was mined on', async () => {
-    const file = new File(['mkv'], 'multi.mkv');
-    const clipAudio = vi.fn(async ({ trackIndex }: { trackIndex: number }) => new Blob([String(trackIndex)]));
-    const unregister = registerFfmpegMediaSource('multi', { file, clipAudio });
-    const card = (trackIndex: number): CardModel => ({
+it('extracts and trims history cards across tracks and previous media sessions in the same tab', async () => {
+    const firstFile = new File(['mkv-1'], 'episode-1.mkv');
+    const secondFile = new File(['mkv-2'], 'episode-2.mkv');
+    const clipAudio = vi.fn(
+        async ({ file, trackIndex }: { file: File; trackIndex: number }) => new Blob([`${file.name}:${trackIndex}`])
+    );
+    const firstId = 'audio-clip-test-session-1';
+    const secondId = 'audio-clip-test-session-2';
+    registerFfmpegMediaSource(firstId, { file: firstFile, clipAudio });
+    registerFfmpegMediaSource(secondId, { file: secondFile, clipAudio });
+    const card = (id: string, file: File, trackIndex: number): CardModel => ({
         subtitle: { text: 'line', start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000, track: 0 },
         surroundingSubtitles: [],
         subtitleFileName: 'multi.srt',
         mediaTimestamp: 1000,
-        file: { name: file.name, blobUrl: 'blob:multi', ffmpegSourceKey: 'multi', ffmpegAudioTrackIndex: trackIndex },
+        file: { id, name: file.name, blobUrl: `blob:${id}`, ffmpegAudioTrackIndex: trackIndex },
     });
-    const first = card(0);
-    const second = card(1);
-    try {
-        const latest = AudioClip.fromCard(second, 0, 0, false)!;
-        const previous = AudioClip.fromCard(first, 0, 0, false)!;
-        expect(await (await latest.blob()).text()).toBe('1');
-        expect(await (await previous.blob()).text()).toBe('0');
-        expect(await (await latest.slice(1200, 1800).blob()).text()).toBe('1');
-    } finally {
-        unregister();
-    }
-    expect(AudioClip.fromCard(first, 0, 0, false)?.error).toBe(AudioErrorCode.fileLinkLost);
-    expect(AudioClip.fromCard(second, 0, 0, false)?.error).toBe(AudioErrorCode.fileLinkLost);
+    const firstSessionTrack0 = card(firstId, firstFile, 0);
+    const firstSessionTrack1 = card(firstId, firstFile, 1);
+    const secondSession = card(secondId, secondFile, 0);
+
+    expect(await (await AudioClip.fromCard(firstSessionTrack0, 0, 0, false)!.blob()).text()).toBe('episode-1.mkv:0');
+    expect(await (await AudioClip.fromCard(firstSessionTrack1, 0, 0, false)!.blob()).text()).toBe('episode-1.mkv:1');
+    const latest = AudioClip.fromCard(secondSession, 0, 0, false)!;
+    expect(await (await latest.slice(1200, 1800).blob()).text()).toBe('episode-2.mkv:0');
 });
 
 it('falls back to serialized card.audio or fileLinkLost for legacy cards with dead blob URLs', () => {
@@ -96,7 +93,7 @@ it('falls back to serialized card.audio or fileLinkLost for legacy cards with de
     expect(clip?.extension).toBe('mp3');
 });
 
-it('falls back to serialized card.audio when blobUrl is alive but the FFmpeg source has been unregistered', () => {
+it('falls back to serialized card.audio when blobUrl is alive but the FFmpeg source is not registered', () => {
     const blobUrl = 'blob:alive-but-clip-gone';
     addBlobUrl(blobUrl);
     const card: CardModel = {
@@ -104,11 +101,34 @@ it('falls back to serialized card.audio when blobUrl is alive but the FFmpeg sou
         surroundingSubtitles: [],
         subtitleFileName: 'episode.srt',
         mediaTimestamp: 1_000,
-        file: { name: 'episode.mkv', blobUrl, ffmpegSourceKey: 'unregistered-key', ffmpegAudioTrackIndex: 0 },
+        file: { id: 'audio-clip-test-unregistered', name: 'episode.mkv', blobUrl, ffmpegAudioTrackIndex: 0 },
         audio: { base64: 'AAAA', extension: 'mp3', paddingStart: 0, paddingEnd: 0, playbackRate: 1 },
     };
 
     const clip = AudioClip.fromCard(card, 0, 0, false);
+    expect(clip?.error).toBeUndefined();
+    expect(clip?.extension).toBe('mp3');
+});
+
+it('omits audio without recording the original blob when audioUnavailable is set', async () => {
+    const blobUrl = 'blob:alive-unplayable-ac3';
+    addBlobUrl(blobUrl);
+    const card: CardModel = {
+        subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'episode.srt',
+        mediaTimestamp: 1_000,
+        file: { id: 'audio-clip-test-unavailable', name: 'episode.mkv', blobUrl, audioUnavailable: true },
+    };
+
+    expect(AudioClip.fromCard(card, 0, 0, false)).toBeUndefined();
+    expect(await audioModelFromCard(card, { paddingStart: 0, paddingEnd: 0, recordAudibly: false })).toBeUndefined();
+
+    const withSerializedAudio: CardModel = {
+        ...card,
+        audio: { base64: 'AAAA', extension: 'mp3', paddingStart: 0, paddingEnd: 0, playbackRate: 1 },
+    };
+    const clip = AudioClip.fromCard(withSerializedAudio, 0, 0, false);
     expect(clip?.error).toBeUndefined();
     expect(clip?.extension).toBe('mp3');
 });
@@ -127,33 +147,29 @@ it('aborts in-flight FFmpeg clip extraction on stop() without marking a capture 
         }
         return Promise.resolve(new Blob(['after-cancel'], { type: 'audio/webm; codecs="opus"' }));
     });
-    const key = 'cancel';
-    const unregister = registerFfmpegMediaSource(key, {
+    const id = 'audio-clip-test-cancel';
+    registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
     });
-    try {
-        const clip = AudioClip.fromFile(
-            { name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
-            1_000,
-            3_000,
-            1,
-            false
-        );
-        const onError = vi.fn();
-        clip.onEvent('error', onError);
+    const clip = AudioClip.fromFile(
+        { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
+        1_000,
+        3_000,
+        1,
+        false
+    );
+    const onError = vi.fn();
+    clip.onEvent('error', onError);
 
-        const playPromise = clip.play();
-        clip.stop();
-        await expect(playPromise).resolves.toBeUndefined();
-        expect(abortedSignals).toEqual([true]);
-        expect(clip.error).toBeUndefined();
-        expect(onError).not.toHaveBeenCalled();
+    const playPromise = clip.play();
+    clip.stop();
+    await expect(playPromise).resolves.toBeUndefined();
+    expect(abortedSignals).toEqual([true]);
+    expect(clip.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
 
-        expect(await (await clip.blob()).text()).toBe('after-cancel');
-    } finally {
-        unregister();
-    }
+    expect(await (await clip.blob()).text()).toBe('after-cancel');
 });
 
 it('clears failed extraction cache so transient FFmpeg failures can be retried', async () => {
@@ -162,56 +178,36 @@ it('clears failed extraction cache so transient FFmpeg failures can be retried',
         if (++attempts === 1) throw new Error('Transient worker error');
         return new Blob(['recovered'], { type: 'audio/webm; codecs="opus"' });
     });
-    const key = 'retry';
-    const unregister = registerFfmpegMediaSource(key, {
+    const id = 'audio-clip-test-retry';
+    registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
     });
-    try {
-        const clip = AudioClip.fromFile(
-            { name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
-            1_000,
-            3_000,
-            1,
-            false
-        );
-        await expect(clip.blob()).rejects.toThrow('Transient worker error');
-        expect(clip.error).toBe(AudioErrorCode.captureFailed);
+    const clip = AudioClip.fromFile(
+        { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
+        1_000,
+        3_000,
+        1,
+        false
+    );
+    await expect(clip.blob()).rejects.toThrow('Transient worker error');
+    expect(clip.error).toBe(AudioErrorCode.captureFailed);
 
-        const blob = await clip.blob();
-        expect(await blob.text()).toBe('recovered');
-        expect(clip.error).toBeUndefined();
-    } finally {
-        unregister();
-    }
+    const blob = await clip.blob();
+    expect(await blob.text()).toBe('recovered');
+    expect(clip.error).toBeUndefined();
 });
 
-it('surfaces fileLinkLost in audioModelFromCard when the clip source vanishes right before extraction', async () => {
-    const key = 'vanish';
-    const unregister = registerFfmpegMediaSource(key, {
-        file: new File(['mkv'], 'episode.mkv'),
-        clipAudio: async () => new Blob(['unused']),
-    });
-    const blobUrl = 'blob:vanishing-ep';
+it('surfaces fileLinkLost in audioModelFromCard when the FFmpeg source is not registered', async () => {
+    const blobUrl = 'blob:unregistered-ep';
     addBlobUrl(blobUrl);
     const card: CardModel = {
         subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
         surroundingSubtitles: [],
         subtitleFileName: 'episode.srt',
         mediaTimestamp: 1_000,
-        file: { name: 'episode.mkv', blobUrl, ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
+        file: { id: 'audio-clip-test-not-registered', name: 'episode.mkv', blobUrl, ffmpegAudioTrackIndex: 0 },
     };
-    const originalFromCard = AudioClip.fromCard;
-    vi.spyOn(AudioClip, 'fromCard').mockImplementationOnce((...args) => {
-        const clip = originalFromCard(...args)!;
-        // Unregister right after clip.error passes the pre-check inside audioModelFromCard.
-        const origBase64 = clip.base64.bind(clip);
-        vi.spyOn(clip, 'base64').mockImplementationOnce(async () => {
-            unregister();
-            return origBase64();
-        });
-        return clip;
-    });
 
     const model = await audioModelFromCard(card, { paddingStart: 0, paddingEnd: 0, recordAudibly: false });
     expect(model).toMatchObject({ base64: '', error: AudioErrorCode.fileLinkLost });
@@ -258,14 +254,14 @@ it('does not kill a newer play() when an earlier play() promise settles late', a
         return audio;
     });
 
-    const key = 'concurrent-play';
-    const unregister = registerFfmpegMediaSource(key, {
+    const id = 'audio-clip-test-concurrent-play';
+    registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio: async () => new Blob(['audio'], { type: 'audio/webm; codecs="opus"' }),
     });
     try {
         const clip = AudioClip.fromFile(
-            { name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
+            { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
             0,
             1_000,
             1,
@@ -283,7 +279,6 @@ it('does not kill a newer play() when an earlier play() promise settles late', a
         expect(created[1].pause).not.toHaveBeenCalled();
         clip.stop();
     } finally {
-        unregister();
         (globalThis as unknown as { Audio: unknown }).Audio = OriginalAudio;
     }
 });
@@ -294,14 +289,14 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
     const clipAudio = vi.fn(async ({ startMs, endMs }: { startMs: number; endMs: number }) => {
         return new Blob([`ios:${startMs}-${endMs}`], { type: 'audio/webm; codecs="opus"' });
     });
-    const key = 'ios-mp4';
-    const unregister = registerFfmpegMediaSource(key, {
+    const id = 'audio-clip-test-ios-mp4';
+    registerFfmpegMediaSource(id, {
         file: new File(['mp4'], 'episode.mp4'),
         clipAudio,
     });
     try {
         const ffmpegClip = AudioClip.fromFile(
-            { name: 'episode.mp4', blobUrl: 'blob:episode', ffmpegSourceKey: key, ffmpegAudioTrackIndex: 0 },
+            { id, name: 'episode.mp4', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
             1_000,
             4_000,
             1,
@@ -317,7 +312,6 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
         expect(unrecordable.error).toBe(AudioErrorCode.captureFailed);
         await expect(unrecordable.blob()).rejects.toThrow();
     } finally {
-        unregister();
         if (previousMediaRecorder !== undefined) {
             (globalThis as { MediaRecorder?: unknown }).MediaRecorder = previousMediaRecorder;
         }

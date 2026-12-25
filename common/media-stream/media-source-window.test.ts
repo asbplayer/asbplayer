@@ -521,7 +521,60 @@ describe('createMediaSourceWindow', () => {
         windowController.dispose();
     });
 
-    it('does not loop wiping and re-seeking when the first fragment starts > 350ms after currentTime', async () => {
+    it('re-seeks and fills when seeking ~200ms before an evicted buffered range start', async () => {
+        Object.assign(globalThis, { MediaSource: FakeMediaSource });
+        const element = new FakeMediaElement();
+        let cursorMs = 0;
+        const seeksMs: number[] = [];
+
+        const windowController = createMediaSourceWindow({
+            element: element as unknown as HTMLMediaElement,
+            mimeType: webmOpusMimeType,
+            durationMs: 120_000,
+            initSegment: new ArrayBuffer(4),
+            behindMs: 5_000,
+            aheadMs: 10_000,
+            logCategory: 'test/ms',
+            readChunk: async () => {
+                const startMs = cursorMs;
+                const endMs = Math.min(120_000, cursorMs + 5_000);
+                cursorMs = endMs;
+                return { endMs, eof: endMs >= 120_000, data: makeChunk(startMs / 1000, endMs / 1000) };
+            },
+            seek: async (targetMs) => {
+                seeksMs.push(targetMs);
+                cursorMs = targetMs;
+            },
+            getBufferPlan: () => undefined,
+            onBuffered: () => {},
+            onError: vi.fn(),
+        });
+
+        const ms = FakeMediaSource.instances[0];
+        ms.open();
+        await flushMicrotasks(40);
+        // Play forward smoothly to 25s so [0..15s] is evicted (behindMs=5s + hysteresis=5s), leaving [15..35s].
+        for (const positionSec of [10, 20, 25]) {
+            element.currentTime = positionSec;
+            element.dispatchEvent(new Event('timeupdate'));
+            await flushMicrotasks(40);
+        }
+        expect(ms.sourceBuffer!.ranges[0][0]).toBe(15);
+        seeksMs.length = 0;
+
+        // Seek 200ms before the buffered start (14.8s): must re-seek and cover 14.8s instead of stalling.
+        element.currentTime = 14.8;
+        element.dispatchEvent(new Event('seeking'));
+        await flushMicrotasks(60);
+
+        expect(seeksMs).toEqual([14_800]);
+        expect(ms.sourceBuffer!.ranges[0][0]).toBeCloseTo(14.8, 2);
+        expect(ms.sourceBuffer!.ranges[0][1]).toBeGreaterThanOrEqual(24.8);
+
+        windowController.dispose();
+    });
+
+    it('does not loop wiping and re-seeking when the first fragment starts past mediaBufferedStartToleranceMs', async () => {
         Object.assign(globalThis, { MediaSource: FakeMediaSource });
         const element = new FakeMediaElement();
         const seek = vi.fn(async () => {});
@@ -550,7 +603,7 @@ describe('createMediaSourceWindow', () => {
         ms.open();
         await flushMicrotasks(30);
 
-        // First fragment starts at 1s (> 350ms past currentTime=0); at most one unbuffered seek may occur, never a loop.
+        // First fragment starts at 1s (past mediaBufferedStartToleranceMs from currentTime=0); at most one unbuffered seek may occur, never a loop.
         expect(seek.mock.calls.length).toBeLessThanOrEqual(1);
         expect(reads).toBeLessThanOrEqual(2);
 

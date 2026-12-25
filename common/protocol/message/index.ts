@@ -475,7 +475,7 @@ export interface AudioTrackSelectedToVideoMessage extends Message {
 }
 
 export interface FfmpegSourcePayload {
-    readonly key: string;
+    readonly id: string;
     readonly file: File;
 }
 

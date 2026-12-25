@@ -543,10 +543,12 @@ it('clears the audio clock stillness timer on pause so resuming before the play 
     expect(h.video.paused).toBe(true);
 });
 
-it('treats Opus framing start offsets up to mediaBufferedStartToleranceMs as playable', () => {
+it('treats Opus framing start offsets up to mediaBufferedStartToleranceMs as playable and holds larger leading gaps', () => {
     const h = harness({ positionMs: 10_000 });
     expect(h.video.paused).toBe(true);
     h.available(20_000, 10_200);
+    expect(h.video.paused).toBe(true);
+    h.available(20_000, 10_040);
     expect(h.video.paused).toBe(false);
     expect(h.audio.paused).toBe(false);
 });

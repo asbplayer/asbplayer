@@ -1,5 +1,5 @@
-/** Shared tolerance for aligning playback start against the start of a buffered range (e.g. Opus framing offsets). */
-export const mediaBufferedStartToleranceMs = 350;
+/** Shared tolerance for aligning playback start against the start of a buffered range (Opus framing / codec delay). */
+export const mediaBufferedStartToleranceMs = 50;
 
 /** Browser-independent media state; all positions and durations are milliseconds. */
 export interface MediaTimeRange {

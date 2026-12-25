@@ -41,6 +41,16 @@ export const usesConvertedAudio = (state: AudioConversion['state']): boolean => 
     }
 };
 
-/** Mining can proceed immediately when no conversion is required or the on-demand clip source is ready. */
-export const canMineWithAudio = (source: TranscodedAudioPayload): boolean =>
-    !source.required || (source.state === 'on-demand' && Boolean(source.ffmpegClip));
+/** Block mining only while a required conversion is still starting; failed or unsupported states allow text-only mining. */
+export const canMineWithAudio = (source: TranscodedAudioPayload): boolean => {
+    if (!source.required) return true;
+    switch (source.state) {
+        case 'idle':
+        case 'failed':
+            return true;
+        case 'pending':
+            return false;
+        case 'on-demand':
+            return Boolean(source.ffmpegClip);
+    }
+};

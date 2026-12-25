@@ -655,10 +655,10 @@ class FileAudioData implements AudioData {
     }
 }
 
-type FfmpegAudioFile = FileModel & { readonly ffmpegSourceKey: string; readonly ffmpegAudioTrackIndex: number };
+type FfmpegAudioFile = FileModel & { readonly id: string; readonly ffmpegAudioTrackIndex: number };
 
 const usesFfmpegAudio = (file: FileModel | undefined): file is FfmpegAudioFile =>
-    file?.ffmpegAudioTrackIndex !== undefined && file.ffmpegSourceKey !== undefined;
+    file?.ffmpegAudioTrackIndex !== undefined && file.id !== undefined;
 
 class FfmpegAudioClipData implements AudioData {
     private readonly _callbacks: AudioClipEventCallbacks = { play: [], pause: [], error: [] };
@@ -698,7 +698,7 @@ class FfmpegAudioClipData implements AudioData {
 
     get error() {
         if (this._preparationError) return this._preparationError;
-        return getFfmpegMediaSource(this._file.ffmpegSourceKey) ? undefined : AudioErrorCode.fileLinkLost;
+        return getFfmpegMediaSource(this._file.id) ? undefined : AudioErrorCode.fileLinkLost;
     }
 
     onEvent(event: AudioClipEvent, callback: () => void) {
@@ -799,7 +799,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     private async _extractOnDemandClip(signal: AbortSignal): Promise<Blob> {
-        const source = getFfmpegMediaSource(this._file.ffmpegSourceKey);
+        const source = getFfmpegMediaSource(this._file.id);
         if (!source) {
             this._preparationError = AudioErrorCode.fileLinkLost;
             invokeCallbacks('error', this._callbacks);
@@ -959,12 +959,15 @@ export default class AudioClip {
     }
 
     static fromCard(card: CardModel, paddingStart: number, paddingEnd: number, recordAudibly: boolean) {
-        const fileSourceAlive = usesFfmpegAudio(card.file)
-            ? Boolean(getFfmpegMediaSource(card.file.ffmpegSourceKey))
-            : Boolean(card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl));
+        const fileSourceAlive =
+            !card.file?.audioUnavailable &&
+            (usesFfmpegAudio(card.file)
+                ? Boolean(getFfmpegMediaSource(card.file.id))
+                : Boolean(card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl)));
         const preferFile = !card.audio || fileSourceAlive;
 
         if (card.file && preferFile) {
+            if (card.file.audioUnavailable) return;
             return AudioClip.fromFile(
                 card.file,
                 Math.max(0, card.subtitle.start - paddingStart),

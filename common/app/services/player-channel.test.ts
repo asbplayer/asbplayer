@@ -89,7 +89,7 @@ describe('PlayerChannel playback state', () => {
             conversionId: 1,
             file,
             trackIndex: 0,
-            ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
+            ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
             required: true,
             codecName: 'E-AC-3',
         });
@@ -104,7 +104,7 @@ describe('PlayerChannel playback state', () => {
                 conversionId: 1,
                 file,
                 trackIndex: 0,
-                ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
+                ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
                 codecName: 'E-AC-3',
             },
         ]);
@@ -341,7 +341,7 @@ describe('PlayerChannel playback state', () => {
                     conversionId: 1,
                     file,
                     trackIndex: 0,
-                    ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
+                    ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
                     codecName: 'E-AC-3',
                 },
             })
@@ -363,7 +363,7 @@ describe('PlayerChannel playback state', () => {
                 conversionId: 1,
                 file,
                 trackIndex: 0,
-                ffmpegClip: { source: { key: 'source-1', file }, trackIndex: 0 },
+                ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
                 codecName: 'E-AC-3',
             },
             { required: false, state: 'idle' },

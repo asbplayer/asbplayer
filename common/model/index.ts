@@ -118,14 +118,15 @@ export interface CardModel extends CardTextFieldValues {
 }
 
 export interface FileModel {
+    readonly id?: string;
     readonly name: string;
     readonly blobUrl: string;
     readonly playbackRate?: number;
     readonly audioTrack?: string;
-    /** Identifies the loaded file for as long as its FFmpeg source is available. */
-    readonly ffmpegSourceKey?: string;
     /** Set only when this card uses FFmpeg for audio capture. */
     readonly ffmpegAudioTrackIndex?: number;
+    /** Set when required conversion failed or is unsupported so native capture does not record the original track. */
+    readonly audioUnavailable?: boolean;
 }
 
 export interface CopyHistoryItem extends CardModel {
