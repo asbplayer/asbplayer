@@ -3,6 +3,7 @@ import {
     diagnosticTextLimit,
     isMediaStreamChunkInfo,
     isMediaStreamInfo,
+    isVideoRemuxGopInfo,
 } from '@project/ffmpeg/protocol';
 import type {
     ExtractedSubtitle,
@@ -11,6 +12,7 @@ import type {
     FfmpegRuntimeInfo,
     MediaStreamChunkInfo,
     MediaStreamInfo,
+    VideoRemuxGopInfo,
 } from '@project/ffmpeg/protocol';
 import type { InputReader } from '@project/ffmpeg/input-reader';
 
@@ -23,6 +25,11 @@ export type NativeModule = {
     _asb_audio_stream_seek(handle: number, targetSeconds: number): number;
     _asb_audio_stream_close(handle: number): void;
     _asb_clip_audio(inputSize: number, trackIndex: number, startSeconds: number, endSeconds: number): number;
+    _asb_video_remux_open(inputSize: number, trackIndex: number): number;
+    _asb_video_remux_read(handle: number): number;
+    _asb_video_remux_seek(handle: number, targetSeconds: number): number;
+    _asb_video_remux_close(handle: number): void;
+    _asb_video_remux_gop(inputSize: number, trackIndex: number, targetSeconds: number): number;
     _asb_last_error(): number;
     _asb_extract_subtitles(inputSize: number, trackKeysPointer: number, count: number): number;
     _malloc(size: number): number;
@@ -47,6 +54,11 @@ export class NativeBridge {
             '_asb_audio_stream_seek',
             '_asb_audio_stream_close',
             '_asb_clip_audio',
+            '_asb_video_remux_open',
+            '_asb_video_remux_read',
+            '_asb_video_remux_seek',
+            '_asb_video_remux_close',
+            '_asb_video_remux_gop',
             '_asb_last_error',
             '_asb_extract_subtitles',
             '_malloc',
@@ -267,5 +279,85 @@ export class NativeBridge {
         }
         if (!outputBytes) throw new Error('FFmpeg produced an empty audio clip');
         return result;
+    }
+
+    openVideoRemux(
+        input: InputReader,
+        trackIndex: number,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): MediaStreamInfo {
+        this.assertUint32(trackIndex, 'video track index');
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => onChunk(chunk),
+            () => this.module._asb_video_remux_open(input.size, trackIndex)
+        );
+        return this.parseNativeJson(result, isMediaStreamInfo, 'Invalid FFmpeg stream open result');
+    }
+
+    readVideoRemux(
+        handle: number,
+        input: InputReader,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): MediaStreamChunkInfo {
+        this.assertHandle(handle, 'video remux handle');
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => onChunk(chunk),
+            () => this.module._asb_video_remux_read(handle)
+        );
+        return this.parseNativeJson(result, isMediaStreamChunkInfo, 'Invalid FFmpeg stream chunk result');
+    }
+
+    seekVideoRemux(
+        handle: number,
+        input: InputReader,
+        targetSeconds: number,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): void {
+        this.assertHandle(handle, 'video remux handle');
+        this.assertTimestamp(targetSeconds, 'video seek target');
+        const result = this.withNativeIo(input, onDiagnostics, undefined, () =>
+            this.module._asb_video_remux_seek(handle, targetSeconds)
+        );
+        if (result < 0) throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
+    }
+
+    closeVideoRemux(handle: number, onDiagnostics: (diagnostics: FfmpegDiagnostics) => void): void {
+        if (!Number.isInteger(handle) || handle <= 0 || handle > uint32Max) return;
+        const finishDiagnostics = this.collectDiagnostics(onDiagnostics);
+        try {
+            this.module._asb_video_remux_close(handle);
+        } finally {
+            finishDiagnostics();
+        }
+    }
+
+    remuxVideoGop(
+        input: InputReader,
+        trackIndex: number,
+        targetSeconds: number,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): VideoRemuxGopInfo {
+        this.assertUint32(trackIndex, 'video track index');
+        this.assertTimestamp(targetSeconds, 'video GOP timestamp');
+        let outputBytes = 0;
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => {
+                outputBytes += chunk.byteLength;
+                onChunk(chunk);
+            },
+            () => this.module._asb_video_remux_gop(input.size, trackIndex, targetSeconds)
+        );
+        const info = this.parseNativeJson(result, isVideoRemuxGopInfo, 'Invalid FFmpeg video GOP result');
+        if (!outputBytes) throw new Error('FFmpeg produced an empty video GOP fragment');
+        return info;
     }
 }

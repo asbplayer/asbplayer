@@ -5,9 +5,11 @@ import {
     disposeVideoElement,
     makeMediaFragmentFileName,
     mediaFragmentErrorForFile,
+    usesFfmpegVideo,
 } from '@project/common/media-fragment/media-fragment-base';
 import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
 import type { FileModel, MediaFragmentErrorCode } from '@project/common/model';
+import { getFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 
 export const defaultJpegCompressionQuality = 0.85;
 
@@ -147,8 +149,73 @@ export class JpegFileMediaFragmentData implements MediaFragmentData {
     }
 
     private async _renderCanvas(): Promise<HTMLCanvasElement> {
+        if (usesFfmpegVideo(this._file)) {
+            return this._renderRemuxedCanvas(this._file.id, this._file.ffmpegVideoTrackIndex);
+        }
         const video = await this._videoElement(this._file);
-        const calculateCurrentTime = () => Math.max(0, Math.min(video.duration, this._timestamp / 1000));
+        return this._seekAndDrawVideo(video, this._timestamp / 1000);
+    }
+
+    private async _renderRemuxedCanvas(sourceId: string, trackIndex: number): Promise<HTMLCanvasElement> {
+        const source = getFfmpegMediaSource(sourceId);
+        if (!source) throw new Error('The source file is no longer available for video screenshots');
+
+        const targetMs = Math.max(0, this._timestamp);
+        const controller = new AbortController();
+        const cancellationError = () =>
+            controller.signal.reason instanceof Error
+                ? controller.signal.reason
+                : new CancelledMediaFragmentDataRenderingError();
+        this._canvasPromiseReject = (error) => controller.abort(error);
+
+        let blob: Blob;
+        let startMs: number;
+        try {
+            ({ blob, startMs } = await source.remuxVideoGop({
+                file: source.file,
+                trackIndex,
+                targetMs,
+                signal: controller.signal,
+            }));
+        } catch (error) {
+            if (controller.signal.aborted) throw cancellationError();
+            throw error;
+        }
+        if (controller.signal.aborted) throw cancellationError();
+
+        const blobUrl = URL.createObjectURL(blob);
+        let tempVideo: HTMLVideoElement | undefined;
+        try {
+            const videoPromise = createVideoElement(blobUrl);
+            tempVideo = await new Promise<HTMLVideoElement>((resolve, reject) => {
+                const abort = () => reject(cancellationError());
+                controller.signal.addEventListener('abort', abort, { once: true });
+                void videoPromise.then(
+                    (video) => {
+                        controller.signal.removeEventListener('abort', abort);
+                        if (controller.signal.aborted) {
+                            disposeVideoElement(video);
+                            abort();
+                            return;
+                        }
+                        resolve(video);
+                    },
+                    (error) => {
+                        controller.signal.removeEventListener('abort', abort);
+                        reject(controller.signal.aborted ? cancellationError() : error);
+                    }
+                );
+            });
+            if (controller.signal.aborted) throw cancellationError();
+            return await this._seekAndDrawVideo(tempVideo, Math.max(0, targetMs - startMs) / 1000);
+        } finally {
+            disposeVideoElement(tempVideo);
+            URL.revokeObjectURL(blobUrl);
+        }
+    }
+
+    private _seekAndDrawVideo(video: HTMLVideoElement, targetSeconds: number): Promise<HTMLCanvasElement> {
+        const calculateCurrentTime = () => Math.max(0, Math.min(video.duration, targetSeconds));
 
         return new Promise((resolve, reject) => {
             let settled = false;
@@ -243,6 +310,12 @@ export class JpegFileMediaFragmentData implements MediaFragmentData {
     }
 
     dispose() {
+        const canvasPromiseReject = this._canvasPromiseReject;
+        if (canvasPromiseReject) {
+            this._canvasPromise = undefined;
+            this._canvasPromiseReject = undefined;
+            canvasPromiseReject(new CancelledMediaFragmentDataRenderingError());
+        }
         disposeVideoElement(this._video);
         this._video = undefined;
         this._canvas?.remove();

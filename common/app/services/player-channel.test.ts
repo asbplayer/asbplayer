@@ -370,4 +370,51 @@ describe('PlayerChannel playback state', () => {
         ]);
         channel.close();
     });
+
+    it('receives remuxed video payloads and sends request/failure/mediaBuffered messages', () => {
+        const channel = new PlayerChannel('test-channel');
+        const broadcastChannel = TestBroadcastChannel.instance!;
+        const received: unknown[] = [];
+        const file = new File(['video'], 'episode.mkv');
+        channel.onRemuxedVideo((value) => received.push(value));
+
+        channel.requestRemuxedVideo();
+        channel.videoRemuxFailed(2);
+        channel.mediaBuffered({ startMs: 0, endMs: 15_000 });
+
+        broadcastChannel.onmessage?.(
+            new MessageEvent('message', {
+                data: {
+                    command: 'remuxedVideo',
+                    state: 'on-demand',
+                    remuxId: 2,
+                    source: { id: 'episode', file },
+                    trackIndex: 0,
+                    mimeType: 'video/mp4; codecs="avc1.640028"',
+                },
+            })
+        );
+        broadcastChannel.onmessage?.(
+            new MessageEvent('message', {
+                data: { command: 'remuxedVideo', state: 'failed' },
+            })
+        );
+
+        expect(broadcastChannel.sent).toEqual([
+            { command: 'requestRemuxedVideo' },
+            { command: 'videoRemuxFailed', remuxId: 2 },
+            { command: 'mediaBuffered', range: { startMs: 0, endMs: 15_000 } },
+        ]);
+        expect(received).toEqual([
+            {
+                state: 'on-demand',
+                remuxId: 2,
+                source: { id: 'episode', file },
+                trackIndex: 0,
+                mimeType: 'video/mp4; codecs="avc1.640028"',
+            },
+            { state: 'failed' },
+        ]);
+        channel.close();
+    });
 });

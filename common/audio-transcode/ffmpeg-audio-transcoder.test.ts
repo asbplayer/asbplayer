@@ -17,7 +17,7 @@ it('opens an on-demand audio stream without reading the whole File, reads chunks
     const stream = await openAudioStreamTrack({
         file,
         trackIndex: 0,
-        createSession: host.createSession,
+        acquireRuntime: host.acquireRuntime,
         signal: owner.signal,
     });
     expect(stream.durationMs).toBe(5_000);
@@ -63,7 +63,7 @@ it('does not create a session for an already cancelled request', async () => {
         openAudioStreamTrack({
             file,
             trackIndex: 0,
-            createSession: host.createSession,
+            acquireRuntime: host.acquireRuntime,
             signal: owner.signal,
         })
     ).rejects.toMatchObject({ name: 'AbortError' });
@@ -87,7 +87,7 @@ it('releases a failed stream open and allows retry with a fresh session', async 
         openAudioStreamTrack({
             file,
             trackIndex: 0,
-            createSession: host.createSession,
+            acquireRuntime: host.acquireRuntime,
             signal: new AbortController().signal,
         })
     ).rejects.toThrow('Unable to decode media');
@@ -97,7 +97,7 @@ it('releases a failed stream open and allows retry with a fresh session', async 
     const stream = await openAudioStreamTrack({
         file,
         trackIndex: 0,
-        createSession: host.createSession,
+        acquireRuntime: host.acquireRuntime,
         signal: new AbortController().signal,
     });
     expect(stream.durationMs).toBe(5_000);

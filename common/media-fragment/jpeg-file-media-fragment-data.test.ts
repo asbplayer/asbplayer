@@ -2,8 +2,11 @@ import { JpegFileMediaFragmentData } from '@project/common/media-fragment/jpeg-f
 import {
     CancelledMediaFragmentDataRenderingError,
     createVideoElement,
+    disposeVideoElement,
 } from '@project/common/media-fragment/media-fragment-base';
+import { MediaFragmentErrorCode } from '@project/common/model';
 import type { FileModel } from '@project/common/model';
+import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { MockedFunction } from 'vitest';
 
@@ -177,4 +180,98 @@ it('registers seek listeners before seeking and clears listeners after render se
     expect(video.listenerCount('seeked')).toEqual(0);
     expect(video.listenerCount('error')).toEqual(0);
     expect(video.listenerCount('loadedmetadata')).toEqual(0);
+});
+
+it('captures remuxed video screenshots via 1-GOP MP4 remux', async () => {
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
+    const tempVideo = new MockVideoElement();
+    tempVideo.duration = 4;
+    createVideoElementMock.mockResolvedValue(tempVideo as unknown as HTMLVideoElement);
+    mockCanvasCreation();
+
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:remux-gop');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const remuxVideoGop = vi.fn(async () => ({
+        blob: new Blob(['mp4'], { type: 'video/mp4' }),
+        startMs: 60_000,
+    }));
+
+    const sourceId = 'jpeg-remux-episode';
+    const file = new File(['mkv'], 'episode.mkv');
+    const remuxedFile: FileModel = {
+        id: sourceId,
+        name: file.name,
+        blobUrl: 'blob:episode',
+        ffmpegAudioTrackIndex: 0,
+        ffmpegVideoTrackIndex: 2,
+    };
+    registerFfmpegMediaSource(sourceId, {
+        file,
+        clipAudio: vi.fn(),
+        remuxVideoGop,
+    });
+    // 62.5s -> GOP starts at 60s -> seek tempVideo to 2.5s
+    const shot = new JpegFileMediaFragmentData(remuxedFile, 12_000, 0, 0, false).atTimestamp(62_500);
+    expect(shot.error).toBeUndefined();
+    const renderPromise = shot.dataUrl();
+    await flushAsync();
+    await flushAsync();
+    expect(remuxVideoGop).toHaveBeenCalledWith(expect.objectContaining({ file, trackIndex: 2, targetMs: 62_500 }));
+    expect(tempVideo.currentTime).toBeCloseTo(2.5, 4);
+    tempVideo.dispatch('seeked');
+    await expect(renderPromise).resolves.toEqual(mediaFragmentDataUrl);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:remux-gop');
+
+    const lostShot = new JpegFileMediaFragmentData({ ...remuxedFile, id: 'jpeg-remux-missing' }, 12_000, 0, 0, false);
+    expect(lostShot.error).toBe(MediaFragmentErrorCode.fileLinkLost);
+});
+
+it('cancels and disposes in-flight remux renders', async () => {
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
+    const disposeVideoElementMock = disposeVideoElement as MockedFunction<typeof disposeVideoElement>;
+    mockCanvasCreation();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:remux-cancel');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    let resolveTempVideo!: (video: HTMLVideoElement) => void;
+    createVideoElementMock.mockImplementation(
+        () =>
+            new Promise((resolve) => {
+                resolveTempVideo = resolve;
+            })
+    );
+    const signals: AbortSignal[] = [];
+    const remuxVideoGop = vi.fn(async ({ signal }: { signal: AbortSignal }) => {
+        signals.push(signal);
+        return { blob: new Blob(['mp4'], { type: 'video/mp4' }), startMs: 10_000 };
+    });
+
+    const sourceId = 'jpeg-remux-cancel';
+    const remuxedFile: FileModel = {
+        id: sourceId,
+        name: 'episode.mkv',
+        blobUrl: 'blob:episode',
+        ffmpegVideoTrackIndex: 0,
+    };
+    registerFfmpegMediaSource(sourceId, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio: vi.fn(),
+        remuxVideoGop,
+    });
+    const retimed = new JpegFileMediaFragmentData(remuxedFile, 12_050, 0, 0, false);
+    const renderPromise = retimed.dataUrl();
+    await flushAsync();
+    expect(remuxVideoGop).toHaveBeenCalledTimes(1);
+
+    // Cancel while createVideoElement is still pending -> rejects immediately and disposes late tempVideo.
+    retimed.dispose();
+    await expect(renderPromise).rejects.toBeInstanceOf(CancelledMediaFragmentDataRenderingError);
+    expect(signals[0].aborted).toBe(true);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:remux-cancel');
+
+    const lateTempVideo = new MockVideoElement() as unknown as HTMLVideoElement;
+    resolveTempVideo(lateTempVideo);
+    await flushAsync();
+    expect(disposeVideoElementMock).toHaveBeenCalledWith(lateTempVideo);
 });

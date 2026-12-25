@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { AudioConversion } from '@project/common/audio-transcode';
-import type { TranscodedAudioPayload } from '@project/common';
+import type { RemuxedVideoPayload, TranscodedAudioPayload } from '@project/common';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,17 +41,20 @@ const Harness = ({
     source = 'blob:video',
     conversionState = 'idle',
     conversionId = 1,
+    remux = { state: 'idle' },
     deferLoadDetection = false,
 }: {
     source?: string;
     conversionState?: AudioConversion['state'];
     conversionId?: number;
+    remux?: RemuxedVideoPayload;
     deferLoadDetection?: boolean;
 }) => {
     const notices = useVideoLoadNotifications({
         video,
         source,
         conversion: conversionFor(conversionState, conversionId),
+        remux,
         deferLoadDetection,
     });
     return <output data-loading={notices.loading} data-conversion={notices.conversion} />;
@@ -337,5 +340,34 @@ it('does not flash a slow-load notice if the video loads quickly after dismissin
     await advance(200);
     await ready();
     await advance(10_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});
+
+it('shows one conversion notice window for remuxed video, ignores initial audio on remux failure, and still shows later track switches', async () => {
+    readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    const remux: RemuxedVideoPayload = {
+        state: 'on-demand',
+        remuxId: 1,
+        source: { id: 'episode', file: new File(['mkv'], 'episode.mkv') },
+        trackIndex: 0,
+        mimeType: 'video/mp4; codecs="avc1.640028"',
+    };
+    await render({ remux, conversionState: 'idle' });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(2_000);
+    await render({ remux, conversionState: 'on-demand', conversionId: 1 });
+    await advance(2_999);
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(1);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    // Switching audio tracks during an active remux shows a fresh notice for the new track.
+    await render({ remux, conversionState: 'on-demand', conversionId: 2 });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    // If remux fails while its initial absorbed audio conversion is still active, no stale audio banner flashes.
+    await render({ remux: { state: 'failed' }, conversionState: 'on-demand', conversionId: 1 });
     expect(notices()).toEqual({ loading: false, conversion: false });
 });

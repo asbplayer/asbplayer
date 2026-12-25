@@ -1,6 +1,7 @@
 /** @vitest-environment node */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bufferedRangeContainingMs } from '@project/common/playback/media/time-ranges';
+import { combinedBufferedRange } from '@project/common/playback/media/media';
 import type { MediaTimeRange } from '@project/common/playback/media/media';
 import {
     createMediaSourceWindow,
@@ -610,6 +611,62 @@ describe('createMediaSourceWindow', () => {
         windowController.dispose();
     });
 
+    it('stops pumping at the sliding ahead window when post-seek fragments start after currentTime', async () => {
+        Object.assign(globalThis, { MediaSource: FakeMediaSource });
+        const element = new FakeMediaElement();
+        let cursorMs = 0;
+        const seeksMs: number[] = [];
+        let reads = 0;
+
+        const windowController = createMediaSourceWindow({
+            element: element as unknown as HTMLMediaElement,
+            mimeType: webmOpusMimeType,
+            durationMs: 600_000,
+            initSegment: new ArrayBuffer(4),
+            behindMs: 10_000,
+            aheadMs: 30_000,
+            logCategory: 'test/ms',
+            readChunk: async () => {
+                ++reads;
+                const startMs = cursorMs;
+                const endMs = Math.min(600_000, cursorMs + 10_000);
+                cursorMs = endMs;
+                return { endMs, eof: endMs >= 600_000, data: makeChunk(startMs / 1000, endMs / 1000) };
+            },
+            seek: async (targetMs) => {
+                seeksMs.push(targetMs);
+                // Simulate a stream whose earliest post-seek fragment starts 8s after targetMs.
+                cursorMs = targetMs + 8_000;
+            },
+            getBufferPlan: () => undefined,
+            onBuffered: () => {},
+            onError: vi.fn(),
+        });
+
+        const ms = FakeMediaSource.instances[0];
+        ms.open();
+        await flushMicrotasks(40);
+        // Move forward to 100s first so [0..30s] is evicted, then seek backward to unbuffered 2s.
+        element.currentTime = 100;
+        element.dispatchEvent(new Event('seeking'));
+        await flushMicrotasks(60);
+        reads = 0;
+        seeksMs.length = 0;
+
+        element.currentTime = 2;
+        element.dispatchEvent(new Event('seeking'));
+        await flushMicrotasks(80);
+        await vi.advanceTimersByTimeAsync(2_000);
+        await flushMicrotasks(40);
+
+        // Should seek once and stop once the sliding ahead window (~32s) is filled, never pumping/evicting to 600s EOF.
+        expect(seeksMs).toEqual([2_000]);
+        expect(reads).toBe(3);
+        expect(ms.sourceBuffer!.ranges).toEqual([[10, 40]]);
+
+        windowController.dispose();
+    });
+
     it('stops repumping on microtasks once QuotaExceededError has already tightened to the minimum window', async () => {
         Object.assign(globalThis, { MediaSource: FakeMediaSource });
         const element = new FakeMediaElement();
@@ -689,5 +746,33 @@ describe('createMediaSourceWindow', () => {
 
         expect(onError).not.toHaveBeenCalled();
         windowController.dispose();
+    });
+});
+
+describe('combinedBufferedRange', () => {
+    it('returns the single active stream range or the overlapping minimum when multiple streams are active', () => {
+        expect(combinedBufferedRange([])).toBeUndefined();
+        expect(combinedBufferedRange([{ startMs: 0, endMs: 10_000 }])).toEqual({ startMs: 0, endMs: 10_000 });
+        expect(combinedBufferedRange([undefined])).toBeUndefined();
+        expect(combinedBufferedRange([undefined, undefined])).toBeUndefined();
+        expect(
+            combinedBufferedRange([
+                { startMs: 0, endMs: 12_000 },
+                { startMs: 0, endMs: 30_000 },
+            ])
+        ).toEqual({ startMs: 0, endMs: 12_000 });
+        expect(
+            combinedBufferedRange([
+                { startMs: 2_000, endMs: 30_000 },
+                { startMs: 0, endMs: 8_000 },
+            ])
+        ).toEqual({ startMs: 2_000, endMs: 8_000 });
+        expect(combinedBufferedRange([{ startMs: 0, endMs: 30_000 }, undefined])).toEqual({ startMs: 0, endMs: 0 });
+        expect(
+            combinedBufferedRange([
+                { startMs: 0, endMs: 10_000 },
+                { startMs: 60_000, endMs: 70_000 },
+            ])
+        ).toEqual({ startMs: 60_000, endMs: 60_000 });
     });
 });

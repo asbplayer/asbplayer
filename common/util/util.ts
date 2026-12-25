@@ -925,14 +925,26 @@ export function buildSubtitleTracks(subtitles: { track: number }[], subtitleFile
     return trackNumbers.map((trackNumber) => ({ trackNumber, fileName: subtitleFileNames[trackNumber] ?? '' }));
 }
 
+const seekNudgeMinSeconds = 1e-5;
+const seekNudgeMaxSeconds = 0.01;
+
 export function seekWithNudge(media: HTMLMediaElement, timestampSeconds: number) {
     timestampSeconds = clampMediaTimestamp(timestampSeconds, media.duration);
     media.currentTime = timestampSeconds;
 
     if (media.currentTime < timestampSeconds) {
-        // Seeking is imprecise and may not land on the desired timestamp
-        // Favor seeking slightly ahead to avoid getting stuck when seeking between subtitles
-        media.currentTime = Math.min(media.duration, media.currentTime + 0.01);
+        // Seeking is imprecise and may not land on the desired timestamp (e.g. Chrome truncates to
+        // integer microseconds, or a media element snaps slightly backward). Favor seeking slightly
+        // ahead to avoid getting stuck between subtitles without jumping +10 ms on microsecond loss.
+        const shortfallSeconds = timestampSeconds - media.currentTime;
+        const nudgeSeconds = Math.min(seekNudgeMaxSeconds, Math.max(seekNudgeMinSeconds, shortfallSeconds * 2));
+        const nudgedSeconds = clampMediaTimestamp(media.currentTime + nudgeSeconds, media.duration);
+        media.currentTime = nudgedSeconds;
+
+        if (media.currentTime < timestampSeconds && nudgeSeconds < seekNudgeMaxSeconds) {
+            const fallbackSeconds = clampMediaTimestamp(media.currentTime + seekNudgeMaxSeconds, media.duration);
+            if (fallbackSeconds > nudgedSeconds) media.currentTime = fallbackSeconds;
+        }
     }
 
     return media.currentTime;

@@ -36,5 +36,5 @@
         "stackBytes": 1048576,
         "maximumWasmBytes": 3000000
     },
-    "implementedOperations": ["inspect", "streamAudio", "clipAudio", "extractSubtitles"]
+    "implementedOperations": ["inspect", "streamAudio", "clipAudio", "remuxVideo", "extractSubtitles"]
 }

@@ -16,7 +16,7 @@ import type {
     ExtractedSubtitleFile,
     SubtitleExtractionOptions,
 } from '@project/common/embedded-subtitles/subtitle-source';
-import { mkv, mkvTrack } from '@project/common/media-probe/test-media';
+import { element, mkv, mkvTrack } from '@project/common/media-probe/test-media';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
@@ -1181,4 +1181,31 @@ it('unloads all loaded video and subtitle sources without clearing saved session
         loadingSources: [],
         resetJumpToSubtitle: true,
     });
+});
+
+it('requires explicit audio track selection when a multi-audio MKV needs video remuxing', async () => {
+    const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+    vi.stubGlobal('MediaSource', undefined);
+    vi.stubGlobal('ManagedMediaSource', { isTypeSupported: () => true });
+    try {
+        const avcC = new Uint8Array([0x01, 0x64, 0x00, 0x28, 0xff, 0xe1]);
+        const multiAudioMkvBytes = Uint8Array.from(
+            mkv(mkvTrack(1, 'V_MPEG4/ISO/AVC', element('63a2', avcC)), mkvTrack(2, 'A_AAC'), mkvTrack(2, 'A_OPUS'))
+        ).buffer;
+        const file = new File([], 'episode.mkv', { lastModified: 1 });
+        Object.defineProperty(file, 'size', { value: multiAudioMkvBytes.byteLength });
+        file.slice = (start = 0, end = multiAudioMkvBytes.byteLength) =>
+            ({ arrayBuffer: async () => multiAudioMkvBytes.slice(start, end) }) as Blob;
+        const remuxVideo: FileWithId = { id: 'remux-multi-audio', file };
+
+        controller.importManualFiles([remuxVideo]);
+        await flush();
+
+        expect(controller.getState().picker.open).toBe(true);
+        expect(controller.getState().picker.audioTracks).toHaveLength(2);
+        expect(controller.getState().picker.requireAudioTrackSelection).toBe(true);
+    } finally {
+        canPlayType.mockRestore();
+        vi.unstubAllGlobals();
+    }
 });

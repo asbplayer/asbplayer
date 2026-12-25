@@ -8,13 +8,15 @@ import {
     preferredWebmMediaFragmentMimeType,
 } from '@project/common/media-fragment/media-fragment-base';
 import type { CardModel } from '@project/common/model';
-import { afterEach, expect, it } from 'vitest';
+import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
+import { afterEach, expect, it, vi } from 'vitest';
 import { addBlobUrl } from '@project/common/util/blob-url';
 
 const originalMediaRecorder = (globalThis as any).MediaRecorder;
 const originalCaptureStream = (HTMLCanvasElement.prototype as any).captureStream;
 
 afterEach(() => {
+    vi.unstubAllGlobals();
     (globalThis as any).MediaRecorder = originalMediaRecorder;
     (HTMLCanvasElement.prototype as any).captureStream = originalCaptureStream;
 });
@@ -124,6 +126,39 @@ it('still upgrades legacy screenshots to WebM when a source file is available an
 
     expect(mediaFragment?.extension).toEqual('webm');
     expect(mediaFragment?.canChangeTimestamp).toEqual(true);
+});
+
+it('keeps native WebM available for FFmpeg audio and uses the saved screenshot when a remux source is unregistered', () => {
+    vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true });
+    HTMLCanvasElement.prototype.captureStream = vi.fn();
+    expect(isWebmMediaFragmentSupported()).toBe(true);
+
+    const file = new File(['mkv'], 'episode.mkv');
+    const blobUrl = 'blob:episode:shared';
+    addBlobUrl(blobUrl);
+    const sourceId = 'media-fragment-test-episode';
+    registerFfmpegMediaSource(sourceId, {
+        file,
+        clipAudio: vi.fn(),
+        remuxVideoGop: vi.fn(),
+    });
+    const image = { base64: 'YWJj', extension: 'jpeg' } as const;
+    const audioOnly = { id: sourceId, name: file.name, blobUrl, ffmpegAudioTrackIndex: 0 };
+    const nativeVideo = makeCard({ file: audioOnly, image });
+    const remuxedVideo = makeCard({ file: { ...audioOnly, ffmpegVideoTrackIndex: 0 }, image });
+    const unregisteredRemux = makeCard({
+        file: { ...audioOnly, id: 'media-fragment-test-unregistered', ffmpegVideoTrackIndex: 0 },
+        image,
+    });
+
+    expect(MediaFragment.fromCard(nativeVideo, 0, 0, 'webm')?.extension).toBe('webm');
+    const live = MediaFragment.fromCard(remuxedVideo, 0, 0, 'webm');
+    expect(live?.extension).toBe('jpeg');
+    expect(live?.canChangeTimestamp).toBe(true);
+
+    const expired = MediaFragment.fromCard(unregisteredRemux, 0, 0, 'webm');
+    expect(expired?.error).toBeUndefined();
+    expect(expired?.canChangeTimestamp).toBe(false);
 });
 
 it('falls back to serialized screenshot if the file pointer is dead and a serialized screenshot exists', () => {
