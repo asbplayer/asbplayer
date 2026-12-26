@@ -486,6 +486,23 @@ export default class Binding {
         return this.subtitleController.subtitleFileNames?.[track] ?? '';
     }
 
+    notifyCardResult(command: 'card-exported' | 'card-updated' | 'card-saved', result: string) {
+        if (command === 'card-saved') {
+            this.subtitleController.notification(
+                this.copyToClipboardOnMine
+                    ? { locKey: 'info.copiedSubtitle2', replacements: { result } }
+                    : { locKey: 'info.savedTimestamp', replacements: { timestamp: result } }
+            );
+            return;
+        }
+
+        this.subtitleController.notification({
+            locKey: command === 'card-updated' ? 'info.updatedCard' : 'info.exportedCard',
+            replacements: { result },
+        });
+        this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+    }
+
     private get _imageCaptureParams(): ImageCaptureParams {
         const rect = this.video.getBoundingClientRect();
 
@@ -1159,30 +1176,9 @@ export default class Binding {
                             | CardUpdatedMessage
                             | CardExportedMessage
                             | CardSavedMessage;
-                        let locKey: string;
-                        let replacements: Record<string, string> = { result: request.message.cardName };
-                        switch (cardMessage.command) {
-                            case 'card-updated':
-                                locKey = 'info.updatedCard';
-                                this.subtitleController.subtitleAnnotations.ankiCardWasModified();
-                                break;
-                            case 'card-exported':
-                                locKey = 'info.exportedCard';
-                                this.subtitleController.subtitleAnnotations.ankiCardWasModified();
-                                break;
-                            case 'card-saved':
-                                if (this.copyToClipboardOnMine) {
-                                    locKey = 'info.copiedSubtitle2';
-                                } else {
-                                    locKey = 'info.savedTimestamp';
-                                    replacements = { timestamp: request.message.cardName };
-                                }
-                                break;
-                        }
-                        this.subtitleController.notification({
-                            locKey,
-                            replacements,
-                        });
+
+                        this.notifyCardResult(cardMessage.command, cardMessage.cardName);
+
                         this.ankiUiSavedState = {
                             ...cardMessage,
                             text: cardMessage.text ?? '',
@@ -1191,6 +1187,7 @@ export default class Binding {
                             source: sourceString(this.subtitleFileName(), cardMessage.subtitle.start),
                             url: cardMessage.url ?? '',
                             customFieldValues: cardMessage.customFieldValues ?? {},
+                            customFieldOverrides: cardMessage.customFieldOverrides ?? {},
                             timestampInterval: [cardMessage.subtitle.start, cardMessage.subtitle.end],
                             initialTimestampInterval: [cardMessage.subtitle.start, cardMessage.subtitle.end],
                             lastAppliedTimestampIntervalToText: [cardMessage.subtitle.start, cardMessage.subtitle.end],
@@ -1661,6 +1658,7 @@ export default class Binding {
         definition,
         word,
         customFieldValues,
+        customFieldOverrides,
         isBulkExport,
         noteId,
         id: cardId,
@@ -1741,6 +1739,7 @@ export default class Binding {
                 definition,
                 word,
                 customFieldValues,
+                customFieldOverrides,
                 isBulkExport,
                 noteId,
                 animatedWebpArmed,

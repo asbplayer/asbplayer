@@ -959,6 +959,13 @@ const dependencies: Dependency[] = [
         licenseLink: 'https://github.com/petyosi/react-virtuoso/blob/main/README.md#license',
         purpose: 'Virtualized subtitle list rendering',
     },
+    {
+        name: 'Handlebars',
+        projectLink: 'https://handlebarsjs.com',
+        license: 'MIT',
+        licenseLink: 'https://github.com/handlebars-lang/handlebars.js/blob/v4.7.10/LICENSE',
+        purpose: 'Custom field templates',
+    },
 ];
 
 const About = ({ appVersionRepoPath, extensionVersion, insideApp }: Props) => {

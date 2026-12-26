@@ -34,6 +34,7 @@ import Snackbar from '@mui/material/Snackbar';
 import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
+import { CustomFieldRenderSession } from '@project/common/custom-field-template';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
 import type { ExportParams } from '@project/common/integrations/anki';
 import { Anki } from '@project/common/integrations/anki';
@@ -62,6 +63,7 @@ export default function AnkiUi({ bridge }: Props) {
     const [definition, setDefinition] = useState('');
     const [word, setWord] = useState('');
     const [customFieldValues, setCustomFieldValues] = useState<{ [key: string]: string }>({});
+    const [customFieldOverrides, setCustomFieldOverrides] = useState<{ [key: string]: string }>({});
     const [initialTimestampInterval, setInitialTimestampInterval] = useState<number[]>();
     const [timestampInterval, setTimestampInterval] = useState<number[]>();
     const [timestampBoundaryInterval, setTimestampBoundaryInterval] = useState<number[]>();
@@ -76,6 +78,7 @@ export default function AnkiUi({ bridge }: Props) {
     const [activeProfile, setActiveProfile] = useState<string>();
     const [ftueHasSeenAnkiDialogQuickSelect, setFtueHasSeenAnkiDialogQuickSelect] = useState<boolean>();
     const [inTutorial, setInTutorial] = useState<boolean>(false);
+    const [customFieldSession, setCustomFieldSession] = useState<CustomFieldRenderSession>();
 
     const theme = useMemo(() => createTheme((settings?.themeType ?? 'dark') as PaletteMode), [settings?.themeType]);
     const anki = useMemo(
@@ -100,6 +103,7 @@ export default function AnkiUi({ bridge }: Props) {
             source: dialogState.source,
             url: dialogState.url,
             customFieldValues: dialogState.customFieldValues,
+            customFieldOverrides: dialogState.customFieldOverrides,
             initialTimestampInterval: dialogState.initialTimestampInterval!,
             timestampInterval: dialogState.timestampInterval!,
             timestampBoundaryInterval: dialogState.timestampBoundaryInterval,
@@ -119,6 +123,11 @@ export default function AnkiUi({ bridge }: Props) {
             const s = (message as UpdateStateMessage).state as AnkiUiState;
 
             if (s.type === 'initial') {
+                setCustomFieldSession(
+                    new CustomFieldRenderSession({
+                        deferEffectful: (s as AnkiUiInitialState).origin === 'history',
+                    })
+                );
                 setTimestampInterval((s.audio?.start && s.audio?.end && [s.audio.start, s.audio.end]) || undefined);
                 setTimestampBoundaryInterval(undefined);
                 setInitialTimestampInterval(undefined);
@@ -129,6 +138,7 @@ export default function AnkiUi({ bridge }: Props) {
                     setInitialCardSelectDialogOpen(true);
                 }
             } else if (s.type === 'resume') {
+                setCustomFieldSession((previous) => previous ?? new CustomFieldRenderSession());
                 const state = s as AnkiUiResumeState;
                 setInitialTimestampInterval(state.initialTimestampInterval);
                 setTimestampInterval(state.timestampInterval);
@@ -141,6 +151,7 @@ export default function AnkiUi({ bridge }: Props) {
             setDefinition(s.definition ?? '');
             setWord(s.word ?? '');
             setCustomFieldValues(s.customFieldValues ?? {});
+            setCustomFieldOverrides(s.customFieldOverrides ?? {});
             setCanRerecord(s.canRerecord);
             setSubtitle(s.subtitle);
             setSurroundingSubtitles(s.surroundingSubtitles);
@@ -162,27 +173,33 @@ export default function AnkiUi({ bridge }: Props) {
 
     useEffect(() => bridge.serverIsReady(), [bridge]);
 
+    useEffect(() => {
+        return () => customFieldSession?.dispose();
+    }, [customFieldSession]);
+
     const handleProceed = useCallback(
         async (params: ExportParams) => {
             setDisabled(true);
 
             try {
-                await anki!.export(params);
+                const result = await anki!.export(params);
 
                 const message: AnkiUiBridgeExportedMessage = {
                     command: 'exported',
                     mode: params.mode,
+                    result:
+                        params.mode === 'gui' || result === undefined || result === null ? undefined : String(result),
                 };
                 bridge.sendMessageFromServer(message);
 
                 if (params.mode !== 'gui') {
                     setOpen(false);
-                    const message: AnkiUiBridgeResumeMessage = {
+                    const resumeMessage: AnkiUiBridgeResumeMessage = {
                         command: 'resume',
                         uiState: savedState(),
                         cardExported: true,
                     };
-                    bridge.sendMessageFromServer(message);
+                    bridge.sendMessageFromServer(resumeMessage);
                 }
 
                 if (params.mode === 'updateLast' || params.mode === 'updateSpecific') {
@@ -319,6 +336,7 @@ export default function AnkiUi({ bridge }: Props) {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
         };
     }, [
         file,
@@ -332,6 +350,7 @@ export default function AnkiUi({ bridge }: Props) {
         word,
         definition,
         customFieldValues,
+        customFieldOverrides,
     ]);
 
     const mp3Encoder = useCallback(
@@ -368,11 +387,12 @@ export default function AnkiUi({ bridge }: Props) {
                         {alert}
                     </Alert>
                 </Snackbar>
-                {settings && card && anki && (
+                {settings && card && anki && customFieldSession && (
                     <AnkiDialog
                         open={open}
                         disabled={disabled}
                         card={card}
+                        customFieldSession={customFieldSession}
                         settings={settings}
                         profiles={profiles}
                         activeProfile={activeProfile}

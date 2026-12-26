@@ -252,6 +252,10 @@ export interface AnkiField {
     readonly display: boolean;
 }
 
+export interface CustomAnkiField extends AnkiField {
+    readonly template?: string;
+}
+
 export interface AnkiFieldSettings {
     readonly sentence: AnkiField;
     readonly definition: AnkiField;
@@ -265,7 +269,7 @@ export interface AnkiFieldSettings {
     readonly track3: AnkiField;
 }
 
-export type CustomAnkiFieldSettings = { [key: string]: AnkiField };
+export type CustomAnkiFieldSettings = { [key: string]: CustomAnkiField };
 
 const ankiSettingsKeysObject: { [key in keyof AnkiSettings]: boolean } = {
     ankiConnectUrl: true,
@@ -356,6 +360,26 @@ export const subtitleSettingsKeys: (keyof SubtitleSettings)[] = Object.keys(
 export const extractAnkiSettings = <T extends AnkiSettings>(settings: T): AnkiSettings => {
     return Object.fromEntries(ankiSettingsKeys.map((k) => [k, settings[k]])) as unknown as AnkiSettings;
 };
+
+const cloneAnkiSetting = <T>(value: T): T => {
+    if (Array.isArray(value)) return value.map((entry) => cloneAnkiSetting(entry)) as T;
+    if (value !== null && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, cloneAnkiSetting(entry)])) as T;
+    }
+
+    return value;
+};
+
+/**
+ * Captures every Anki setting and its mutable nested values for the duration
+ * of an operation. Reads each key individually so getter-backed accessors are
+ * included; a new `AnkiSettings` field is automatically cloned here because
+ * `ankiSettingsKeys` is exhaustively checked against `keyof AnkiSettings`.
+ */
+export const snapshotAnkiSettings = (settings: AnkiSettings): AnkiSettings =>
+    Object.fromEntries(
+        ankiSettingsKeys.map((key) => [key, cloneAnkiSetting(settings[key])])
+    ) as unknown as AnkiSettings;
 
 export interface CustomStyle {
     readonly key: string;

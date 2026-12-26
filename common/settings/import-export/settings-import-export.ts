@@ -46,6 +46,7 @@ const keyBindSchema = z.strictObject({
 const ankiFieldSchema = z.strictObject({
     order: z.number(),
     display: z.boolean(),
+    template: z.string().optional(),
 });
 
 const tokenAnnotationDisplaySchema = z.strictObject({

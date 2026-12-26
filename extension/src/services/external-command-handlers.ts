@@ -14,12 +14,7 @@ import type {
     PlaybackState,
 } from '@project/common/external-commands';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
-import type {
-    CardTextFieldValues,
-    CopySubtitleMessage,
-    ExtensionToVideoCommand,
-    ToggleVideoSelectMessage,
-} from '@project/common';
+import type { CopySubtitleMessage, ExtensionToVideoCommand, ToggleVideoSelectMessage } from '@project/common';
 import { PostMineAction } from '@project/common';
 import { v4 as uuidv4 } from 'uuid';
 import { localMediaId, localMediaTitle, streamingMediaId } from '@project/common/external-commands/media';
@@ -31,32 +26,17 @@ import {
 } from '@project/extension/src/services/external-media-targets';
 import { requestSubtitlesFromVideoElement } from '@project/extension/src/services/request-video-element-subtitles';
 import { requestPlaybackStateFromVideoElement } from '@project/extension/src/services/request-video-element-playback-state';
-import { copyHistoryItemsToCards, filterByTracks, toSubtitleCues } from '@project/common/external-commands/util';
+import {
+    cardTextFieldValuesFromAnkiFields,
+    copyHistoryItemsToCards,
+    filterByTracks,
+    toSubtitleCues,
+} from '@project/common/external-commands/util';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 
-const ankiFieldValues = async (
-    settings: SettingsProvider,
-    receivedFields: { [key: string]: string }
-): Promise<CardTextFieldValues> => {
+const ankiFieldValues = async (settings: SettingsProvider, receivedFields: { [key: string]: string }) => {
     const ankiSettings = await settings.get(ankiSettingsKeys);
-    const fields = receivedFields ?? {};
-    const word = fields[ankiSettings.wordField] || undefined;
-    const definition = fields[ankiSettings.definitionField] || undefined;
-    const text = fields[ankiSettings.sentenceField] || undefined;
-    const customFieldValues = Object.fromEntries(
-        Object.entries(ankiSettings.customAnkiFields)
-            .map(([asbplayerFieldName, ankiFieldName]) => {
-                const fieldValue = fields[ankiFieldName];
-
-                if (fieldValue === undefined) {
-                    return undefined;
-                }
-
-                return [asbplayerFieldName, fieldValue];
-            })
-            .filter((entry) => entry !== undefined)
-    );
-    return { word, definition, text, customFieldValues };
+    return cardTextFieldValuesFromAnkiFields(ankiSettings, receivedFields);
 };
 
 const mineSubtitle = async (

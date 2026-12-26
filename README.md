@@ -34,9 +34,10 @@
     - **Statistics and Comprehension** on your known words for the current media.
     - **Adaptive Playback** that uses **playback modes** and the annotation data to optimize your learning experience.
     - **Word browser** to manage local and view words synced from external sources.
+    - **Create rich Anki cards** with [custom field templates](https://docs.asbplayer.dev/docs/reference/custom-card-field-templates) that automatically add readings, glosses, word frequencies, and pitch accents from annotated subtitles.
     - Many more features for future releases! Some planned features include:
         - **Auto mining** on uncollected/unknown/learning words.
-        - **Rich Anki Card Creation** for generating high-quality flashcards from annotated subtitles.
+        - **Annotations** for books, web pages, and other text.
         - **Statistics and Comprehension** on your known words across media.
 
 ## Thanks

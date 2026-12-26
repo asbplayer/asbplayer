@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PlayMode, PostMineAction } from '@project/common/model';
-import type { Message, SubtitleModel } from '@project/common';
+import type { CardTextFieldValues, Message, SubtitleModel } from '@project/common';
 import PlayerChannel from '@project/common/app/services/player-channel';
 import { defaultSettings } from '@project/common/settings';
 import type { MiscSettings } from '@project/common/settings';
@@ -128,14 +128,18 @@ describe('PlayerChannel playback state', () => {
         channel.close();
     });
 
-    it('delivers the mined subtitle and timestamp through the player channel', () => {
+    it('delivers the mined subtitle, custom field overrides, and timestamp through the player channel', () => {
         const player = new PlayerChannel('test-channel');
         const broadcastChannel = TestBroadcastChannel.instance!;
         const protocol: VideoProtocol = { postMessage() {}, close() {} };
         const video = new VideoChannel(protocol);
-        const received: { subtitle: SubtitleModel; timestamp: number | undefined }[] = [];
-        video.onCopy((subtitle, _surrounding, _fields, _audio, _image, _url, _action, _id, timestamp) => {
-            received.push({ subtitle, timestamp });
+        const received: {
+            subtitle: SubtitleModel;
+            fields: CardTextFieldValues | undefined;
+            timestamp: number | undefined;
+        }[] = [];
+        video.onCopy((subtitle, _surrounding, fields, _audio, _image, _url, _action, _id, timestamp) => {
+            received.push({ subtitle, fields, timestamp });
         });
         const subtitle: SubtitleModel = {
             text: '',
@@ -145,11 +149,61 @@ describe('PlayerChannel playback state', () => {
             originalEnd: 1000,
             track: 0,
         };
-        player.copy(subtitle, [], {}, 'video.mp4', 1000, PostMineAction.none);
+        const fields: CardTextFieldValues = {
+            text: 'line',
+            word: 'word',
+            definition: 'definition',
+            customFieldValues: { Extra: 'manual' },
+            customFieldOverrides: { Hint: 'override' },
+        };
+        player.copy(subtitle, [], fields, 'video.mp4', 1000, PostMineAction.none);
         protocol.onMessage?.({ data: broadcastChannel.sent[0] });
-        expect(received).toEqual([{ subtitle, timestamp: 1000 }]);
+        expect(received).toEqual([{ subtitle, fields, timestamp: 1000 }]);
         player.close();
         video.close();
+    });
+
+    it('preserves custom field overrides when receiving a copy message', () => {
+        const channel = new PlayerChannel('test-channel');
+        const broadcastChannel = TestBroadcastChannel.instance!;
+        const received: (CardTextFieldValues | undefined)[] = [];
+        channel.onCopy((_action, _subtitle, _surrounding, fields) => received.push(fields));
+
+        broadcastChannel.onmessage?.(
+            new MessageEvent('message', {
+                data: {
+                    command: 'copy',
+                    postMineAction: PostMineAction.showAnkiDialog,
+                    subtitle: {
+                        text: '',
+                        start: 0,
+                        end: 1000,
+                        originalStart: 0,
+                        originalEnd: 1000,
+                        track: 0,
+                    },
+                    surroundingSubtitles: [],
+                    subtitleFileName: 'video.mp4',
+                    mediaTimestamp: 0,
+                    text: 'line',
+                    word: 'word',
+                    definition: 'definition',
+                    customFieldValues: { Extra: 'manual' },
+                    customFieldOverrides: { Hint: 'override' },
+                },
+            })
+        );
+
+        expect(received).toEqual([
+            {
+                text: 'line',
+                word: 'word',
+                definition: 'definition',
+                customFieldValues: { Extra: 'manual' },
+                customFieldOverrides: { Hint: 'override' },
+            },
+        ]);
+        channel.close();
     });
 
     it('sends the timestamp, showing indexes, and paused state together', () => {

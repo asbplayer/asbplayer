@@ -591,6 +591,7 @@ export default function SidePanel({
             const message: ShowAnkiUiMessage = {
                 ...copyHistoryItem,
                 command: 'show-anki-ui',
+                origin: 'history',
             };
             const videoCommand: ExtensionToVideoCommand<ShowAnkiUiMessage> = {
                 sender: 'asbplayer-extension-to-video',

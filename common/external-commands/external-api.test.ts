@@ -246,7 +246,8 @@ describe('external API schemas', () => {
                 type: 'object',
                 propertyNames: { type: 'string' },
                 additionalProperties: { type: 'string' },
-                description: 'Key-value pairs corresponding to an Anki note type.',
+                description:
+                    'Key-value pairs corresponding to an Anki note type. Values for custom fields with a template override the rendered template.',
             });
         });
 

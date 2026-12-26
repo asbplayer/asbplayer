@@ -1,4 +1,7 @@
-import type { CopyHistoryItem, SubtitleModel } from '@project/common/model';
+import type { CardTextFieldValues, CopyHistoryItem, SubtitleModel } from '@project/common/model';
+import type { AnkiSettings } from '@project/common/settings';
+import { templatedCustomFieldSources } from '@project/common/custom-field-template';
+import { FieldMap } from '@project/common/custom-field-template/field-map';
 import type { Card, SubtitleCue } from '@project/common/external-commands/commands';
 
 export const filterByTracks = (subtitles: SubtitleModel[], trackNumbers: number[] | undefined) => {
@@ -22,3 +25,49 @@ export const copyHistoryItemsToCards = (copyHistoryItems: CopyHistoryItem[]): Ca
         image: c.image,
         audio: c.audio,
     }));
+
+type AnkiFieldMappingSettings = Pick<
+    AnkiSettings,
+    'wordField' | 'definitionField' | 'sentenceField' | 'customAnkiFields' | 'customAnkiFieldSettings'
+>;
+
+/**
+ * Maps values keyed by Anki field name to asbplayer's card fields. Values for
+ * templated custom fields become overrides so an explicit command value wins
+ * over the rendered template; manual fields keep their values.
+ */
+export const cardTextFieldValuesFromAnkiFields = (
+    ankiSettings: AnkiFieldMappingSettings,
+    receivedFields: Readonly<Record<string, string>> | undefined
+): CardTextFieldValues => {
+    const fields = receivedFields ?? {};
+    const readField = (name: string) => (Object.hasOwn(fields, name) ? fields[name] : undefined);
+    const templatedFields = templatedCustomFieldSources(
+        ankiSettings.customAnkiFieldSettings,
+        ankiSettings.customAnkiFields
+    );
+    const customFieldValues: [string, string][] = [];
+    const customFieldOverrides: [string, string][] = [];
+
+    for (const [asbplayerFieldName, ankiFieldName] of Object.entries(ankiSettings.customAnkiFields)) {
+        const fieldValue = readField(ankiFieldName);
+
+        if (fieldValue === undefined) continue;
+
+        if (templatedFields.has(asbplayerFieldName)) {
+            customFieldOverrides.push([asbplayerFieldName, fieldValue]);
+        } else {
+            customFieldValues.push([asbplayerFieldName, fieldValue]);
+        }
+    }
+
+    return {
+        word: readField(ankiSettings.wordField) || undefined,
+        definition: readField(ankiSettings.definitionField) || undefined,
+        text: readField(ankiSettings.sentenceField) || undefined,
+        customFieldValues: FieldMap.fromEntries(customFieldValues).toRecord(),
+        ...(customFieldOverrides.length > 0
+            ? { customFieldOverrides: FieldMap.fromEntries(customFieldOverrides).toRecord() }
+            : {}),
+    };
+};

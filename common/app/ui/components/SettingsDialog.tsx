@@ -2,11 +2,10 @@ import { useCallback, useMemo } from 'react';
 import makeStyles from '@mui/styles/makeStyles';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
-import Dialog from '@mui/material/Dialog';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import DialogContent from '@mui/material/DialogContent';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 import SettingsForm from '@project/common/ui/components/SettingsForm';
-import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
 import { useLocalFontFamilies } from '@project/common/ui/hooks';
 import type { Anki } from '@project/common/integrations/anki';
 import type { AsbplayerSettings, Profile } from '@project/common/settings';
@@ -101,13 +100,12 @@ export default function SettingsDialog({
     const { inAnnotationTutorial, handleAnnotationTutorialSeen } = useAnnotationTutorial({ globalStateProvider });
 
     return (
-        <Dialog
+        <MobileFullScreenDialog
             open={open}
             maxWidth="md"
             fullWidth
             fullScreen={fullScreen}
             className={classes.root}
-            slotProps={fullScreenDialogSlotProps(fullScreen)}
             onClose={onClose}
         >
             <Toolbar>
@@ -155,6 +153,7 @@ export default function SettingsDialog({
                         extension.supportsUpdateLastSentenceWithSameSubtitleText
                     }
                     extensionSupportsAnimatedImageCapture={extension.supportsAnimatedImageCapture}
+                    extensionSupportsCustomFieldTemplates={extension.supportsCustomFieldTemplates}
                     pageConfigs={extension.pageConfig}
                     globalStateProvider={globalStateProvider}
                     insideApp
@@ -168,6 +167,7 @@ export default function SettingsDialog({
                     profiles={profilesContext.profiles}
                     activeProfile={profilesContext.activeProfile}
                     scrollToId={scrollToId}
+                    settingsHref={`${window.location.pathname}?view=settings`}
                     localFontsAvailable={localFontsAvailable}
                     localFontsPermission={localFontsPermission}
                     localFontFamilies={localFontFamilies}
@@ -183,6 +183,6 @@ export default function SettingsDialog({
                     <SettingsProfileSelectMenu {...profilesContext} />
                 </Box>
             )}
-        </Dialog>
+        </MobileFullScreenDialog>
     );
 }
