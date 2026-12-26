@@ -45,12 +45,15 @@ import PlaybackStateController from '@project/common/playback/controllers/playba
 import TokenSelectionController from '@project/common/playback/controllers/token-selection-controller';
 import ExternalAudioController from '@project/common/playback/controllers/external-audio-controller';
 import BackgroundPlaybackController from '@project/common/playback/controllers/background-playback-controller';
-import type { ExternalAudioTrack } from '@project/common/playback/controllers/external-audio-controller';
 import PlaybackAudio from '@project/common/playback/media/playback-audio';
 import type { PlaybackAudioSource } from '@project/common/playback/media/playback-audio';
-import type { VideoPlaybackEvent, VideoPlaybackState } from '@project/common/playback/media/media';
+import type {
+    MediaBufferPlan,
+    MediaBufferPlanQuery,
+    VideoPlaybackEvent,
+    VideoPlaybackState,
+} from '@project/common/playback/media/media';
 import type { TokenSelectionControllerCallbacks } from '@project/common/playback/controllers/token-selection-controller';
-
 import type { TimingDriver } from '@project/common/playback/media/timing-driver';
 import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
 
@@ -58,6 +61,7 @@ const internalSeekWatchdogMs = 10_000;
 const subtitleOffsetStorageKey = 'offset';
 const initialPlaybackSettingsAutoHideDurationMs = 6000;
 const playbackRateMismatchTolerance = 0.01;
+const videoSyncRateComparisonEpsilon = 1e-6;
 const subtitleOffsetNotificationKey = 'subtitle-offset';
 
 const playbackPlanTraceDetails = <T extends IndexedSubtitleModel>(plan: PlaybackPlan<T>) => ({
@@ -131,12 +135,8 @@ export interface InitialPlaybackSettingsNotifications {
 
 type PlaybackRateSetting = 'playbackRate' | 'fastForwardModePlaybackRate';
 
-export interface PlaybackSeekOptions {
-    /** A remembered position may wait for audio conversion rather than clamp to the current buffer. */
-    readonly restorePlaybackPosition?: boolean;
-}
-
-interface ExternalAudioSource extends ExternalAudioTrack, PlaybackAudioSource {
+interface ExternalAudioSource extends PlaybackAudioSource {
+    readonly active: boolean;
     readonly onError: (error: unknown) => void;
 }
 
@@ -243,6 +243,8 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     private readonly backgroundPlaybackController: BackgroundPlaybackController;
     private readonly playbackAudio: PlaybackAudio;
     private externalAudioActive = false;
+    private videoSyncRateFactor = 1;
+    private readonly pendingSyncVideoRates: number[] = [];
     private externalAudioError: (error: unknown) => void;
     private originalMuted?: boolean;
     private autoPauseTimestampMs?: number;
@@ -300,17 +302,16 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             audioState: () => this.playbackAudio.state(),
             play: () => this.play(),
             pause: () => this.pause({ forBuffering: true }),
-            seek: async (timestampMs) => {
-                await this.seek(timestampMs);
-            },
             playAudio: () => this.playbackAudio.play(),
             pauseAudio: () => this.playbackAudio.pause(),
             seekAudio: (timestampMs) => this.playbackAudio.seek(timestampMs),
             audioSettingsChanged: (settings) =>
                 this.playbackAudio.settingsChanged({
                     ...settings,
+                    playbackRate: this.basePlaybackRate(settings.playbackRate),
                     muted: this.originalMuted ?? settings.muted,
                 }),
+            videoSyncRateChanged: (factor) => this.applyVideoSyncRateFactor(factor),
             onError: (error) => this.externalAudioError(error),
         });
         this.backgroundPlaybackController = new BackgroundPlaybackController(guardBackgroundPlayback, {
@@ -372,21 +373,23 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             },
             setPlaybackRate: (playbackRate) => {
                 if (!this.playbackSettingsActive || !Number.isFinite(playbackRate)) return;
-                this.callbacks.setPlaybackRate(playbackRate);
+                const targetPlaybackRate = playbackRate * this.videoSyncRateFactor;
+                if (this.videoSyncRateFactor !== 1) this.recordPendingSyncVideoRate(targetPlaybackRate);
+                this.callbacks.setPlaybackRate(targetPlaybackRate);
                 const actualPlaybackRate = this.timingDriver.playbackRate();
                 if (
                     actualPlaybackRate !== undefined &&
                     (!Number.isFinite(actualPlaybackRate) ||
-                        Math.abs(actualPlaybackRate - playbackRate) > playbackRateMismatchTolerance)
+                        Math.abs(actualPlaybackRate - targetPlaybackRate) > playbackRateMismatchTolerance)
                 ) {
                     asbWarn('playback/rate', 'Playback rate command was not respected', {
-                        requestedPlaybackRate: playbackRate,
+                        requestedPlaybackRate: targetPlaybackRate,
                         actualPlaybackRate,
                     });
                 }
                 asbTrace('playback/rate', 'Applied playback plan rate command', {
                     actualPlaybackRate,
-                    requestedPlaybackRate: playbackRate,
+                    requestedPlaybackRate: targetPlaybackRate,
                     timestampMs: this.timingDriver.currentTimeMs(),
                 });
             },
@@ -416,7 +419,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                 saveSettings: callbacks.saveSettings,
                 playbackPositionChanged: callbacks.playbackPositionChanged,
                 seek: async (timestampMs) => {
-                    await this.seek(timestampMs, { restorePlaybackPosition: true });
+                    await this.seek(timestampMs);
                 },
                 play: () => this.play(),
                 showingSubtitlesAt: (timestampMs) =>
@@ -641,6 +644,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         this.playbackStateController.bind();
         this.timingDriver.bind(this.onVideoPlaybackEvent);
         this.playbackAudio.bind();
+        this.backgroundPlaybackController.bind();
         this.updateOriginalAudioMuting();
         this.externalAudioController.bind();
         this.timingDriver.onDurationChange();
@@ -686,8 +690,9 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
 
         const recipe = this.recipe;
         const saveSettings = this.settingsReady;
-        this.sessionOpen = false;
         this.externalAudioController.unbind();
+        this.pendingSyncVideoRates.length = 0;
+        this.sessionOpen = false;
         this.playbackAudio.unbind();
         this.timingDriver.unbind();
         this.restoreOriginalAudioMuting();
@@ -975,13 +980,38 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             });
             return;
         }
+        const pendingSyncIndex = this.pendingSyncVideoRates.findIndex(
+            (rate) => Math.abs(playbackRate - rate) < videoSyncRateComparisonEpsilon
+        );
+        if (pendingSyncIndex !== -1) {
+            const observedRate = this.timingDriver.playbackRate();
+            const isStaleSyncEvent =
+                this.videoSyncRateFactor !== 1 ||
+                (observedRate !== undefined && Math.abs(observedRate - playbackRate) >= videoSyncRateComparisonEpsilon);
+            if (isStaleSyncEvent) {
+                this.pendingSyncVideoRates.splice(pendingSyncIndex, 1);
+                return;
+            }
+            this.pendingSyncVideoRates.length = 0;
+        }
+        if (
+            this.videoSyncRateFactor !== 1 &&
+            Math.abs(playbackRate - this.executor.playbackRate * this.videoSyncRateFactor) <
+                videoSyncRateComparisonEpsilon
+        ) {
+            return;
+        }
         if (this.recipe) {
             this.recipeBlocks('settings.playbackRate', {
                 action: 'change-playback-rate',
                 requestedValue: playbackRate,
                 notifyBlocked,
             });
-            if (this.timingDriver.playbackRate() !== this.executor.playbackRate) {
+            if (
+                Math.abs(
+                    (this.timingDriver.playbackRate() ?? 0) - this.executor.playbackRate * this.videoSyncRateFactor
+                ) >= videoSyncRateComparisonEpsilon
+            ) {
                 this.executor.reconcileAt(this.timingDriver.currentTimeMs(), { forcePlaybackRate: true });
             }
             const setting = this.playbackRateSetting();
@@ -1020,7 +1050,11 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
                 requestedPlaybackRate: playbackRate,
                 setting,
             });
-            if (this.timingDriver.playbackRate() !== this.executor.playbackRate) {
+            if (
+                Math.abs(
+                    (this.timingDriver.playbackRate() ?? 0) - this.executor.playbackRate * this.videoSyncRateFactor
+                ) >= videoSyncRateComparisonEpsilon
+            ) {
                 this.executor.reconcileAt(this.timingDriver.currentTimeMs(), { forcePlaybackRate: true });
             }
             return { notify: false, playbackRate: this.executor.playbackRate, notification };
@@ -1374,7 +1408,33 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
             source: source.active ? source.source : undefined,
         });
         if (this.sessionOpen) this.updateOriginalAudioMuting();
-        this.externalAudioController.trackChanged(source);
+        this.externalAudioController.trackChanged(source.active);
+    }
+
+    bufferPlan(currentTimeMs: number, query: MediaBufferPlanQuery): MediaBufferPlan {
+        return this.executor.bufferPlan(currentTimeMs, query);
+    }
+
+    private basePlaybackRate(observedRate: number): number {
+        if (this.videoSyncRateFactor === 1) return observedRate;
+        return this.playbackSettingsActive ? this.executor.playbackRate : observedRate / this.videoSyncRateFactor;
+    }
+
+    private recordPendingSyncVideoRate(targetRate: number): void {
+        if (!this.pendingSyncVideoRates.some((rate) => Math.abs(rate - targetRate) < videoSyncRateComparisonEpsilon)) {
+            this.pendingSyncVideoRates.push(targetRate);
+        }
+    }
+
+    private applyVideoSyncRateFactor(factor: number): void {
+        if (this.videoSyncRateFactor === factor) return;
+        const baseRate = this.basePlaybackRate(this.timingDriver.playbackRate() ?? 1);
+        this.videoSyncRateFactor = factor;
+        if (Number.isFinite(baseRate) && baseRate > 0) {
+            const targetRate = baseRate * factor;
+            if (factor !== 1) this.recordPendingSyncVideoRate(targetRate);
+            this.callbacks.setPlaybackRate(targetRate);
+        }
     }
 
     private videoPlaybackState(): VideoPlaybackState {
@@ -1436,8 +1496,8 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
     }
 
     /** Returns the confirmed timestamp after seeking, or undefined if the seek did not complete. */
-    async seek(timestampMs: number, options?: PlaybackSeekOptions): Promise<number | undefined> {
-        const targetTimestampMs = this.externalAudioController.clampSeekMs(this.clampTimestamp(timestampMs), options);
+    async seek(timestampMs: number): Promise<number | undefined> {
+        const targetTimestampMs = this.clampTimestamp(timestampMs);
         if (targetTimestampMs !== timestampMs) {
             asbTrace('playback/seek', 'Clamped seek target', {
                 requestedTimestampMs: timestampMs,
@@ -1452,7 +1512,7 @@ export default class PlaybackEngine<T extends IndexedSubtitleModel> {
         warningCommand: 'pause-correction'
     ): Promise<{ seekIssued: boolean }> {
         if (this.autoPauseCorrectionDisabled) return { seekIssued: false };
-        const targetTimestampMs = this.externalAudioController.clampSeekMs(this.clampTimestamp(timestampMs));
+        const targetTimestampMs = this.clampTimestamp(timestampMs);
         if (Math.abs(this.timingDriver.currentTimeMs() - targetTimestampMs) < playbackPlanCorrectionToleranceMs) {
             return { seekIssued: false };
         }

@@ -16,7 +16,7 @@ import project from '@site/src/project';
 | **Firefox**                 |        ✓        |        ✓        |                 | [Depends on OS codecs](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) | [Depends on OS codecs](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) |                  ✓ (FFmpeg)                  |        ✓ (FFmpeg)        |
 | **Safari**                  |        ✓        |                 |                 |                                          ✓                                           |                                          ✓                                           |                      ✓                       |        ✓ (FFmpeg)        |
 
-For the items in the matrix marked with `✓ (FFmpeg)`, asbplayer automatically converts the audio to a playable format. Supported browsers can start playback while conversion continues, with seeking limited to the available audio; others wait for conversion to finish. The <a href={`${project.urls.repo}/blob/main/ffmpeg/README.md`}>FFmpeg library compiled for asbplayer</a> is downloaded on first use and cached for offline use.
+For the items in the matrix marked with `✓ (FFmpeg)`, asbplayer automatically converts the audio on demand so playback and seeking work right away. The <a href={`${project.urls.repo}/blob/main/ffmpeg/README.md`}>FFmpeg library compiled for asbplayer</a> is downloaded on first use and cached for offline use.
 
 ## Extension {#extension}
 

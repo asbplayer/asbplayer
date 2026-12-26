@@ -51,11 +51,18 @@ function playingVideo({ enabled = true } = {}) {
         pause: () => pause(),
     });
     return {
+        bind: () => controller.bind(),
         play,
         rejectedPlay,
         pause,
         browserPause,
         browserPlay,
+        setVisibleState: (value: boolean) => {
+            visible = value;
+        },
+        visibilityChanged: () => {
+            controller.visibilityChanged();
+        },
         setVisible: (value: boolean) => {
             visible = value;
             controller.visibilityChanged();
@@ -176,4 +183,45 @@ it('leaves browser playback changes alone when disabled', () => {
 
     expect(video.play).not.toHaveBeenCalled();
     expect(video.pause).toHaveBeenCalledOnce();
+});
+
+it('resumes when visibility flips false before the browser pause event and visibilitychange arrives later', () => {
+    const video = playingVideo();
+
+    video.setVisibleState(false);
+    video.browserPause();
+    vi.advanceTimersByTime(200);
+    video.visibilityChanged();
+
+    expect(video.play).toHaveBeenCalledOnce();
+});
+
+it('pauses again when visibility flips true before the browser play event and visibilitychange arrives later', () => {
+    const video = playingVideo();
+    video.setVisible(false);
+    video.pause();
+
+    video.setVisibleState(true);
+    video.browserPlay();
+    vi.advanceTimersByTime(200);
+    video.visibilityChanged();
+
+    expect(video.pause).toHaveBeenCalledTimes(2);
+});
+
+it('resyncs initial visibility on bind so visibility changes before bind do not invert guards', () => {
+    const video = playingVideo();
+    // Tab started hidden before bind, then became visible when bound.
+    video.setVisibleState(false);
+    video.bind();
+    video.setVisibleState(true);
+    video.bind();
+
+    // Now hiding triggers browser pause + visibilitychange -> should resume.
+    video.setVisibleState(false);
+    video.browserPause();
+    vi.advanceTimersByTime(100);
+    video.visibilityChanged();
+
+    expect(video.play).toHaveBeenCalledOnce();
 });

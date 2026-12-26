@@ -1,5 +1,6 @@
-import { audioBufferedRange } from '@project/common/audio-transcode/streaming-audio';
 import { asbTrace } from '@project/common/util/log';
+import { bufferedRangeContainingMs } from '@project/common/playback/media/time-ranges';
+import { mediaBufferedStartToleranceMs } from '@project/common/playback/media/media';
 import type {
     AudioPlaybackEvent,
     AudioPlaybackSettings,
@@ -58,10 +59,20 @@ export default class PlaybackAudio {
             currentTimeMs: (element?.currentTime ?? 0) * 1000,
             durationMs: (element?.duration ?? NaN) * 1000,
             paused: element?.paused ?? true,
+            seeking: element?.seeking ?? false,
             ended: element?.ended ?? false,
             hasMetadata: (element?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA,
             ready: (element?.readyState ?? 0) >= HTMLMediaElement.HAVE_FUTURE_DATA,
-            buffered: element ? audioBufferedRange(element.buffered) : { start: 0, end: 0 },
+            buffered: element
+                ? (bufferedRangeContainingMs(
+                      element.buffered,
+                      element.currentTime * 1000,
+                      mediaBufferedStartToleranceMs
+                  ) ?? {
+                      startMs: 0,
+                      endMs: 0,
+                  })
+                : { startMs: 0, endMs: 0 },
         };
     }
 

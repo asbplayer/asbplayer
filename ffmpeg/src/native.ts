@@ -1,9 +1,16 @@
-import { diagnosticMessageLimit, diagnosticTextLimit } from '@project/ffmpeg/protocol';
+import {
+    diagnosticMessageLimit,
+    diagnosticTextLimit,
+    isMediaStreamChunkInfo,
+    isMediaStreamInfo,
+} from '@project/ffmpeg/protocol';
 import type {
     ExtractedSubtitle,
     FfmpegDiagnostic,
     FfmpegDiagnostics,
     FfmpegRuntimeInfo,
+    MediaStreamChunkInfo,
+    MediaStreamInfo,
 } from '@project/ffmpeg/protocol';
 import type { InputReader } from '@project/ffmpeg/input-reader';
 
@@ -11,7 +18,11 @@ const uint32Max = 0xffffffff; // Track keys and indexes cross the WASM boundary 
 
 export type NativeModule = {
     _asb_runtime_info_json(): number;
-    _asb_transcode_audio(inputSize: number, trackIndex: number): number;
+    _asb_audio_stream_open(inputSize: number, trackIndex: number): number;
+    _asb_audio_stream_read(handle: number): number;
+    _asb_audio_stream_seek(handle: number, targetSeconds: number): number;
+    _asb_audio_stream_close(handle: number): void;
+    _asb_clip_audio(inputSize: number, trackIndex: number, startSeconds: number, endSeconds: number): number;
     _asb_last_error(): number;
     _asb_extract_subtitles(inputSize: number, trackKeysPointer: number, count: number): number;
     _malloc(size: number): number;
@@ -31,7 +42,11 @@ export class NativeBridge {
     static create(module: NativeModule) {
         for (const name of [
             '_asb_runtime_info_json',
-            '_asb_transcode_audio',
+            '_asb_audio_stream_open',
+            '_asb_audio_stream_read',
+            '_asb_audio_stream_seek',
+            '_asb_audio_stream_close',
+            '_asb_clip_audio',
             '_asb_last_error',
             '_asb_extract_subtitles',
             '_malloc',
@@ -73,6 +88,49 @@ export class NativeBridge {
         };
     }
 
+    private withNativeIo<T>(
+        input: InputReader,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void,
+        onWrite: ((trackKey: number, chunk: ArrayBuffer) => void) | undefined,
+        run: () => T
+    ): T {
+        let readError: unknown;
+        let outputError: unknown;
+        const finishDiagnostics = this.collectDiagnostics(onDiagnostics);
+        this.module.asbReadInput = (offset, pointer, length) => {
+            try {
+                const bytes = input.readAt(offset, length);
+                this.module.HEAPU8.set(bytes, pointer);
+                return bytes.byteLength;
+            } catch (error) {
+                readError = error;
+                return -1;
+            }
+        };
+        if (onWrite) {
+            this.module.asbWriteOutput = (trackKey, pointer, length) => {
+                if (outputError !== undefined) return -1;
+                try {
+                    onWrite(trackKey, this.module.HEAPU8.slice(pointer, pointer + length).buffer);
+                    return length;
+                } catch (error) {
+                    outputError = error;
+                    return -1;
+                }
+            };
+        }
+        try {
+            const result = run();
+            if (readError !== undefined) throw readError;
+            if (outputError !== undefined) throw outputError;
+            return result;
+        } finally {
+            this.module.asbReadInput = undefined;
+            this.module.asbWriteOutput = undefined;
+            finishDiagnostics();
+        }
+    }
+
     extractSubtitles(
         input: InputReader,
         trackKeys: readonly number[],
@@ -86,96 +144,128 @@ export class NativeBridge {
         const size = trackKeys.length * Uint32Array.BYTES_PER_ELEMENT;
         const trackKeysPointer = this.module._malloc(size);
         if (!trackKeysPointer) throw new Error('Could not allocate subtitle arguments');
-        let readError: unknown;
-        let outputError: unknown;
-        const finishDiagnostics = this.collectDiagnostics(onDiagnostics);
-        this.module.asbReadInput = (offset, pointer, length) => {
-            try {
-                const bytes = input.readAt(offset, length);
-                this.module.HEAPU8.set(bytes, pointer);
-                return bytes.length;
-            } catch (error) {
-                readError = error;
-                return -1;
-            }
-        };
-        this.module.asbWriteOutput = (trackKey, pointer, length) => {
-            if (outputError !== undefined) return -1;
-            try {
-                onChunk(trackKey, this.module.HEAPU8.slice(pointer, pointer + length).buffer);
-                return length;
-            } catch (error) {
-                outputError = error;
-                return -1;
-            }
-        };
         try {
-            const heap = this.module.HEAPU8;
-            const trackKeysView = new DataView(heap.buffer, heap.byteOffset + trackKeysPointer, size);
-            trackKeys.forEach((trackKey, position) => {
-                trackKeysView.setUint32(position * Uint32Array.BYTES_PER_ELEMENT, trackKey, true);
+            const result = this.withNativeIo(input, onDiagnostics, onChunk, () => {
+                const heap = this.module.HEAPU8;
+                const trackKeysView = new DataView(heap.buffer, heap.byteOffset + trackKeysPointer, size);
+                trackKeys.forEach((trackKey, position) => {
+                    trackKeysView.setUint32(position * Uint32Array.BYTES_PER_ELEMENT, trackKey, true);
+                });
+                return this.module._asb_extract_subtitles(input.size, trackKeysPointer, trackKeys.length);
             });
-            const result = this.module._asb_extract_subtitles(input.size, trackKeysPointer, trackKeys.length);
-            if (readError !== undefined) throw readError;
-            if (outputError !== undefined) throw outputError;
             if (!result) throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
             return JSON.parse(this.module.UTF8ToString(result)) as ExtractedSubtitle[];
         } finally {
-            this.module.asbReadInput = undefined;
-            this.module.asbWriteOutput = undefined;
-            finishDiagnostics();
             this.module._free(trackKeysPointer);
         }
     }
 
-    transcodeAudio(
+    private assertUint32(value: number, label: string) {
+        if (!Number.isInteger(value) || value < 0 || value > uint32Max) throw new Error(`Invalid ${label}`);
+    }
+
+    private assertHandle(handle: number, label: string) {
+        if (!Number.isInteger(handle) || handle <= 0 || handle > uint32Max) throw new Error(`Invalid ${label}`);
+    }
+
+    private assertTimestamp(seconds: number, label: string) {
+        if (!Number.isFinite(seconds) || seconds < 0) throw new Error(`Invalid ${label}`);
+    }
+
+    private parseNativeJson<T>(pointer: number, guard: (value: unknown) => value is T, errorMessage: string): T {
+        if (!pointer) throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
+        const parsed: unknown = JSON.parse(this.module.UTF8ToString(pointer));
+        if (!guard(parsed)) throw new Error(errorMessage);
+        return parsed;
+    }
+
+    openAudioStream(
         input: InputReader,
         trackIndex: number,
         onChunk: (chunk: ArrayBuffer) => void,
         onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
-    ): number {
-        if (!Number.isInteger(trackIndex) || trackIndex < 0 || trackIndex > uint32Max) {
-            throw new Error('Invalid audio track index');
-        }
-        let readError: unknown;
-        let outputError: unknown;
-        let outputBytes = 0;
+    ): MediaStreamInfo {
+        this.assertUint32(trackIndex, 'audio track index');
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => onChunk(chunk),
+            () => this.module._asb_audio_stream_open(input.size, trackIndex)
+        );
+        return this.parseNativeJson(result, isMediaStreamInfo, 'Invalid FFmpeg stream open result');
+    }
+
+    readAudioStream(
+        handle: number,
+        input: InputReader,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): MediaStreamChunkInfo {
+        this.assertHandle(handle, 'audio stream handle');
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => onChunk(chunk),
+            () => this.module._asb_audio_stream_read(handle)
+        );
+        return this.parseNativeJson(result, isMediaStreamChunkInfo, 'Invalid FFmpeg stream chunk result');
+    }
+
+    seekAudioStream(
+        handle: number,
+        input: InputReader,
+        targetSeconds: number,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): void {
+        this.assertHandle(handle, 'audio stream handle');
+        this.assertTimestamp(targetSeconds, 'audio seek target');
+        const result = this.withNativeIo(input, onDiagnostics, undefined, () =>
+            this.module._asb_audio_stream_seek(handle, targetSeconds)
+        );
+        if (result < 0) throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
+    }
+
+    closeAudioStream(handle: number, onDiagnostics: (diagnostics: FfmpegDiagnostics) => void): void {
+        if (!Number.isInteger(handle) || handle <= 0 || handle > uint32Max) return;
         const finishDiagnostics = this.collectDiagnostics(onDiagnostics);
-        this.module.asbWriteOutput = (_trackIndex, pointer, length) => {
-            if (outputError !== undefined) return -1;
-            try {
-                const chunk = this.module.HEAPU8.slice(pointer, pointer + length).buffer;
-                onChunk(chunk);
-                outputBytes += length;
-                return length;
-            } catch (error) {
-                outputError = error;
-                return -1;
-            }
-        };
-        this.module.asbReadInput = (offset, pointer, length) => {
-            try {
-                const bytes = input.readAt(offset, length);
-                this.module.HEAPU8.set(bytes, pointer);
-                return bytes.byteLength;
-            } catch (error) {
-                readError = error;
-                return -1;
-            }
-        };
         try {
-            const result = this.module._asb_transcode_audio(input.size, trackIndex);
-            if (readError !== undefined) throw readError;
-            if (outputError !== undefined) throw outputError;
-            if (!Number.isFinite(result) || result <= 0) {
-                throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
-            }
-            if (outputBytes === 0) throw new Error('FFmpeg produced an empty audio output');
-            return result;
+            this.module._asb_audio_stream_close(handle);
         } finally {
-            this.module.asbReadInput = undefined;
-            this.module.asbWriteOutput = undefined;
             finishDiagnostics();
         }
+    }
+
+    clipAudio(
+        input: InputReader,
+        trackIndex: number,
+        startSeconds: number,
+        endSeconds: number,
+        onChunk: (chunk: ArrayBuffer) => void,
+        onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+    ): number {
+        this.assertUint32(trackIndex, 'audio track index');
+        if (
+            !Number.isFinite(startSeconds) ||
+            !Number.isFinite(endSeconds) ||
+            startSeconds < 0 ||
+            endSeconds <= startSeconds
+        ) {
+            throw new Error('Invalid audio clip bounds');
+        }
+        let outputBytes = 0;
+        const result = this.withNativeIo(
+            input,
+            onDiagnostics,
+            (_handle, chunk) => {
+                outputBytes += chunk.byteLength;
+                onChunk(chunk);
+            },
+            () => this.module._asb_clip_audio(input.size, trackIndex, startSeconds, endSeconds)
+        );
+        if (!Number.isFinite(result) || result <= 0) {
+            throw new Error(this.module.UTF8ToString(this.module._asb_last_error()));
+        }
+        if (!outputBytes) throw new Error('FFmpeg produced an empty audio clip');
+        return result;
     }
 }

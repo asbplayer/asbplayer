@@ -128,7 +128,11 @@ beforeEach(async () => {
             instantiateWasm({}, () => {});
             return {
                 _asb_runtime_info_json: () => 0,
-                _asb_transcode_audio: () => 0,
+                _asb_audio_stream_open: () => 0,
+                _asb_audio_stream_read: () => 0,
+                _asb_audio_stream_seek: () => 0,
+                _asb_audio_stream_close: () => {},
+                _asb_clip_audio: () => 0,
                 _asb_extract_subtitles: () => 0,
                 _asb_last_error: () => 0,
                 _malloc: () => 0,

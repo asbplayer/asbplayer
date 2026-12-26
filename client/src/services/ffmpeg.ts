@@ -1,14 +1,15 @@
 import project from '@project/common/project';
+import { supportsMediaSourceType } from '@project/common/media-stream/media-source-window';
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
-import { transcodeAudioTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg-subtitle-extractor';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
 import { prepareFfmpegRuntimeArchive } from '@project/client/src/services/ffmpeg-cache';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 
-const createSession = ({ signal }: { signal: AbortSignal }) => {
+const createSession = ({ signal }: { signal?: AbortSignal } = {}) => {
     const runtimeArchive = {
         ...ffmpegMetadata.runtimeArchive,
         url: new URL(ffmpegMetadata.runtimeArchive.url, window.location.href).href,
@@ -69,13 +70,9 @@ const createSession = ({ signal }: { signal: AbortSignal }) => {
 };
 
 export const webAudioTranscodeHost: AudioTranscodeHost = {
-    // Completion always switches to a Blob, including on browsers that can stream earlier with MSE.
-    supportsAudioPlayback: () => {
-        const result = document.createElement('audio').canPlayType(webmOpusMimeType);
-        asbTrace('audio/transcode', 'Browser converted audio capability check', { mimeType: webmOpusMimeType, result });
-        return result !== '';
-    },
-    transcodeAudio: (options) => transcodeAudioTrack({ ...options, createSession }),
+    supportsAudioPlayback: () => supportsMediaSourceType(webmOpusMimeType),
+    openAudioStream: (options) => openAudioStreamTrack({ ...options, createSession }),
+    clipAudio: (options) => clipAudioTrack({ ...options, createSession }),
 };
 
 export const webSubtitleHost: SubtitleHost = {

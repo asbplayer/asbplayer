@@ -1,4 +1,5 @@
 import type { IndexedSubtitleModel } from '@project/common';
+import type { MediaBufferPlan, MediaBufferPlanQuery } from '@project/common/playback/media/media';
 import { asbTrace } from '@project/common/util/log';
 import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
 import type {
@@ -17,6 +18,10 @@ import PlaybackTimelineLookaheadCursor from '@project/common/playback/timeline/p
 export type PlaybackTimelineTransitionCause = 'user-seek' | 'internal-seek' | 'failed-internal-seek';
 
 export const maximumInternalSeekMismatchMs = 3000;
+const repeatKeepBehindMarginMs = 1_000;
+const repeatAheadBufferMarginMs = 2_000;
+const bufferSpanMergeGapMs = 500;
+const extraCondensedBufferSteps = 8;
 
 export interface PlaybackPlanPause<T extends IndexedSubtitleModel> {
     readonly timestampMs: number;
@@ -136,6 +141,98 @@ export default class PlaybackPlanExecutor<T extends IndexedSubtitleModel> {
 
     get isFastForwarding(): boolean {
         return this.currentFastForwardRateFraction > 0;
+    }
+
+    /**
+     * Computes which timestamps to retain and buffer ahead within the sliding window's budgets.
+     * Playback intents take precedence over default window bounds: repeat mode pins `keepBehindMs`
+     * to the repeat start (even beyond `behindMs`) and caps ahead buffering at the repeat end, while
+     * condensed mode spends `aheadMs` across disjoint playable spans, skipping gaps >= `minGapSkipMs`.
+     */
+    bufferPlan(currentTimeMs: number, query: MediaBufferPlanQuery): MediaBufferPlan {
+        const currentMs = Math.max(0, currentTimeMs);
+        const durationMs = query.durationMs > 0 ? query.durationMs : this.timeline.durationMs;
+        const behindMs = Math.max(0, query.behindMs);
+        const aheadMs = Math.max(0, query.aheadMs);
+        const minGapSkipMs = Math.max(0, query.minGapSkipMs);
+        let keepBehindMs = Math.max(0, currentMs - behindMs);
+
+        const repeatBlock =
+            this.timeline.repeatBlockAt(currentMs) ??
+            (this.pendingTarget?.kind === 'repeat'
+                ? this.timeline.blockById(this.pendingTarget.repeatBlockId)
+                : undefined);
+        const repeatAction = repeatBlock?.endAction?.repeat;
+        if (repeatBlock && repeatAction) {
+            const completedRepeats = this.repeatedBlock?.id === repeatBlock.id ? this.repeatedBlock.repeats : 0;
+            if (repeatAction.count === 0 || completedRepeats < repeatAction.count) {
+                keepBehindMs = Math.min(
+                    keepBehindMs,
+                    Math.max(0, repeatBlock.playbackModeStartMs - repeatKeepBehindMarginMs)
+                );
+                const capEndMs = Math.min(
+                    durationMs > 0 ? durationMs : Infinity,
+                    Math.max(
+                        currentMs + repeatAheadBufferMarginMs,
+                        repeatBlock.playbackModeEndExclusiveMs + repeatAheadBufferMarginMs
+                    )
+                );
+                return {
+                    keepBehindMs,
+                    aheadSpans: capEndMs > currentMs ? [{ startMs: currentMs, endMs: capEndMs }] : [],
+                };
+            }
+        }
+
+        if (!this.plan.condensed || !this.timeline.segments.length) {
+            const endMs = durationMs > 0 ? Math.min(durationMs, currentMs + aheadMs) : currentMs + aheadMs;
+            return {
+                keepBehindMs,
+                aheadSpans: endMs > currentMs ? [{ startMs: currentMs, endMs }] : [],
+            };
+        }
+
+        const spans: { startMs: number; endMs: number }[] = [];
+        const addSpan = (startMs: number, endMs: number) => {
+            if (endMs <= startMs) return;
+            const previous = spans[spans.length - 1];
+            if (previous && startMs <= previous.endMs + bufferSpanMergeGapMs) {
+                previous.endMs = Math.max(previous.endMs, endMs);
+            } else {
+                spans.push({ startMs, endMs });
+            }
+        };
+
+        let cursorMs = currentMs;
+        let remainingBudgetMs = aheadMs;
+        const maxSteps = this.timeline.segments.length + extraCondensedBufferSteps;
+        for (let step = 0; step < maxSteps && remainingBudgetMs > 0; ++step) {
+            if (durationMs > 0 && cursorMs >= durationMs) break;
+            const targetMs = this.nextCondensedTarget(cursorMs);
+            if (targetMs !== undefined && targetMs > cursorMs) {
+                const gapMs = targetMs - cursorMs;
+                if (gapMs >= minGapSkipMs) {
+                    cursorMs = targetMs;
+                    continue;
+                }
+                const take = Math.min(gapMs, remainingBudgetMs);
+                addSpan(cursorMs, cursorMs + take);
+                cursorMs += take;
+                remainingBudgetMs -= take;
+                continue;
+            }
+            const nextStart = this.timeline.nextSegmentStartAfter(cursorMs);
+            const rawEnd = nextStart ?? (durationMs > 0 ? durationMs : cursorMs + remainingBudgetMs);
+            const segmentEndMs = durationMs > 0 ? Math.min(durationMs, rawEnd) : rawEnd;
+            const remainingSegmentMs = segmentEndMs - cursorMs;
+            if (remainingSegmentMs <= 0) break;
+            const take = Math.min(remainingSegmentMs, remainingBudgetMs);
+            addSpan(cursorMs, cursorMs + take);
+            cursorMs += take;
+            remainingBudgetMs -= take;
+        }
+
+        return { keepBehindMs, aheadSpans: spans };
     }
 
     get playbackRate(): number {
