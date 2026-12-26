@@ -18,6 +18,7 @@ asbplayer can annotate subtitles to better assist with language learning. Annota
 - **Statistics and Comprehension**: provides insights into your known words for the current media.
 - **Adaptive Playback**: uses playback modes and annotation data to optimize your learning experience.
 - **Word Browser**: manage local and view words synced from external sources.
+- **Rich Anki Card Creation** with [custom field templates](../reference/custom-card-field-templates.md) that automatically add readings, glosses, word frequencies, and pitch accents to your cards.
 - **Many more features for future releases!**
 
 :::info
