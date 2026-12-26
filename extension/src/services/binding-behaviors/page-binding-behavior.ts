@@ -16,7 +16,19 @@ export interface PageBindingBehavior {
     readonly seekRoute: string;
     bind(callbacks: PageBindingBehaviorCallbacks): void;
     unbind(): void;
+    /**
+     * Returns content playback time in milliseconds. Sites that stitch ads, pre-rolls, or
+     * other clips into the same `<video>` stream shift both `video.currentTime` and
+     * `requestVideoFrameCallback`'s `mediaTime` away from subtitle timestamps. Overriding
+     * `seek`/`play`/`pause` alone does not fix timing, so override both `currentTimeMs` and
+     * `frameTimestampMs` from the player's content clock (see `DisneyPlusBindingBehavior`).
+     */
     currentTimeMs(video: HTMLMediaElement): number;
+    /**
+     * Overrides `requestVideoFrameCallback`'s `metadata.mediaTime` when the `<video>` timeline
+     * does not match content time (for example, on streams with stitched ads or pre-rolls).
+     * Return `undefined` to use `metadata.mediaTime`.
+     */
     frameTimestampMs(video: HTMLMediaElement, now: number): number | undefined;
     onPlaybackRateChanged(playbackRate: number): void;
     onVideoChanged(): void;
