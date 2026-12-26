@@ -354,6 +354,7 @@ export const settingsSchema = z
         }),
         recordWithAudioPlayback: z.boolean(),
         preferMp3: z.boolean(),
+        normalizeAudio: z.boolean(),
         alwaysUseSubtitleForSentence: z.boolean(),
         tabName: z.string(),
         miningHistoryStorageLimit: z.number(),

@@ -202,6 +202,7 @@ export const defaultSettings: AsbplayerSettings = {
     },
     recordWithAudioPlayback: true,
     preferMp3: true,
+    normalizeAudio: false,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,
     tabName: project.names.short,

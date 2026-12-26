@@ -318,6 +318,7 @@ const Popup = ({
                             extensionSupportsUpdateLastWithSameSubtitleText
                             extensionSupportsUpdateLastSentenceWithSameSubtitleText
                             extensionSupportsAnimatedImageCapture={!isFirefoxBuild}
+                            extensionSupportsAudioNormalization
                             forceVerticalTabs={false}
                             anki={anki}
                             chromeKeyBinds={chromeCommandBindsToKeyBinds(commands)}

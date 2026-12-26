@@ -601,6 +601,7 @@ function App({
                           paddingStart: settingsRef.current.audioPaddingStart,
                           paddingEnd: settingsRef.current.audioPaddingEnd,
                           recordAudibly: settingsRef.current.recordWithAudioPlayback,
+                          normalizeAudio: settingsRef.current.normalizeAudio,
                           mp3WorkerFactory: settingsRef.current.preferMp3 ? () => new mp3WorkerFactory() : undefined,
                       })
                     : card.audio,
@@ -666,6 +667,10 @@ function App({
                         settingsRef.current.audioPaddingEnd,
                         settingsRef.current.recordWithAudioPlayback
                     );
+
+                    if (audioClip && settingsRef.current.normalizeAudio) {
+                        audioClip = audioClip.toNormalized();
+                    }
 
                     if (audioClip && settingsRef.current.preferMp3) {
                         audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
@@ -868,9 +873,13 @@ function App({
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
             try {
-                const clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                let clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
 
                 if (clip?.error === undefined) {
+                    if (settings.normalizeAudio) {
+                        clip = clip!.toNormalized();
+                    }
+
                     if (settings.preferMp3) {
                         void clip!.toMp3(() => new mp3WorkerFactory()).download();
                     } else {
@@ -883,7 +892,14 @@ function App({
                 handleError(e);
             }
         },
-        [handleError, settings.audioPaddingStart, settings.audioPaddingEnd, settings.preferMp3, t]
+        [
+            handleError,
+            settings.audioPaddingStart,
+            settings.audioPaddingEnd,
+            settings.preferMp3,
+            settings.normalizeAudio,
+            t,
+        ]
     );
 
     const handleDownloadImage = useCallback(

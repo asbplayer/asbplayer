@@ -89,10 +89,12 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
         requester: Requester,
         image?: ImageRecordingRequest
     ): Promise<StartRecordingResponse> {
+        const normalizeAudio = await this._settings.getSingle('normalizeAudio');
         return this._start(requester, image, (streamId, animatedWebp) => ({
             command: 'start-recording-audio-with-timeout',
             timeout: time,
             encodeAsMp3,
+            normalizeAudio,
             streamId,
             requestId,
             image: animatedWebp,
@@ -173,6 +175,7 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
             message: {
                 command: 'stop-recording-audio',
                 encodeAsMp3,
+                normalizeAudio: await this._settings.getSingle('normalizeAudio'),
             },
         };
         return request<StopRecordingResponse>(command);

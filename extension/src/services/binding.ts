@@ -56,6 +56,7 @@ import type {
     CurrentTimeFromVideoMessage,
     CurrentTimeToVideoMessage,
     EncodeMp3InServiceWorkerMessage,
+    NormalizeAudioMessage,
     ExtensionSyncMessage,
     LoadableSubtitleTrack,
     ImageCaptureParams,
@@ -2423,6 +2424,18 @@ export default class Binding {
     }
 
     private async _sendAudioBase64(base64: string, requestId: string, encodeAsMp3: boolean) {
+        if (await this.settings.getSingle('normalizeAudio')) {
+            const normalizeAudioCommand: VideoToExtensionCommand<NormalizeAudioMessage> = {
+                sender: 'asbplayer-video',
+                message: {
+                    command: 'normalize-audio',
+                    base64,
+                },
+                src: this._registeredVideoSrc,
+            };
+            base64 = await request<string>(normalizeAudioCommand, { timeoutMs: null }); // Scales with the recording length
+        }
+
         if (encodeAsMp3) {
             const encodeMp3Command: VideoToExtensionCommand<EncodeMp3InServiceWorkerMessage> = {
                 sender: 'asbplayer-video',

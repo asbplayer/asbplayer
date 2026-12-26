@@ -487,6 +487,7 @@
         "misc": "杂项设置",
         "tools": "Tools",
         "mp3Preference": "将音频重新编码为 MP3（耗时较长）",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "笔记类型",
         "pages": "网页规则",
         "preCacheSubtitleDom": "预缓存字幕元素",

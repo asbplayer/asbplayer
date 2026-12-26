@@ -31,6 +31,7 @@ const testAnkiSettings: AnkiSettings = {
     tags: [],
     recordWithAudioPlayback: false,
     preferMp3: false,
+    normalizeAudio: false,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,
     updateLastCardForSameSubtitle: false,

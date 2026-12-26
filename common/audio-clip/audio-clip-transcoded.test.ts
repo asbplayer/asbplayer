@@ -7,6 +7,10 @@ import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/u
 import { webmHeader } from '@project/common/audio-transcode/test-host';
 import { finalizeWebmAudio } from '@project/common/audio-transcode/webm-audio';
 
+vi.mock('@project/common/audio-clip/opus-loudness', () => ({
+    normalizeOpusLoudness: vi.fn(async () => new Blob(['normalized audio'])),
+}));
+
 // Metadata is real WebM; only browser recording APIs are replaced in these Node tests.
 const cluster = (timestamp: number) => {
     const bytes = new Uint8Array([
@@ -305,4 +309,46 @@ it('freezes the same source across documents while later conversion advances ind
     await createdAudio;
     await vi.advanceTimersByTimeAsync(500);
     await expect(recorded).resolves.toBeInstanceOf(Blob);
+});
+
+it('plays the source while recording it, then the normalized audio', async () => {
+    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true).toNormalized();
+    await clip.play();
+    const source = await createdAudio;
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(source.play).toHaveBeenCalled();
+    expect(clip.playing).toBe(false);
+
+    createdAudio = new Promise((resolve) => (audioCreated = resolve));
+    const events: string[] = [];
+    clip.onEvent('play', () => events.push('play'));
+    clip.onEvent('pause', () => events.push('pause'));
+    await clip.play();
+    const normalized = await createdAudio;
+    await expect((await fetch(normalized.src)).text()).resolves.toBe('normalized audio');
+    expect(clip.playing).toBe(true);
+    normalized.onended?.();
+    expect(clip.playing).toBe(false);
+    expect(events).toEqual(['play', 'pause']);
+});
+
+it('plays normalized audio first when it is already recorded', async () => {
+    const card = {
+        ...cardFor(fileFor()),
+        audio: { base64: 'AAAA', extension: 'webm' as const, paddingStart: 0, paddingEnd: 0 },
+    };
+    const clip = AudioClip.fromCard(card, 0, 0, true)!.toNormalized();
+    await clip.play();
+    const audio = await createdAudio;
+    await expect((await fetch(audio.src)).text()).resolves.toBe('normalized audio');
+    clip.stop();
+});
+
+it('does not start recording for a normalized preview that was stopped before it began', async () => {
+    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true).toNormalized();
+    const play = clip.play();
+    clip.stop();
+    await play;
+    expect(clip.playing).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
 });

@@ -487,6 +487,7 @@
         "misc": "Lain-lain",
         "tools": "Tools",
         "mp3Preference": "Enkode ulang audio sebagai mp3 (lebih lambat)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "Jenis Catatan",
         "pages": "Pages",
         "preCacheSubtitleDom": "Pra-cache DOM Takarir",

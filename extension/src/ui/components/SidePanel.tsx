@@ -490,9 +490,13 @@ export default function SidePanel({
                     sendToTab(currentTabId, downloadAudioCommand);
                 }
             } else {
-                const clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                let clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
 
                 if (clip) {
+                    if (settings.normalizeAudio) {
+                        clip = clip.toNormalized();
+                    }
+
                     if (settings.preferMp3) {
                         const worker = await mp3WorkerFactory();
                         void clip.toMp3(() => worker).download();

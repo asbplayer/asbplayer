@@ -487,6 +487,7 @@
         "misc": "Różne",
         "tools": "Tools",
         "mp3Preference": "Ponowne kodowanie dźwięku do formatu mp3 (wolniejsze)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "Typ notatek",
         "pages": "Pages",
         "preCacheSubtitleDom": "Wstępnie załaduj DOM napisów do pamięci Cache",

@@ -188,6 +188,7 @@ interface Props {
     extensionSupportsPageSettings: boolean;
     extensionSupportsExtendedPageSettings: boolean;
     extensionSupportsAnimatedImageCapture?: boolean;
+    extensionSupportsAudioNormalization?: boolean;
     extensionSupportsDictionary: boolean;
     extensionSupportsDictionaryBrowser: boolean;
     extensionSupportsDictionaryWaniKani: boolean;
@@ -256,6 +257,7 @@ export default function SettingsForm({
     extensionSupportsPageSettings,
     extensionSupportsExtendedPageSettings,
     extensionSupportsAnimatedImageCapture,
+    extensionSupportsAudioNormalization,
     extensionSupportsDictionary,
     extensionSupportsDictionaryBrowser,
     extensionSupportsDictionaryWaniKani,
@@ -547,6 +549,7 @@ export default function SettingsForm({
                         settings={settings}
                         onSettingChanged={handleSettingChanged}
                         showWebmMediaFragmentSettings={Boolean(insideApp)}
+                        supportsAudioNormalization={!extensionInstalled || extensionSupportsAudioNormalization}
                         supportsUpdateLastWithSameSubtitleText={
                             !extensionInstalled || extensionSupportsUpdateLastWithSameSubtitleText
                         }

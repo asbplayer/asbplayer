@@ -444,6 +444,10 @@ const AnkiDialog = ({
 
         let newAudioClip = initialAudioClip;
 
+        if (settings.normalizeAudio) {
+            newAudioClip = newAudioClip.toNormalized();
+        }
+
         if (settings.preferMp3) {
             newAudioClip = newAudioClip.toEncoded(mp3Encoder, 'mp3');
         }
@@ -460,6 +464,7 @@ const AnkiDialog = ({
         mp3Encoder,
         initialAudioClip,
         settings.preferMp3,
+        settings.normalizeAudio,
         lastAppliedTimestampIntervalToAudio,
         settings.audioPaddingStart,
         settings.audioPaddingEnd,

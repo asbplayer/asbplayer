@@ -487,6 +487,7 @@
         "misc": "기타",
         "tools": "Tools",
         "mp3Preference": "오디오를 MP3로 다시 인코딩 (속도 느림)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "노트 유형",
         "pages": "Pages",
         "preCacheSubtitleDom": "자막 DOM 사전 캐싱",
