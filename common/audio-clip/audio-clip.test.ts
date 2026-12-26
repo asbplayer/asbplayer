@@ -56,11 +56,6 @@ it('download calls download once per invocation', async () => {
     expect(mockDownload).toHaveBeenCalledTimes(2);
 });
 
-it('does not encode audio that is already in the requested format', () => {
-    const clip = makeAudioClip();
-    expect(clip.toEncoded(vi.fn(), 'mp3')).toBe(clip);
-});
-
 describe('audio clips from a file', () => {
     const clipFor = (file: FileModel) => AudioClip.fromFile(file, 0, 1000, 1, false, undefined);
 

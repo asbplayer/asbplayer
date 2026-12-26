@@ -18,7 +18,6 @@ const captureParams: ImageCaptureParams = {
     trimBlackBars: false,
 };
 const image = { captureParams, armed: false };
-const unencoded = { encodeAsMp3: false, normalizeAudio: false };
 const media: RecordedMedia = { audioBase64: 'audio', image: { base64: 'webp', extension: 'webp', animated: true } };
 const recordingInProgressResponse = {
     started: false,
@@ -59,7 +58,7 @@ describe('AudioRecorderService', () => {
 
     describe('recording result', () => {
         it('resolves with the audio delivered by message, without an image', async () => {
-            const recording = service.startWithTimeout(1000, unencoded, requester);
+            const recording = service.startWithTimeout(1000, false, requester);
             await flush();
             const requestId = delegate.startWithTimeout.mock.calls[0][2];
 
@@ -69,7 +68,7 @@ describe('AudioRecorderService', () => {
         });
 
         it('resolves with the animated WebP delivered along with the audio', async () => {
-            const recording = service.startWithTimeout(1000, unencoded, requester, image);
+            const recording = service.startWithTimeout(1000, false, requester, image);
             await flush();
             const requestId = delegate.startWithTimeout.mock.calls[0][2];
 
@@ -79,7 +78,7 @@ describe('AudioRecorderService', () => {
         });
 
         it('resolves with the audio error delivered along with the recording', async () => {
-            const recording = service.startWithTimeout(1000, unencoded, requester, image);
+            const recording = service.startWithTimeout(1000, false, requester, image);
             await flush();
             const requestId = delegate.startWithTimeout.mock.calls[0][2];
 
@@ -102,17 +101,17 @@ describe('AudioRecorderService', () => {
             expect(delegate.start.mock.calls[0][2]).toEqual(image);
             expect(signals()).toEqual(['recording-started']);
 
-            await expect(service.stop(unencoded, requester)).resolves.toEqual(media);
+            await expect(service.stop(false, requester)).resolves.toEqual(media);
             expect(signals()).toEqual(['recording-started', 'recording-finished']);
         });
     });
 
     describe('concurrent recordings', () => {
         it('lets a new audio-only recording replace a pending audio-only one', async () => {
-            const first = expect(service.startWithTimeout(1000, unencoded, requester)).rejects.toThrow('superseded');
+            const first = expect(service.startWithTimeout(1000, false, requester)).rejects.toThrow('superseded');
             await flush();
 
-            const second = service.startWithTimeout(1000, unencoded, requester);
+            const second = service.startWithTimeout(1000, false, requester);
             await flush();
 
             await first;
@@ -125,7 +124,7 @@ describe('AudioRecorderService', () => {
             delegate.startWithTimeout.mockResolvedValue(recordingInProgressResponse);
             delegate.start.mockResolvedValue(recordingInProgressResponse);
 
-            await expect(service.startWithTimeout(1000, unencoded, requester, image)).rejects.toBeInstanceOf(
+            await expect(service.startWithTimeout(1000, false, requester, image)).rejects.toBeInstanceOf(
                 RecordingInProgressError
             );
             await expect(service.start(requester)).rejects.toBeInstanceOf(RecordingInProgressError);
@@ -140,10 +139,10 @@ describe('AudioRecorderService', () => {
             delegate.startWithTimeout
                 .mockResolvedValueOnce({ started: true })
                 .mockResolvedValueOnce(recordingInProgressResponse);
-            const recording = service.startWithTimeout(1000, unencoded, requester, image);
+            const recording = service.startWithTimeout(1000, false, requester, image);
             await flush();
 
-            await expect(service.startWithTimeout(1000, unencoded, requester)).rejects.toBeInstanceOf(
+            await expect(service.startWithTimeout(1000, false, requester)).rejects.toBeInstanceOf(
                 RecordingInProgressError
             );
 
@@ -168,17 +167,17 @@ describe('AudioRecorderService', () => {
                 stopped: false,
                 error: { code: StopRecordingErrorCode.timedAudioRecordingInProgress, message: 'timed' },
             });
-            const recording = service.startWithTimeout(1000, unencoded, requester, image);
+            const recording = service.startWithTimeout(1000, false, requester, image);
             await flush();
 
-            await expect(service.stop(unencoded, requester)).rejects.toBeInstanceOf(TimedRecordingInProgressError);
+            await expect(service.stop(false, requester)).rejects.toBeInstanceOf(TimedRecordingInProgressError);
 
             service.onAudioBase64('audio', delegate.startWithTimeout.mock.calls[0][2], { base64: 'webp' });
             await expect(recording).resolves.toEqual(media);
         });
 
         it('treats stopping with nothing recording as a benign no-op', async () => {
-            await expect(service.stop(unencoded, requester)).rejects.toBeInstanceOf(NoRecordingInProgressServiceError);
+            await expect(service.stop(false, requester)).rejects.toBeInstanceOf(NoRecordingInProgressServiceError);
             expect(delegate.stop).not.toHaveBeenCalled();
             expect(signals()).toEqual(['recording-finished']);
         });

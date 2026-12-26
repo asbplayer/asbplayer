@@ -106,7 +106,7 @@ Recorded audio is not encoded as an `mp3` by default. This setting will cause au
 
 Adjusts the volume of audio recorded from streaming video and local files so that cards mined from different sources sound about equally loud. For streaming video, this also evens out differences caused by the volume of the video player, but a muted video still produces silent audio. Disabled by default. Cards that have already been exported are not affected.
 
-Normalized audio is always encoded as `mp3`, even when [re-encoding audio as mp3](#re-encode-audio-as-mp3) is disabled.
+The volume is stored in the header of the recording, so normalizing doesn't reduce audio quality. If [re-encoding audio as mp3](#re-encode-audio-as-mp3) is enabled, the `mp3` is normalized as well.
 
 When previewing audio from a local file in the Anki export dialog, the first playback has the original volume because the audio is still being recorded. Playing it again uses the normalized volume.
 

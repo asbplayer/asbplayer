@@ -3,7 +3,6 @@ import type {
     ExtensionToAsbPlayerCommand,
     ExtensionToVideoCommand,
     NotifyErrorMessage,
-    RecordedAudioEncoding,
     RecordingFinishedMessage,
     RecordingStartedMessage,
     RequestActiveTabPermissionMessage,
@@ -73,14 +72,14 @@ export default class AudioRecorderService {
 
     async startWithTimeout(
         time: number,
-        encoding: RecordedAudioEncoding,
+        encodeAsMp3: boolean,
         requester: Requester,
         image?: ImageRecordingRequest
     ): Promise<RecordedMedia> {
         const requestId = uuidv4();
 
         try {
-            const response = await this._delegate.startWithTimeout(time, encoding, requestId, requester, image);
+            const response = await this._delegate.startWithTimeout(time, encodeAsMp3, requestId, requester, image);
 
             if (response.started) {
                 this._notifyRecordingStarted(requester);
@@ -144,7 +143,7 @@ export default class AudioRecorderService {
         sendToTab(tabId, command);
     }
 
-    async stop(encoding: RecordedAudioEncoding, requester: Requester): Promise<RecordedMedia> {
+    async stop(encodeAsMp3: boolean, requester: Requester): Promise<RecordedMedia> {
         const mediaPromise = this.mediaPromise; // Media delivery can clear the shared promise before the stop acknowledgment arrives.
         if (mediaPromise === undefined) {
             // Benign no-op: If the user spams cancel on a bulk export,
@@ -153,7 +152,7 @@ export default class AudioRecorderService {
             throw new NoRecordingInProgressServiceError();
         }
 
-        const response = await this._delegate.stop(encoding, requester);
+        const response = await this._delegate.stop(encodeAsMp3, requester);
 
         if (!response.stopped) {
             if (response.error!.code === StopRecordingErrorCode.timedAudioRecordingInProgress) {

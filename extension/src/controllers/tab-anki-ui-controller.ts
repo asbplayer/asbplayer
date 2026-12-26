@@ -149,14 +149,13 @@ export class TabAnkiUiController {
                             return;
                         }
                         case 'encode-mp3': {
-                            const { base64, messageId, extension, normalizeAudio } = message as EncodeMp3Message;
+                            const { base64, messageId, extension } = message as EncodeMp3Message;
                             const encodeMp3Command: TabToExtensionCommand<EncodeMp3InServiceWorkerMessage> = {
                                 sender: 'asbplayer-video-tab',
                                 message: {
                                     command: 'encode-mp3',
                                     base64,
                                     extension,
-                                    normalizeAudio,
                                 },
                             };
                             const encodedBase64 = await request<string>(encodeMp3Command);

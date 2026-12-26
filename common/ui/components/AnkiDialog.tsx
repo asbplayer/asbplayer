@@ -214,7 +214,7 @@ interface AnkiDialogProps {
     stateRef?: RefObject<AnkiDialogState | undefined>;
     initialCardSelectDialogOpen?: boolean;
     openCardSelectDialogActionRef?: RefObject<(() => void) | undefined>;
-    mp3Encoder: (blob: Blob, extension: string, normalizeAudio: boolean) => Promise<Blob>;
+    mp3Encoder: (blob: Blob, extension: string) => Promise<Blob>;
     profiles?: Profile[];
     activeProfile?: string;
     onSetActiveProfile?: (profile: string | undefined) => void;
@@ -444,12 +444,12 @@ const AnkiDialog = ({
 
         let newAudioClip = initialAudioClip;
 
-        if (settings.preferMp3 || settings.normalizeAudio) {
-            newAudioClip = newAudioClip.toEncoded(
-                (blob, extension) => mp3Encoder(blob, extension, settings.normalizeAudio),
-                'mp3',
-                { playEncoded: settings.normalizeAudio }
-            );
+        if (settings.normalizeAudio) {
+            newAudioClip = newAudioClip.toNormalized();
+        }
+
+        if (settings.preferMp3) {
+            newAudioClip = newAudioClip.toEncoded(mp3Encoder, 'mp3');
         }
 
         if (lastAppliedTimestampIntervalToAudio) {

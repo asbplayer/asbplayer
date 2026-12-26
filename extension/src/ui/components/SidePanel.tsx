@@ -490,12 +490,16 @@ export default function SidePanel({
                     sendToTab(currentTabId, downloadAudioCommand);
                 }
             } else {
-                const clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                let clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
 
                 if (clip) {
-                    if (settings.preferMp3 || settings.normalizeAudio) {
+                    if (settings.normalizeAudio) {
+                        clip = clip.toNormalized();
+                    }
+
+                    if (settings.preferMp3) {
                         const worker = await mp3WorkerFactory();
-                        void clip.toMp3(() => worker, { normalizeAudio: settings.normalizeAudio }).download();
+                        void clip.toMp3(() => worker).download();
                     } else {
                         void clip.download();
                     }

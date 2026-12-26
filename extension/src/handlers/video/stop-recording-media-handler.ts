@@ -20,7 +20,6 @@ import {
     TimedRecordingInProgressError,
     NoRecordingInProgressServiceError,
 } from '@project/extension/src/services/audio-recorder-service';
-import { recordedAudioEncoding } from '@project/extension/src/services/recorded-audio-encoding';
 import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class StopRecordingMediaHandler {
@@ -72,11 +71,13 @@ export default class StopRecordingMediaHandler {
         const lastImageBase64 = this._imageCapturer.lastImageBase64;
 
         try {
-            const encoding = await recordedAudioEncoding(this._settingsProvider, {
-                forAnkiDialog: stopRecordingCommand.message.postMineAction === PostMineAction.showAnkiDialog,
-            });
+            let encodeAsMp3 = false;
 
-            const { audioBase64, audioError, image } = await this._audioRecorder.stop(encoding, {
+            if (stopRecordingCommand.message.postMineAction !== PostMineAction.showAnkiDialog) {
+                encodeAsMp3 = await this._settingsProvider.getSingle('preferMp3');
+            }
+
+            const { audioBase64, audioError, image } = await this._audioRecorder.stop(encodeAsMp3, {
                 tabId,
                 src: stopRecordingCommand.src,
             });
@@ -92,7 +93,7 @@ export default class StopRecordingMediaHandler {
             const audioModel: AudioModel = {
                 base64: audioBase64,
                 error: audioError,
-                extension: encoding.encodeAsMp3 ? 'mp3' : 'webm',
+                extension: encodeAsMp3 ? 'mp3' : 'webm',
                 paddingStart: 0,
                 paddingEnd: 0,
                 start: stopRecordingCommand.message.startTimestamp,

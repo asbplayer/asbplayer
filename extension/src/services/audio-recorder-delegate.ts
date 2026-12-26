@@ -4,7 +4,6 @@ import type {
     ExtensionToOffscreenDocumentCommand,
     ExtensionToVideoCommand,
     ImageCaptureParams,
-    RecordedAudioEncoding,
     StartRecordingAudioMessage,
     StartRecordingAudioViaCaptureStreamMessage,
     StartRecordingAudioWithTimeoutMessage,
@@ -49,13 +48,13 @@ export interface RecordedMedia {
 export interface AudioRecorderDelegate {
     startWithTimeout: (
         time: number,
-        encoding: RecordedAudioEncoding,
+        encodeAsMp3: boolean,
         requestId: string,
         { tabId, src }: Requester,
         image?: ImageRecordingRequest
     ) => Promise<StartRecordingResponse>;
     start: (requestId: string, requester: Requester, image?: ImageRecordingRequest) => Promise<StartRecordingResponse>;
-    stop: (encoding: RecordedAudioEncoding, requester: Requester) => Promise<StopRecordingResponse>;
+    stop: (encodeAsMp3: boolean, requester: Requester) => Promise<StopRecordingResponse>;
 }
 
 export class OffscreenAudioRecorder implements AudioRecorderDelegate {
@@ -85,15 +84,17 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
 
     async startWithTimeout(
         time: number,
-        encoding: RecordedAudioEncoding,
+        encodeAsMp3: boolean,
         requestId: string,
         requester: Requester,
         image?: ImageRecordingRequest
     ): Promise<StartRecordingResponse> {
+        const normalizeAudio = await this._settings.getSingle('normalizeAudio');
         return this._start(requester, image, (streamId, animatedWebp) => ({
             command: 'start-recording-audio-with-timeout',
             timeout: time,
-            ...encoding,
+            encodeAsMp3,
+            normalizeAudio,
             streamId,
             requestId,
             image: animatedWebp,
@@ -168,12 +169,13 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
         return { ...area, maxWidth, maxHeight, fps, quality };
     }
 
-    async stop(encoding: RecordedAudioEncoding): Promise<StopRecordingResponse> {
+    async stop(encodeAsMp3: boolean): Promise<StopRecordingResponse> {
         const command: ExtensionToOffscreenDocumentCommand<StopRecordingAudioMessage> = {
             sender: 'asbplayer-extension-to-offscreen-document',
             message: {
                 command: 'stop-recording-audio',
-                ...encoding,
+                encodeAsMp3,
+                normalizeAudio: await this._settings.getSingle('normalizeAudio'),
             },
         };
         return request<StopRecordingResponse>(command);
@@ -183,7 +185,7 @@ export class OffscreenAudioRecorder implements AudioRecorderDelegate {
 export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
     async startWithTimeout(
         time: number,
-        encoding: RecordedAudioEncoding,
+        encodeAsMp3: boolean,
         requestId: string,
         { tabId, src }: Requester
     ): Promise<StartRecordingResponse> {
@@ -192,7 +194,7 @@ export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
             message: {
                 command: 'start-recording-audio-with-timeout',
                 timeout: time,
-                ...encoding,
+                encodeAsMp3,
                 requestId,
             },
             src,
@@ -213,12 +215,12 @@ export class CaptureStreamAudioRecorder implements AudioRecorderDelegate {
         return requestFromTab<StartRecordingResponse>(tabId, command);
     }
 
-    async stop(encoding: RecordedAudioEncoding, { tabId, src }: Requester): Promise<StopRecordingResponse> {
+    async stop(encodeAsMp3: boolean, { tabId, src }: Requester): Promise<StopRecordingResponse> {
         const command: ExtensionToVideoCommand<StopRecordingAudioMessage> = {
             sender: 'asbplayer-extension-to-video',
             message: {
                 command: 'stop-recording-audio',
-                ...encoding,
+                encodeAsMp3,
             },
             src,
         };

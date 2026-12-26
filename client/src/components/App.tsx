@@ -601,11 +601,8 @@ function App({
                           paddingStart: settingsRef.current.audioPaddingStart,
                           paddingEnd: settingsRef.current.audioPaddingEnd,
                           recordAudibly: settingsRef.current.recordWithAudioPlayback,
-                          mp3WorkerFactory:
-                              settingsRef.current.preferMp3 || settingsRef.current.normalizeAudio
-                                  ? () => new mp3WorkerFactory()
-                                  : undefined,
                           normalizeAudio: settingsRef.current.normalizeAudio,
+                          mp3WorkerFactory: settingsRef.current.preferMp3 ? () => new mp3WorkerFactory() : undefined,
                       })
                     : card.audio,
                 forceCapture?.includes('image')
@@ -671,10 +668,12 @@ function App({
                         settingsRef.current.recordWithAudioPlayback
                     );
 
-                    if (audioClip && (settingsRef.current.preferMp3 || settingsRef.current.normalizeAudio)) {
-                        audioClip = audioClip.toMp3(() => new mp3WorkerFactory(), {
-                            normalizeAudio: settingsRef.current.normalizeAudio,
-                        });
+                    if (audioClip && settingsRef.current.normalizeAudio) {
+                        audioClip = audioClip.toNormalized();
+                    }
+
+                    if (audioClip && settingsRef.current.preferMp3) {
+                        audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
                     }
 
                     setExportingCards((cards) => [...cards, newCard]);
@@ -874,13 +873,15 @@ function App({
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
             try {
-                const clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                let clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
 
                 if (clip?.error === undefined) {
-                    if (settings.preferMp3 || settings.normalizeAudio) {
-                        void clip!
-                            .toMp3(() => new mp3WorkerFactory(), { normalizeAudio: settings.normalizeAudio })
-                            .download();
+                    if (settings.normalizeAudio) {
+                        clip = clip!.toNormalized();
+                    }
+
+                    if (settings.preferMp3) {
+                        void clip!.toMp3(() => new mp3WorkerFactory()).download();
                     } else {
                         void clip!.download();
                     }
@@ -1588,8 +1589,8 @@ function App({
         return { sourceString: '' };
     }, []);
 
-    const mp3Encoder = useCallback(async (blob: Blob, _extension: string, normalizeAudio: boolean) => {
-        return Mp3Encoder.encode(blob, () => new mp3WorkerFactory(), { normalizeAudio });
+    const mp3Encoder = useCallback(async (blob: Blob) => {
+        return Mp3Encoder.encode(blob, () => new mp3WorkerFactory());
     }, []);
 
     useEffect(() => {
