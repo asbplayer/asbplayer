@@ -41,6 +41,12 @@ export type MediaStreamChunkInfo = {
     readonly eof: boolean;
 };
 
+/** Extracted single-GOP timeline bounds in seconds, matching the native ABI. */
+export type VideoRemuxGopInfo = {
+    readonly start: number;
+    readonly end: number;
+};
+
 export const isMediaStreamInfo = (value: unknown): value is MediaStreamInfo => {
     if (typeof value !== 'object' || value === null) return false;
     const info = value as Record<string, unknown>;
@@ -65,6 +71,19 @@ export const isMediaStreamChunkInfo = (value: unknown): value is MediaStreamChun
         Number.isFinite(chunk.end) &&
         chunk.end >= 0 &&
         typeof chunk.eof === 'boolean'
+    );
+};
+
+export const isVideoRemuxGopInfo = (value: unknown): value is VideoRemuxGopInfo => {
+    if (typeof value !== 'object' || value === null) return false;
+    const gop = value as Record<string, unknown>;
+    return (
+        typeof gop.start === 'number' &&
+        Number.isFinite(gop.start) &&
+        gop.start >= 0 &&
+        typeof gop.end === 'number' &&
+        Number.isFinite(gop.end) &&
+        gop.end >= 0
     );
 };
 
@@ -154,6 +173,30 @@ export type WorkerRequest = RequestBase &
               trackIndex: number;
               startSeconds: number;
               endSeconds: number;
+          }
+        | {
+              operation: 'openVideoRemux';
+              input: Blob;
+              trackIndex: number;
+          }
+        | {
+              operation: 'readVideoRemux';
+              handle: number;
+          }
+        | {
+              operation: 'seekVideoRemux';
+              handle: number;
+              targetSeconds: number;
+          }
+        | {
+              operation: 'closeVideoRemux';
+              handle: number;
+          }
+        | {
+              operation: 'remuxVideoGop';
+              input: Blob;
+              trackIndex: number;
+              targetSeconds: number;
           }
     );
 

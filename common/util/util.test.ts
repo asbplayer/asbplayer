@@ -917,6 +917,44 @@ describe('seekWithNudge', () => {
         expect(seekWithNudge(media, 101)).toBe(100);
         expect(media.currentTime).toBe(100);
     });
+
+    it('uses a minimal nudge for Chrome microsecond truncation without jumping +10 ms', () => {
+        let storedTime = 0;
+        const media = {
+            duration: 200,
+            get currentTime() {
+                return storedTime;
+            },
+            set currentTime(value: number) {
+                storedTime = Math.trunc(value * 1e6) / 1e6;
+            },
+        } as HTMLMediaElement;
+
+        const barTarget = 24.44396557894737;
+        const barActual = seekWithNudge(media, barTarget);
+        expect(barActual).toBeGreaterThanOrEqual(barTarget);
+        expect(barActual - barTarget).toBeLessThan(0.0001);
+
+        const subtitleTarget = 1.001;
+        const subtitleActual = seekWithNudge(media, subtitleTarget);
+        expect(subtitleActual).toBeGreaterThanOrEqual(subtitleTarget);
+        expect(subtitleActual - subtitleTarget).toBeLessThan(0.0001);
+    });
+
+    it('falls back to a 10 ms nudge when a coarse-grid media element snaps back a small nudge', () => {
+        let storedTime = 0;
+        const media = {
+            duration: 100,
+            get currentTime() {
+                return storedTime;
+            },
+            set currentTime(value: number) {
+                storedTime = Math.floor(value * 100) / 100;
+            },
+        } as HTMLMediaElement;
+
+        expect(seekWithNudge(media, 10.0001)).toBe(10.01);
+    });
 });
 
 describe('batch helpers', () => {

@@ -122,6 +122,7 @@ export const useMediaSources = ({
             open: state.picker.open,
             tracks: pickerTracks,
             audioTracks: state.picker.audioTracks,
+            requireAudioTrackSelection: state.picker.requireAudioTrackSelection,
             selectedTrackIds: state.picker.selectedTrackIds,
             discovering: state.picker.discovering,
             confirming: state.picker.confirming,

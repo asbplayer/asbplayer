@@ -91,8 +91,18 @@ export class TestHost implements AudioTranscodeHost {
     supportsAudioPlayback = () => true;
     error?: string;
     readonly workers: TestWorker[] = [];
+    acquireRuntime = async (signal: AbortSignal) => {
+        const session = this.createSession();
+        try {
+            const runtime = await session.load({ signal });
+            return { sessionId: session.id, runtime, release: () => session.dispose() };
+        } catch (error) {
+            session.dispose();
+            throw error;
+        }
+    };
     openAudioStream = (options: OnDemandMediaStreamOptions) =>
-        openAudioStreamTrack({ ...options, createSession: this.createSession });
+        openAudioStreamTrack({ ...options, acquireRuntime: this.acquireRuntime });
     clipAudio = (options: AudioClipOptions) => clipAudioTrack({ ...options, createSession: this.createSession });
     createSession = ({ signal }: { signal?: AbortSignal } = {}) =>
         createFfmpegSession({

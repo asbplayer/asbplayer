@@ -7,6 +7,22 @@ export interface MediaTimeRange {
     readonly endMs: number;
 }
 
+/** Combine active on-demand buffered ranges, returning the overlapping minimum when multiple streams are active. */
+export const combinedBufferedRange = (
+    activeRanges: readonly (MediaTimeRange | undefined)[]
+): MediaTimeRange | undefined => {
+    if (!activeRanges.length || activeRanges.every((range) => !range)) return;
+    if (activeRanges.length === 1) return activeRanges[0];
+    let startMs = 0;
+    let endMs = Infinity;
+    for (const range of activeRanges) {
+        if (!range) return { startMs: 0, endMs: 0 };
+        startMs = Math.max(startMs, range.startMs);
+        endMs = Math.min(endMs, range.endMs);
+    }
+    return { startMs, endMs: Math.max(startMs, endMs) };
+};
+
 export interface MediaBufferPlan {
     /** Earliest timestamp in ms that must not be evicted behind playback (e.g. pinned to an active repeat block). */
     readonly keepBehindMs: number;

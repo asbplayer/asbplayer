@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AudioConversion, AudioTranscodeHost } from '@project/common/audio-transcode';
 import type { FileWithId } from '@project/common/file-selector';
-import { audioCodecDisplayName, audioTrackRequiringTranscode, probeAudioTracks } from '@project/common/media-probe';
+import {
+    audioCodecDisplayName,
+    audioTrackRequiringTranscode,
+    defaultAudioTrack,
+    probeAudioTracks,
+} from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 
@@ -17,14 +22,16 @@ interface TranscodedAudioRequest {
     readonly videoFile: FileWithId | undefined;
     readonly host: AudioTranscodeHost | undefined;
     readonly audioTrackIndex: number | undefined;
+    readonly requireExternalAudio: boolean;
 }
 
 /** Selects an explicit audio choice or unsupported source audio for on-demand windowed playback streaming. */
-export const useTranscodedAudio = (
-    videoFile: FileWithId | undefined,
-    host: AudioTranscodeHost | undefined,
-    audioTrackIndex?: number
-): TranscodedAudio => {
+export const useTranscodedAudio = ({
+    videoFile,
+    host,
+    audioTrackIndex,
+    requireExternalAudio,
+}: TranscodedAudioRequest): TranscodedAudio => {
     const [result, setResult] = useState<{
         request: TranscodedAudioRequest;
         conversion: AudioConversion;
@@ -38,25 +45,26 @@ export const useTranscodedAudio = (
         result &&
         result.request.videoFile === videoFile &&
         result.request.host === host &&
+        result.request.requireExternalAudio === requireExternalAudio &&
         result.request.audioTrackIndex === undefined &&
         result.track?.trackIndex === audioTrackIndex
             ? undefined
             : audioTrackIndex;
     const request = useMemo<TranscodedAudioRequest>(
-        () => ({ videoFile, host, audioTrackIndex: effectiveAudioTrackIndex }),
-        [videoFile, host, effectiveAudioTrackIndex]
+        () => ({ videoFile, host, audioTrackIndex: effectiveAudioTrackIndex, requireExternalAudio }),
+        [videoFile, host, effectiveAudioTrackIndex, requireExternalAudio]
     );
     const nextConversionId = useRef(0);
 
     useEffect(() => {
-        const { videoFile, host, audioTrackIndex } = request;
+        const { videoFile, host, audioTrackIndex, requireExternalAudio } = request;
         if (!videoFile || !host) return;
 
         const controller = new AbortController();
         const { signal } = controller;
         const conversionId = ++nextConversionId.current;
         let track: ProbedAudioTrack | undefined;
-        let required = audioTrackIndex !== undefined;
+        let required = audioTrackIndex !== undefined || requireExternalAudio;
         const update = (conversion: AudioConversion) => setResult({ request, conversion, track, required });
 
         void (async () => {
@@ -65,9 +73,11 @@ export const useTranscodedAudio = (
                     track = (await probeAudioTracks(videoFile.file, signal)).find(
                         (candidate) => candidate.trackIndex === audioTrackIndex
                     );
+                } else if (requireExternalAudio) {
+                    track = defaultAudioTrack(await probeAudioTracks(videoFile.file, signal));
                 }
                 if (signal.aborted) return;
-                if (!track) track = await audioTrackRequiringTranscode(videoFile.file, signal);
+                if (!track && !requireExternalAudio) track = await audioTrackRequiringTranscode(videoFile.file, signal);
                 if (signal.aborted) return;
                 required = track !== undefined;
                 if (!track || !host.supportsAudioPlayback()) {
@@ -116,7 +126,7 @@ export const useTranscodedAudio = (
     return useMemo<TranscodedAudio>(() => {
         if (!videoFile || !host) return { state: 'idle', required: false, fail };
         if (result?.request !== request) {
-            return audioTrackIndex !== undefined
+            return audioTrackIndex !== undefined || requireExternalAudio
                 ? { state: 'pending', required: true, fail }
                 : { state: 'idle', required: false, fail };
         }
@@ -126,5 +136,5 @@ export const useTranscodedAudio = (
             codecName: result.track ? audioCodecDisplayName(result.track.codec) : undefined,
             fail,
         };
-    }, [videoFile, host, result, request, audioTrackIndex, fail]);
+    }, [videoFile, host, result, request, audioTrackIndex, requireExternalAudio, fail]);
 };

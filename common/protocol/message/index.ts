@@ -489,7 +489,7 @@ export type TranscodedAudioPayload = {
     /** The original track must not be recorded, even if conversion is unavailable or fails. */
     readonly required: boolean;
     readonly codecName?: string;
-    /** On-demand FFmpeg clip source registered for the active audio track (transcoded or native). */
+    /** FFmpeg capture selection for the active audio track (transcoded or native). */
     readonly ffmpegClip?: FfmpegAudioClip;
 } & (
     | {
@@ -513,6 +513,32 @@ export interface RequestTranscodedAudioFromVideoMessage extends Message {
 export interface AudioConversionFailedFromVideoMessage extends Message {
     readonly command: 'audioConversionFailed';
     readonly conversionId: number;
+}
+
+export type RemuxedVideoPayload =
+    | {
+          readonly state: 'idle' | 'failed';
+          readonly remuxId?: never;
+          readonly source?: never;
+          readonly trackIndex?: never;
+      }
+    | {
+          readonly state: 'on-demand';
+          readonly remuxId: number;
+          readonly source: FfmpegSourcePayload;
+          readonly trackIndex: number;
+          readonly mimeType: string;
+      };
+
+export type RemuxedVideoToVideoMessage = Message & { readonly command: 'remuxedVideo' } & RemuxedVideoPayload;
+
+export interface VideoRemuxFailedFromVideoMessage extends Message {
+    readonly command: 'videoRemuxFailed';
+    readonly remuxId: number;
+}
+
+export interface RequestRemuxedVideoFromVideoMessage extends Message {
+    readonly command: 'requestRemuxedVideo';
 }
 
 export type TranscodedAudioToVideoMessage = Message &

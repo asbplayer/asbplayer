@@ -50,7 +50,7 @@ RUN em++ -std=c++23 -O3 -fno-exceptions -fno-rtti \
         -sFILESYSTEM=0 -sDYNAMIC_EXECUTION=0 \
         -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=${ASB_INITIAL_MEMORY_BYTES} \
         -sMAXIMUM_MEMORY=${ASB_MAXIMUM_MEMORY_BYTES} -sSTACK_SIZE=${ASB_STACK_BYTES} \
-        -sEXPORTED_FUNCTIONS='["_asb_runtime_info_json","_asb_audio_stream_open","_asb_audio_stream_read","_asb_audio_stream_seek","_asb_audio_stream_close","_asb_clip_audio","_asb_last_error","_asb_extract_subtitles","_malloc","_free"]' \
+        -sEXPORTED_FUNCTIONS='["_asb_runtime_info_json","_asb_audio_stream_open","_asb_audio_stream_read","_asb_audio_stream_seek","_asb_audio_stream_close","_asb_clip_audio","_asb_video_remux_open","_asb_video_remux_read","_asb_video_remux_seek","_asb_video_remux_close","_asb_video_remux_gop","_asb_last_error","_asb_extract_subtitles","_malloc","_free"]' \
         -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","HEAPU8"]' \
         -Wl,-Map=/output/ffmpeg-core.map \
     && em++ --version > /output/compiler-version.txt
@@ -69,13 +69,14 @@ RUN set -eux; \
 
 FROM cpp-test AS wasm-test
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-COPY scripts/verify/runtime-smoke.mjs scripts/verify/runtime-audio.mjs scripts/verify/runtime-subtitles.mjs /src/asbplayer/scripts/verify/
+COPY scripts/verify/runtime-smoke.mjs scripts/verify/runtime-audio.mjs scripts/verify/runtime-video.mjs scripts/verify/runtime-subtitles.mjs /src/asbplayer/scripts/verify/
 COPY scripts/verify/subtitle-test-media.mjs /src/asbplayer/scripts/verify/
 ARG ASB_RUNTIME_VERSION
 ARG ASB_FFMPEG_VERSION
 RUN ASB_RUNTIME_VERSION="$ASB_RUNTIME_VERSION" ASB_FFMPEG_VERSION="$ASB_FFMPEG_VERSION" \
     node /src/asbplayer/scripts/verify/runtime-smoke.mjs /output \
     && timeout 120s node /src/asbplayer/scripts/verify/runtime-audio.mjs /output \
+    && timeout 120s node /src/asbplayer/scripts/verify/runtime-video.mjs /output \
     && timeout 120s node /src/asbplayer/scripts/verify/runtime-subtitles.mjs /output
 
 FROM scratch AS runtime

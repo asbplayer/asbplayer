@@ -6,6 +6,7 @@ import { docsUrl } from '@project/common/util/project';
 import { asbError, asbWarn } from '@project/common/util/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { VideoRemuxHost } from '@project/common/video-remux';
 import { humanReadableTime, download, extractText, timeDurationDisplay } from '@project/common/util';
 import type { ComponentProps } from 'react';
 import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
@@ -174,6 +175,7 @@ interface RenderVideoProps {
     artworkUrl: string;
     supportsDictionaryPlayback: boolean;
     audioTranscodeHost: AudioTranscodeHost;
+    videoRemuxHost: VideoRemuxHost;
     settingsProvider: SettingsProvider;
     settings: AsbplayerSettings;
     extension: ChromeExtension;
@@ -191,12 +193,13 @@ function RenderVideo({ searchParams, ...props }: RenderVideoProps) {
     const videoFile = searchParams.get('video')!;
     const channel = searchParams.get('channel')!;
     const popOut = searchParams.get('popout')! === 'true';
+    const remux = searchParams.get('remux') === 'true';
 
     useEffect(() => {
         addBlobUrl(videoFile);
     }, [videoFile]);
 
-    return <VideoPlayer videoFile={videoFile} channel={channel} popOut={popOut} {...props} />;
+    return <VideoPlayer videoFile={videoFile} channel={channel} popOut={popOut} remux={remux} {...props} />;
 }
 
 interface ContentProps {
@@ -285,6 +288,7 @@ interface Props {
     fetcher: Fetcher;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     audioTranscodeHost: AudioTranscodeHost;
+    videoRemuxHost: VideoRemuxHost;
     subtitleHost: SubtitleHost;
     subscribeToFileLaunches: SubscribeToFileLaunches;
     profile?: string;
@@ -307,6 +311,7 @@ function App({
     extension,
     fetcher,
     audioTranscodeHost,
+    videoRemuxHost,
     subtitleHost,
     subscribeToFileLaunches,
     onSettingsChanged,
@@ -1665,6 +1670,7 @@ function App({
                                 supportsDictionaryPlayback={supportsDictionaryPlayback}
                                 artworkUrl={logoUrl}
                                 audioTranscodeHost={audioTranscodeHost}
+                                videoRemuxHost={videoRemuxHost}
                                 searchParams={searchParams}
                                 settingsProvider={settingsProvider}
                                 settings={settings}
@@ -1770,6 +1776,7 @@ function App({
                                     suggestedName={sources.videoFile?.file.name ?? ''}
                                     audioTracks={subtitlePicker.audioTracks}
                                     audioTrackIndex={sources.audioTrackIndex}
+                                    requireAudioTrackSelection={subtitlePicker.requireAudioTrackSelection}
                                     subtitleTracks={subtitlePicker.tracks}
                                     selectedSubtitleTrackIds={subtitlePicker.selectedTrackIds}
                                     onSelectedSubtitleTrackIds={handleSelectedSubtitleTrackIds}
@@ -1862,6 +1869,7 @@ function App({
                                     key={playerSessionKey}
                                     supportsDictionaryPlayback={supportsDictionaryPlayback}
                                     audioTranscodeHost={audioTranscodeHost}
+                                    videoRemuxHost={videoRemuxHost}
                                     subtitlePickerOpen={subtitlePicker.open}
                                     resumePlaybackBlocked={subtitlePicker.open || subtitlePicker.discovering}
                                     ref={playerRef}

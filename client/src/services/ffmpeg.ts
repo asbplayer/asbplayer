@@ -3,8 +3,11 @@ import { supportsMediaSourceType } from '@project/common/media-stream/media-sour
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import { createSharedPlaybackRuntimeAcquirer } from '@project/common/media-stream/ffmpeg-runtime';
 import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg-subtitle-extractor';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
+import type { VideoRemuxHost } from '@project/common/video-remux';
+import { openVideoRemuxTrack, remuxVideoGopTrack } from '@project/common/video-remux/ffmpeg-video-remuxer';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
 import { prepareFfmpegRuntimeArchive } from '@project/client/src/services/ffmpeg-cache';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
@@ -69,10 +72,17 @@ const createSession = ({ signal }: { signal?: AbortSignal } = {}) => {
     return session;
 };
 
+const acquireSharedPlaybackRuntime = createSharedPlaybackRuntimeAcquirer(() => createSession());
+
 export const webAudioTranscodeHost: AudioTranscodeHost = {
     supportsAudioPlayback: () => supportsMediaSourceType(webmOpusMimeType),
-    openAudioStream: (options) => openAudioStreamTrack({ ...options, createSession }),
+    openAudioStream: (options) => openAudioStreamTrack({ ...options, acquireRuntime: acquireSharedPlaybackRuntime }),
     clipAudio: (options) => clipAudioTrack({ ...options, createSession }),
+};
+
+export const webVideoRemuxHost: VideoRemuxHost = {
+    openVideoRemux: (options) => openVideoRemuxTrack({ ...options, acquireRuntime: acquireSharedPlaybackRuntime }),
+    remuxVideoGop: (options) => remuxVideoGopTrack({ ...options, createSession }),
 };
 
 export const webSubtitleHost: SubtitleHost = {

@@ -230,11 +230,12 @@ export const createMediaSourceWindow = ({
         }
     };
 
+    const planFurthestAheadMs = (plan: MediaBufferPlan, currentTimeMs: number) =>
+        plan.aheadSpans.length ? plan.aheadSpans[plan.aheadSpans.length - 1].endMs : currentTimeMs;
+
     const evictOutsideWindow = async (buffer: SourceBuffer, currentTimeMs: number, plan: MediaBufferPlan) => {
         const keepStartMs = Math.max(0, plan.keepBehindMs);
-        const furthestAheadMs = plan.aheadSpans.length
-            ? plan.aheadSpans[plan.aheadSpans.length - 1].endMs
-            : currentTimeMs;
+        const furthestAheadMs = planFurthestAheadMs(plan, currentTimeMs);
         // Extend keepEndMs to cover jumped-ahead condensed spans so eviction does not discard them.
         const keepEndMs = Math.max(currentTimeMs + activeAheadMs, furthestAheadMs) + keepAheadMarginMs;
         const buffered = buffer.buffered;
@@ -257,6 +258,10 @@ export const createMediaSourceWindow = ({
 
     const alreadyTriedSeek = (lastTargetMs: number | undefined, targetMs: number) =>
         lastTargetMs !== undefined && Math.abs(targetMs - lastTargetMs) <= mediaBufferedStartToleranceMs;
+
+    const unbufferedWindowExhausted = (currentTimeMs: number, plan: MediaBufferPlan) =>
+        alreadyTriedSeek(lastUnbufferedSeekTargetMs, Math.max(0, currentTimeMs)) &&
+        (eofReached || streamPositionMs >= planFurthestAheadMs(plan, currentTimeMs) - spanTailToleranceMs);
 
     /** Reposition the producer stream when playback jumped unbuffered or the next planned span is away from the cursor. */
     const seekIfNeeded = async (
@@ -290,7 +295,7 @@ export const createMediaSourceWindow = ({
                 lastUnbufferedSeekTargetMs = seekTargetMs;
                 lastBackwardSeekTargetMs = undefined;
                 eofReached = false;
-            } else if (alreadyTriedTarget && eofReached) {
+            } else if (unbufferedWindowExhausted(currentTimeMs, plan)) {
                 return 'stop';
             }
             return 'proceed';
@@ -385,10 +390,12 @@ export const createMediaSourceWindow = ({
 
         // Continue filling remaining planned spans on the next turn so seeking can preempt cleanly.
         const updatedTimeMs = currentMediaTimeMs();
+        const updatedPlan = resolveBufferPlan(updatedTimeMs);
         const updatedRange = bufferedRangeContainingMs(buffer.buffered, updatedTimeMs, mediaBufferedStartToleranceMs);
         if (
-            (!updatedRange && !alreadyTriedSeek(lastUnbufferedSeekTargetMs, Math.max(0, updatedTimeMs))) ||
-            nextNeededAheadMs(buffer.buffered, resolveBufferPlan(updatedTimeMs).aheadSpans) !== undefined
+            updatedRange
+                ? nextNeededAheadMs(buffer.buffered, updatedPlan.aheadSpans) !== undefined
+                : !unbufferedWindowExhausted(updatedTimeMs, updatedPlan)
         ) {
             repumpRequested = true;
         }
