@@ -49,7 +49,9 @@ afterEach(() => {
 });
 
 const makeFetcher = (): Fetcher => ({
-    fetch: vi.fn(async (url: string, request: { text?: string | string[] }) => {
+    fetch: vi.fn(async (url: string, request: { text?: string | string[]; action?: string }) => {
+        if (request.action === 'requestPermission') return { result: { permission: 'granted' } };
+        if (request.action === 'findCards') return { result: [] };
         if (url.endsWith('/yomitanVersion')) return { version: '0.0.0.0' };
         if (url.endsWith('/tokenize')) {
             const texts = Array.isArray(request.text) ? request.text : [request.text];
@@ -265,6 +267,124 @@ describe('BuildAnnotations public boundary', () => {
             expect(current.slice(90).every((subtitle) => subtitle.__tokenized)).toBe(true);
             expect(current[1].tokenization).toBeUndefined();
             build.setSubtitles([], { shouldReset: true, sources: [] });
+        });
+
+        const startWithDisabledTrack = async (dictionaryAutoGenerateStatistics = false) => {
+            const showing = { ...cue(0), track: 1 };
+            const { build } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAutoGenerateStatistics })
+                ),
+                undefined,
+                { getMediaTimeMs: () => 0, subtitlesAt: () => ({ showing: [showing] }) }
+            );
+            build.setSubtitles([showing], { shouldReset: true, sources: [] });
+            await build.buildInitial();
+            return { build, showing };
+        };
+
+        it.each([false, true])(
+            'keeps the normal refresh cadence with only a disabled track loaded (automatic statistics: %s)',
+            async (autoStatistics) => {
+                const { build, showing } = await startWithDisabledTrack(autoStatistics);
+                await refreshTicks(build, 1);
+                await vi.advanceTimersByTimeAsync(1000);
+                await refreshTicks(build, 1);
+
+                // A single cue on a loading track is below the statistics batch threshold.
+                const upcoming = cue(1);
+                build.setSubtitles([showing, upcoming], { shouldReset: false, sources: [source] });
+                await vi.advanceTimersByTimeAsync(8999);
+                await refreshTicks(build, 2);
+                expect(upcoming.tokenization).toBeUndefined();
+
+                await vi.advanceTimersByTimeAsync(1);
+                await refreshTicks(build, 2);
+                expect(upcoming.tokenization).toBeDefined();
+                expect(showing.tokenization).toBeUndefined();
+            }
+        );
+
+        it('refreshes pending statistics after one second when a deferred frequency lookup finishes', async () => {
+            vi.mocked(Yomitan.prototype.frequency).mockRestore();
+            const lookup = deferred<{ dictionaryEntries: [] }>();
+            const fetcher = makeFetcher();
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({ dictionaryColorizeSubtitles: true, dictionaryAutoGenerateStatistics: true })
+                ),
+                {
+                    fetch: (url, request) =>
+                        url.endsWith('/termEntries') ? lookup.promise : fetcher.fetch(url, request),
+                }
+            );
+            const subtitle = cue(0);
+            build.setSubtitles([subtitle], { shouldReset: true, sources: [] });
+            await build.buildInitial();
+            await refreshTicks(build, 1);
+
+            lookup.resolve({ dictionaryEntries: [] });
+            await vi.advanceTimersByTimeAsync(999);
+            await refreshTicks(build, 1);
+            expect(subtitle.tokenization?.tokens[0].frequency).toBeUndefined();
+
+            await vi.advanceTimersByTimeAsync(1);
+            await refreshTicks(build, 1);
+            expect(subtitle.tokenization?.tokens[0].frequency).toBeNull();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(storage.publishStatisticsSnapshot.mock.calls.at(-1)?.[1]).toMatchObject({
+                snapshots: [{ progress: { current: 1, total: 1 } }],
+            });
+        });
+
+        it('retries a failed prefetch while a disabled track is showing', async () => {
+            const { build, showing } = await startWithDisabledTrack();
+            const upcoming = cue(1);
+            build.setSubtitles([showing, upcoming], { shouldReset: false, sources: [source] });
+            vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+            vi.mocked(Yomitan.prototype.tokenizeBulk).mockRejectedValueOnce(new Error('prefetch failed'));
+            await refreshTicks(build, 2);
+            expect(Yomitan.prototype.tokenizeBulk).toHaveBeenCalled();
+            expect(upcoming.tokenization).toBeUndefined();
+
+            await vi.advanceTimersByTimeAsync(10_000);
+            await refreshTicks(build, 2);
+            expect(upcoming.tokenization).toBeDefined();
+        });
+
+        it('keeps refreshing a saved word when a disabled track comes into view', async () => {
+            const enabled = cue(0);
+            const disabled = { ...cue(1), track: 1 };
+            let showing = enabled;
+            const { build, storage } = makeBuild(
+                makeDictionaryTracks(
+                    makeDictionaryTrack({
+                        dictionaryColorizeSubtitles: true,
+                        dictionaryTokenMatchStrategy: TokenMatchStrategy.EXACT_FORM_COLLECTED,
+                    })
+                ),
+                undefined,
+                { getMediaTimeMs: () => showing.start, subtitlesAt: () => ({ showing: [showing] }) }
+            );
+            build.setSubtitles([enabled, disabled], { shouldReset: true, sources: [] });
+            await build.buildInitial();
+
+            const saved = {
+                word: {
+                    source: DictionaryTokenSource.LOCAL,
+                    statuses: [{ status: TokenStatus.MATURE, suspended: false }],
+                    states: [],
+                },
+            };
+            const lookup = deferred<typeof saved>();
+            storage.getBulk.mockReturnValueOnce(lookup.promise);
+            build.tokensWereModified(['word']);
+            await refreshTicks(build, 1);
+            showing = disabled;
+            await build.refresh();
+            lookup.resolve(saved);
+            await waitForPublication();
+            expect(enabled.tokenization?.tokens[0].status).toBe(TokenStatus.MATURE);
         });
 
         it('makes arriving cues eligible on the existing cadence and keeps processing within lookahead', async () => {
