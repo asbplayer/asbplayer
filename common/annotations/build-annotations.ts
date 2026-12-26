@@ -94,7 +94,6 @@ function untokenize(s: InternalSubtitleModel) {
 }
 
 export class BuildAnnotations {
-    private static tokenCacheRefreshInterval = TOKEN_CACHE_DEFAULT_REFRESH_INTERVAL; // Preserve the original process-wide refresh cadence shared by annotation instances.
     private readonly options: BuildAnnotationsOptions;
     private subtitles: InternalSubtitleModel[] = [];
     private sources: readonly SubtitleSourceState[] = [];
@@ -277,14 +276,11 @@ export class BuildAnnotations {
         // Positional lookahead coverage may no longer include newly inserted or corrected cues.
         this.buildLowerThreshold = 0;
         this.buildUpperThreshold = 0;
-        const firstUnprocessed = subtitles.findIndex((cue) => {
-            const state = this.trackStates[cue.track];
-            return (
-                state &&
-                dictionaryTrackEnabled(state.dt) &&
+        const firstUnprocessed = subtitles.findIndex(
+            (cue) =>
+                this.isTrackEnabled(cue.track) &&
                 !this.statisticsProcessedSubtitleIndexesByTrack.get(cue.track)?.has(cue.index)
-            );
-        });
+        );
         this.statisticsBatchProcessedIndex = firstUnprocessed === -1 ? subtitles.length : firstUnprocessed;
         this.showingSubtitles = this.showingSubtitles?.flatMap((cue) => {
             const index = oldToNewIndexes.get(cue.index);
@@ -542,6 +538,7 @@ export class BuildAnnotations {
                     slice.showing.some(
                         (s) =>
                             !this.subtitles[s.index]?.__tokenized &&
+                            this.isTrackEnabled(s.track) &&
                             !this.annotationsBuildingCurrentIndexes.has(s.index)
                     )
                 ) {
@@ -562,7 +559,7 @@ export class BuildAnnotations {
                 (this.deferredRefreshCache.size &&
                     this.initialized &&
                     !(this.generateStatistics && this.statisticsBatch().length)) ||
-                Date.now() - this.annotationsLastRefresh >= BuildAnnotations.tokenCacheRefreshInterval) &&
+                Date.now() - this.annotationsLastRefresh >= this.tokenCacheRefreshIntervalMs()) &&
             !this.showingNeedsRefreshCount
         ) {
             const { annotationsStartIndex, annotationsEndIndex } = this.getAnnotationsIndexes();
@@ -571,6 +568,25 @@ export class BuildAnnotations {
         }
         this.ankiAnnotations.refreshIfDue();
         this.waniKaniAnnotations.refreshIfDue();
+    }
+
+    /**
+     * Ready statistics batches run immediately. The shorter refresh interval applies
+     * only while statistics are incomplete and token updates or retries are pending.
+     */
+    private tokenCacheRefreshIntervalMs(): number {
+        if (!this.refreshCache.size && !this.erroredCache.size) return TOKEN_CACHE_DEFAULT_REFRESH_INTERVAL;
+        for (const [track, indexes] of this.statisticsProcessedSubtitleIndexesByTrack) {
+            if (indexes.size < (this.totalSubtitlesPerTrack.get(track) ?? 0)) {
+                return TOKEN_CACHE_STATISTICS_REFRESH_INTERVAL;
+            }
+        }
+        return TOKEN_CACHE_DEFAULT_REFRESH_INTERVAL;
+    }
+
+    private isTrackEnabled(track: number): boolean {
+        const state = this.trackStates[track];
+        return state !== undefined && dictionaryTrackEnabled(state.dt);
     }
 
     private shouldAutoGenerateStatistics(dictionaryTracks: readonly DictionaryTrack[]) {
@@ -593,10 +609,8 @@ export class BuildAnnotations {
         let sourceFinished = false;
         for (let index = startIndex; index < this.subtitles.length && batch.length < TOKEN_CACHE_BUILD_AHEAD; index++) {
             const subtitle = this.subtitles[index];
-            const state = this.trackStates[subtitle.track];
             if (
-                !state ||
-                !dictionaryTrackEnabled(state.dt) ||
+                !this.isTrackEnabled(subtitle.track) ||
                 this.statisticsProcessedSubtitleIndexesByTrack.get(subtitle.track)?.has(index)
             ) {
                 continue;
@@ -696,11 +710,8 @@ export class BuildAnnotations {
                 buildOutcome = 'skipped';
                 return true;
             }
-            if (this.shouldCancelBuild) {
-                buildOutcome = 'cancelled';
-                return false;
-            }
             for (const ts of this.trackStates) {
+                if (this.shouldCancelBuild) break;
                 if (!dictionaryTrackEnabled(ts.dt)) continue;
                 if (Date.now() - ts.dictionaryLookupFailedAt < DICTIONARY_RETRY_DELAY) {
                     skipTracks.push(ts.track);
@@ -733,6 +744,10 @@ export class BuildAnnotations {
                     asbError('annotations/yomitan', `YomitanTrack${ts.track + 1} version request failed:`, e);
                     ts.resetYomitan();
                 }
+            }
+            if (this.shouldCancelBuild) {
+                buildOutcome = 'cancelled';
+                return false;
             }
 
             const statisticsSubtitles =
@@ -775,7 +790,6 @@ export class BuildAnnotations {
                     }); // Init with dictionary token state
                     this.ankiAnnotations.requestRefresh();
                     this.waniKaniAnnotations.requestRefresh();
-                    BuildAnnotations.tokenCacheRefreshInterval = TOKEN_CACHE_STATISTICS_REFRESH_INTERVAL;
                 }
                 asbTrace('annotations/statistics', 'Preparing annotation statistics batch', {
                     batching: statisticsBatching,
@@ -797,9 +811,7 @@ export class BuildAnnotations {
                 this.deferredRefreshCache.size &&
                 this.initialized &&
                 !this.statisticsBatchRequested &&
-                subtitlesToBuild.every(
-                    (subtitle) => subtitle.__tokenized || !dictionaryTrackEnabled(this.trackStates[subtitle.track].dt)
-                )
+                subtitlesToBuild.every((subtitle) => subtitle.__tokenized || !this.isTrackEnabled(subtitle.track))
             ) {
                 asbTrace('annotations/build', 'Scheduling deferred annotation refresh', {
                     subtitleCount: this.deferredRefreshCache.size,
@@ -828,11 +840,13 @@ export class BuildAnnotations {
                     buildOutcome = 'skipped';
                     return true;
                 }
-                updateThresholds = true;
+                updateThresholds = !skipTracks.length; // A track waiting to retry is missing from this window.
             }
 
             let subtitlesToProcess = subtitlesToBuild.filter(
-                (s) => !s.__tokenized || this.refreshCache.has(s.index) || this.erroredCache.has(s.index)
+                (s) =>
+                    (!s.__tokenized || this.refreshCache.has(s.index) || this.erroredCache.has(s.index)) &&
+                    this.isTrackEnabled(s.track)
             );
             if (this.initialized && !init) {
                 // Lines without Yomitan data wait for the prefetch instead of holding up saved word refreshes.
@@ -866,7 +880,6 @@ export class BuildAnnotations {
                             if (this.shouldCancelBuild) return;
                             tokenizationAttemptCount++;
                             const ts = this.trackStates[track];
-                            if (!dictionaryTrackEnabled(ts.dt)) return;
                             const deletedFromRefreshCache = this.refreshCache.delete(index);
                             const deletedFromErroredCache = this.erroredCache.delete(index);
                             try {
@@ -941,18 +954,9 @@ export class BuildAnnotations {
                 this.queuePublication(updatedSubtitles);
             }
 
-            if (statisticsTracksToUpdate.size) {
-                for (const track of statisticsTracksToUpdate) {
-                    const indexes = this.statisticsProcessedSubtitleIndexesByTrack.get(track)!;
-                    this.dictionaryStatistics.updateProgress(track, indexes.size);
-                }
-                if (
-                    Array.from(this.statisticsProcessedSubtitleIndexesByTrack).every(
-                        ([track, indexes]) => indexes.size >= (this.totalSubtitlesPerTrack.get(track) ?? 0)
-                    )
-                ) {
-                    BuildAnnotations.tokenCacheRefreshInterval = TOKEN_CACHE_DEFAULT_REFRESH_INTERVAL;
-                }
+            for (const track of statisticsTracksToUpdate) {
+                const indexes = this.statisticsProcessedSubtitleIndexesByTrack.get(track)!;
+                this.dictionaryStatistics.updateProgress(track, indexes.size);
             }
             if (tokensRefreshed.size && generatingStatistics) {
                 void this.dictionaryStatistics.refreshDictionaryTokens(profile).catch((error) => {
