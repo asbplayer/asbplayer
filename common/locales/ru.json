@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "URL приложения",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Автоматически загружать обнаруженные субтитры",
             "autoLoadDetectedSubsFailure": "Предлагать загружать субтитры автоматически при ошибке",
             "cleanScreenshot": "Создать чистый скриншот",

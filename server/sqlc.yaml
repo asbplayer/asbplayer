@@ -1,0 +1,11 @@
+# Regenerate with: go generate ./internal/store/...  (or: go tool sqlc generate)
+version: '2'
+sql:
+    - engine: 'postgresql'
+      schema: 'internal/store/migrations'
+      queries: 'internal/store/queries'
+      gen:
+          go:
+              package: 'pgdb'
+              out: 'internal/store/pgdb'
+              emit_interface: true

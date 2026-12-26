@@ -1,0 +1,9 @@
+package: common
+output: api.gen.go
+generate:
+  models: true
+  # strict-server emits the component response envelopes (BadRequestJSONResponse, ...)
+  # that the per-document packages reference through import-mapping.
+  strict-server: true
+output-options:
+  skip-prune: true

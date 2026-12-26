@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "App URL",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Auto-load detected subtitles",
             "autoLoadDetectedSubsFailure": "Prompt on failure to auto-load subtitles",
             "cleanScreenshot": "Clean screenshot when mining",

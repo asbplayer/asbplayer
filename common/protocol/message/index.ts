@@ -1359,3 +1359,95 @@ export interface ElementExistsStatisticsOverlayMessage extends Message {
     readonly command: 'element-exists';
     readonly mediaId: string;
 }
+
+export interface AuthState {
+    readonly signedIn: boolean;
+    readonly accountId?: string;
+    readonly amr?: string[];
+    readonly scope?: string;
+}
+
+export type AuthMethodKind = 'passkey' | 'oidc' | 'oauth2';
+
+export interface AuthMethod {
+    readonly id: string;
+    readonly kind: AuthMethodKind;
+    readonly createdAt: number;
+    readonly lastUsedAt?: number;
+    readonly backupEligible?: boolean;
+    readonly backupState?: boolean;
+    readonly issuer?: string;
+}
+
+export interface PasskeyLinkBeginResponse {
+    readonly ceremonyId: string;
+    readonly registerOptions: Record<string, unknown>;
+}
+
+export interface PasskeyCeremonyStartResponse {
+    readonly ceremonyId: string;
+    readonly options: Record<string, unknown>;
+}
+
+export interface AuthGetStateMessage extends MessageWithId {
+    readonly command: 'auth-get-state';
+}
+
+export interface AuthStartLoginMessage extends MessageWithId {
+    readonly command: 'auth-start-login';
+}
+
+export interface AuthLogoutMessage extends MessageWithId {
+    readonly command: 'auth-logout';
+}
+
+export interface AuthGetMethodsMessage extends MessageWithId {
+    readonly command: 'auth-get-methods';
+}
+
+export interface AuthDeleteMethodMessage extends MessageWithId {
+    readonly command: 'auth-delete-method';
+    readonly methodId: string;
+}
+
+export interface AuthLinkPasskeyBeginMessage extends MessageWithId {
+    readonly command: 'auth-link-passkey-begin';
+}
+
+export interface AuthLinkPasskeyFinishMessage extends MessageWithId {
+    readonly command: 'auth-link-passkey-finish';
+    readonly ceremonyId: string;
+    readonly credential: Record<string, unknown>;
+}
+
+export interface AuthLogoutEverywhereMessage extends MessageWithId {
+    readonly command: 'auth-logout-everywhere';
+}
+
+export interface AuthLinkOidcBeginMessage extends MessageWithId {
+    readonly command: 'auth-link-oidc-begin';
+    readonly provider: string;
+}
+
+export interface AuthLinkOidcFinishMessage extends MessageWithId {
+    readonly command: 'auth-link-oidc-finish';
+    readonly linkFlowId: string;
+}
+
+export interface AuthLoginOidcStartMessage extends MessageWithId {
+    readonly command: 'auth-login-oidc-start';
+    readonly provider: string;
+}
+
+export interface AuthLoginPasskeyStartMessage extends MessageWithId {
+    readonly command: 'auth-login-passkey-start';
+}
+
+export interface AuthLoginPasskeyRegisterStartMessage extends MessageWithId {
+    readonly command: 'auth-login-passkey-register-start';
+}
+
+export interface AuthStateMessage extends Message {
+    readonly command: 'auth-state';
+    readonly state: AuthState;
+}

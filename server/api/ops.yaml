@@ -1,0 +1,29 @@
+openapi: 3.1.0
+info:
+  title: asbplayer backend ops API
+  version: 0.1.0
+servers:
+  - url: https://api.asbplayer.dev
+security: []
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags: [ops]
+      summary: Liveness probe
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: './common.yaml#/components/schemas/Health' } } } }
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [ops]
+      summary: Readiness probe (database reachable)
+      security: []
+      responses:
+        '200': { description: Ready, content: { application/json: { schema: { $ref: './common.yaml#/components/schemas/Health' } } } }
+        '503': { description: Not ready }
+components:
+  securitySchemes:
+    bearer:
+      $ref: './common.yaml#/components/securitySchemes/bearer'

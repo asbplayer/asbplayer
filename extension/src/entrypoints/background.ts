@@ -110,6 +110,23 @@ import OpenStatisticsOverlayHandler from '@/handlers/open-statistics-overlay-han
 import { ExtensionCopyHistoryRepository } from '@/services/copy-history-repository';
 import { recreateContextMenuItems } from '@/services/context-menus';
 import { sendToTab } from '@project/extension/src/services/messaging';
+import { AuthService } from '@/services/auth-service';
+import {
+    AuthDeleteMethodHandler,
+    AuthGetMethodsHandler,
+    AuthGetStateHandler,
+    AuthLinkOidcBeginHandler,
+    AuthLinkOidcFinishHandler,
+    AuthLinkPasskeyBeginHandler,
+    AuthLoginOidcStartHandler,
+    AuthLoginPasskeyRegisterStartHandler,
+    AuthLoginPasskeyStartHandler,
+    AuthLinkPasskeyFinishHandler,
+    AuthLogoutEverywhereHandler,
+    AuthLogoutHandler,
+    AuthStartLoginHandler,
+} from '@/handlers/asbplayerv2/auth-handlers';
+import { authPageUrl } from '@project/common/util/auth-url';
 
 export default defineBackground(() => {
     const logStore = new SessionLogStorage();
@@ -121,6 +138,12 @@ export default defineBackground(() => {
     }
 
     const settings = new SettingsProvider(new ExtensionSettingsStorage());
+    const authService = new AuthService(
+        undefined,
+        () => settings.getSingle('streamingBackendUrl'),
+        Date.now,
+        () => settings.getSingle('streamingAppUrl')
+    );
 
     const startListener = async () => {
         await primeLocalization(await settings.getSingle('language'));
@@ -266,6 +289,22 @@ export default defineBackground(() => {
         new CurrentTabHandler(),
         new MobileOverlayForwarderHandler(),
         new StatisticsOverlayForwarderHandler(),
+        new AuthGetStateHandler(authService),
+        new AuthStartLoginHandler(authService, async () => {
+            const appUrl = await settings.getSingle('streamingAppUrl');
+            await browser.tabs.create({ url: authPageUrl(appUrl), active: true });
+        }),
+        new AuthLogoutHandler(authService),
+        new AuthGetMethodsHandler(authService),
+        new AuthDeleteMethodHandler(authService),
+        new AuthLinkPasskeyBeginHandler(authService),
+        new AuthLinkPasskeyFinishHandler(authService),
+        new AuthLogoutEverywhereHandler(authService),
+        new AuthLinkOidcBeginHandler(authService),
+        new AuthLinkOidcFinishHandler(authService),
+        new AuthLoginOidcStartHandler(authService),
+        new AuthLoginPasskeyStartHandler(authService),
+        new AuthLoginPasskeyRegisterStartHandler(authService),
     ];
 
     browser.runtime.onMessage.addListener(createCommandDispatcher(handlers));

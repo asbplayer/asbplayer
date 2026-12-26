@@ -1,0 +1,63 @@
+name: Verify server
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - 'server/**'
+            - '.github/workflows/verify-server.yml'
+    pull_request:
+        branches: [main]
+        paths:
+            - 'server/**'
+            - '.github/workflows/verify-server.yml'
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        name: Check server
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:17
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: test
+                    POSTGRES_DB: authserver_test
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd pg_isready
+                    --health-interval 10s
+                    --health-timeout 5s
+                    --health-retries 5
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Setup Go
+              uses: actions/setup-go@v7
+              with:
+                  go-version-file: server/go.mod
+                  cache-dependency-path: server/go.sum
+
+            - name: Check generated code (OpenAPI + sqlc) is up to date
+              working-directory: server
+              run: |
+                  set -euo pipefail
+                  go generate ./...
+                  if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+                      echo 'Run go generate ./... in server/ and commit the generated files.'
+                      git status --short --untracked-files=all
+                      git diff
+                      exit 1
+                  fi
+
+            - name: Vet and test
+              working-directory: server
+              env:
+                  ASB_TEST_POSTGRES_DSN: postgres://postgres:test@localhost:5432/authserver_test?sslmode=disable
+              run: |
+                  go vet ./...
+                  go test ./...

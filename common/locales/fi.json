@@ -241,6 +241,7 @@
     "extension": {
         "settings": {
             "asbplayerUrl": "Sovelluksen URL",
+            "backendUrl": "Backend URL",
             "autoLoadDetectedSubs": "Lataa automaattisesti havaitut tekstitykset",
             "autoLoadDetectedSubsFailure": "Kysy tekstityksen automaattisen lataamisen epäonnistumisesta",
             "cleanScreenshot": "Puhdista kuvakaappaus louhinnassa",

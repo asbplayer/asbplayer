@@ -6,6 +6,7 @@
     },
     "urls": {
         "app": "https://app.asbplayer.dev",
+        "api": "https://api.asbplayer.dev",
         "docs": "https://docs.asbplayer.dev",
         "repo": "https://github.com/asbplayer/asbplayer",
         "discord": "https://discord.gg/ad7VAQru7m",

@@ -62,6 +62,23 @@ import type {
     AckTabsMessage,
     BrowserFeatures,
     ClipboardWriteBackgroundMessage,
+    AuthState,
+    AuthMethod,
+    PasskeyLinkBeginResponse,
+    AuthGetStateMessage,
+    AuthStartLoginMessage,
+    AuthLogoutMessage,
+    AuthGetMethodsMessage,
+    AuthDeleteMethodMessage,
+    AuthLinkPasskeyBeginMessage,
+    AuthLinkPasskeyFinishMessage,
+    AuthLogoutEverywhereMessage,
+    AuthLinkOidcBeginMessage,
+    AuthLinkOidcFinishMessage,
+    AuthLoginOidcStartMessage,
+    AuthLoginPasskeyStartMessage,
+    AuthLoginPasskeyRegisterStartMessage,
+    PasskeyCeremonyStartResponse,
 } from '@project/common';
 import { asbError } from '@project/common/util/log';
 import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
@@ -560,6 +577,22 @@ export default class ChromeExtension {
         return this._createResponsePromise(messageId);
     }
 
+    getAuthState(): Promise<AuthState> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthGetStateMessage> = {
+            sender: 'asbplayerv2',
+            message: {
+                command: 'auth-get-state',
+                messageId,
+            },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthState | { error: string }>(messageId).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
     sendSubtitles(messageId: string, response: RequestSubtitlesResponse) {
         const command: AsbPlayerCommand<LocalSubtitlesResponseMessage> = {
             sender: 'asbplayerv2',
@@ -733,6 +766,167 @@ export default class ChromeExtension {
         };
         window.postMessage(command);
         return this._createResponsePromise<GetLogsResponse>(messageId).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    startLogin(): Promise<AuthState> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthStartLoginMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-start-login', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthState | { error: string }>(messageId, 600000).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    logout(): Promise<AuthState> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLogoutMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-logout', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthState | { error: string }>(messageId, 10000).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    getAuthMethods(): Promise<AuthMethod[]> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthGetMethodsMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-get-methods', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthMethod[] | { error: string }>(messageId, 10000).then((response) => {
+            if (!Array.isArray(response) && 'error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    deleteAuthMethod(methodId: string): Promise<void> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthDeleteMethodMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-delete-method', methodId, messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<{ error?: string }>(messageId, 10000).then((response) => {
+            if (response?.error) throw new Error(response.error);
+        });
+    }
+
+    beginLinkPasskey(): Promise<PasskeyLinkBeginResponse> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLinkPasskeyBeginMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-link-passkey-begin', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<PasskeyLinkBeginResponse | { error: string }>(messageId, 10000).then(
+            (response) => {
+                if ('error' in response) throw new Error(response.error);
+                return response;
+            }
+        );
+    }
+
+    finishLinkPasskey(ceremonyId: string, credential: Record<string, unknown>): Promise<AuthMethod> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLinkPasskeyFinishMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-link-passkey-finish', ceremonyId, credential, messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthMethod | { error: string }>(messageId, 10000).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    logoutEverywhere(): Promise<AuthState> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLogoutEverywhereMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-logout-everywhere', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthState | { error: string }>(messageId, 10000).then((response) => {
+            if ('error' in response) throw new Error(response.error);
+            return response;
+        });
+    }
+
+    beginLinkOidc(provider: string): Promise<string> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLinkOidcBeginMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-link-oidc-begin', provider, messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<string | { error: string }>(messageId, 10000).then((response) => {
+            if (typeof response !== 'string') throw new Error(response?.error ?? 'OIDC link failed');
+            return response;
+        });
+    }
+
+    startOidcLogin(provider: string): Promise<string> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLoginOidcStartMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-login-oidc-start', provider, messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<string | { error: string }>(messageId, 10000).then((response) => {
+            if (typeof response !== 'string') throw new Error(response?.error ?? 'OIDC sign-in failed');
+            return response;
+        });
+    }
+
+    startPasskeyLogin(): Promise<PasskeyCeremonyStartResponse> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLoginPasskeyStartMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-login-passkey-start', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<PasskeyCeremonyStartResponse | { error: string }>(messageId, 10000).then(
+            (response) => {
+                if ('error' in response) throw new Error(response.error);
+                return response;
+            }
+        );
+    }
+
+    startPasskeyRegistration(): Promise<PasskeyCeremonyStartResponse> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLoginPasskeyRegisterStartMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-login-passkey-register-start', messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<PasskeyCeremonyStartResponse | { error: string }>(messageId, 10000).then(
+            (response) => {
+                if ('error' in response) throw new Error(response.error);
+                return response;
+            }
+        );
+    }
+
+    finishLinkOidc(linkFlowId: string): Promise<AuthMethod> {
+        const messageId = uuidv4();
+        const command: AsbPlayerCommand<AuthLinkOidcFinishMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'auth-link-oidc-finish', linkFlowId, messageId },
+        };
+        window.postMessage(command);
+        return this._createResponsePromise<AuthMethod | { error: string }>(messageId, 10000).then((response) => {
             if ('error' in response) throw new Error(response.error);
             return response;
         });
