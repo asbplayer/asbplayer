@@ -38,9 +38,13 @@ Für Streamingdienste, die unten nicht aufgeführt sind, kann asbplayer eine bes
 Sie können für jede Website einen eigenen Parser anfragen, auch wenn der allgemeine Parser Untertitel erkennt. Erstellen Sie dazu ein <a href={`${project.urls.repo}/issues`}>Issue</a> oder reichen Sie auf GitHub selbst eine Implementierung als <a href={`${project.urls.repo}/pulls`}>PR</a> ein.
 :::
 
+:::note
+Werbung, Promos oder Trailer vor der Wiedergabe und andere eingefügte Clips können das Untertitel-Timing bei Streamingdiensten stören, die sie in denselben Videostream einfügen. Wenn Untertitel nach einer Werbeanzeige oder einem Vorab-Clip nicht mehr synchron sind, passen Sie das [Untertitel-Timing](./guides/subtitle-timing.md) manuell an oder aktualisieren Sie die Seite.
+:::
+
 | Dienst             | Kompatibilität | Hinweise |
 | ------------------ | :------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Amazon Prime       | ✓ | Die Zeitangabe kann manchmal um 30 Sekunden abweichen |
+| Amazon Prime       | ✓ |  |
 | Bandai Channel     | ✓ | |
 | BiliBili           | ✓ | Untertitel aus Festlandchina erfordern möglicherweise eine Anmeldung. Warten Sie, bis die Untertitel im Player angezeigt werden, bevor Sie den Untertitelauswahldialog von asbplayer öffnen. Ein VPN kann das Laden verzögern; wird der Dialog zu früh geöffnet, werden möglicherweise keine Spuren angezeigt. |
 | Crunchyroll        | ✓ | |
