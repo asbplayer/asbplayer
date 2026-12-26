@@ -29,8 +29,8 @@ describe('integratedLoudness', () => {
 
 describe('loudnessGainDb', () => {
     it.each([
-        { name: 'turns loud audio down', amplitude: 1, expected: -18 },
-        { name: 'turns quiet audio up', amplitude: 0.1, expected: 2 },
+        { name: 'turns loud audio down', amplitude: 1, expected: -21 },
+        { name: 'turns quiet audio up', amplitude: 0.05, expected: 5 },
         { name: 'leaves silent audio as it is', amplitude: 0, expected: 0 },
     ])('$name', ({ amplitude, expected }) => {
         expect(loudnessGainDb([sine(amplitude, 2)], sampleRate)).toBeCloseTo(expected, 1);
@@ -43,6 +43,6 @@ describe('loudnessGainDb', () => {
     });
 
     it('handles clips shorter than a measurement block', () => {
-        expect(loudnessGainDb([sine(0.1, 0.2)], sampleRate)).toBeCloseTo(2, 0);
+        expect(loudnessGainDb([sine(0.1, 0.2)], sampleRate)).toBeCloseTo(-1, 0);
     });
 });

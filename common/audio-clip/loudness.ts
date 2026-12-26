@@ -5,8 +5,8 @@ const relativeGateLu = -10;
 const stepSeconds = 0.1;
 const stepsPerBlock = 4; // 400ms blocks overlapping by 75%
 
-// Same reference as ReplayGain 2.0. Leaves enough headroom for most dialogue to reach it without clipping.
-const targetLufs = -18;
+// Comfortable for speech, and leaves enough headroom for most dialogue to reach it without clipping
+const targetLufs = -21;
 const maxPeakDb = -1; // Margin for the overshoot introduced by lossy encoding
 
 interface Biquad {
