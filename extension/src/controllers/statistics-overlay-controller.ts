@@ -7,6 +7,7 @@ import type { UiState } from '@project/extension/src/ui/components/StatisticsOve
 import type {
     CloseStatisticsOverlayMessage,
     Command,
+    DictionaryStatisticsMessage,
     ElementExistsStatisticsOverlayMessage,
     Message,
     MoveStatisticsOverlayMessage,
@@ -30,6 +31,7 @@ export class StatisticsOverlayController {
         sendResponse: (response?: any) => void
     ) => void;
     private _overlay?: CachingElementOverlay;
+    private _overlayMeasured = false;
     private _oneUncollectedDialogFrame?: UiFrame;
     private _height?: string;
     private _mediaId?: string;
@@ -55,15 +57,8 @@ export class StatisticsOverlayController {
             browser.runtime.onMessage.removeListener(this._messageListener);
             this._messageListener = undefined;
         }
-        this._overlay?.dispose();
-        this._overlay = undefined;
-        this._mobileOverlayObserver?.disconnect();
-        this._mobileOverlayObserver = undefined;
-        this._mobileOverlayResizeObserver?.disconnect();
-        this._mobileOverlayResizeObserver = undefined;
-        this._observedMobileOverlays.clear();
-        window.removeEventListener('resize', this._mobileOverlayLayoutListener);
-        window.removeEventListener('scroll', this._mobileOverlayLayoutListener);
+        this._disposeOverlay();
+        this._detachLayoutObservers();
         this._oneUncollectedDialogFrame?.unbind();
         this._oneUncollectedDialogFrame = undefined;
     }
@@ -81,15 +76,6 @@ export class StatisticsOverlayController {
                 this._handleMessage(message);
             }
         };
-        this._ensureOverlay();
-        this._mobileOverlayObserver = new MutationObserver(() => this._updateMobileOverlayOffset());
-        this._mobileOverlayObserver.observe(document.body, { childList: true, subtree: true });
-        if (typeof ResizeObserver !== 'undefined') {
-            this._mobileOverlayResizeObserver = new ResizeObserver(() => this._updateMobileOverlayOffset());
-        }
-        window.addEventListener('resize', this._mobileOverlayLayoutListener);
-        window.addEventListener('scroll', this._mobileOverlayLayoutListener);
-        this._updateMobileOverlayOffset();
         browser.runtime.onMessage.addListener(this._messageListener);
     }
 
@@ -145,7 +131,9 @@ export class StatisticsOverlayController {
                 break;
             }
             case 'resize-statistics-overlay': {
+                if (!this._overlay) break;
                 const resizeMessage = command.message as ResizeStatisticsOverlayMessage;
+                this._overlayMeasured = true;
                 this._setWidth(`${resizeMessage.width + 50}px`);
                 break;
             }
@@ -168,7 +156,32 @@ export class StatisticsOverlayController {
         if (command.message.command === 'open-statistics-overlay') {
             const openMessage = (command as Command<OpenStatisticsOverlayMessage>).message;
             this._handleOpen(openMessage);
+        } else if (command.message.command === 'dictionary-statistics') {
+            const statsMessage = (command as Command<DictionaryStatisticsMessage>).message;
+            this._handleDictionaryStatistics(statsMessage);
         }
+    }
+
+    private _handleDictionaryStatistics(message: DictionaryStatisticsMessage) {
+        if (!message.snapshot) {
+            if (this._state !== 'closed' && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
+                this._close(message.mediaId);
+            } else if (this._state === 'closed') {
+                this._disposeOverlay();
+            }
+            return;
+        }
+
+        if (this._overlay || this._lastClosedMediaId === message.mediaId) return;
+        if (!this._bindings.some((b) => b.registeredVideoSrc === message.mediaId)) return;
+
+        const { snapshots, settings } = message.snapshot;
+        const shouldAutoOpen = snapshots.some(
+            (trackSnapshot) =>
+                Object.keys(trackSnapshot.stats.sentences).length > 0 &&
+                settings.dictionaryTracks[trackSnapshot.track]?.dictionaryAutoGenerateStatistics === true
+        );
+        if (shouldAutoOpen) this._ensureOverlay();
     }
 
     private _handleOpen(message: OpenStatisticsOverlayMessage) {
@@ -187,6 +200,8 @@ export class StatisticsOverlayController {
 
         this._state = 'open';
         this._mediaId = message.mediaId;
+        this._ensureOverlay();
+        this._attachLayoutObservers();
         this._resetPosition();
         this._setWidth(this._width ?? '100%');
         this._setHeight('68px');
@@ -195,6 +210,7 @@ export class StatisticsOverlayController {
 
     private _close(mediaId: string) {
         if (this._state === 'closed') {
+            this._disposeOverlay();
             return;
         }
 
@@ -205,6 +221,35 @@ export class StatisticsOverlayController {
         this._mobileOverlayOffset = 0;
         this._mobileOverlayManuallyMoved = false;
         this._lastClosedMediaId = mediaId;
+        this._disposeOverlay();
+        this._detachLayoutObservers();
+    }
+
+    private _attachLayoutObservers() {
+        if (this._mobileOverlayObserver) return;
+        this._mobileOverlayObserver = new MutationObserver(() => this._updateMobileOverlayOffset());
+        this._mobileOverlayObserver.observe(document.body, { childList: true, subtree: true });
+        if (typeof ResizeObserver !== 'undefined') {
+            this._mobileOverlayResizeObserver = new ResizeObserver(() => this._updateMobileOverlayOffset());
+        }
+        window.addEventListener('resize', this._mobileOverlayLayoutListener);
+        window.addEventListener('scroll', this._mobileOverlayLayoutListener);
+    }
+
+    private _detachLayoutObservers() {
+        this._mobileOverlayObserver?.disconnect();
+        this._mobileOverlayObserver = undefined;
+        this._mobileOverlayResizeObserver?.disconnect();
+        this._mobileOverlayResizeObserver = undefined;
+        this._observedMobileOverlays.clear();
+        window.removeEventListener('resize', this._mobileOverlayLayoutListener);
+        window.removeEventListener('scroll', this._mobileOverlayLayoutListener);
+    }
+
+    private _disposeOverlay() {
+        this._overlay?.dispose();
+        this._overlay = undefined;
+        this._overlayMeasured = false;
     }
 
     private _resetPosition() {
@@ -299,6 +344,11 @@ export class StatisticsOverlayController {
 
         container.style.setProperty('height', this._height ?? null, 'important');
         container.style.setProperty('width', this._width ?? '100%', 'important');
+        container.style.setProperty(
+            'visibility',
+            this._state !== 'closed' && this._overlayMeasured ? 'visible' : 'hidden',
+            'important'
+        );
     }
 
     private _setHeight(height: string) {
