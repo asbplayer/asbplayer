@@ -121,7 +121,6 @@ export interface FileModel {
     readonly id?: string;
     readonly name: string;
     readonly blobUrl: string;
-    readonly playbackRate?: number;
     readonly audioTrack?: string;
     /** Set only when this card uses FFmpeg for audio capture. */
     readonly ffmpegAudioTrackIndex?: number;

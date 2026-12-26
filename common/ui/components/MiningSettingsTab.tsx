@@ -50,6 +50,7 @@ const MiningSettingsTab: React.FC<Props> = ({
         clickToMineDefaultAction,
         postMiningPlaybackState,
         recordWithAudioPlayback,
+        useFfmpegForAudioCapture,
         preferMp3,
         copyToClipboardOnMine,
         alwaysUseSubtitleForSentence,
@@ -233,6 +234,16 @@ const MiningSettingsTab: React.FC<Props> = ({
                     />
                 }
                 label={t('settings.recordWithAudioPlayback')}
+                labelPlacement="start"
+            />
+            <SwitchLabelWithHoverEffect
+                control={
+                    <Switch
+                        checked={useFfmpegForAudioCapture}
+                        onChange={(event) => onSettingChanged('useFfmpegForAudioCapture', event.target.checked)}
+                    />
+                }
+                label={t('settings.useFfmpegForAudioCapture')}
                 labelPlacement="start"
             />
             <SwitchLabelWithHoverEffect

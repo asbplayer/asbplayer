@@ -233,7 +233,6 @@ class FileAudioClipper {
     private readonly _blobUrl: string;
     private readonly _start: number;
     private readonly _end: number;
-    private readonly _playbackRate: number;
     private readonly _recorderMimeType: string;
     private readonly _trackId?: string;
     private _clippingAudioElement?: HTMLAudioElement;
@@ -251,7 +250,6 @@ class FileAudioClipper {
         blobUrl: string,
         start: number,
         end: number,
-        playbackRate: number,
         recorderMimeType: string,
         callbacks: AudioClipEventCallbacks,
         trackId?: string
@@ -259,7 +257,6 @@ class FileAudioClipper {
         this._blobUrl = blobUrl;
         this._start = start;
         this._end = end;
-        this._playbackRate = playbackRate;
         this._recorderMimeType = recorderMimeType;
         this._callbacks = callbacks;
         this._trackId = trackId;
@@ -320,7 +317,7 @@ class FileAudioClipper {
 
                 this._stopAudioTimeout = undefined;
             },
-            (this._end - this._start) / this._playbackRate + 100
+            this._end - this._start + 100
         );
     }
 
@@ -394,10 +391,7 @@ class FileAudioClipper {
                         };
                         this._clippingAudioElement = audio;
                         audio.onended = stopRecorder;
-                        this._stopClippingTimeout = setTimeout(
-                            stopRecorder,
-                            (this._end - this._start) / this._playbackRate + 100
-                        );
+                        this._stopClippingTimeout = setTimeout(stopRecorder, this._end - this._start + 100);
                     })().catch(reject);
                 };
                 audio.oncanplay = ready;
@@ -467,7 +461,6 @@ class FileAudioClipper {
                         reject(audio.error?.message ?? 'Could not load audio');
                     };
                     audio.currentTime = this._start / 1000;
-                    audio.playbackRate = this._playbackRate;
                     clearInterval(interval);
                     resolve(audio);
                 }
@@ -522,7 +515,6 @@ class FileAudioData implements AudioData {
     private readonly _name: string;
     private readonly _start: number;
     private readonly _end: number;
-    private readonly _playbackRate: number;
     private readonly _recordAudibly: boolean;
     private readonly _extension: 'ogg' | 'webm';
     private readonly _recorderMimeType?: string;
@@ -531,7 +523,7 @@ class FileAudioData implements AudioData {
     private _blobClipper?: FileAudioClipper;
     private _playClipper?: FileAudioClipper;
 
-    constructor(source: AudioSource, start: number, end: number, playbackRate: number, recordAudibly: boolean) {
+    constructor(source: AudioSource, start: number, end: number, recordAudibly: boolean) {
         start = Math.max(0, start);
         end = Math.max(start, end);
         const recorder = findNativeRecorderFormat();
@@ -540,7 +532,6 @@ class FileAudioData implements AudioData {
         this._name = makeFileName(source.name, start);
         this._start = start;
         this._end = end;
-        this._playbackRate = playbackRate;
         this._recordAudibly = recordAudibly;
         this._callbacks = { play: [], pause: [], error: [] };
         this._extension = recorder?.extension ?? 'webm';
@@ -549,7 +540,6 @@ class FileAudioData implements AudioData {
                 source.blobUrl,
                 start,
                 end,
-                playbackRate,
                 recorder.mimeType,
                 this._callbacks,
                 source.trackId
@@ -602,7 +592,6 @@ class FileAudioData implements AudioData {
                     this._source.blobUrl,
                     this._start,
                     this._end,
-                    this._playbackRate,
                     this._recorderMimeType,
                     this._callbacks,
                     this._source.trackId
@@ -642,7 +631,7 @@ class FileAudioData implements AudioData {
     }
 
     slice(start: number, end: number) {
-        return new FileAudioData(this._source, start, end, this._playbackRate, this._recordAudibly);
+        return new FileAudioData(this._source, start, end, this._recordAudibly);
     }
 
     isSliceable() {
@@ -673,8 +662,7 @@ class FfmpegAudioClipData implements AudioData {
     constructor(
         private readonly _file: FfmpegAudioFile,
         startMs: number,
-        endMs: number,
-        private readonly _playbackRate: number
+        endMs: number
     ) {
         this._startMs = Math.max(0, startMs);
         this._endMs = Math.max(this._startMs, endMs);
@@ -724,7 +712,6 @@ class FfmpegAudioClipData implements AudioData {
         const url = URL.createObjectURL(blob);
         audio.src = url;
         audio.preload = 'auto';
-        audio.playbackRate = this._playbackRate;
         this._playingClipAudio = audio;
         const finish = () => {
             if (this._playingClipAudio !== audio) return;
@@ -780,7 +767,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     slice(startMs: number, endMs: number) {
-        return new FfmpegAudioClipData(this._file, startMs, endMs, this._playbackRate);
+        return new FfmpegAudioClipData(this._file, startMs, endMs);
     }
 
     isSliceable() {
@@ -972,9 +959,7 @@ export default class AudioClip {
                 card.file,
                 Math.max(0, card.subtitle.start - paddingStart),
                 card.subtitle.end + paddingEnd,
-                card.file?.playbackRate ?? 1,
-                recordAudibly,
-                card.file?.audioTrack
+                recordAudibly
             );
         }
 
@@ -1018,22 +1003,14 @@ export default class AudioClip {
         );
     }
 
-    static fromFile(
-        file: FileModel,
-        start: number,
-        end: number,
-        playbackRate: number,
-        recordAudibly: boolean,
-        trackId?: string
-    ) {
+    static fromFile(file: FileModel, start: number, end: number, recordAudibly: boolean) {
         return new AudioClip(
             usesFfmpegAudio(file)
-                ? new FfmpegAudioClipData(file, start, end, playbackRate)
+                ? new FfmpegAudioClipData(file, start, end)
                 : new FileAudioData(
-                      { name: file.name, blobUrl: file.blobUrl, trackId },
+                      { name: file.name, blobUrl: file.blobUrl, trackId: file.audioTrack },
                       start,
                       end,
-                      playbackRate,
                       recordAudibly
                   )
         );
@@ -1168,7 +1145,7 @@ export const audioModelFromCard = async (
             extension: encoded.extension,
             paddingStart,
             paddingEnd,
-            playbackRate: card.file?.playbackRate ?? 1,
+            playbackRate: 1,
         };
     } catch {
         return {

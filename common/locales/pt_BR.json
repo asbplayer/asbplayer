@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "Ao ser habilitado, o asbplayer antecipa a renderização de elementos de texto de legendas em uma área fora da tela, reutilizando esses elementos para a exibição de legendas. Essa abordagem possibilita a modificação persistente do texto da legenda por meio de código externo antes de sua apresentação.",
         "recordingBind": "Gravando",
         "recordWithAudioPlayback": "Reproduzir áudio durante a gravação de vídeo local",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "Lembrar do atraso da legenda",
         "sentenceField": "Campo de Frase (todas as faixas)",
         "streamingVideo": "Streaming de vídeo",

@@ -30,6 +30,7 @@ const testAnkiSettings: AnkiSettings = {
     customAnkiFields: {},
     tags: [],
     recordWithAudioPlayback: false,
+    useFfmpegForAudioCapture: false,
     preferMp3: false,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,

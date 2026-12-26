@@ -228,6 +228,7 @@ export interface AnkiSettings {
     readonly customAnkiFields: { [key: string]: string };
     readonly tags: string[];
     readonly recordWithAudioPlayback: boolean;
+    readonly useFfmpegForAudioCapture: boolean;
     readonly preferMp3: boolean;
     readonly alwaysUseSubtitleForSentence: boolean;
     readonly updateLastCardSentenceForSameSubtitle: boolean;
@@ -286,6 +287,7 @@ const ankiSettingsKeysObject: { [key in keyof AnkiSettings]: boolean } = {
     customAnkiFields: true,
     tags: true,
     recordWithAudioPlayback: true,
+    useFfmpegForAudioCapture: true,
     preferMp3: true,
     alwaysUseSubtitleForSentence: true,
     updateLastCardSentenceForSameSubtitle: true,

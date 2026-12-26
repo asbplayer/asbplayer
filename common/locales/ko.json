@@ -495,6 +495,7 @@
         "preCacheSubtitleDomHelperText": "활성화 시 자막을 화면 밖에 미리 렌더링하여 재사용함으로써, 외부 코드가 자막 표시 전에 텍스트를 수정할 수 있도록 합니다.",
         "recordingBind": "녹음",
         "recordWithAudioPlayback": "로컬 영상 녹음 중 오디오 함께 재생",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "자막 타이밍 설정 기억하기",
         "sentenceField": "문장 필드 (모든 자막 트랙)",
         "streamingVideo": "스트리밍 영상",

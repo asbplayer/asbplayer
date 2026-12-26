@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FfmpegAudioClip, FfmpegSourcePayload } from '@project/common/protocol/message';
-import { defaultPlayableAudioTrack, probeAudioTracks } from '@project/common/media-probe';
+import { defaultPlayableAudioTrack, isFfmpegAudioCodecSupported, probeAudioTracks } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
 import { asbWarn } from '@project/common/util/log';
 
@@ -40,6 +40,6 @@ export const useFfmpegAudioClip = (
         const selected =
             (target.trackIndex !== undefined ? tracks[target.trackIndex] : undefined) ??
             defaultPlayableAudioTrack(tracks);
-        if (selected) return { source, trackIndex: selected.trackIndex };
+        if (selected && isFfmpegAudioCodecSupported(selected.codec)) return { source, trackIndex: selected.trackIndex };
     }, [source, target, probe]);
 };
