@@ -30,10 +30,11 @@ const ffmpegConfigureArguments = [
     '--enable-decoder=dca',
     '--enable-decoder=truehd',
     '--enable-decoder=mlp',
+    '--enable-decoder=pcm_bluray',
+    '--enable-decoder=aac_latm',
 
-    // These decoder flags are only needed to transcode explicit audio track selections to Opus.
-    // They can be dropped if we stop transcoding these formats for explicit selections.
-    // The automatic unsupported-audio fallback uses the decoders above and shared Opus support below.
+    // Additional audio decoders for automatic unsupported-audio fallback (when a browser cannot play
+    // formats like Vorbis/ALAC/WavPack/TTA/PCM) and for explicit audio track selection or remuxed video.
     '--enable-decoder=aac,libopus,mp3float,mp2float,mp1float,flac,vorbis,alac,wavpack',
     '--enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_u8',
     '--enable-decoder=pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be',
@@ -48,6 +49,15 @@ const ffmpegConfigureArguments = [
     '--enable-muxer=srt',
     '--enable-demuxer=matroska',
     '--enable-demuxer=mov',
+    '--enable-demuxer=mpegts',
+    '--enable-demuxer=mp3',
+    '--enable-demuxer=wav',
+    '--enable-demuxer=flac',
+    '--enable-demuxer=ogg',
+    '--enable-demuxer=aac',
+    // Raw DTS/TrueHD probes let mpegts identify stream_type 0x82/0x83 in plain .ts files without an HDMV descriptor.
+    '--enable-demuxer=dts',
+    '--enable-demuxer=truehd',
     '--enable-muxer=webm',
     '--enable-muxer=mp4',
     '--extra-cflags=-I/build/opus/include -I/build/zlib/include',
@@ -58,6 +68,14 @@ const ffmpegConfigureArguments = [
     '--enable-parser=dca',
     '--enable-parser=mlp',
     '--enable-parser=mpegaudio',
+    '--enable-parser=aac',
+    '--enable-parser=aac_latm',
+    '--enable-parser=flac',
+    '--enable-parser=opus',
+    '--enable-parser=dvbsub',
+    '--enable-parser=h264',
+    '--enable-parser=hevc',
+    '--enable-bsf=extract_extradata',
     '--nm=emnm',
     '--ar=emar',
     '--ranlib=emranlib',

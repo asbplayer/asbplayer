@@ -1,7 +1,16 @@
 import { TextDecoder } from 'util';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { videoRequiresRemux } from '@project/common/media-probe/video-codec-probe';
-import { box, concat, element, mkv, mkvTrack, utf8 } from '@project/common/media-probe/test-media';
+import {
+    box,
+    concat,
+    element,
+    mkv,
+    mkvTrack,
+    mpegTs,
+    tsRegistrationDescriptor,
+    utf8,
+} from '@project/common/media-probe/test-media';
 
 beforeAll(() => {
     Object.assign(globalThis, { TextDecoder });
@@ -115,6 +124,147 @@ describe('Matroska videoRequiresRemux', () => {
         canPlayType.mockReturnValue('');
         vi.stubGlobal('ManagedMediaSource', { isTypeSupported: () => false });
         expect(await videoRequiresRemux(new Blob([bytes]), signal())).toBeUndefined();
+    });
+});
+
+// H.264 Annex B SPS: High profile (0x64), constraints 0x00, Level 4.0 (0x28)
+const h264AnnexBSps = new Uint8Array([0x00, 0x00, 0x00, 0x01, 0x67, 0x64, 0x00, 0x28, 0xac, 0xd9]);
+// HEVC Main 10 Annex B SPS with 00 00 03 emulation prevention bytes inside general_profile_tier_level
+const hevcMain10AnnexBSps = new Uint8Array([
+    0x00, 0x00, 0x00, 0x01, 0x42, 0x01, 0x01, 0x02, 0x20, 0x00, 0x00, 0x03, 0x00, 0x90, 0x00, 0x00, 0x03, 0x00, 0x00,
+    0x03, 0x00, 0x96,
+]);
+
+describe('MPEG-TS/M2TS videoRequiresRemux', () => {
+    it('extracts H.264 Annex B SPS from 188-byte MPEG-TS and remuxes even when MKV and video/mp2t report maybe', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+        const isTypeSupported = vi.fn((mime: string) => mime === 'video/mp4; codecs="avc1.640028"');
+        vi.stubGlobal('MediaSource', { isTypeSupported });
+
+        const bytes = mpegTs({
+            streams: [
+                { streamType: 0x1b, pid: 0x0101 },
+                { streamType: 0x0f, pid: 0x0102 },
+            ],
+            pes: [{ pid: 0x0101, data: h264AnnexBSps }],
+        });
+        const blob = new Blob([bytes]);
+
+        expect(await videoRequiresRemux(blob, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'h264',
+            mimeType: 'video/mp4; codecs="avc1.640028"',
+        });
+        expect(isTypeSupported).toHaveBeenCalledWith('video/mp4; codecs="avc1.640028"');
+    });
+
+    it('extracts HEVC Main 10 profile_tier_level with emulation prevention bytes from 192-byte M2TS', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        vi.stubGlobal('MediaSource', undefined);
+        vi.stubGlobal('ManagedMediaSource', {
+            isTypeSupported: (mime: string) => mime === 'video/mp4; codecs="hvc1.2.4.L150.90"',
+        });
+
+        const bytes = mpegTs({
+            m2ts: true,
+            programDescriptors: tsRegistrationDescriptor('HDMV'),
+            streams: [{ streamType: 0x24, pid: 0x1011 }],
+            pes: [{ pid: 0x1011, data: hevcMain10AnnexBSps }],
+        });
+        const blob = new Blob([bytes]);
+
+        expect(await videoRequiresRemux(blob, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'hevc',
+            mimeType: 'video/mp4; codecs="hvc1.2.4.L150.90"',
+        });
+    });
+
+    it('skips remuxing for uncopyable MPEG-2 video in MPEG-TS', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+
+        const bytes = mpegTs({
+            streams: [
+                { streamType: 0x02, pid: 0x0101 },
+                { streamType: 0x81, pid: 0x0102 },
+            ],
+        });
+
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toBeUndefined();
+    });
+
+    it('reassembles multi-packet PMT sections spanning more than 184 bytes', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+        const paddingDescriptors = new Uint8Array(210);
+        // 35 dummy descriptors of 6 bytes each (tag 0x88, len 4) = 210 bytes so PMT spans two TS packets.
+        for (let offset = 0; offset < paddingDescriptors.length; offset += 6) {
+            paddingDescriptors[offset] = 0x88;
+            paddingDescriptors[offset + 1] = 0x04;
+        }
+        const bytes = mpegTs({
+            programDescriptors: paddingDescriptors,
+            streams: [{ streamType: 0x1b, pid: 0x0201 }],
+            pes: [{ pid: 0x0201, data: h264AnnexBSps }],
+        });
+
+        expect(await videoRequiresRemux(new Blob([bytes]), signal())).toEqual({
+            trackIndex: 0,
+            codec: 'h264',
+            mimeType: 'video/mp4; codecs="avc1.640028"',
+        });
+    });
+
+    it('resets a full PES inspection buffer on header-only PUSI packets and ignores TEI/scrambled packets', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+
+        // Build base PAT+PMT+filler PES that exceeds maxPesInspectBytes (8192), followed by a keyframe whose PES header
+        // fills the entire PUSI TS packet and whose Annex B SPS sits in the continuation packet.
+        const filler = new Uint8Array(8_500);
+        const base = mpegTs({
+            streams: [{ streamType: 0x1b, pid: 0x0101 }],
+            pes: [{ pid: 0x0101, data: filler }],
+        });
+
+        // Header-only PUSI packet: 184-byte payload = 9-byte PES header + 175-byte optional header (stuffing).
+        const headerOnlyPusi = new Uint8Array(188);
+        headerOnlyPusi[0] = 0x47;
+        headerOnlyPusi[1] = 0x41; // PUSI=1, PID high = 0x01
+        headerOnlyPusi[2] = 0x01; // PID = 0x0101
+        headerOnlyPusi[3] = 0x10; // payload only
+        headerOnlyPusi.set([0x00, 0x00, 0x01, 0xe0, 0x00, 0x00, 0x80, 0x00, 175], 4);
+
+        // Errored (TEI=1) and scrambled (TSC=10) packets with bogus SPS must be skipped.
+        const teiPacket = new Uint8Array(188);
+        teiPacket[0] = 0x47;
+        teiPacket[1] = 0x81; // TEI=1, PID = 0x0101
+        teiPacket[2] = 0x01;
+        teiPacket[3] = 0x10;
+        teiPacket.set([0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x1e], 4);
+
+        const scrambledPacket = new Uint8Array(188);
+        scrambledPacket[0] = 0x47;
+        scrambledPacket[1] = 0x01;
+        scrambledPacket[2] = 0x01;
+        scrambledPacket[3] = 0x90; // TSC=10 (scrambled), payload only
+        scrambledPacket.set([0x00, 0x00, 0x01, 0x67, 0x42, 0x00, 0x1e], 4);
+
+        // Continuation packet carrying the real H.264 High@L4.0 SPS.
+        const continuationPacket = new Uint8Array(188);
+        continuationPacket[0] = 0x47;
+        continuationPacket[1] = 0x01; // PUSI=0, PID = 0x0101
+        continuationPacket[2] = 0x01;
+        continuationPacket[3] = 0x10;
+        continuationPacket.set(h264AnnexBSps, 4);
+
+        const combined = concat(base, headerOnlyPusi, teiPacket, scrambledPacket, continuationPacket);
+        expect(await videoRequiresRemux(new Blob([combined]), signal())).toEqual({
+            trackIndex: 0,
+            codec: 'h264',
+            mimeType: 'video/mp4; codecs="avc1.640028"',
+        });
     });
 });
 

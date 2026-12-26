@@ -25,8 +25,8 @@
         }
     },
     "toolchain": {
-        "emscriptenVersion": "7.0.1",
-        "container": "emscripten/emsdk@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b",
+        "emscriptenVersion": "7.0.5",
+        "container": "emscripten/emsdk@sha256:b65cf3fb6a6737d45401458342164e1e5a1f20b5917bc4dc6c445bae6a0f10c1",
         "platform": "linux/amd64"
     },
     "nativeLibraries": ["libavutil", "libavcodec", "libavformat", "libswresample"],

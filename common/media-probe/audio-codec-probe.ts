@@ -1,6 +1,8 @@
 import ByteReader from '@project/common/media-probe/byte-reader';
+import { probeHeaderedAudioContainer, probeRawAudioStream } from '@project/common/media-probe/audio-containers';
 import { isoBmffAudioTracks } from '@project/common/media-probe/iso-bmff';
 import { matroskaAudioTracks } from '@project/common/media-probe/matroska';
+import { probeMpegTs } from '@project/common/media-probe/mpeg-ts';
 import { browserCanPlayType, memoizeProbeByBlob, sniffContainer } from '@project/common/media-probe/probe-helpers';
 import { asbTrace, asbWarn } from '@project/common/util/log';
 
@@ -13,15 +15,22 @@ export interface ProbedAudioTrack {
     readonly title?: string;
 }
 
+export interface AudioTranscodeTarget extends ProbedAudioTrack {
+    /**
+     * True when the browser cannot play the audio-only source container itself (e.g. `.ogg`/`.opus` on Safari),
+     * so the transcoded audio stream must replace the primary `<video>` element's `src`.
+     */
+    readonly replacesMediaSource?: boolean;
+}
+
 /** Return the audio track marked default, or the first track when none is explicitly marked default. */
 export const defaultAudioTrack = (tracks: readonly ProbedAudioTrack[]): ProbedAudioTrack | undefined =>
     tracks.find((track) => track.isDefault) ?? tracks[0];
 
 /**
- * Codecs that no browser is guaranteed to decode, mapped to the MIME type used to ask the browser
- * whether it can. MP4 sample-entry MIME strings are capability hints, not the source file MIME
- * type or a guarantee that an individual file will play. Source container support is checked
- * separately. Anything absent from this map is left alone.
+ * Codecs that not all browsers decode natively, mapped to the MIME type used to ask the browser
+ * whether it can. MIME strings are capability hints, not the source file MIME type or a guarantee
+ * that an individual file will play. Source container support is checked separately.
  */
 const mimeTypesByCodec: { [codec: string]: string } = {
     eac3: 'audio/mp4; codecs="ec-3"',
@@ -29,14 +38,46 @@ const mimeTypesByCodec: { [codec: string]: string } = {
     dts: 'audio/mp4; codecs="dtsc"',
     truehd: 'audio/mp4; codecs="mlpa"',
     mlp: 'audio/mp4; codecs="mlpa"',
+    alac: 'audio/mp4; codecs="alac"',
+    vorbis: 'audio/webm; codecs="vorbis"',
 };
 
+/** Enabled FFmpeg audio codecs with no native browser playback support. */
+const alwaysUnsupportedCodecs = new Set(['wavpack', 'tta', 'pcm_bluray', 'aac_latm']);
+
+/** Normalized audio codecs decoded by the bundled FFmpeg WASM runtime. */
+const ffmpegSupportedAudioCodecs = new Set([
+    'ac3',
+    'eac3',
+    'dts',
+    'truehd',
+    'mlp',
+    'pcm_bluray',
+    'aac_latm',
+    'aac',
+    'opus',
+    'mp3',
+    'mp2',
+    'mp1',
+    'flac',
+    'vorbis',
+    'alac',
+    'wavpack',
+    'tta',
+    'pcm',
+    'adpcm',
+]);
+
+export const isFfmpegAudioCodecSupported = (codec: string): boolean => ffmpegSupportedAudioCodecs.has(codec);
 const displayNamesByCodec: { [codec: string]: string } = {
     eac3: 'E-AC-3',
     ac3: 'AC-3',
     dts: 'DTS',
     truehd: 'Dolby TrueHD',
     mlp: 'MLP',
+    wavpack: 'WavPack',
+    pcm_bluray: 'Blu-ray LPCM',
+    aac_latm: 'AAC-LATM',
 };
 
 const isoBmffCodecs: { [format: string]: string } = {
@@ -55,6 +96,7 @@ const isoBmffCodecs: { [format: string]: string } = {
     fLaC: 'flac',
     '.mp3': 'mp3',
     alac: 'alac',
+    wvpk: 'wavpack',
     sowt: 'pcm',
     twos: 'pcm',
     lpcm: 'pcm',
@@ -76,8 +118,11 @@ const matroskaCodecPrefixes: { prefix: string; codec: string }[] = [
     { prefix: 'A_VORBIS', codec: 'vorbis' },
     { prefix: 'A_FLAC', codec: 'flac' },
     { prefix: 'A_ALAC', codec: 'alac' },
+    { prefix: 'A_WAVPACK4', codec: 'wavpack' },
+    { prefix: 'A_TTA1', codec: 'tta' },
     { prefix: 'A_MPEG/L3', codec: 'mp3' },
     { prefix: 'A_MPEG/L2', codec: 'mp2' },
+    { prefix: 'A_MPEG/L1', codec: 'mp1' },
     { prefix: 'A_PCM', codec: 'pcm' },
 ];
 
@@ -91,11 +136,13 @@ const codecFromIsoBmffFormat = (format: string) => isoBmffCodecs[format] ?? form
 interface ProbedContainer {
     /** MIME type used to ask the browser whether it can play this container at all. */
     readonly mimeType: string;
+    readonly audioOnly?: boolean;
     readonly audioTracks: readonly ProbedAudioTrack[];
 }
 
 /** Recognizes the container signature and normalizes its format-specific audio codec IDs. */
-const probeContainer = async (reader: ByteReader): Promise<ProbedContainer | undefined> => {
+const probeContainer = async (blob: Blob): Promise<ProbedContainer | undefined> => {
+    const reader = new ByteReader(blob);
     const format = await sniffContainer(reader);
     if (format === 'matroska') {
         const tracks = await matroskaAudioTracks(reader);
@@ -130,20 +177,51 @@ const probeContainer = async (reader: ByteReader): Promise<ProbedContainer | und
             }
         );
     }
+
+    const headeredAudio = await probeHeaderedAudioContainer(reader);
+    if (headeredAudio) {
+        return {
+            mimeType: headeredAudio.mimeType,
+            audioOnly: true,
+            audioTracks: [{ trackIndex: 0, codec: headeredAudio.codec }],
+        };
+    }
+
+    const mpegTs = await probeMpegTs(blob);
+    if (mpegTs) {
+        return {
+            mimeType: 'video/mp2t',
+            audioTracks: mpegTs.audioTracks.map((track, trackIndex) => ({
+                trackIndex,
+                codec: track.codec,
+                language: track.language,
+            })),
+        };
+    }
+
+    const rawAudio = await probeRawAudioStream(reader);
+    if (rawAudio) {
+        return {
+            mimeType: rawAudio.mimeType,
+            audioOnly: true,
+            audioTracks: [{ trackIndex: 0, codec: rawAudio.codec }],
+        };
+    }
 };
 
 // Picker discovery and playback can start at the same time. Share the pending read as well as its result.
-const probeAudioContainer = memoizeProbeByBlob((blob) => probeContainer(new ByteReader(blob)));
+const probeAudioContainer = memoizeProbeByBlob(probeContainer);
 
 /** Discover audio choices without loading FFmpeg or guessing the browser's selected track. */
 export const probeAudioTracks = async (blob: Blob, signal: AbortSignal): Promise<readonly ProbedAudioTrack[]> =>
     (await probeAudioContainer(blob, signal))?.audioTracks ?? [];
 
 /**
- * @returns whether the browser is able to decode the given codec. Codecs outside the set of
- * patent-encumbered formats that browsers commonly omit are always reported as decodable.
+ * @returns whether the browser is able to decode the given codec. Universally supported codecs
+ * absent from the capability maps are left alone.
  */
 const browserCanDecodeAudioCodec = (codec: string) => {
+    if (alwaysUnsupportedCodecs.has(codec)) return false;
     const mimeType = mimeTypesByCodec[codec];
     return !mimeType || browserCanPlayType(mimeType);
 };
@@ -173,7 +251,7 @@ export const audioCodecDisplayName = (codec: string) => displayNamesByCodec[code
 export const audioTrackRequiringTranscode = async (
     blob: Blob,
     signal: AbortSignal
-): Promise<ProbedAudioTrack | undefined> => {
+): Promise<AudioTranscodeTarget | undefined> => {
     const startedAt = performance.now();
     asbTrace('media/probe', 'Probing source audio', { inputBytes: blob.size, inputType: blob.type });
     let container: ProbedContainer | undefined;
@@ -201,11 +279,30 @@ export const audioTrackRequiringTranscode = async (
         elapsedMs: performance.now() - startedAt,
     });
 
-    if (!browserCanPlayType(container.mimeType)) {
-        asbTrace('media/probe', 'Skipping audio conversion: browser cannot play the video container', {
+    // Safari reports canPlayType('video/mp2t') for HLS playlists, not raw TS/M2TS blobs. MPEG-TS audio is always
+    // driven externally alongside fMP4 video remuxing rather than standalone audio-only conversion.
+    if (container.mimeType === 'video/mp2t') {
+        asbTrace('media/probe', 'Skipping audio conversion: container is not played natively', {
             container: container.mimeType,
         });
         return;
+    }
+
+    if (!browserCanPlayType(container.mimeType)) {
+        if (!container.audioOnly) {
+            asbTrace('media/probe', 'Skipping audio conversion: container is not played natively', {
+                container: container.mimeType,
+            });
+            return;
+        }
+        const selected = defaultAudioTrack(container.audioTracks);
+        if (!selected || !isFfmpegAudioCodecSupported(selected.codec)) return;
+        asbTrace('media/probe', 'Audio conversion required for unsupported audio-only container', {
+            container: container.mimeType,
+            trackIndex: selected.trackIndex,
+            codec: selected.codec,
+        });
+        return { trackIndex: selected.trackIndex, codec: selected.codec, replacesMediaSource: true };
     }
 
     if (container.audioTracks.some((track) => browserCanDecodeAudioCodec(track.codec))) {

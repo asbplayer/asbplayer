@@ -2,7 +2,19 @@
 import { expect, it } from 'vitest';
 import { probeSubtitleTracks } from '@project/common/media-probe/subtitle-probe';
 import { probeAudioTracks } from '@project/common/media-probe/audio-codec-probe';
-import { box, concat, element, mkv, mkvTrack, mp4Track, utf8 } from '@project/common/media-probe/test-media';
+import {
+    box,
+    concat,
+    element,
+    mkv,
+    mkvTrack,
+    mp4Track,
+    mpegTs,
+    tsDvbSubtitlingDescriptor,
+    tsIso639Descriptor,
+    tsRegistrationDescriptor,
+    utf8,
+} from '@project/common/media-probe/test-media';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 
 const oversizedTitle = 'x'.repeat(64 * 1024 + 1);
@@ -322,5 +334,71 @@ it('prefers MP4 udta name over SubtitleHandler and ignores trailing padding byte
     const bytes = concat(box('ftyp'), box('moov', track, Buffer.alloc(4)));
     expect(await probeSubtitleTracks(new Blob([bytes]), new AbortController().signal)).toEqual([
         { trackIndex: 0, trackKey: 5, codec: 'mov_text', title: 'Signs & Songs', outputFormat: 'srt' },
+    ]);
+});
+
+it('discovers PGS subtitles in Blu-ray M2TS and DVB subtitles in MPEG-TS keyed by elementary stream PID', async () => {
+    const m2tsBytes = mpegTs({
+        m2ts: true,
+        programDescriptors: tsRegistrationDescriptor('HDMV'),
+        streams: [
+            { streamType: 0x1b, pid: 0x1011 },
+            { streamType: 0x80, pid: 0x1100 },
+            { streamType: 0x90, pid: 0x1200, descriptors: tsIso639Descriptor('jpn') },
+        ],
+    });
+    expect(await probeSubtitleTracks(new Blob([m2tsBytes]), new AbortController().signal)).toEqual([
+        {
+            trackIndex: 0,
+            trackKey: 0x1200,
+            codec: 'hdmv_pgs_subtitle',
+            language: 'jpn',
+            outputFormat: ffmpegSubtitleFormats.image.extension,
+        },
+    ]);
+
+    const dvbTsBytes = mpegTs({
+        streams: [
+            { streamType: 0x1b, pid: 0x0101 },
+            { streamType: 0x06, pid: 0x0205, descriptors: tsDvbSubtitlingDescriptor('eng') },
+        ],
+    });
+    expect(await probeSubtitleTracks(new Blob([dvbTsBytes]), new AbortController().signal)).toEqual([
+        {
+            trackIndex: 0,
+            trackKey: 0x0205,
+            codec: 'dvb_subtitle',
+            language: 'eng',
+            outputFormat: ffmpegSubtitleFormats.image.extension,
+        },
+    ]);
+
+    const duplicatePidTs = mpegTs({
+        streams: [
+            { streamType: 0x1b, pid: 0x0101 },
+            { streamType: 0x06, pid: 0x0205, descriptors: tsDvbSubtitlingDescriptor('eng') },
+            { streamType: 0x06, pid: 0x0205, descriptors: tsDvbSubtitlingDescriptor('jpn') },
+            { streamType: 0x06, pid: 0x0000, descriptors: tsDvbSubtitlingDescriptor('und') },
+        ],
+    });
+    expect(await probeSubtitleTracks(new Blob([duplicatePidTs]), new AbortController().signal)).toEqual([
+        {
+            trackIndex: 0,
+            trackKey: 0x0205,
+            codec: 'dvb_subtitle',
+            language: 'eng',
+            outputFormat: ffmpegSubtitleFormats.image.extension,
+        },
+        {
+            trackIndex: 1,
+            trackKey: undefined,
+            codec: 'dvb_subtitle',
+            language: 'jpn',
+        },
+        {
+            trackIndex: 2,
+            trackKey: undefined,
+            codec: 'dvb_subtitle',
+        },
     ]);
 });

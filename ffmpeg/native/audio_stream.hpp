@@ -45,6 +45,8 @@ struct AudioStreamSession {
     static constexpr int64_t chunk_target_samples = 2LL * sample_rate;
     static constexpr const char* cluster_time_limit_ms = "2000";
     static constexpr double seek_preroll_seconds = 0.25;
+    static constexpr int64_t initial_alignment_tolerance_samples = sample_rate / 1000;
+    static constexpr int64_t discontinuity_tolerance_samples = sample_rate / 20;
     static constexpr int64_t maximum_silence_samples = 120LL * sample_rate;
 
     InputBuffer input_buffer{0};
@@ -117,13 +119,46 @@ struct AudioStreamSession {
     int open_input(int64_t size) { return open_custom_input(this->input_buffer, size, this->input_io, this->input); }
 
     int select_track(uint32_t track_index) {
+        if (is_mpegts_format(this->input)) {
+            const int result = avformat_find_stream_info(this->input, nullptr);
+            if (result < 0) return fail("Could not read input stream information", result);
+            uint32_t audio_count = 0;
+            const AVStream* previous_audio = nullptr;
+            for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
+                auto* stream = this->input->streams[index];
+                // FFmpeg splits Blu-ray HDMV TrueHD (stream_type 0x83) into two AVStreams sharing one PID:
+                // the TrueHD stream followed by its embedded AC-3 core. Skip the synthesized core stream
+                // so audio track indexes stay aligned with the PMT elementary stream list.
+                const bool is_bluray_truehd_core =
+                    stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO &&
+                    stream->codecpar->codec_id == AV_CODEC_ID_AC3 && previous_audio != nullptr &&
+                    previous_audio->codecpar->codec_id == AV_CODEC_ID_TRUEHD && previous_audio->id == stream->id;
+                if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && !is_bluray_truehd_core) {
+                    previous_audio = stream;
+                    if (audio_count++ == track_index) {
+                        this->input_stream = stream;
+                        continue;
+                    }
+                }
+                stream->discard = AVDISCARD_ALL;
+                av_freep(&stream->codecpar->extradata);
+                stream->codecpar->extradata_size = 0;
+            }
+            if (this->input_stream == nullptr) return fail("The requested audio track does not exist", AVERROR(EINVAL));
+            if (this->input_stream->time_base.num <= 0 || this->input_stream->time_base.den <= 0) {
+                return fail("Invalid audio stream time base", AVERROR_INVALIDDATA);
+            }
+            return 0;
+        }
         uint32_t audio_count = 0;
         for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
             auto* stream = this->input->streams[index];
             if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && audio_count++ == track_index) {
                 this->input_stream = stream;
-            } else {
-                if (!is_playback_video(stream)) stream->discard = AVDISCARD_ALL;
+            } else if (!is_playback_video(stream)) {
+                // Keep playback video extradata intact until avformat_find_stream_info completes so
+                // extract_extradata does not mistake length-prefixed MKV/MP4 video packets for Annex B.
+                stream->discard = AVDISCARD_ALL;
                 av_freep(&stream->codecpar->extradata);
                 stream->codecpar->extradata_size = 0;
             }
@@ -136,7 +171,11 @@ struct AudioStreamSession {
         }
         for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
             auto* stream = this->input->streams[index];
-            if (stream != this->input_stream) stream->discard = AVDISCARD_ALL;
+            if (stream != this->input_stream) {
+                stream->discard = AVDISCARD_ALL;
+                av_freep(&stream->codecpar->extradata);
+                stream->codecpar->extradata_size = 0;
+            }
         }
         return 0;
     }
@@ -238,9 +277,19 @@ struct AudioStreamSession {
     }
 
     int read_first_audio_packet() {
-        const bool has_video = std::any_of(this->input->streams, this->input->streams + this->input->nb_streams,
-                                           is_playback_video);
-        if (!has_video && this->input->start_time != AV_NOPTS_VALUE) {
+        if (is_mpegts_format(this->input)) {
+            // MPEG-TS/M2TS streams carry arbitrary non-zero PCR/PTS offsets (e.g. 1.4s, 600s on Blu-ray).
+            // Normalize against the container start_time so audio aligns with the remuxed fMP4 video timeline.
+            if (this->input->start_time != AV_NOPTS_VALUE) {
+                this->origin_samples = av_rescale_q(this->input->start_time, AV_TIME_BASE_Q, this->encoder->time_base);
+            } else if (this->input_stream->start_time != AV_NOPTS_VALUE) {
+                this->origin_samples = av_rescale_q(this->input_stream->start_time, this->input_stream->time_base,
+                                                    this->encoder->time_base);
+            }
+            if (this->origin_samples == AV_NOPTS_VALUE) return fail("Invalid audio timeline", AVERROR_INVALIDDATA);
+        } else if (this->input->start_time != AV_NOPTS_VALUE &&
+                   !std::any_of(this->input->streams, this->input->streams + this->input->nb_streams,
+                                is_playback_video)) {
             const int64_t start_samples =
                 av_rescale_q(this->input->start_time, AV_TIME_BASE_Q, this->encoder->time_base);
             if (start_samples == AV_NOPTS_VALUE) return fail("Invalid audio timeline", AVERROR_INVALIDDATA);
@@ -379,8 +428,12 @@ struct AudioStreamSession {
     }
 
     int append_converted(int samples, int64_t target_samples) {
+        const int64_t input_tick = av_rescale_q(1, this->input_stream->time_base, this->encoder->time_base);
+        // Preserve small leading A/V offsets before sample 0 (where padding silence cannot pop),
+        // then allow normal container timestamp rounding and Matroska lacing drift mid-stream without hard-splicing.
         const int64_t tolerance = std::max<int64_t>(
-            sample_rate / 1000, av_rescale_q(1, this->input_stream->time_base, this->encoder->time_base));
+            this->source_position_known ? discontinuity_tolerance_samples : initial_alignment_tolerance_samples,
+            input_tick);
         if (this->source_position_known) {
             int64_t delta;
             if (__builtin_sub_overflow(target_samples, this->source_position_samples, &delta)) {
@@ -533,9 +586,14 @@ struct AudioStreamSession {
             this->has_pending_packet = false;
         }
         int result = AVERROR(ENOSYS);
+        if (is_mpegts_format(this->input) && preroll_seconds <= start_of_stream_epsilon_seconds) {
+            // Rewind directly to byte 0 so DTS-based MPEG-TS binary search neither scans EOF nor skips
+            // initial packets whose DTS precedes container start_time.
+            result = av_seek_frame(this->input, this->input_stream->index, 0, AVSEEK_FLAG_BYTE);
+        }
         const bool is_matroska = this->input->iformat != nullptr && this->input->iformat->name != nullptr &&
                                  av_match_name("matroska", this->input->iformat->name) != 0;
-        if (is_matroska) {
+        if (result < 0 && is_matroska) {
             // Matroska Cues typically only index the video track; seeking on that stream avoids scanning clusters linearly.
             for (unsigned index = 0; index < this->input->nb_streams; ++index) {
                 AVStream* candidate = this->input->streams[index];
