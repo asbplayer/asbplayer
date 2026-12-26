@@ -6,7 +6,7 @@ import CssBaseline from '@mui/material/CssBaseline';
 import Paper from '@mui/material/Paper';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { createTheme } from '@project/common/ui/theme';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { makeStyles } from '@mui/styles';
 import CenteredGridContainer from '@project/extension/src/ui/components/CenteredGridContainer';
 import CenteredGridItem from '@project/extension/src/ui/components/CenteredGridItem';

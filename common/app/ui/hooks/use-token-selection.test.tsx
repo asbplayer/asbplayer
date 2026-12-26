@@ -11,8 +11,8 @@ import {
 import type { TokenSelectionRequestOptions } from '@project/common/app/ui/hooks/use-token-selection';
 import type { TokenSelectionLocation } from '@project/common/annotations';
 import type { TokenJumpTarget } from '@project/common/settings';
-import { configureLogProvider, LogProvider } from '@project/common/util/log';
-import type { LogLine } from '@project/common/util/log-utils';
+import { configureLogProvider, LogProvider } from '@project/common/log';
+import type { LogLine } from '@project/common/log';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

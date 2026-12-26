@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type { Profile, SettingsProvider } from '@project/common/settings';
 import { useEffect, useState, useCallback } from 'react';

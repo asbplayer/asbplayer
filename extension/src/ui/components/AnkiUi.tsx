@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { encodeClipboardPng } from '@project/common/util/clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {

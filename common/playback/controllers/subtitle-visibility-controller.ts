@@ -1,5 +1,5 @@
 import { SubtitleVisibility } from '@project/common/settings';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export const subtitleVisibilityNotificationKey = 'subtitle-visibility';
 

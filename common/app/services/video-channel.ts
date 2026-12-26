@@ -45,7 +45,7 @@ import type {
     SaveTokenLocalToVideoMessage,
     IndexedSubtitleModel,
 } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { PlayMode, PostMineAction } from '@project/common/model';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import type {

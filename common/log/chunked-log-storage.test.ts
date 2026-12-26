@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { ChunkedLogStorage, LOG_CHUNK_SIZE } from '@project/common/util/chunked-log-storage';
-import type { ChunkedLogStoreBackend } from '@project/common/util/chunked-log-storage';
-import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/util/log-utils';
-import type { LogLine } from '@project/common/util/log-utils';
+import { ChunkedLogStorage, LOG_CHUNK_SIZE } from '@project/common/log/chunked-log-storage';
+import type { ChunkedLogStoreBackend } from '@project/common/log/chunked-log-storage';
+import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/log/log-utils';
+import type { LogLine } from '@project/common/log/log-utils';
 
 const line = (level: LogLine['level'], msg: string, timestamp = 1): LogLine => ({
     timestamp,

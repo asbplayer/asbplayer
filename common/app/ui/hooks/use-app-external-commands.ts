@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { WebSocketClientSettings } from '@project/common/settings';
 import type { CardTextFieldValues, PostMineAction } from '@project/common/model';
 import type { ExternalCommandMessage } from '@project/common';

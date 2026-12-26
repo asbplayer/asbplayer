@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { ensureStoragePersisted, HAS_LETTER_REGEX, humanReadableTime, localizeDateTime } from '@project/common/util';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';

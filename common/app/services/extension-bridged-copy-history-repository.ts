@@ -1,7 +1,7 @@
 import type { CopyHistoryItem } from '@project/common';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
-import { asbWarn } from '@project/common/util/log';
+import { asbWarn } from '@project/common/log';
 
 type CopyHistoryExtension = Pick<
     ChromeExtension,

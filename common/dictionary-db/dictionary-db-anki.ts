@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { HAS_LETTER_REGEX, inBatches, mapAsync } from '@project/common/util';
 import type { NoteInfo } from '@project/common/integrations/anki';
 import { Anki, escapeAnkiDeckQuery, escapeAnkiQuery } from '@project/common/integrations/anki';

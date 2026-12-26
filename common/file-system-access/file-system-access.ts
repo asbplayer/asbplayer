@@ -13,7 +13,7 @@ import type {
 import { embeddedSubtitleId, subtitleSourceMatches } from '@project/common/embedded-subtitles/subtitle-source';
 import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtitles/subtitle-source';
 import { emptySubtitleSlotId } from '@project/common/util';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { subtitleOutputFormats } from '@project/ffmpeg/protocol';
 import { v4 as uuidv4 } from 'uuid';
 

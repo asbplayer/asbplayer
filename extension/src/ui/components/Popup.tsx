@@ -24,7 +24,7 @@ import TutorialIcon from '@project/common/ui/components/TutorialIcon';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import Paper from '@mui/material/Paper';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
-import type { LogProvider } from '@project/common/util/log';
+import type { LogProvider } from '@project/common/log';
 import { useAnnotationTutorial } from '@project/common/ui/hooks/use-annotation-tutorial';
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { uiTabRegistry, useMediaId } from '@project/extension/src/ui/hooks/use-media-id';

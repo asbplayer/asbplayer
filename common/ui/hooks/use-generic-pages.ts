@@ -4,7 +4,7 @@ import {
     removeGenericPageConfigForHost,
     setGenericPageConfigForHost,
 } from '@project/common/global-state/generic-pages';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 /**
  * Generic page configs from global state, kept in sync with changes from other contexts such as the

@@ -8,7 +8,7 @@ import type {
     SettingsUpdatedMessage,
 } from '@project/common';
 import { createTheme } from '@project/common/ui/theme';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import Box from '@mui/material/Box';

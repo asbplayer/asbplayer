@@ -1,5 +1,5 @@
-import type { LogLine, LogSnapshot, LogStorage } from '@project/common/util/log-utils';
-import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/util/log-utils';
+import type { LogLine, LogSnapshot, LogStorage } from '@project/common/log/log-utils';
+import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/log/log-utils';
 
 export const LOG_CHUNK_SIZE = 50;
 

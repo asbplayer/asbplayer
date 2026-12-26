@@ -23,7 +23,7 @@ import { indexCuesByKey, subtitleKey } from '@project/common/subtitle-reader/sub
 import type { SubtitleSourceState, SubtitleSourceStatus } from '@project/common/subtitle-reader/subtitle-stream';
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 
 import {
     buildPlaybackPlan,

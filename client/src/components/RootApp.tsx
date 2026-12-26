@@ -1,5 +1,5 @@
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { Fetcher } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
 import { isSaveOnlySettings } from '@project/common/settings';
@@ -11,7 +11,7 @@ import type ChromeExtension from '@project/common/app/services/chrome-extension'
 import type { GlobalState, GlobalStateProvider } from '@project/common/global-state';
 import type { DictionaryStorage } from '@project/common/dictionary-db';
 import { DictionaryProvider } from '@project/common/dictionary-db';
-import type { LogProvider } from '@project/common/util/log';
+import type { LogProvider } from '@project/common/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import type { SubscribeToFileLaunches } from '@project/common/media-sources';
 

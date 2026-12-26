@@ -7,7 +7,7 @@ import type { SubtitleSourceCue, SubtitleSourceProducer } from '@project/common/
 import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtitles/subtitle-source';
 import type { EmbeddedSubtitles } from '@project/common/embedded-subtitles/embedded-subtitles';
 import { embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-source';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 
 /** Hands extraction to the player. Only completed Files are returned to persistence. */

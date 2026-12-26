@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import useSnackbar from '@project/common/ui/hooks/use-snackbar';
 import { snapshotWebmAudio } from '@project/common/audio-transcode/mining-audio';
-import { asbWarn } from '@project/common/util/log';
+import { asbWarn } from '@project/common/log';
 import type { TranscodedAudioPayload } from '@project/common';
 
 /** Retain a timed-out resume offer until audio and subtitles reach its saved position. */

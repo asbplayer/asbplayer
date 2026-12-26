@@ -1,5 +1,5 @@
-import { ChunkedLogStorage } from '@project/common/util/chunked-log-storage';
-import type { LogLine, LogSnapshot, LogStorage } from '@project/common/util/log-utils';
+import { ChunkedLogStorage } from '@project/common/log';
+import type { LogLine, LogSnapshot, LogStorage } from '@project/common/log';
 
 export class LocalLogStorage implements LogStorage {
     private readonly chunked: ChunkedLogStorage;

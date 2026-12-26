@@ -5,7 +5,7 @@ import {
     onExtensionRequestedAppLocationChanged,
 } from '@/services/side-panel';
 import type { SidePanelLocation } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { useEffect, useState } from 'react';
 
 export const useSidePanelRequestedLocation = () => {

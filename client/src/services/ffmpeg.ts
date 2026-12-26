@@ -6,7 +6,7 @@ import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
 import { prepareFfmpegRuntimeArchive } from '@project/client/src/services/ffmpeg-cache';
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 
 const createSession = ({ signal }: { signal: AbortSignal }) => {
     const runtimeArchive = {

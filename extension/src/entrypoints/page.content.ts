@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { currentPageDelegate } from '@/services/pages';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 

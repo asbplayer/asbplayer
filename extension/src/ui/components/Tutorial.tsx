@@ -19,7 +19,7 @@ import Link from '@mui/material/Link';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import type { AsbPlayerToVideoCommandV2, RequestSubtitlesMessage, RequestSubtitlesResponse } from '@project/common';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { isFirefox } from '@project/common/environment';
 import { docsUrl } from '@project/common/util/project';
 import { request } from '@project/extension/src/services/messaging';

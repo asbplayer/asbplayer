@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { HAS_LETTER_REGEX, inBatches } from '@project/common/util';
 import type {
     DictionaryBuildWaniKaniCacheProgress,

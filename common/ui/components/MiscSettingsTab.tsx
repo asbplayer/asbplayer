@@ -1,6 +1,6 @@
 import { docsUrl } from '@project/common/util/project';
-import { asbError } from '@project/common/util/log';
-import type { LogProvider } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
+import type { LogProvider } from '@project/common/log';
 import Alert from '@mui/material/Alert';
 import FormControl from '@mui/material/FormControl';
 import FormLabel from '@mui/material/FormLabel';

@@ -1,5 +1,5 @@
 import { PlayMode } from '@project/common/model';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export interface PlayModeTransition {
     readonly modes: Set<PlayMode>;

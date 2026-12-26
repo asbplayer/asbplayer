@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import { clipboardWrite, decodeClipboardPng, isClipboardText } from '@project/common/util/clipboard';
 import Binding from '@/services/binding';
 import { createPageBindingBehavior } from '@/services/binding-behaviors';

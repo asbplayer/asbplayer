@@ -4,7 +4,7 @@ import { streamSubtitles } from '@project/extension/src/services/progressive-sub
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import project from '@project/common/project';
 import { arrayEquals, emptySubtitleSlotId } from '@project/common/util';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import type {
     ActiveProfileMessage,
     ConfirmedVideoDataSubtitleTrack,

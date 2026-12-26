@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import SidePanel from '@project/extension/src/ui/components/SidePanel';
 import { createTheme } from '@project/common/ui/theme';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';

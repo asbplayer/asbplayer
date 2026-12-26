@@ -1,4 +1,4 @@
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 import sanitize from 'sanitize-filename';

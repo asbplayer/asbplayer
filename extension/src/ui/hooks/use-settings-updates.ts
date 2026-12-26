@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Command, SettingsUpdatedMessage } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { send } from '@project/extension/src/services/messaging';
 
 export const notifySettingsUpdated = (): void => {

@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import FormHelperText from '@mui/material/FormHelperText';
 import AnkiConnectTutorialBubble from '@project/common/ui/components/AnkiConnectTutorialBubble';
 import DeckFieldTutorialBubble from '@project/common/ui/components/DeckFieldTutorialBubble';

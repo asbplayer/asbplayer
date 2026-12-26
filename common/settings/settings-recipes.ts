@@ -1,7 +1,7 @@
 import project from '@project/common/project';
 import { minimumPlaybackRate, maximumPlaybackRate } from '@project/common/util';
 import { gzipSync, Gunzip } from 'fflate';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import {
     dictionaryPlaybackFeatures,
     defaultDictionaryTracks,

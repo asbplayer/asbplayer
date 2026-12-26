@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { LOG_CHUNK_SIZE } from '@project/common/util/chunked-log-storage';
-import { MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/util/log-utils';
-import type { LogLine } from '@project/common/util/log-utils';
+import { LOG_CHUNK_SIZE, MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/log';
+import type { LogLine } from '@project/common/log';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import { SessionLogStorage } from '@project/extension/src/services/session-log-storage';
 

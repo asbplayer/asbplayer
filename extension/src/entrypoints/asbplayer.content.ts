@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 import { isClipboardText } from '@project/common/util/clipboard';
 import type {
     AddProfileMessage,

@@ -1,4 +1,4 @@
-import { asbInfo, asbLog } from '@project/common/util/log';
+import { asbInfo, asbLog } from '@project/common/log';
 
 export class WebSocketTransport {
     private _socket?: WebSocket;

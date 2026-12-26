@@ -5,7 +5,7 @@ import {
     sameSubtitleSourceContent,
 } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import {
     arrayEquals,
     HAS_LETTER_REGEX,

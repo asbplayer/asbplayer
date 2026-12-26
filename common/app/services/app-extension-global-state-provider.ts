@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { GlobalState, GlobalStateProvider } from '@project/common/global-state';
 import { initialGlobalState } from '@project/common/global-state';
 import type { GlobalStateUpdatedMessage } from '@project/common';

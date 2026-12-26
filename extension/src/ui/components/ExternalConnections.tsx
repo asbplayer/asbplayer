@@ -7,7 +7,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useExternalConnections } from '@/ui/hooks/use-external-connections';
 import { activePendingExternalConnections, approvedExternalConnections } from '@project/common/global-state';
 import type { ExternalConnection } from '@project/common/global-state';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import LinkIcon from '@mui/icons-material/Link';

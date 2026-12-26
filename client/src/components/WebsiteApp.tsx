@@ -7,7 +7,7 @@ import { AppExtensionSettingsStorage } from '@project/common/app/services/app-ex
 import { AppExtensionGlobalStateProvider } from '@project/common/app/services/app-extension-global-state-provider';
 import { mobileSubtitleSettings, SettingsProvider } from '@project/common/settings';
 import { isMobile } from 'react-device-detect';
-import { configureLogProvider, LogProvider } from '@project/common/util/log';
+import { configureLogProvider, LogProvider } from '@project/common/log';
 import { LocalDictionaryStorage } from '@project/client/src/local-dictionary-storage';
 import { LocalSettingsStorage } from '@project/client/src/local-settings-storage';
 import { LocalLogStorage } from '@project/client/src/local-log-storage';

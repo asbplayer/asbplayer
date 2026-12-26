@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { createStreamingAudio, supportsStreamingAudio } from '@project/common/audio-transcode/streaming-audio';
 import type { AudioSeekableRange, StreamingAudioSource } from '@project/common/audio-transcode/streaming-audio';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type { TranscodedAudioPayload } from '@project/common';
 
 /** MSE stays in the document that owns the audio element, so moving to a pop-out can replay the prefix. */

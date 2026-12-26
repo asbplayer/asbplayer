@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { ReadCallback } from 'i18next';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';

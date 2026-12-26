@@ -1,5 +1,5 @@
 import type TabRegistry from '@project/extension/src/services/tab-registry';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { setExtensionRequestedLocation } from '@/services/side-panel';
 import { isFirefoxBuild } from '@/services/build-flags';
 import { createStatisticsPopup } from '@/services/statistics-util';

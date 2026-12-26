@@ -8,7 +8,7 @@ import { DictionaryProvider } from '@project/common/dictionary-db';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { SettingsProvider } from '@project/common/settings';
 import { createTheme } from '@project/common/ui/theme';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import Paper from '@mui/material/Paper';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';

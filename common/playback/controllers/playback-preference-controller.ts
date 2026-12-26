@@ -1,5 +1,5 @@
 import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 const volumeKey = 'volume';
 const theaterModeKey = 'theaterMode';

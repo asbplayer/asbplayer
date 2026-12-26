@@ -1,6 +1,6 @@
 import type { ExtensionToVideoCommand, SettingsUpdatedMessage } from '@project/common';
 import type { SettingsProvider } from '@project/common/settings';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 
 export default class ToggleSubtitlesHandler {

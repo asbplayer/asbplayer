@@ -6,8 +6,8 @@ import {
     trimLogLines,
     MAX_NON_TRACE_LOG_COUNT,
     MAX_TRACE_LOG_COUNT,
-} from '@project/common/util/log-utils';
-import type { LogLine } from '@project/common/util/log-utils';
+} from '@project/common/log/log-utils';
+import type { LogLine } from '@project/common/log/log-utils';
 
 const validLine: LogLine = {
     timestamp: new Date(2026, 0, 1, 13, 2, 3, 123).getTime(),

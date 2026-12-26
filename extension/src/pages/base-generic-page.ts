@@ -1,6 +1,6 @@
 import type { VideoData, VideoDataSubtitleTrack } from '@project/common';
 import { subtitlesToSrt } from '@project/common/subtitle-reader/subtitles-to-srt';
-import { asbWarn } from '@project/common/util/log';
+import { asbWarn } from '@project/common/log';
 import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 import {
     limitM3U8SubtitleRenditions,

@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { download } from '@project/common/util';
 import { MediaFragment } from '@project/common';
 import type {

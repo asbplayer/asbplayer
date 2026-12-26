@@ -2,7 +2,7 @@ import type { SubtitleModel } from '@project/common';
 import { AutoPauseResumeMode } from '@project/common/settings';
 import { playbackPlanAutoPauseResumesEqual } from '@project/common/playback/plan/playback-plan';
 import type { PlaybackPlanAutoPauseResume } from '@project/common/playback/plan/playback-plan';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import { readableCharacterCount } from '@project/common/util';
 
 export const autoPauseResumeModeNotificationKey = 'auto-pause-resume-mode';

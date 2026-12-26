@@ -59,7 +59,7 @@ import {
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { normalizedLookupTerms } from '@project/common/util';
 import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import { Yomitan } from '@project/common/integrations/yomitan';

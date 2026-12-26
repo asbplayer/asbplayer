@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { LocalLogStorage } from '@project/client/src/local-log-storage';
-import { LOG_CHUNK_SIZE } from '@project/common/util/chunked-log-storage';
-import type { LogLine } from '@project/common/util/log-utils';
+import { LOG_CHUNK_SIZE } from '@project/common/log';
+import type { LogLine } from '@project/common/log';
 
 beforeEach(() => {
     sessionStorage.clear();

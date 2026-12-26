@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { MediaFragment } from '@project/common';
 import { CancelledMediaFragmentDataRenderingError } from '@project/common/media-fragment';
 import { useEffect, useState } from 'react';

@@ -7,7 +7,7 @@ import type {
 } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { adjacentSubtitle } from '@project/common/util';
 import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/services/frame-color-scheme';
 import { v4 as uuidv4 } from 'uuid';

@@ -1,4 +1,4 @@
-import { asbWarn } from '@project/common/util/log';
+import { asbWarn } from '@project/common/log';
 import type { FileModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
 import { isActiveBlobUrl } from '@project/common/util/blob-url';

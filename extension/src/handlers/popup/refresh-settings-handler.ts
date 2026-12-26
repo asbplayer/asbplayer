@@ -5,7 +5,7 @@ import type {
     Message,
     SettingsUpdatedMessage,
 } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 import type { SettingsProvider } from '@project/common/settings';
 import { primeLocalization } from '@project/extension/src/services/localization-fetcher';

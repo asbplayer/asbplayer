@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { TranscodedAudioModel } from '@project/common';
 import type { AudioClip } from '@project/common/audio-clip';
-import { asbInfo } from '@project/common/util/log';
+import { asbInfo } from '@project/common/log';
 
 /** Bound dialog timestamps to one immutable converted-audio snapshot. */
 export const useClampTimestampInterval = ({

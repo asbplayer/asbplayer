@@ -1,6 +1,6 @@
 import rawPagesConfig from '@project/extension/src/pages.json';
 import type { PublicPath } from 'wxt/browser';
-import { asbWarn } from '@project/common/util/log';
+import { asbWarn } from '@project/common/log';
 import { parseRegExp } from '@project/common/util/pattern';
 import { isOnTutorialPage } from '@project/extension/src/services/tutorial';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';

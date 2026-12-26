@@ -19,7 +19,7 @@ import { findAdjacentTokenJumpMatch } from '@project/common/annotations/token-na
 import type { TokenJumpMatch, TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import type { SeekableTracks, TokenJumpTarget } from '@project/common/settings';
 import { retryWithAnimationFrame } from '@project/common/util';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 let lastTokenSelectionOwner: HTMLElement | null = null; // Necessary so VideoPlayer and SubtitlePlayer can coordinate token selection focus (especially after yomitan popup)
 

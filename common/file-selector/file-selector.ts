@@ -1,5 +1,5 @@
 import type { EmbeddedSubtitleDescriptor } from '@project/common/embedded-subtitles/subtitle-source';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 export type FilesCallback = (files: FileWithId[]) => void;
 export type Unsubscriber = () => void;

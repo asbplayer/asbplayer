@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LogProvider } from '@project/common/util/log';
+import { LogProvider } from '@project/common/log';
 import AsbplayerV2ToVideoCommandForwardingHandler from '@project/extension/src/handlers/asbplayerv2/asbplayer-v2-to-video-command-forwarding-handler';
 import { createCommandDispatcher } from '@project/extension/src/handlers/command-dispatcher';
 import AppendLogsHandler from '@project/extension/src/handlers/asbplayerv2/append-logs-handler';

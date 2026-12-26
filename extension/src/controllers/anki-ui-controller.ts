@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { sourceString } from '@project/common/util';
 import type {
     ActiveProfileMessage,

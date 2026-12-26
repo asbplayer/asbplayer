@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 const pictureInPicture = 'picture-in-picture';
 
