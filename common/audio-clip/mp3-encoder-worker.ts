@@ -1,5 +1,6 @@
 import { WavHeader, Mp3Encoder } from 'lamejs';
 import type { SerializableAudioBuffer } from '@project/common/audio-clip/mp3-encoder';
+import { normalizeLoudness } from '@project/common/audio-clip/loudness';
 
 const samplesPerFrame = 1152;
 const bitRate = 192;
@@ -122,9 +123,10 @@ async function encode(audioBuffer: SerializableAudioBuffer) {
 
 export function onMessage() {
     onmessage = async (e) => {
+        const { audioBuffer, normalizeAudio } = e.data;
         postMessage({
             command: 'finished',
-            buffer: await encode(e.data.audioBuffer),
+            buffer: await encode(normalizeAudio ? normalizeLoudness(audioBuffer) : audioBuffer),
         });
     };
 }

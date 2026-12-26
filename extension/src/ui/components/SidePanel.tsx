@@ -493,9 +493,9 @@ export default function SidePanel({
                 const clip = AudioClip.fromCard(item, settings.audioPaddingStart, settings.audioPaddingEnd, false);
 
                 if (clip) {
-                    if (settings.preferMp3) {
+                    if (settings.preferMp3 || settings.normalizeAudio) {
                         const worker = await mp3WorkerFactory();
-                        void clip.toMp3(() => worker).download();
+                        void clip.toMp3(() => worker, { normalizeAudio: settings.normalizeAudio }).download();
                     } else {
                         void clip.download();
                     }

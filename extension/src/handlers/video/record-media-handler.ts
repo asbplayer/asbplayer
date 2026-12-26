@@ -18,6 +18,7 @@ import type AudioRecorderService from '@project/extension/src/services/audio-rec
 import { DrmProtectedStreamError } from '@project/extension/src/services/audio-recorder-service';
 import type { ImageRecordingRequest, RecordedMedia } from '@project/extension/src/services/audio-recorder-delegate';
 import { shouldUseAnimatedWebp } from '@project/extension/src/services/animated-webp-media';
+import { recordedAudioEncoding } from '@project/extension/src/services/recorded-audio-encoding';
 import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class RecordMediaHandler {
@@ -82,13 +83,14 @@ export default class RecordMediaHandler {
         if (message.record) {
             const time = (subtitle.end - subtitle.start) / message.playbackRate + message.audioPaddingEnd;
 
-            if (message.postMineAction !== PostMineAction.showAnkiDialog) {
-                encodeAsMp3 = await this._settingsProvider.getSingle('preferMp3');
-            }
+            const encoding = await recordedAudioEncoding(this._settingsProvider, {
+                forAnkiDialog: message.postMineAction === PostMineAction.showAnkiDialog,
+            });
+            encodeAsMp3 = encoding.encodeAsMp3;
 
             mediaPromise = this._audioRecorder.startWithTimeout(
                 time,
-                encodeAsMp3,
+                encoding,
                 {
                     src: recordMediaCommand.src,
                     tabId,

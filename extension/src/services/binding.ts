@@ -56,6 +56,7 @@ import type {
     CurrentTimeFromVideoMessage,
     CurrentTimeToVideoMessage,
     EncodeMp3InServiceWorkerMessage,
+    RecordedAudioEncoding,
     ExtensionSyncMessage,
     LoadableSubtitleTrack,
     ImageCaptureParams,
@@ -1342,7 +1343,7 @@ export default class Binding {
                                 this._sendAudioBase64(
                                     audioBase64,
                                     startRecordingAudioWithTimeoutMessage.requestId,
-                                    startRecordingAudioWithTimeoutMessage.encodeAsMp3
+                                    startRecordingAudioWithTimeoutMessage
                                 )
                             )
                             .catch((e) => {
@@ -1372,7 +1373,7 @@ export default class Binding {
                                 void this._sendAudioBase64(
                                     audioBase64,
                                     this.currentAudioRecordingRequestId!,
-                                    stopRecordingAudioMessage.encodeAsMp3
+                                    stopRecordingAudioMessage
                                 );
                             })
                             .catch((e) => {
@@ -2422,7 +2423,11 @@ export default class Binding {
         }
     }
 
-    private async _sendAudioBase64(base64: string, requestId: string, encodeAsMp3: boolean) {
+    private async _sendAudioBase64(
+        base64: string,
+        requestId: string,
+        { encodeAsMp3, normalizeAudio }: RecordedAudioEncoding
+    ) {
         if (encodeAsMp3) {
             const encodeMp3Command: VideoToExtensionCommand<EncodeMp3InServiceWorkerMessage> = {
                 sender: 'asbplayer-video',
@@ -2430,6 +2435,7 @@ export default class Binding {
                     command: 'encode-mp3',
                     base64,
                     extension: 'webm',
+                    normalizeAudio,
                 },
                 src: this._registeredVideoSrc,
             };

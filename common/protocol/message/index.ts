@@ -127,12 +127,20 @@ export interface EncodeMp3Message extends MessageWithId {
     readonly messageId: string;
     readonly base64: string;
     readonly extension: string;
+    readonly normalizeAudio?: boolean;
 }
 
 export interface EncodeMp3InServiceWorkerMessage extends Message {
     readonly command: 'encode-mp3';
     readonly base64: string;
     readonly extension: string;
+    readonly normalizeAudio?: boolean;
+}
+
+export interface RecordedAudioEncoding {
+    readonly encodeAsMp3: boolean;
+    // Only takes effect when encoding as MP3
+    readonly normalizeAudio: boolean;
 }
 
 export interface SettingsUpdatedMessage extends Message {
@@ -703,13 +711,12 @@ export interface AnimatedWebpCaptureRequest extends CaptureArea {
     readonly quality: number;
 }
 
-export interface StartRecordingAudioWithTimeoutMessage extends Message {
+export interface StartRecordingAudioWithTimeoutMessage extends Message, RecordedAudioEncoding {
     readonly command: 'start-recording-audio-with-timeout';
     readonly timeout: number;
     // Omitted when the offscreen document already armed a capture for the animated WebP
     readonly streamId?: string;
     readonly requestId: string;
-    readonly encodeAsMp3: boolean;
     readonly image?: AnimatedWebpCaptureRequest;
 }
 
@@ -740,11 +747,10 @@ export interface PrepareAnimatedWebpRecordingResponse {
     readonly error?: string;
 }
 
-export interface StartRecordingAudioWithTimeoutViaCaptureStreamMessage extends Message {
+export interface StartRecordingAudioWithTimeoutViaCaptureStreamMessage extends Message, RecordedAudioEncoding {
     readonly command: 'start-recording-audio-with-timeout';
     readonly timeout: number;
     readonly requestId: string;
-    readonly encodeAsMp3: boolean;
 }
 
 export interface StartRecordingAudioMessage extends Message {
@@ -759,9 +765,8 @@ export interface StartRecordingAudioViaCaptureStreamMessage extends Message {
     readonly requestId: string;
 }
 
-export interface StopRecordingAudioMessage extends Message {
+export interface StopRecordingAudioMessage extends Message, RecordedAudioEncoding {
     readonly command: 'stop-recording-audio';
-    readonly encodeAsMp3: boolean;
 }
 
 export enum StartRecordingErrorCode {

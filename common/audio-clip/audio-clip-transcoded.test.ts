@@ -306,3 +306,66 @@ it('freezes the same source across documents while later conversion advances ind
     await vi.advanceTimersByTimeAsync(500);
     await expect(recorded).resolves.toBeInstanceOf(Blob);
 });
+
+const nextAudio = () => (createdAudio = new Promise((resolve) => (audioCreated = resolve)));
+
+it('plays the source while recording it, then the encoded audio', async () => {
+    const encoder = vi.fn(async () => new Blob(['encoded audio']));
+    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true).toEncoded(encoder, 'mp3', {
+        playEncoded: true,
+    });
+    const events: string[] = [];
+    clip.onEvent('play', () => events.push('play'));
+    clip.onEvent('pause', () => events.push('pause'));
+
+    await clip.play();
+    const source = await createdAudio;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(source.play).toHaveBeenCalled();
+    expect(encoder).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(encoder).toHaveBeenCalledTimes(1);
+    expect(clip.playing).toBe(false);
+
+    const encodedAudio = nextAudio();
+    events.length = 0;
+    await clip.play();
+    const encoded = await encodedAudio;
+    await expect((await fetch(encoded.src)).text()).resolves.toBe('encoded audio');
+    expect(clip.playing).toBe(true);
+    encoded.onended?.();
+    expect(clip.playing).toBe(false);
+    expect(events).toEqual(['play', 'pause']);
+
+    await clip.blob();
+    expect(encoder).toHaveBeenCalledTimes(1);
+});
+
+it('does not start recording for a preview that was stopped before it began', async () => {
+    const encoder = vi.fn(async (blob: Blob) => blob);
+    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true).toEncoded(encoder, 'mp3', {
+        playEncoded: true,
+    });
+    const play = clip.play();
+    clip.stop();
+    await play;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(clip.playing).toBe(false);
+    expect(encoder).not.toHaveBeenCalled();
+});
+
+it('can still export after a preview is stopped halfway', async () => {
+    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true).toEncoded(
+        async () => new Blob(['encoded audio']),
+        'mp3',
+        { playEncoded: true }
+    );
+    await clip.play();
+    await createdAudio;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(clip.playing).toBe(true);
+    clip.stop();
+    const exported = clip.blob();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(await (await exported).text()).toBe('encoded audio');
+});

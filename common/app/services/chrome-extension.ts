@@ -212,6 +212,10 @@ export default class ChromeExtension {
         return this.installed && gte(this.version, '1.25.0');
     }
 
+    get supportsAudioNormalization() {
+        return this.installed && gte(this.version, '1.25.0');
+    }
+
     get supportsBackgroundClipboardWrite() {
         return this.installed && gte(this.version, '1.25.0');
     }

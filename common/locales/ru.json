@@ -487,6 +487,7 @@
         "misc": "Разное",
         "tools": "Tools",
         "mp3Preference": "Перекодировать аудио в MP3 (медленнее)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "Тип Anki-записи",
         "pages": "Pages",
         "preCacheSubtitleDom": "Предварительная загрузка DOM субтитров",

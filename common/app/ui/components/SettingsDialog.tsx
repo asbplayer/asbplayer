@@ -155,6 +155,7 @@ export default function SettingsDialog({
                         extension.supportsUpdateLastSentenceWithSameSubtitleText
                     }
                     extensionSupportsAnimatedImageCapture={extension.supportsAnimatedImageCapture}
+                    extensionSupportsAudioNormalization={extension.supportsAudioNormalization}
                     pageConfigs={extension.pageConfig}
                     globalStateProvider={globalStateProvider}
                     insideApp

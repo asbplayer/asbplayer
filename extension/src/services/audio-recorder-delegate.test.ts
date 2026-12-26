@@ -28,6 +28,9 @@ const captureParams: ImageCaptureParams = {
 };
 const image = { captureParams, armed: false };
 
+const mp3 = { encodeAsMp3: true, normalizeAudio: true };
+const unencoded = { encodeAsMp3: false, normalizeAudio: false };
+
 describe('OffscreenAudioRecorder', () => {
     let sendMessage: Mock<(command: any) => Promise<unknown>>;
     let recorder: OffscreenAudioRecorder;
@@ -55,13 +58,14 @@ describe('OffscreenAudioRecorder', () => {
     });
 
     it('records audio only with a new stream when no image is requested', async () => {
-        await recorder.startWithTimeout(1000, true, 'id', requester);
+        await recorder.startWithTimeout(1000, mp3, 'id', requester);
 
         expect(sentMessages()).toEqual([
             {
                 command: 'start-recording-audio-with-timeout',
                 timeout: 1000,
                 encodeAsMp3: true,
+                normalizeAudio: true,
                 streamId: 'stream',
                 requestId: 'id',
                 image: undefined,
@@ -78,7 +82,7 @@ describe('OffscreenAudioRecorder', () => {
     });
 
     it('uses the armed capture instead of a new stream', async () => {
-        await recorder.startWithTimeout(1000, false, 'id', requester, { captureParams, armed: true });
+        await recorder.startWithTimeout(1000, unencoded, 'id', requester, { captureParams, armed: true });
 
         expect(sentMessages()).toHaveLength(1);
         expect(sentMessages()[0]).toMatchObject({ streamId: undefined, image: animatedWebp });
@@ -88,7 +92,7 @@ describe('OffscreenAudioRecorder', () => {
         sendMessage.mockResolvedValueOnce({ started: false, armedCaptureMissing: true });
 
         await expect(
-            recorder.startWithTimeout(1000, false, 'id', requester, { captureParams, armed: true })
+            recorder.startWithTimeout(1000, unencoded, 'id', requester, { captureParams, armed: true })
         ).resolves.toEqual({ started: true });
         expect(sentMessages().map((message) => message.streamId)).toEqual([undefined, 'stream']);
     });
@@ -117,7 +121,7 @@ describe('OffscreenAudioRecorder', () => {
             }
         };
 
-        const response = await recorder.startWithTimeout(1000, false, 'id', requester, image);
+        const response = await recorder.startWithTimeout(1000, unencoded, 'id', requester, image);
 
         expect(response).toEqual({
             started: false,

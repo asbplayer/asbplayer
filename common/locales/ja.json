@@ -487,6 +487,7 @@
         "misc": "その他",
         "tools": "Tools",
         "mp3Preference": "音声を mp3 形式で再録音（低速）",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "メモタイプ",
         "pages": "ページ",
         "preCacheSubtitleDom": "字幕DOMをキャッシュ",

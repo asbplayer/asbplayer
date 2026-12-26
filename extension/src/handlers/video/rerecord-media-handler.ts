@@ -12,6 +12,7 @@ import type { CardPublisher } from '@project/extension/src/services/card-publish
 import type { SettingsProvider } from '@project/common/settings';
 import type AudioRecorderService from '@project/extension/src/services/audio-recorder-service';
 import { DrmProtectedStreamError } from '@project/extension/src/services/audio-recorder-service';
+import { recordedAudioEncoding } from '@project/extension/src/services/recorded-audio-encoding';
 import { sendToTab } from '@project/extension/src/services/messaging';
 
 export default class RerecordMediaHandler {
@@ -35,9 +36,11 @@ export default class RerecordMediaHandler {
 
     async handle(command: Command<Message>, sender: Browser.runtime.MessageSender) {
         const rerecordCommand = command as VideoToExtensionCommand<RerecordMediaMessage>;
+        // The Anki dialog is shown again after rerecording
+        const encoding = await recordedAudioEncoding(this._settingsProvider, { forAnkiDialog: true });
         const baseAudioModel: AudioModel = {
             base64: '',
-            extension: 'webm',
+            extension: encoding.encodeAsMp3 ? 'mp3' : 'webm',
             paddingStart: rerecordCommand.message.audioPaddingStart,
             paddingEnd: rerecordCommand.message.audioPaddingEnd,
             start: rerecordCommand.message.timestamp,
@@ -55,7 +58,7 @@ export default class RerecordMediaHandler {
             const { audioBase64 } = await this._audioRecorder.startWithTimeout(
                 rerecordCommand.message.duration / rerecordCommand.message.playbackRate +
                     rerecordCommand.message.audioPaddingEnd,
-                false,
+                encoding,
                 { src: rerecordCommand.src, tabId }
             );
             audio = {

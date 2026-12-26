@@ -487,6 +487,7 @@
         "misc": "Otros",
         "tools": "Tools",
         "mp3Preference": "Recodificar audio como MP3 (más lento)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "Tipo de Nota",
         "pages": "Páginas",
         "preCacheSubtitleDom": "Precargar DOM de Subtítulos",

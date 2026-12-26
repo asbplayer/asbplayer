@@ -9,6 +9,7 @@ import type {
     StartRecordingResponse,
     StopRecordingResponse,
     EncodeMp3InServiceWorkerMessage,
+    RecordedAudioEncoding,
     AnimatedWebpCaptureRequest,
     ArmAnimatedWebpCaptureMessage,
     ArmAnimatedWebpCaptureResponse,
@@ -32,15 +33,19 @@ configureExtensionLogProvider();
 
 const audioRecorder = new AudioRecorder();
 
-const _encodeMp3 = async (base64: string) => {
+const _encodeMp3 = async (base64: string, normalizeAudio: boolean) => {
     const blob = await (await fetch('data:audio/webm;base64,' + base64)).blob();
-    const mp3Blob = await Mp3Encoder.encode(blob, mp3WorkerFactory);
+    const mp3Blob = await Mp3Encoder.encode(blob, mp3WorkerFactory, { normalizeAudio });
     return bufferToBase64(await mp3Blob.arrayBuffer());
 };
 
-const _sendAudioBase64 = async (base64: string, requestId: string, encodeAsMp3: boolean) => {
+const _sendAudioBase64 = async (
+    base64: string,
+    requestId: string,
+    { encodeAsMp3, normalizeAudio }: RecordedAudioEncoding
+) => {
     if (encodeAsMp3) {
-        base64 = await _encodeMp3(base64);
+        base64 = await _encodeMp3(base64, normalizeAudio);
     }
 
     const command: OffscreenDocumentToExtensionCommand<AudioBase64Message> = {
@@ -112,7 +117,11 @@ const _startAnimatedWebpCapture = async (
 
 const failedAnimatedWebp: AnimatedWebpResult = { base64: '' };
 
-const _sendAnimatedWebp = async (recording: Promise<AnimatedWebpResult>, requestId: string, encodeAsMp3: boolean) => {
+const _sendAnimatedWebp = async (
+    recording: Promise<AnimatedWebpResult>,
+    requestId: string,
+    { encodeAsMp3, normalizeAudio }: RecordedAudioEncoding
+) => {
     const { base64, audioBase64, imageError } = await recording.catch((e) => {
         asbError('recording/animated-webp', e);
         return failedAnimatedWebp;
@@ -126,7 +135,7 @@ const _sendAnimatedWebp = async (recording: Promise<AnimatedWebpResult>, request
 
     if (audio && encodeAsMp3) {
         try {
-            audio = await _encodeMp3(audio);
+            audio = await _encodeMp3(audio, normalizeAudio);
         } catch (e) {
             asbError('recording/encoding', e);
             audio = '';
@@ -196,7 +205,7 @@ window.onload = async () => {
                 case 'start-recording-audio-with-timeout': {
                     const startRecordingAudioWithTimeoutMessage =
                         request.message as StartRecordingAudioWithTimeoutMessage;
-                    const { image, streamId, requestId, encodeAsMp3, timeout } = startRecordingAudioWithTimeoutMessage;
+                    const { image, streamId, requestId, timeout } = startRecordingAudioWithTimeoutMessage;
 
                     if (!_canStart(image !== undefined)) {
                         sendResponse(recordingInProgressResponse);
@@ -213,7 +222,11 @@ window.onload = async () => {
                                 }
 
                                 sendResponse({ started: true });
-                                return _sendAnimatedWebp(capture.result, requestId, encodeAsMp3);
+                                return _sendAnimatedWebp(
+                                    capture.result,
+                                    requestId,
+                                    startRecordingAudioWithTimeoutMessage
+                                );
                             })
                             .catch((e) => {
                                 asbError('recording/animated-webp', e);
@@ -242,7 +255,7 @@ window.onload = async () => {
                             _sendAudioBase64(
                                 audioBase64,
                                 startRecordingAudioWithTimeoutMessage.requestId,
-                                startRecordingAudioWithTimeoutMessage.encodeAsMp3
+                                startRecordingAudioWithTimeoutMessage
                             )
                         )
                         .catch((e) => {
@@ -316,7 +329,7 @@ window.onload = async () => {
                         void _sendAnimatedWebp(
                             animatedWebpCapture.result,
                             currentRequestId!,
-                            stopRecordingAudioMessage.encodeAsMp3
+                            stopRecordingAudioMessage
                         ).finally(() => {
                             releaseAnimatedWebpCapture(animatedWebpCapture);
                             animatedWebpBusy = false;
@@ -332,11 +345,7 @@ window.onload = async () => {
                             };
 
                             sendResponse(successResponse);
-                            void _sendAudioBase64(
-                                audioBase64,
-                                currentRequestId!,
-                                stopRecordingAudioMessage.encodeAsMp3
-                            );
+                            void _sendAudioBase64(audioBase64, currentRequestId!, stopRecordingAudioMessage);
                         })
                         .catch((e) => {
                             let errorCode: StopRecordingErrorCode;
@@ -365,9 +374,9 @@ window.onload = async () => {
                 }
                 case 'encode-mp3': {
                     const encodeMp3Message = request.message as EncodeMp3InServiceWorkerMessage;
-                    const { base64, extension } = encodeMp3Message;
+                    const { base64, extension, normalizeAudio } = encodeMp3Message;
 
-                    Mp3Encoder.encode(base64ToBlob(base64, `audio/${extension}`), mp3WorkerFactory)
+                    Mp3Encoder.encode(base64ToBlob(base64, `audio/${extension}`), mp3WorkerFactory, { normalizeAudio })
                         .then((blob) => blob.arrayBuffer())
                         .then((buffer) => sendResponse(bufferToBase64(buffer)))
                         .catch((error) => {

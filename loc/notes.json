@@ -330,6 +330,7 @@
         "settings.miningHistoryStorageLimit": "The maximum number of cards in the user's mining history that will be preserved across asbplayer page reloads.",
         "settings.misc": "Section heading for misc settings.",
         "settings.mp3Preference": "Setting to re-encode the audio-recordings as an mp3 before creating a card in Anki. If this setting is disabled, audio would be sent to Anki in a different format.",
+        "settings.normalizeAudio": "When this setting is enabled, the volume of audio recorded while mining is adjusted so that all recordings sound about equally loud.",
         "settings.noteType": "Anki note type.",
         "settings.postMinePlayback": "Label for setting that controls video playback state following a mining action.",
         "settings.preCacheSubtitleDom": "Label for setting that determines whether to pre-cache subtitle DOM.",

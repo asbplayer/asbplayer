@@ -21,6 +21,7 @@ interface Props {
     settings: AsbplayerSettings;
     onSettingChanged: <K extends keyof AsbplayerSettings>(key: K, value: AsbplayerSettings[K]) => Promise<void>;
     showWebmMediaFragmentSettings?: boolean;
+    supportsAudioNormalization?: boolean;
     supportsUpdateLastWithSameSubtitleText?: boolean;
     supportsUpdateLastSentenceWithSameSubtitleText: boolean;
 }
@@ -28,6 +29,7 @@ interface Props {
 const MiningSettingsTab: React.FC<Props> = ({
     settings,
     onSettingChanged,
+    supportsAudioNormalization,
     supportsUpdateLastWithSameSubtitleText,
     supportsUpdateLastSentenceWithSameSubtitleText,
     showWebmMediaFragmentSettings = true,
@@ -51,6 +53,7 @@ const MiningSettingsTab: React.FC<Props> = ({
         postMiningPlaybackState,
         recordWithAudioPlayback,
         preferMp3,
+        normalizeAudio,
         copyToClipboardOnMine,
         alwaysUseSubtitleForSentence,
         updateLastCardSentenceForSameSubtitle,
@@ -245,6 +248,18 @@ const MiningSettingsTab: React.FC<Props> = ({
                 label={t('settings.mp3Preference')}
                 labelPlacement="start"
             />
+            {supportsAudioNormalization && (
+                <SwitchLabelWithHoverEffect
+                    control={
+                        <Switch
+                            checked={normalizeAudio}
+                            onChange={(event) => onSettingChanged('normalizeAudio', event.target.checked)}
+                        />
+                    }
+                    label={t('settings.normalizeAudio')}
+                    labelPlacement="start"
+                />
+            )}
 
             <NumericSettingInput
                 label={t('settings.audioPaddingStart')}

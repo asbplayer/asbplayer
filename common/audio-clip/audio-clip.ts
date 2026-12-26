@@ -768,83 +768,70 @@ class TranscodedAudioData implements AudioData {
     }
 }
 
-class Mp3AudioData implements AudioData {
-    private readonly data: AudioData;
-    private readonly workerFactory: () => Worker;
-    private _blob?: Blob;
+/** Plays a finished audio blob from start to end. */
+class BlobPlayer {
+    private readonly _callbacks: AudioClipEventCallbacks;
+    private _audio?: HTMLAudioElement;
 
-    constructor(data: AudioData, workerFactory: () => Worker) {
-        this.data = data;
-        this.workerFactory = workerFactory;
-    }
-
-    get name() {
-        return this.data.name;
-    }
-
-    get extension(): AudioModel['extension'] {
-        return 'mp3';
-    }
-
-    get start() {
-        return this.data.start;
-    }
-
-    async base64() {
-        return audioDataToBase64(this);
-    }
-
-    async play() {
-        await this.data.play();
+    constructor(callbacks: AudioClipEventCallbacks) {
+        this._callbacks = callbacks;
     }
 
     get playing() {
-        return this.data.playing;
+        return this._audio !== undefined;
     }
 
-    onEvent(name: AudioClipEvent, callback: () => void): () => void {
-        return this.data.onEvent(name, callback);
+    async play(blob: Blob) {
+        const audio = new Audio();
+        audio.src = URL.createObjectURL(blob);
+        this._audio = audio;
+        audio.onended = () => this.stop();
+
+        try {
+            await audio.play();
+        } catch (error) {
+            // Stopping before playback has started also rejects
+            if (this._audio !== audio) return;
+            this.stop();
+            throw error;
+        }
+
+        if (this._audio === audio) invokeCallbacks('play', this._callbacks);
     }
 
     stop() {
-        this.data.stop();
+        const audio = this._audio;
+        if (audio === undefined) return;
+        this._audio = undefined;
+        audio.onended = null;
+        audio.pause();
+        URL.revokeObjectURL(audio.src);
+        invokeCallbacks('pause', this._callbacks);
     }
+}
 
-    async blob() {
-        if (!this._blob) {
-            this._blob = await Mp3Encoder.encode(await this.data.blob(), this.workerFactory);
-        }
-
-        return this._blob;
-    }
-
-    slice(start: number, end: number) {
-        return new Mp3AudioData(this.data.slice(start, end), this.workerFactory);
-    }
-
-    isSliceable() {
-        return this.data.isSliceable();
-    }
-
-    async sourceDurationMs() {
-        return this.data.sourceDurationMs?.();
-    }
-
-    get error() {
-        return this.data.error;
-    }
+interface EncodedAudioOptions {
+    /** Play the encoded audio instead of the source once it's available, for encoders that change how it sounds. */
+    readonly playEncoded?: boolean;
 }
 
 class EncodedAudioData implements AudioData {
     private readonly _data: AudioData;
     private readonly _encoder: (blob: Blob, extension: string) => Promise<Blob>;
-    private readonly _extension: string;
+    private readonly _options: EncodedAudioOptions;
+    private readonly _callbacks: AudioClipEventCallbacks = { play: [], pause: [], error: [] };
+    private readonly _player = new BlobPlayer(this._callbacks);
     private _blob?: Blob;
+    private _playRequest = 0;
 
-    constructor(data: AudioData, encoder: (blob: Blob, extension: string) => Promise<Blob>, extension: string) {
+    constructor(
+        data: AudioData,
+        encoder: (blob: Blob, extension: string) => Promise<Blob>,
+        options: EncodedAudioOptions = {}
+    ) {
         this._data = data;
         this._encoder = encoder;
-        this._extension = extension;
+        this._options = options;
     }
 
     get name() {
@@ -864,18 +851,50 @@ class EncodedAudioData implements AudioData {
     }
 
     async play() {
+        if (!this._options.playEncoded) {
+            await this._data.play();
+            return;
+        }
+
+        if (this.playing) {
+            this.stop();
+            return;
+        }
+
+        if (this._blob !== undefined) {
+            await this._player.play(this._blob);
+            return;
+        }
+
+        // Files are recorded in real time, so rather than waiting for that in silence, play the source and encode the
+        // recording made along the way for the next time.
+        const request = ++this._playRequest;
         await this._data.play();
+
+        // Nothing is being recorded if it was stopped before it began, and asking for the blob would start a recording
+        if (request === this._playRequest) {
+            this.blob().catch((error) => {
+                if (!(error instanceof ClippingCancelledError)) asbError('audio-clip', error);
+            });
+        }
     }
 
     get playing() {
-        return this._data.playing;
+        return this._player.playing || this._data.playing;
     }
 
     onEvent(name: AudioClipEvent, callback: () => void): () => void {
-        return this._data.onEvent(name, callback);
+        const removeFromData = this._data.onEvent(name, callback);
+        this._callbacks[name].push(callback);
+        return () => {
+            removeFromData();
+            removeCallback(this._callbacks[name], callback);
+        };
     }
 
     stop() {
+        ++this._playRequest;
+        this._player.stop();
         this._data.stop();
     }
 
@@ -888,7 +907,7 @@ class EncodedAudioData implements AudioData {
     }
 
     slice(start: number, end: number) {
-        return new EncodedAudioData(this._data.slice(start, end), this._encoder, this._extension);
+        return new EncodedAudioData(this._data.slice(start, end), this._encoder, this._options);
     }
 
     isSliceable() {
@@ -1047,20 +1066,22 @@ export default class AudioClip {
         download(blob, this.name);
     }
 
-    toMp3(mp3WorkerFactory: () => Worker) {
-        if (this.data instanceof Mp3AudioData) {
-            return this;
-        }
-
-        if (this.data.extension === 'mp3') {
-            return this;
-        }
-
-        return new AudioClip(new Mp3AudioData(this.data, mp3WorkerFactory));
+    toMp3(mp3WorkerFactory: () => Worker, { normalizeAudio = false }: { normalizeAudio?: boolean } = {}): AudioClip {
+        return this.toEncoded((blob) => Mp3Encoder.encode(blob, mp3WorkerFactory, { normalizeAudio }), 'mp3', {
+            playEncoded: normalizeAudio,
+        });
     }
 
-    toEncoded(encoder: (blob: Blob, extension: string) => Promise<Blob>, extension: string) {
-        return new AudioClip(new EncodedAudioData(this.data, encoder, extension));
+    toEncoded(
+        encoder: (blob: Blob, extension: string) => Promise<Blob>,
+        extension: 'mp3',
+        options?: EncodedAudioOptions
+    ): AudioClip {
+        if (this.data.extension === extension) {
+            return this;
+        }
+
+        return new AudioClip(new EncodedAudioData(this.data, encoder, options));
     }
 
     slice(start: number, end: number) {
@@ -1106,11 +1127,13 @@ export const audioModelFromCard = async (
         paddingEnd,
         recordAudibly,
         mp3WorkerFactory,
+        normalizeAudio,
     }: {
         paddingStart: number;
         paddingEnd: number;
         recordAudibly: boolean;
         mp3WorkerFactory?: () => Worker;
+        normalizeAudio?: boolean;
     }
 ): Promise<AudioModel | undefined> => {
     if (card.audio !== undefined) {
@@ -1127,7 +1150,7 @@ export const audioModelFromCard = async (
         return { base64: '', extension: 'webm', paddingStart, paddingEnd, error: clip.error };
     }
 
-    const encoded = mp3WorkerFactory === undefined ? clip : clip.toMp3(mp3WorkerFactory);
+    const encoded = mp3WorkerFactory === undefined ? clip : clip.toMp3(mp3WorkerFactory, { normalizeAudio });
 
     try {
         return {

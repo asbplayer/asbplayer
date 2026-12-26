@@ -6,7 +6,11 @@ export interface SerializableAudioBuffer {
 }
 
 export default class Mp3Encoder {
-    static async encode(blob: Blob, workerFactory: () => Worker | Promise<Worker>): Promise<Blob> {
+    static async encode(
+        blob: Blob,
+        workerFactory: () => Worker | Promise<Worker>,
+        { normalizeAudio = false }: { normalizeAudio?: boolean } = {}
+    ): Promise<Blob> {
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = async (e) => {
@@ -29,6 +33,7 @@ export default class Mp3Encoder {
                     const worker = workerValue instanceof Worker ? workerValue : await workerValue;
                     worker.postMessage({
                         command: 'encode',
+                        normalizeAudio,
                         audioBuffer: {
                             channels: channels,
                             numberOfChannels: audioBuffer.numberOfChannels,
