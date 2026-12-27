@@ -9,7 +9,7 @@ import { Yomitan } from '@project/common/integrations/yomitan';
 import { findTokenContainingSearch } from '@project/common/annotations/token-navigation';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
 import type { TokenSelectionRequestOptions } from '@project/common/app/ui/hooks/use-token-selection';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 const findDelayMs = 300;
 

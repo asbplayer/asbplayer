@@ -44,7 +44,7 @@ import type {
 } from '@project/common';
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type {
     AnkiSettings,
     ApplyStrategy,

@@ -1,5 +1,5 @@
 import type { IndexedSubtitleModel } from '@project/common';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
 import type {
     PlaybackTimelineBlock,

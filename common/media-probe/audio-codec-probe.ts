@@ -7,7 +7,7 @@ import {
 } from '@project/common/media-probe/iso-bmff';
 import { matroskaAudioTracks } from '@project/common/media-probe/matroska';
 import { ebmlHeaderId, ebmlHeaderIdBytes } from '@project/common/media-probe/ebml';
-import { asbTrace, asbWarn } from '@project/common/util/log';
+import { asbTrace, asbWarn } from '@project/common/log';
 
 export interface ProbedAudioTrack {
     /** Position among the audio tracks, matching ffmpeg's `0:a:<index>` stream specifier. */

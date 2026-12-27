@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 /**
  * Prevents concurrent calls to recreate(), since interleaving calls could call `create`

@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { useEffect, useState } from 'react';
 import { supportedLanguages as defaultSupportedLanguages } from '@project/common/settings';
 import { fetchSupportedLanguages } from '@project/extension/src/services/localization-fetcher';

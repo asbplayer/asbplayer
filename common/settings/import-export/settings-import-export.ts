@@ -27,7 +27,7 @@ import {
 import { ankiExportModes, SubtitleHtml } from '@project/common/model';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import { defaultSettings, ensureConsistencyOnRead } from '@project/common/settings/settings-provider';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import { download, getCurrentTimeString } from '@project/common/util';
 
 // All schemas are strict, including nested ones. `validateSettings`

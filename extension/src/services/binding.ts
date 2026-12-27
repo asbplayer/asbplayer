@@ -32,7 +32,7 @@ import type { SubtitleOffsetOptions } from '@project/common/playback/playback-en
 
 import type { RecipeShortcut } from '@project/common/key-binder/key-binder';
 
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import { extensionBackgroundClipboardWrite } from '@/services/clipboard';
 import {

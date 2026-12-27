@@ -9,7 +9,7 @@ import type {
 } from '@project/common/dictionary-db';
 import type { DictionarySettings, SettingsProvider, TokenStatusConfig, TokenStatus } from '@project/common/settings';
 import { defaultSettings, dictionaryTrackEnabled, NUM_TOKEN_STATUSES } from '@project/common/settings';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 const publicationIntervalMs = 1000;
 

@@ -1,4 +1,4 @@
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import { ensureStoragePersisted, retryWithAnimationFrame } from '@project/common/util';
 import type {
     OpenStatisticsMessage,

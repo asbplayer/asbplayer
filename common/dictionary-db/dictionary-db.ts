@@ -1,4 +1,4 @@
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 import { HAS_LETTER_REGEX, normalizeToken } from '@project/common/util';
 import { getTokenStatus } from '@project/common/dictionary-db/token-status';
 import type { DictionaryBuildAnkiCacheState, DictionaryBuildWaniKaniCacheState } from '@project/common';

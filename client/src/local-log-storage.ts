@@ -1,20 +1,32 @@
-import type { LogLine, LogSnapshot, LogStorage } from '@project/common/util/log-utils';
-import { LOG_LINES_KEY, trimLogLines } from '@project/common/util/log-utils';
+import { ChunkedLogStorage } from '@project/common/log';
+import type { LogLine, LogSnapshot, LogStorage } from '@project/common/log';
 
 export class LocalLogStorage implements LogStorage {
-    constructor(private readonly storage: Storage = window.sessionStorage) {}
+    private readonly chunked: ChunkedLogStorage;
 
-    async append(lines: readonly LogLine[]): Promise<void> {
-        if (lines.length === 0) return;
-        this.storage.setItem(LOG_LINES_KEY, JSON.stringify(trimLogLines([...this.readLines(), ...lines])));
+    constructor(storage: Storage = window.sessionStorage) {
+        this.chunked = new ChunkedLogStorage({
+            get: async (keys) => {
+                const result: Record<string, unknown> = {};
+                for (const key of keys) {
+                    const raw = storage.getItem(key);
+                    if (raw !== null) result[key] = JSON.parse(raw);
+                }
+                return result;
+            },
+            set: async (items) => {
+                for (const [key, value] of Object.entries(items)) {
+                    storage.setItem(key, JSON.stringify(value));
+                }
+            },
+        });
     }
 
-    async getLogs(): Promise<LogSnapshot> {
-        return { lines: this.readLines() };
+    append(lines: readonly LogLine[]): Promise<void> {
+        return this.chunked.append(lines);
     }
 
-    private readLines(): LogLine[] {
-        const value = this.storage.getItem(LOG_LINES_KEY);
-        return value === null ? [] : (JSON.parse(value) as LogLine[]);
+    getLogs(): Promise<LogSnapshot> {
+        return this.chunked.getLogs();
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type { TranscodedAudioPayload } from '@project/common';
 
 const videoLoadNoticeDelayMs = 3_000;

@@ -24,7 +24,7 @@ import Stack from '@mui/material/Stack';
 import ListItem from '@mui/material/ListItem';
 import Tooltip from '@mui/material/Tooltip';
 import type { ButtonBaseActions } from '@mui/material/ButtonBase';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 interface Props {
     open: boolean;

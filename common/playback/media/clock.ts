@@ -1,4 +1,4 @@
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export type ClockEvent = 'stop' | 'start' | 'settime' | 'timeupdate';
 

@@ -1,5 +1,5 @@
 import { audioBufferedRange } from '@project/common/audio-transcode/streaming-audio';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type {
     AudioPlaybackEvent,
     AudioPlaybackSettings,

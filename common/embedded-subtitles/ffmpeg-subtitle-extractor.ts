@@ -5,7 +5,7 @@ import type {
     ExtractedSubtitleFile,
     SubtitleExtractionOptions,
 } from '@project/common/embedded-subtitles/subtitle-source';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 /** Only the website loads this adapter. Shared subtitle code uses SubtitleHost. */
 export const extractSubtitleTracks = async ({

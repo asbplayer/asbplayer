@@ -1,4 +1,4 @@
-import { asbError, asbInfo } from '@project/common/util/log';
+import { asbError, asbInfo } from '@project/common/log';
 import { extractText, fromBatches, sourceString } from '@project/common/util';
 import { AudioClip } from '@project/common/audio-clip';
 import type { AnkiExportMode, CardModel, Progress, Fetcher } from '@project/common';

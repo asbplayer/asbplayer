@@ -1,5 +1,5 @@
 import type { Command, Message } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { CommandHandler } from '@project/extension/src/handlers/command-handler';
 import { errorReply } from '@project/extension/src/services/messaging';
 

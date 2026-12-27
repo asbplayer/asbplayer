@@ -5,7 +5,7 @@ import type {
     Message,
 } from '@project/common';
 import { clipboardWrite, isClipboardPngDataUrl, isClipboardText } from '@project/common/util/clipboard';
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 import { isClipboardAppOrigin, isClipboardExtensionOrigin, originOf } from '@/services/clipboard';
 import { sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
 

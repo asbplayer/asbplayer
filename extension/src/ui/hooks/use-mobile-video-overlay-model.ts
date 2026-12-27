@@ -1,4 +1,4 @@
-import { asbLog } from '@project/common/util/log';
+import { asbLog } from '@project/common/log';
 import type {
     MobileOverlayToVideoCommand,
     MobileOverlayModel,

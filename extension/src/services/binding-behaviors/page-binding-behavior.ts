@@ -1,5 +1,5 @@
 import { seekWithNudge } from '@project/common/util';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 export interface PageBindingBehaviorCallbacks {
     onSeekStarted(): void;

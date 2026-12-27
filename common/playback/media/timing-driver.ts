@@ -1,4 +1,4 @@
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import type { PlaybackTimelineTransitionCause } from '@project/common/playback/plan/playback-plan-executor';
 import type { VideoPlaybackEvent, VideoPlaybackState } from '@project/common/playback/media/media';
 

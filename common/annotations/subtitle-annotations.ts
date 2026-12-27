@@ -6,7 +6,7 @@ import {
     originalTokenizationsEqual,
 } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import { areTokenizationsEqual } from '@project/common/util';
 import type { InternalToken } from '@project/common/annotations/render-annotations';
 import type {

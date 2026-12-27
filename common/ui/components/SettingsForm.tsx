@@ -27,7 +27,7 @@ import StreamingVideoSettingsTab from '@project/common/ui/components/StreamingVi
 import MiscSettingsTab from '@project/common/ui/components/MiscSettingsTab';
 import PlaybackSettingsTab from '@project/common/ui/components/PlaybackSettingsTab';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
-import type { LogProvider } from '@project/common/util/log';
+import type { LogProvider } from '@project/common/log';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import type { TutorialBubbleProps } from '@project/common/ui/components/TutorialBubble';
 

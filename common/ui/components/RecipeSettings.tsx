@@ -44,7 +44,7 @@ import RecipeSummary from '@project/common/ui/components/RecipeSummary';
 import NoWrapButton from '@project/common/ui/components/NoWrapButton';
 import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 import { clipboardWrite } from '@project/common/util/clipboard';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { playbackModeLabelLocKey } from '@project/common/playback/controllers/playback-mode-controller';
 
 interface Props {

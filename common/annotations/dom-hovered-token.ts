@@ -1,4 +1,4 @@
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import {
     ASB_TOKEN_CLASS,
     ASB_TOKEN_SELECTED_CLASS,

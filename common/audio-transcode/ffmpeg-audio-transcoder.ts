@@ -2,7 +2,7 @@ import type { FfmpegSession } from '@project/ffmpeg';
 import { FfmpegError } from '@project/ffmpeg/session';
 import { ffmpegMetadata } from '@project/ffmpeg/metadata';
 import { finalizeWebmAudio, webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type { AudioTranscodeOptions } from '@project/common/audio-transcode';
 
 /** Only the website loads this implementation; shared UI imports the host interface instead. */

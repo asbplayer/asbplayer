@@ -10,7 +10,7 @@ import {
     TokenMatchStrategyPriority,
 } from '@project/common/settings';
 import type { TokenStatusInfo } from '@project/common/dictionary-db';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import { isKanaOnly, normalizeToken } from '@project/common/util';
 import { getTokenStatus, dedupeTokenStatusInfos } from '@project/common/dictionary-db/token-status';
 import type { ScriptLemmas, TrackState } from '@project/common/annotations/track-state';

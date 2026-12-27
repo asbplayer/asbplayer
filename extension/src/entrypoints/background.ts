@@ -14,7 +14,7 @@
  * - When an extension page answers a message itself, the background must not answer first: the
  *   handler returns `true` without replying (see RequestModelHandler).
  */
-import { asbError, configureLogProvider, LogProvider } from '@project/common/util/log';
+import { asbError, configureLogProvider, LogProvider } from '@project/common/log';
 import { SessionLogStorage } from '@/services/session-log-storage';
 import AppendLogsHandler from '@/handlers/asbplayerv2/append-logs-handler';
 import GetLogsHandler from '@/handlers/asbplayerv2/get-logs-handler';

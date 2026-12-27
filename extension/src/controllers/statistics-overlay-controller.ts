@@ -16,7 +16,7 @@ import type {
     StatisticsOverlayToTabCommand,
 } from '@project/common';
 import type Binding from '@/services/binding';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 type State = 'open' | 'fullscreen' | 'closed';
 

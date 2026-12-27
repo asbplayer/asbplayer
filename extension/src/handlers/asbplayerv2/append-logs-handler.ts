@@ -1,5 +1,5 @@
 import type { AppendLogsMessage, Command, Message } from '@project/common';
-import type { LogStorage } from '@project/common/util/log-utils';
+import type { LogStorage } from '@project/common/log';
 
 export default class AppendLogsHandler {
     readonly sender = 'asbplayerv2';

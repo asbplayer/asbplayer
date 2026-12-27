@@ -3,8 +3,8 @@ import {
     formatLogLine,
     trimLogLines,
     MAX_LOG_MESSAGE_LENGTH,
-} from '@project/common/util/log-utils';
-import type { LogLevel, LogLine, LogStorage } from '@project/common/util/log-utils';
+} from '@project/common/log/log-utils';
+import type { LogLevel, LogLine, LogStorage } from '@project/common/log/log-utils';
 
 export class LogProvider {
     private writeQueue: Promise<void> = Promise.resolve();

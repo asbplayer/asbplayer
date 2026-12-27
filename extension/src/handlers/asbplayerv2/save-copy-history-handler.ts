@@ -1,5 +1,5 @@
 import type { Command, Message, SaveCopyHistoryMessage } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import { errorReply } from '@project/extension/src/services/messaging';
 

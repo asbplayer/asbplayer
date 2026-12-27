@@ -1,4 +1,4 @@
-import { asbInfo } from '@project/common/util/log';
+import { asbInfo } from '@project/common/log';
 import {
     humanReadableTime,
     surroundingSubtitlesAroundInterval,

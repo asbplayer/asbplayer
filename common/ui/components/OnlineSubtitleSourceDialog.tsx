@@ -31,7 +31,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import SettingsIcon from '@mui/icons-material/Settings';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 
 interface OnlineSubtitleImportCandidate {
     name: string;

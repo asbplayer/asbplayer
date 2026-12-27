@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { RectModel } from '@project/common/model';
 import { detectBlackBars } from '@project/common/image-processing/black-bars';
 

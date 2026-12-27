@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { bufferToBase64 } from '@project/common/util/base64';
 
 export class TimedRecordingInProgressError extends Error {}

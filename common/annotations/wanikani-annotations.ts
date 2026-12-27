@@ -1,4 +1,4 @@
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 import type { DictionaryBuildWaniKaniCacheState, DictionaryBuildWaniKaniCacheStateError } from '@project/common';
 import {
     DictionaryBuildWaniKaniCacheStateErrorCode,

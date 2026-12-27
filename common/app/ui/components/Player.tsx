@@ -38,7 +38,7 @@ import { showTokenCollectionFeedback } from '@project/common/annotations/dom-tok
 import { bindNativeTokenSelection } from '@project/common/annotations/dom-native-selection';
 import type { SubtitleReader } from '@project/common/subtitle-reader';
 import type { KeyBinder } from '@project/common/key-binder';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import {
     autoCopySubtitleText,
     clampMediaTimestamp,

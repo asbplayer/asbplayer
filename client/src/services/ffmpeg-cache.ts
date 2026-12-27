@@ -1,5 +1,5 @@
 import type { FfmpegRuntimeArchive } from '@project/ffmpeg';
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 
 export const ffmpegRuntimeCacheName = 'asbplayer-ffmpeg';
 export const ffmpegRuntimeCacheKey = 'https://ffmpeg.asbplayer.invalid/ffmpeg/runtime.tar.gz';

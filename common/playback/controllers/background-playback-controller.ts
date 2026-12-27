@@ -1,5 +1,5 @@
 import type { VideoPlaybackEvent, VideoPlaybackState } from '@project/common/playback/media/media';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 // iOS changes playback 100–300 ms before the installed app reports a visibility change.
 const visibilityChangeWindowMs = 1_000;

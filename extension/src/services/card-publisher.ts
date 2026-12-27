@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { humanReadableTime } from '@project/common/util';
 import type {
     CardExportedMessage,

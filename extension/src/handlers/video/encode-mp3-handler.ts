@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { isFirefoxBuild } from '@/services/build-flags';
 import { ensureOffscreenAudioServiceDocument } from '@/services/offscreen-document';
 import type {

@@ -1,4 +1,4 @@
-import { configureLogProvider, LogProvider } from '@project/common/util/log';
+import { configureLogProvider, LogProvider } from '@project/common/log';
 import { ExtensionLogStorage } from '@/services/extension-log-storage';
 
 export const extensionLogProvider = new LogProvider(new ExtensionLogStorage());

@@ -1,4 +1,4 @@
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 import { setsEqual } from '@project/common/util';
 import type { DictionaryBuildAnkiCacheState, DictionaryBuildAnkiCacheStateError, Fetcher } from '@project/common';
 import {

@@ -3,7 +3,7 @@ import type { KeyBinder } from '@project/common/key-binder';
 import type { SubtitleModel } from '@project/common';
 import { recipeIdForShortcut } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export const useRecipeKeyBindings = (
     keyBinder: KeyBinder,

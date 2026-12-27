@@ -1,6 +1,5 @@
 import type { Command, GetLogsResponse, Message } from '@project/common';
-import type { LogProvider } from '@project/common/util/log';
-import type { LogStorage } from '@project/common/util/log-utils';
+import type { LogProvider, LogStorage } from '@project/common/log';
 
 export default class GetLogsHandler {
     readonly sender = 'asbplayerv2';

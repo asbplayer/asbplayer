@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import InterpolatedContentClock from '@project/extension/src/services/interpolated-content-clock';
 import { DefaultPageBindingBehavior } from '@project/extension/src/services/binding-behaviors/page-binding-behavior';
 import type { PageBindingBehaviorCallbacks } from '@project/extension/src/services/binding-behaviors/page-binding-behavior';

@@ -3,7 +3,7 @@ import type { AudioTranscodeHost, AudioConversion } from '@project/common/audio-
 import type { FileWithId } from '@project/common/file-selector';
 import { audioCodecDisplayName, audioTrackRequiringTranscode, probeAudioTracks } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 
 type TranscodedAudio = AudioConversion & {
     /** Mining must use the chosen audio, even if conversion is unavailable or fails. */

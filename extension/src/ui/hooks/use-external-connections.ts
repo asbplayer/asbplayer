@@ -6,7 +6,7 @@ import {
     removeExternalConnection,
 } from '@project/common/global-state';
 import type { ExternalConnectionsState } from '@project/common/global-state';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 export const useExternalConnections = () => {
     const provider = useMemo(() => new ExtensionGlobalStateProvider(), []);

@@ -1,5 +1,5 @@
 import TimingUpdateQueue from '@project/common/playback/media/timing-driver';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import type { VideoPlaybackEvent, VideoPlaybackState } from '@project/common/playback/media/media';
 import type {
     InternalSeekCompletion,

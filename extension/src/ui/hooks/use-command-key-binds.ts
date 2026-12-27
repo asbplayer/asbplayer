@@ -1,5 +1,5 @@
 import { chromeCommandBindsToKeyBinds } from '@project/common/settings';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { useEffect, useState } from 'react';
 
 export const useCommandKeyBinds = () => {

@@ -9,7 +9,7 @@ import type {
     PlaybackTimelineSegment,
     PlaybackTimelineState,
 } from '@project/common/playback/timeline/playback-timeline';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import { clamp, normalizeFinite, normalizeNonNegative, normalizeNonPositive } from '@project/common/util';
 
 export interface PlaybackTimelineSubtitles<T extends IndexedSubtitleModel> {

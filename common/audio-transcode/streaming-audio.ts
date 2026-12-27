@@ -1,5 +1,5 @@
 import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 
 /** How far ahead of playback to keep audio in MSE. */
 const bufferAheadMs = 120_000;

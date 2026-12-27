@@ -1,6 +1,6 @@
 import type { IndexedSubtitleModel, PlaybackState } from '@project/common';
 import { arrayEquals } from '@project/common/util';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export interface PlaybackStateNotificationOptions {
     readonly force: boolean;

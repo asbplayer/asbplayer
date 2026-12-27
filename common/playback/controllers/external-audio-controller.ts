@@ -7,7 +7,7 @@ import type {
     VideoPlaybackEvent,
     VideoPlaybackState,
 } from '@project/common/playback/media/media';
-import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
+import { asbError, asbTrace, asbWarn } from '@project/common/log';
 
 const driftToleranceMs = 150;
 const resyncThresholdMs = 500;

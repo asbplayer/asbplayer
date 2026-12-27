@@ -1,7 +1,7 @@
 import { renderFtueUi } from '@/ui/ftue';
 import '@project/extension/src/entrypoints/video.content/video.css';
 import { currentPageDelegate } from '@/services/pages';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 
 configureExtensionLogProvider();

@@ -7,9 +7,9 @@ import {
     asbWarn,
     configureLogProvider,
     LogProvider,
-} from '@project/common/util/log';
-import { MAX_LOG_MESSAGE_LENGTH, MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/util/log-utils';
-import type { LogLine, LogStorage } from '@project/common/util/log-utils';
+} from '@project/common/log/log';
+import { MAX_LOG_MESSAGE_LENGTH, MAX_NON_TRACE_LOG_COUNT, MAX_TRACE_LOG_COUNT } from '@project/common/log/log-utils';
+import type { LogLine, LogStorage } from '@project/common/log/log-utils';
 
 const createLogStorage = (): LogStorage => {
     const lines: LogLine[] = [];
@@ -53,7 +53,7 @@ describe('log provider configuration', () => {
     it('bounds startup logs independently for trace and non-trace logs, keeping the newest of each', async () => {
         vi.resetModules();
         try {
-            const log = await import('@project/common/util/log');
+            const log = await import('@project/common/log/log');
             vi.spyOn(console, 'info').mockImplementation(() => undefined);
             for (let i = 0; i <= MAX_TRACE_LOG_COUNT; ++i) log.asbTrace('test', `trace-${i}`);
             for (let i = 0; i <= MAX_NON_TRACE_LOG_COUNT; ++i) log.asbInfo('test', `info-${i}`);

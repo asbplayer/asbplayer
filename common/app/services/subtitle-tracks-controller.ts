@@ -12,7 +12,7 @@ import type {
     SubtitleSourceState,
     SubtitleSourceUpdate,
 } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 type SubtitleTrackSource = (
     | {

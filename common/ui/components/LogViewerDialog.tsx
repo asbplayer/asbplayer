@@ -12,9 +12,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { download, getCurrentTimeString } from '@project/common/util';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import { defaultSettings } from '@project/common/settings';
-import { formatLogLine, formatRedactedLogText } from '@project/common/util/log-utils';
-import type { LogLevel, LogLine } from '@project/common/util/log-utils';
-import type { LogProvider } from '@project/common/util/log';
+import { formatLogLine, formatRedactedLogText } from '@project/common/log';
+import type { LogLevel, LogLine, LogProvider } from '@project/common/log';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import DownloadIcon from '@mui/icons-material/Download';

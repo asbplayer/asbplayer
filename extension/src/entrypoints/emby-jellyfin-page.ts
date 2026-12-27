@@ -1,6 +1,6 @@
 import type { VideoData, VideoDataSubtitleTrack } from '@project/common';
 import { trackFromDef } from '@/pages/util';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 
 declare const ApiClient: any | undefined;
 

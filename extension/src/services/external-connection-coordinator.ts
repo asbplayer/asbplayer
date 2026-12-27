@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { ExternalConnectionsState, ExternalMethodUsage, GlobalStateProvider } from '@project/common/global-state';
 import {
     activePendingExternalConnections,

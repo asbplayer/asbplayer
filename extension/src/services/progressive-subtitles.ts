@@ -1,7 +1,7 @@
 import type SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { SubtitleCuePublisher } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 /** Publishes the first cues immediately, coalesces subsequent batches, and flushes before a terminal update. */
 export async function streamSubtitles(

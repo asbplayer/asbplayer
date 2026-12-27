@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 import type {
     StartRecordingAudioWithTimeoutMessage,

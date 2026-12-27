@@ -13,7 +13,7 @@ import {
     shouldUseAnnotation,
 } from '@project/common/settings';
 import type { PitchAccentContext } from '@project/common/util';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import {
     HAS_LETTER_REGEX,
     iterateOverStringInBlocks,

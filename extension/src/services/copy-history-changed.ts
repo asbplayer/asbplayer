@@ -1,5 +1,5 @@
 import type { CopyHistoryChangedMessage, ExtensionToAsbPlayerCommand } from '@project/common';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 
 export const publishCopyHistoryChanged = async (tabRegistry: Pick<TabRegistry, 'publishCommandToAsbplayers'>) => {

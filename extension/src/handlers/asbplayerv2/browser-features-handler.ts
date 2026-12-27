@@ -1,6 +1,6 @@
 import { isFirefoxBuild } from '@/services/build-flags';
 import type { Command, Message } from '@project/common';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 
 export default class BrowserFeaturesHandler {
     get sender() {

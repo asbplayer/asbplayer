@@ -74,7 +74,7 @@ import type {
     PlayModeTransition,
 } from '@project/common/playback/controllers/playback-mode-controller';
 
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 import {
     mergeSubtitleAnnotations,
     renderRichTextOntoSubtitles,

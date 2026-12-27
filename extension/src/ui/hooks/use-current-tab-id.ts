@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import { useEffect, useCallback, useState } from 'react';
 
 export const useCurrentTabId = () => {

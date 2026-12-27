@@ -16,7 +16,7 @@ import { MediaSources, getExtension } from '@project/common/media-sources';
 import type { MediaSourceFile, SubtitleSourceFile } from '@project/common/media-sources';
 import type { FileSystemFileHandleWithId } from '@project/common/file-system-access';
 import { emptySubtitleSlotId, isEmptySubtitleSlot } from '@project/common/util';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 
 class EmbeddedSelectionError extends Error {}
 

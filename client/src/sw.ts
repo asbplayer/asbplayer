@@ -3,7 +3,7 @@
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import {
     sharedFilesError,
     sharedFilesParam,

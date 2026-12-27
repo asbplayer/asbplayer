@@ -5,7 +5,7 @@ import {
     sameSubtitleSourceContent,
 } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
-import { asbError, asbTrace } from '@project/common/util/log';
+import { asbError, asbTrace } from '@project/common/log';
 import {
     arrayEquals,
     HAS_LETTER_REGEX,
@@ -643,7 +643,6 @@ export class BuildAnnotations {
 
     private async build(annotationsStartIndex: number, annotationsEndIndex: number, init?: boolean): Promise<boolean> {
         if (!this.subtitles.length) {
-            asbTrace('annotations/build', 'Skipping annotation build because there are no subtitles');
             this.pendingBuild = undefined;
             return true;
         }
@@ -672,16 +671,6 @@ export class BuildAnnotations {
         try {
             this.annotationsBuilding = true; // Important to keep the above code non-async from the start of this function to here
             this.prefetchedSinceBuild = false;
-            asbTrace('annotations/build', 'Starting annotation build', {
-                annotationsEndIndex,
-                annotationsStartIndex,
-                erroredCacheSize: this.erroredCache.size,
-                init: init === true,
-                refreshCacheSize: this.refreshCache.size,
-                deferredRefreshCacheSize: this.deferredRefreshCache.size,
-                subtitleCount: this.subtitles.length,
-                tokensForRefreshCount: this.tokensForRefresh.size,
-            });
             if (this.profile === null) {
                 const profile = (await this.options.settingsProvider.activeProfile())?.name;
                 if (this.profile === null) this.profile = profile;
@@ -791,11 +780,13 @@ export class BuildAnnotations {
                     this.ankiAnnotations.requestRefresh();
                     this.waniKaniAnnotations.requestRefresh();
                 }
-                asbTrace('annotations/statistics', 'Preparing annotation statistics batch', {
-                    batching: statisticsBatching,
-                    endIndex: annotationsEndIndex,
-                    startIndex: annotationsStartIndex,
-                });
+                if (statisticsBatching) {
+                    asbTrace('annotations/statistics', 'Preparing annotation statistics batch', {
+                        batching: statisticsBatching,
+                        endIndex: annotationsEndIndex,
+                        startIndex: annotationsStartIndex,
+                    });
+                }
             }
 
             const batch = statisticsBatching
@@ -999,26 +990,38 @@ export class BuildAnnotations {
                 this.setSubtitles(pending.subtitles, { shouldReset: false, sources: pending.sources });
                 this.schedulePublication();
             }
-            asbTrace('annotations/build', 'Finished annotation build', {
-                buildOutcome,
-                durationMs: Date.now() - startedAt,
-                effectiveAnnotationsEndIndex: annotationsEndIndex,
-                effectiveAnnotationsStartIndex: annotationsStartIndex,
-                erroredCacheSize: this.erroredCache.size,
-                init: init === true,
-                requestedAnnotationsEndIndex,
-                requestedAnnotationsStartIndex,
-                selectedSubtitleCount,
-                skipTracks,
-                subtitleCount: this.subtitles.length,
-                tokenizationAttemptCount,
-                tokenizationErrorCount,
-                tokenizationUpdateCount,
-                tokensRefreshedCount: tokensRefreshed.size,
-                skippedUnfetchedSubtitles,
-                glossUpdateCounts: this.glossUpdateCounts,
-                deferredRefreshCacheSize: this.deferredRefreshCache.size,
-            });
+            const didWork =
+                init === true ||
+                statisticsBatching ||
+                builtNewTokenization ||
+                tokenizationAttemptCount > 0 ||
+                tokenizationUpdateCount > 0 ||
+                tokenizationErrorCount > 0 ||
+                tokensRefreshed.size > 0 ||
+                this.glossUpdateCounts.resolved > 0 ||
+                this.glossUpdateCounts.missing > 0;
+            if (didWork || buildOutcome === 'cancelled' || buildOutcome === 'retry') {
+                asbTrace('annotations/build', 'Finished annotation build', {
+                    buildOutcome,
+                    durationMs: Date.now() - startedAt,
+                    effectiveAnnotationsEndIndex: annotationsEndIndex,
+                    effectiveAnnotationsStartIndex: annotationsStartIndex,
+                    erroredCacheSize: this.erroredCache.size,
+                    init: init === true,
+                    requestedAnnotationsEndIndex,
+                    requestedAnnotationsStartIndex,
+                    selectedSubtitleCount,
+                    skipTracks,
+                    subtitleCount: this.subtitles.length,
+                    tokenizationAttemptCount,
+                    tokenizationErrorCount,
+                    tokenizationUpdateCount,
+                    tokensRefreshedCount: tokensRefreshed.size,
+                    skippedUnfetchedSubtitles,
+                    glossUpdateCounts: this.glossUpdateCounts,
+                    deferredRefreshCacheSize: this.deferredRefreshCache.size,
+                });
+            }
         }
         return !buildWasCancelled && !skippedUnfetchedSubtitles;
     }

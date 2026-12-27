@@ -24,7 +24,7 @@ import type { Theme } from '@mui/material/styles';
 import { settingsPageConfigs } from '@/services/pages';
 import { openExtensionShortcuts } from '@/services/extension-shortcuts';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
-import type { LogProvider } from '@project/common/util/log';
+import type { LogProvider } from '@project/common/log';
 import type { GlobalStateProvider } from '@project/common/global-state';
 import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
 import useMediaQuery from '@mui/material/useMediaQuery';

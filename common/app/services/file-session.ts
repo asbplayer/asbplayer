@@ -24,7 +24,7 @@ import {
     restoreSessionFiles,
     supportsFileSystemAccess,
 } from '@project/common/file-system-access';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 import { probeAudioTracks } from '@project/common/media-probe';
 
 export type FileSessionStore = Pick<

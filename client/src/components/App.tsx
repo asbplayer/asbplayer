@@ -3,7 +3,7 @@ import { useMediaSources } from '@project/common/app/ui/hooks/use-media-sources'
 import type { SourcesAppliedEvent } from '@project/common/app/services/media-sources-controller';
 import project from '@project/common/project';
 import { docsUrl } from '@project/common/util/project';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import { humanReadableTime, download, extractText, timeDurationDisplay } from '@project/common/util';
@@ -89,7 +89,7 @@ import { StyledEngineProvider } from '@mui/material/styles';
 import { useServiceWorker } from '@project/client/src/hooks/use-service-worker';
 import NeedRefreshDialog from '@project/common/app/ui/components/NeedRefreshDialog';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
-import type { LogProvider } from '@project/common/util/log';
+import type { LogProvider } from '@project/common/log';
 import { isFirefox } from '@project/common/environment';
 import type { StatisticsOverlayProps } from '@project/common/ui/components/StatisticsOverlay';
 import StatisticsOverlay from '@project/common/ui/components/StatisticsOverlay';

@@ -1,6 +1,6 @@
 import type { IndexedSubtitleModel } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider, PlaybackPosition } from '@project/common/settings';
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export const minimumPlaybackPositionMs = 30_000;
 const playbackCompletionFraction = 0.95;

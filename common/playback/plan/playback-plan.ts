@@ -38,7 +38,7 @@ import { sentenceComprehensionPercent } from '@project/common/dictionary-statist
 import { compilePlaybackTimelineSubtitles } from '@project/common/playback/timeline/playback-timeline-compiler';
 import type { PlaybackTimelineSubtitles } from '@project/common/playback/timeline/playback-timeline-compiler';
 
-import { asbTrace } from '@project/common/util/log';
+import { asbTrace } from '@project/common/log';
 
 export const playbackPlanCorrectionToleranceMs = 0.5;
 

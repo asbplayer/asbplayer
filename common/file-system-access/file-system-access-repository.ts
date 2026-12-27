@@ -3,7 +3,7 @@ import Dexie from 'dexie';
 import { v4 as uuidv4 } from 'uuid';
 import type { FileWithId } from '@project/common/file-selector';
 import { AsyncSemaphore, emptySubtitleSlotId, isEmptySubtitleSlot } from '@project/common/util';
-import { asbError, asbWarn } from '@project/common/util/log';
+import { asbError, asbWarn } from '@project/common/log';
 
 const totalSize = (files: FileWithId[]) => {
     let size = 0;

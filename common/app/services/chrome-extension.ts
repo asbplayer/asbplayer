@@ -63,7 +63,7 @@ import type {
     BrowserFeatures,
     ClipboardWriteBackgroundMessage,
 } from '@project/common';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { ClipboardBackgroundWriter } from '@project/common/util/clipboard';
 import { buildSubtitleTracks } from '@project/common/util';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
@@ -95,7 +95,7 @@ import type {
 import { isSaveOnlySettings } from '@project/common/settings';
 import type { GlobalState } from '@project/common/global-state';
 import { v4 as uuidv4 } from 'uuid';
-import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
+import type { LogLine, LogSnapshot } from '@project/common/log';
 import gte from 'semver/functions/gte';
 import gt from 'semver/functions/gt';
 import { isFirefox } from '@project/common/environment';

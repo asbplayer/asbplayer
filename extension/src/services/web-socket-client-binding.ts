@@ -1,4 +1,4 @@
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { SettingsProvider } from '@project/common/settings';
 import { WebSocketClient } from '@project/common/external-commands';
 import type TabRegistry from '@project/extension/src/services/tab-registry';

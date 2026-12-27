@@ -1,5 +1,5 @@
 import project from '@project/common/project';
-import { asbError } from '@project/common/util/log';
+import { asbError } from '@project/common/log';
 import type { LocalizationConfig } from '@project/extension/src/services/extension-config';
 import { fetchExtensionConfig } from '@project/extension/src/services/extension-config';
 import { SettingsProvider, supportedLanguages as defaultSupportedLanguages } from '@project/common/settings';
