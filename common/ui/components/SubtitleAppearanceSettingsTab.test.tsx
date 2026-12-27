@@ -4,8 +4,8 @@ import type { Root } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SubtitleAppearanceSettingsTab from '@project/common/ui/components/SubtitleAppearanceSettingsTab';
-import type { AsbplayerSettings } from '@project/common/settings';
-import { defaultSettings } from '@project/common/settings';
+import type { AsbplayerSettings, TextSubtitleSettings } from '@project/common/settings';
+import { defaultSettings, textSubtitleSettingsForTrack } from '@project/common/settings';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -177,5 +177,169 @@ describe('SubtitleAppearanceSettingsTab subtitles width', () => {
         act(() => setInputValue(input, '12000'));
 
         expect(onSettingChanged).not.toHaveBeenCalled();
+    });
+});
+
+describe('SubtitleAppearanceSettingsTab track differences', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const renderTab = (
+        settings: AsbplayerSettings,
+        onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void = () => {}
+    ) => {
+        act(() => {
+            root.render(
+                <ThemeProvider theme={theme}>
+                    <SubtitleAppearanceSettingsTab
+                        settings={settings}
+                        onSettingChanged={async () => {}}
+                        onSettingsChanged={onSettingsChanged}
+                        localFontsAvailable={false}
+                        localFontFamilies={[]}
+                        onUnlockLocalFonts={() => {}}
+                        onViewKeyboardShortcuts={() => {}}
+                    />
+                </ThemeProvider>
+            );
+        });
+    };
+
+    const selectTrack = (track: number) => {
+        act(() => {
+            container.querySelector('[role="combobox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        });
+        act(() => document.querySelector<HTMLElement>(`[role="option"][data-value="${track}"]`)!.click());
+    };
+
+    const label = (text: string) =>
+        Array.from(container.querySelectorAll('label')).find((label) => label.textContent?.startsWith(text))!;
+
+    const dotsIn = (element: Element) => element.querySelectorAll('[aria-label="settings.settingDiffers"]');
+
+    const trackNumbers = (text: string) => label(text).querySelector('sup')?.textContent;
+
+    const buttonByText = (text: string) =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === text);
+
+    it('lists the other tracks whose values differ on each track, including track 1', () => {
+        const trackSettings = textSubtitleSettingsForTrack(defaultSettings, 0) as TextSubtitleSettings;
+        renderTab({
+            ...defaultSettings,
+            subtitleTracksV2: [trackSettings, { ...trackSettings, subtitleSize: trackSettings.subtitleSize + 4 }],
+        });
+
+        expect(dotsIn(label('settings.subtitleTrack'))).toHaveLength(1);
+        expect(container.querySelector('sup')).toBeNull();
+
+        selectTrack(0);
+        expect(trackNumbers('settings.subtitleSize')).toBe('3');
+        expect(label('settings.subtitleSize').querySelector('sup')!.getAttribute('aria-label')).toBe(
+            'settings.subtitleTrackChoice'
+        );
+        expect(trackNumbers('settings.subtitleColor')).toBeUndefined();
+
+        selectTrack(1);
+        expect(trackNumbers('settings.subtitleSize')).toBe('3');
+
+        selectTrack(2);
+        expect(trackNumbers('settings.subtitleSize')).toBe('1 2');
+        expect(trackNumbers('settings.subtitleColor')).toBeUndefined();
+    });
+
+    it('does not mark the track selector when all tracks match', () => {
+        renderTab(defaultSettings);
+
+        expect(dotsIn(label('settings.subtitleTrack'))).toHaveLength(0);
+    });
+
+    it('requires confirmation to reset a track and clears pending confirmation when switching tracks', () => {
+        const onSettingsChanged = vi.fn();
+        const trackSettings = textSubtitleSettingsForTrack(defaultSettings, 0) as TextSubtitleSettings;
+        renderTab(
+            {
+                ...defaultSettings,
+                subtitleTracksV2: [
+                    { ...trackSettings, subtitleSize: trackSettings.subtitleSize + 2 },
+                    { ...trackSettings, subtitleSize: trackSettings.subtitleSize + 4 },
+                ],
+            },
+            onSettingsChanged
+        );
+
+        selectTrack(1);
+        act(() => buttonByText('settings.reset')!.click());
+        expect(onSettingsChanged).not.toHaveBeenCalled();
+        expect(buttonByText('action.confirm')).toBeDefined();
+
+        selectTrack(2);
+        expect(buttonByText('action.confirm')).toBeUndefined();
+        expect(buttonByText('settings.reset')).toBeDefined();
+
+        act(() => buttonByText('settings.reset')!.click());
+        expect(onSettingsChanged).not.toHaveBeenCalled();
+        act(() => buttonByText('action.confirm')!.click());
+        expect(onSettingsChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it('hides the blur description tooltip while hovering the blur track-difference marker', () => {
+        vi.useFakeTimers();
+        try {
+            const trackSettings = textSubtitleSettingsForTrack(defaultSettings, 0) as TextSubtitleSettings;
+            renderTab({
+                ...defaultSettings,
+                subtitleTracksV2: [{ ...trackSettings, subtitleBlur: !trackSettings.subtitleBlur }],
+            });
+
+            selectTrack(0);
+            const blurLabel = label('settings.subtitleBlur');
+            const blurDiff = blurLabel.querySelector('sup')!;
+
+            act(() => {
+                blurLabel.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            });
+            act(() => {
+                vi.advanceTimersByTime(500);
+            });
+            expect(Array.from(document.body.querySelectorAll('[role="tooltip"]')).map((el) => el.textContent)).toEqual([
+                'settings.subtitleBlurDescription',
+            ]);
+
+            act(() => {
+                blurDiff.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: blurLabel }));
+            });
+            act(() => {
+                vi.advanceTimersByTime(500);
+            });
+            expect(Array.from(document.body.querySelectorAll('[role="tooltip"]')).map((el) => el.textContent)).toEqual([
+                'settings.settingDiffers',
+            ]);
+
+            act(() => {
+                blurDiff.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: blurLabel }));
+            });
+            act(() => {
+                vi.advanceTimersByTime(500);
+            });
+            act(() => {
+                vi.runAllTimers();
+            });
+            expect(Array.from(document.body.querySelectorAll('[role="tooltip"]')).map((el) => el.textContent)).toEqual([
+                'settings.subtitleBlurDescription',
+            ]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

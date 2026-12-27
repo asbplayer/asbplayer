@@ -337,7 +337,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                                                 <TableCell align="right">
                                                     <Badge
                                                         invisible={!pageSettingsHasModifications(page)}
-                                                        color="warning"
+                                                        color="primary"
                                                         badgeContent=" "
                                                         variant="dot"
                                                     >
@@ -375,7 +375,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                                             <TableCell align="right">
                                                 <Badge
                                                     invisible={!genericPagesHasModifications}
-                                                    color="warning"
+                                                    color="primary"
                                                     badgeContent=" "
                                                     variant="dot"
                                                 >

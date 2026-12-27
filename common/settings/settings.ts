@@ -442,6 +442,14 @@ function areTextSubtitleSettingsEqual(
     return fieldsEqual(left, right, textSubtitleSettingsComparators);
 }
 
+export function compareTextSubtitleSettingsField<K extends keyof TextSubtitleSettings>(
+    key: K,
+    a: TextSubtitleSettings,
+    b: TextSubtitleSettings
+): boolean {
+    return compareField(key, a, b, textSubtitleSettingsComparators);
+}
+
 export function compareSubtitleSettingsField<K extends keyof SubtitleSettings>(
     key: K,
     a: SubtitleSettings,

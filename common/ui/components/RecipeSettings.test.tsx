@@ -227,6 +227,30 @@ describe('recipe editor', () => {
         expect(saves).toEqual([]);
     });
 
+    it('marks recipe values that differ from the profile and clears marks that match it again', async () => {
+        const marked = () =>
+            [...container.querySelectorAll(`[aria-label="${translations.settings.settingDiffers}"]`)].map(
+                (marker) => marker.parentElement!.textContent
+            );
+        await renderEditor({ ...defaultSettings, recipes: [comprehensionRecipe], activeRecipeId: 0 }, false, true);
+        expect(marked()).toEqual([
+            translations.settings.playbackRate,
+            translations.settings.subtitleTrack,
+            translations.settings.subtitleTrackChoice.replace('{{trackNumber}}', '1'),
+            translations.settings.dictionaryPlaybackFastForwardComprehension,
+            translations.settings.dictionaryPlaybackMinimumComprehension,
+        ]);
+
+        await click('Edit Recipe');
+        await setInput(container.querySelector<HTMLInputElement>('input[type="number"]')!, '1');
+        expect(marked()).not.toContain(translations.settings.playbackRate);
+    });
+
+    it('marks nothing without an active recipe', async () => {
+        await renderEditor({ ...defaultSettings, recipes: [comprehensionRecipe], activeRecipeId: null }, false, true);
+        expect(container.querySelector(`[aria-label="${translations.settings.settingDiffers}"]`)).toBeNull();
+    });
+
     it('enables playback and annotation controls when editing a recipe without saving settings', async () => {
         await renderEditor({ ...defaultSettings, recipes: [comprehensionRecipe], activeRecipeId: 0 }, false, true);
         const rate = container.querySelector<HTMLInputElement>('input[type="number"]')!;

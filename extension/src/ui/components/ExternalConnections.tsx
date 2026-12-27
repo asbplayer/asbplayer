@@ -103,15 +103,7 @@ const ExternalConnections: React.FC<{ lang: string }> = ({ lang }) => {
                                     <BarChartIcon fontSize="small" />
                                 </Button>
                             </Tooltip>
-                            <Button
-                                size="small"
-                                variant="outlined"
-                                color="error"
-                                startIcon={<LinkOffIcon />}
-                                onClick={() => handleRemove(extensionId)}
-                            >
-                                {t('action.remove')}
-                            </Button>
+                            <RemoveButton extensionId={extensionId} onRemove={handleRemove} />
                         </ExternalConnectionRow>
                     ))}
                 </Stack>
@@ -269,6 +261,27 @@ const ApproveButton: React.FC<{
             onClick={approveWithConfirmation}
         >
             {confirmingApproval ? t('action.confirm') : t('action.approve')}
+        </Button>
+    );
+};
+
+const RemoveButton: React.FC<{
+    extensionId: string;
+    onRemove: (extensionId: string) => void;
+}> = ({ extensionId, onRemove }) => {
+    const { t } = useTranslation();
+    const { confirming: confirmingRemoval, confirm: removeWithConfirmation } = useConfirmation(
+        () => void onRemove(extensionId)
+    );
+    return (
+        <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<LinkOffIcon />}
+            onClick={removeWithConfirmation}
+        >
+            {confirmingRemoval ? t('action.confirm') : t('action.remove')}
         </Button>
     );
 };

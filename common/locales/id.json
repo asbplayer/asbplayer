@@ -529,6 +529,7 @@
         "allSubtitleTracks": "Semua",
         "subtitleTrackChoice": "Trek {{trackNumber}}",
         "subtitleTrackSelectorHelper": "Mengubah pengaturan untuk SEMUA trek. Pengaturan yang sudah punya nilai khusus per-trek disembunyikan.",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "Menyembunyikan trek takarir terpilih dengan membuatnya buram. Bisa dibuka kembali saat kursor diarahkan.",
         "tabName": "Nama Tab",
         "subtitleRegexFilter": "Filter regex takarir",

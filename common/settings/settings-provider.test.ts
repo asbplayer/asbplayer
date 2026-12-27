@@ -9,6 +9,7 @@ import {
     dictionaryPlaybackFeatures,
     isSaveOnlySettings,
     saveOnlySettings,
+    textSubtitleSettingsDifferingTracks,
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
 import { describe, expect, it } from 'vitest';
@@ -314,6 +315,39 @@ it('targets correct values for text subtitle ', () => {
         subtitleBlur: true,
         subtitleAlignment: 'bottom',
         subtitleCustomStyles: [],
+    });
+});
+
+it('lists the other tracks whose text settings differ, including tracks that fall back to track 1', () => {
+    // Track 1 differs from track 0 in blur, size, and custom styles, while track 2 falls back to track 0
+    const settings = {
+        ...subtitleSettings,
+        subtitleTracksV2: [
+            {
+                ...subtitleSettings.subtitleTracksV2[0],
+                subtitleSize: 40,
+                subtitleCustomStyles: [{ key: 'opacity', value: '0.5' }],
+            },
+        ],
+    };
+    const tracks = [0, 1, 2];
+
+    expect(textSubtitleSettingsDifferingTracks(settings, 0, tracks)).toMatchObject({
+        subtitleBlur: [1],
+        subtitleSize: [1],
+        subtitleCustomStyles: [1],
+        subtitleColor: [],
+    });
+    expect(textSubtitleSettingsDifferingTracks(settings, 1, tracks)).toMatchObject({
+        subtitleBlur: [0, 2],
+        subtitleSize: [0, 2],
+        subtitleCustomStyles: [0, 2],
+        subtitleColor: [],
+    });
+    expect(textSubtitleSettingsDifferingTracks(settings, 2, tracks)).toMatchObject({
+        subtitleBlur: [1],
+        subtitleSize: [1],
+        subtitleColor: [],
     });
 });
 
