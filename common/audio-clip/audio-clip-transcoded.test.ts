@@ -5,6 +5,10 @@ import { AudioErrorCode } from '@project/common/model';
 import { addBlobUrl } from '@project/common/util/blob-url';
 import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 
+vi.mock('@project/common/audio-clip/opus-loudness', () => ({
+    normalizeOpusLoudness: async (blob: Blob) => new Blob(['normalized ', blob]),
+}));
+
 afterEach(() => {
     vi.restoreAllMocks();
 });
@@ -316,4 +320,26 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
             (globalThis as { MediaRecorder?: unknown }).MediaRecorder = previousMediaRecorder;
         }
     }
+});
+
+it('normalizes FFmpeg audio clips, including slices', async () => {
+    const id = 'audio-clip-test-normalized';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio: async ({ startMs, endMs }) => new Blob([`${startMs}-${endMs}`]),
+        remuxVideoGop: vi.fn(),
+    });
+    const file = { id, name: 'episode.mkv', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 };
+    const clip = AudioClip.fromFile(file, 0, 1_000, false, true);
+    expect(await (await clip.blob()).text()).toBe('normalized 0-1000');
+    expect(await (await clip.slice(200, 800).blob()).text()).toBe('normalized 200-800');
+});
+
+it('normalizes serialized audio unless it was already encoded as mp3', async () => {
+    const base64 = btoa('recording');
+    const clipFor = (extension: 'webm' | 'mp3') =>
+        AudioClip.fromBase64('episode.srt', 0, 1_000, 1, base64, extension, undefined, true);
+    expect(await (await clipFor('webm').blob()).text()).toBe('normalized recording');
+    expect(atob(await clipFor('webm').base64())).toBe('normalized recording');
+    expect(await clipFor('mp3').base64()).toBe(base64);
 });

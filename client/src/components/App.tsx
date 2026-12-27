@@ -577,6 +577,7 @@ function App({
                           paddingStart: settingsRef.current.audioPaddingStart,
                           paddingEnd: settingsRef.current.audioPaddingEnd,
                           recordAudibly: settingsRef.current.recordWithAudioPlayback,
+                          normalizeAudio: settingsRef.current.normalizeAudio,
                           mp3WorkerFactory: settingsRef.current.preferMp3 ? () => new mp3WorkerFactory() : undefined,
                       })
                     : card.audio,
@@ -639,7 +640,8 @@ function App({
                         newCard,
                         settingsRef.current.audioPaddingStart,
                         settingsRef.current.audioPaddingEnd,
-                        settingsRef.current.recordWithAudioPlayback
+                        settingsRef.current.recordWithAudioPlayback,
+                        settingsRef.current.normalizeAudio
                     );
 
                     if (audioClip && settingsRef.current.preferMp3) {
@@ -841,7 +843,13 @@ function App({
     const handleDownloadAudio = useCallback(
         async (card: CardModel) => {
             try {
-                const clip = AudioClip.fromCard(card, settings.audioPaddingStart, settings.audioPaddingEnd, false);
+                const clip = AudioClip.fromCard(
+                    card,
+                    settings.audioPaddingStart,
+                    settings.audioPaddingEnd,
+                    false,
+                    settings.normalizeAudio
+                );
 
                 if (clip?.error === undefined) {
                     if (settings.preferMp3) {
@@ -856,7 +864,14 @@ function App({
                 handleError(e);
             }
         },
-        [handleError, settings.audioPaddingStart, settings.audioPaddingEnd, settings.preferMp3, t]
+        [
+            handleError,
+            settings.audioPaddingStart,
+            settings.audioPaddingEnd,
+            settings.preferMp3,
+            settings.normalizeAudio,
+            t,
+        ]
     );
 
     const handleDownloadImage = useCallback(

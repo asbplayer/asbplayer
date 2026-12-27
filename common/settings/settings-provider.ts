@@ -203,6 +203,7 @@ export const defaultSettings: AsbplayerSettings = {
     recordWithAudioPlayback: true,
     useFfmpegForAudioCapture: false,
     preferMp3: true,
+    normalizeAudio: false,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,
     tabName: project.names.short,

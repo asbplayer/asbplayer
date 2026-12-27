@@ -1,6 +1,7 @@
 import { asbError } from '@project/common/log';
 import { download } from '@project/common/util';
 import Mp3Encoder from '@project/common/audio-clip/mp3-encoder';
+import { normalizeOpusLoudness } from '@project/common/audio-clip/opus-loudness';
 
 import type { AudioModel, CardModel, FileModel } from '@project/common/model';
 import { AudioErrorCode } from '@project/common/model';
@@ -92,10 +93,12 @@ class Base64AudioData implements AudioData {
     private readonly _base64: string;
     private readonly _extension: AudioModel['extension'];
     private readonly _error?: AudioErrorCode;
+    private readonly _normalize: boolean;
     private readonly _callbacks: AudioClipEventCallbacks = { play: [], pause: [], error: [] };
     private playingAudio?: HTMLAudioElement;
     private stopAudioTimeout?: ReturnType<typeof setTimeout>;
     private cachedBlob?: Blob;
+    private playRequest = 0;
 
     constructor(
         baseName: string,
@@ -104,7 +107,8 @@ class Base64AudioData implements AudioData {
         playbackRate: number,
         base64: string,
         extension: AudioModel['extension'],
-        error: AudioErrorCode | undefined
+        error: AudioErrorCode | undefined,
+        normalize: boolean
     ) {
         this._name = makeFileName(baseName, start);
         this._start = start;
@@ -113,6 +117,7 @@ class Base64AudioData implements AudioData {
         this._base64 = base64;
         this._extension = extension;
         this._error = error;
+        this._normalize = normalize && extension !== 'mp3' && error === undefined;
     }
 
     get name(): string {
@@ -128,7 +133,7 @@ class Base64AudioData implements AudioData {
     }
 
     async base64() {
-        return this._base64;
+        return this._normalize ? audioDataToBase64(this) : this._base64;
     }
 
     async blob() {
@@ -153,7 +158,9 @@ class Base64AudioData implements AudioData {
             return;
         }
 
+        const request = ++this.playRequest;
         const blob = await this._blob();
+        if (request !== this.playRequest) return;
         const audio = new Audio();
         audio.src = URL.createObjectURL(blob);
         audio.preload = 'metadata';
@@ -174,6 +181,8 @@ class Base64AudioData implements AudioData {
     }
 
     stop() {
+        ++this.playRequest;
+
         if (!this.playingAudio) {
             return;
         }
@@ -195,7 +204,8 @@ class Base64AudioData implements AudioData {
 
     async _blob() {
         if (!this.cachedBlob) {
-            this.cachedBlob = base64ToBlob(this._base64, `audio/${this.extension}`);
+            const blob = base64ToBlob(this._base64, `audio/${this.extension}`);
+            this.cachedBlob = this._normalize ? await normalizeOpusLoudness(blob) : blob;
         }
 
         return this.cachedBlob;
@@ -234,6 +244,7 @@ class FileAudioClipper {
     private readonly _start: number;
     private readonly _end: number;
     private readonly _recorderMimeType: string;
+    private readonly _normalize: boolean;
     private readonly _trackId?: string;
     private _clippingAudioElement?: HTMLAudioElement;
     private _clippingAudioContext?: AudioContext;
@@ -252,6 +263,7 @@ class FileAudioClipper {
         end: number,
         recorderMimeType: string,
         callbacks: AudioClipEventCallbacks,
+        normalize: boolean,
         trackId?: string
     ) {
         this._blobUrl = blobUrl;
@@ -259,6 +271,7 @@ class FileAudioClipper {
         this._end = end;
         this._recorderMimeType = recorderMimeType;
         this._callbacks = callbacks;
+        this._normalize = normalize;
         this._trackId = trackId;
     }
 
@@ -365,12 +378,21 @@ class FileAudioClipper {
                         const stopRecorder = () => {
                             if (recorder.state !== 'inactive') recorder.stop();
                         };
-                        recorder.onstop = () => {
+                        recorder.onstop = async () => {
                             if (cancelled) return;
+                            let blob = new Blob(chunks, { type: this._recorderMimeType });
                             // The local media file may reach EOF before the padded recording timer expires.
                             // Natural recorder completion is just as valid as a timed stop.
                             clearTimeout(this._stopClippingTimeout);
                             audio.onended = null;
+
+                            if (this._normalize) {
+                                // Still counts as recording, so that the original volume is never replayed
+                                audio.pause();
+                                blob = await normalizeOpusLoudness(blob);
+                                if (cancelled) return;
+                            }
+
                             this._stopAudio(audio);
                             void this._clippingAudioContext?.close();
                             this._clippingAudioContext = undefined;
@@ -378,8 +400,8 @@ class FileAudioClipper {
                             this._stopClippingTimeout = undefined;
                             this._clippingAudioReject = undefined;
                             for (const track of stream.getAudioTracks()) track.stop();
-                            this._blob = new Blob(chunks, { type: this._recorderMimeType });
-                            resolve(this._blob);
+                            this._blob = blob;
+                            resolve(blob);
                         };
 
                         recorder.start();
@@ -516,6 +538,7 @@ class FileAudioData implements AudioData {
     private readonly _start: number;
     private readonly _end: number;
     private readonly _recordAudibly: boolean;
+    private readonly _normalize: boolean;
     private readonly _extension: 'ogg' | 'webm';
     private readonly _recorderMimeType?: string;
     private _callbacks: AudioClipEventCallbacks;
@@ -523,7 +546,7 @@ class FileAudioData implements AudioData {
     private _blobClipper?: FileAudioClipper;
     private _playClipper?: FileAudioClipper;
 
-    constructor(source: AudioSource, start: number, end: number, recordAudibly: boolean) {
+    constructor(source: AudioSource, start: number, end: number, recordAudibly: boolean, normalize: boolean) {
         start = Math.max(0, start);
         end = Math.max(start, end);
         const recorder = findNativeRecorderFormat();
@@ -533,6 +556,7 @@ class FileAudioData implements AudioData {
         this._start = start;
         this._end = end;
         this._recordAudibly = recordAudibly;
+        this._normalize = normalize;
         this._callbacks = { play: [], pause: [], error: [] };
         this._extension = recorder?.extension ?? 'webm';
         if (recorder) {
@@ -542,6 +566,7 @@ class FileAudioData implements AudioData {
                 end,
                 recorder.mimeType,
                 this._callbacks,
+                normalize,
                 source.trackId
             );
         }
@@ -594,6 +619,7 @@ class FileAudioData implements AudioData {
                     this._end,
                     this._recorderMimeType,
                     this._callbacks,
+                    false,
                     this._source.trackId
                 );
             void this._playClipper.play();
@@ -631,7 +657,7 @@ class FileAudioData implements AudioData {
     }
 
     slice(start: number, end: number) {
-        return new FileAudioData(this._source, start, end, this._recordAudibly);
+        return new FileAudioData(this._source, start, end, this._recordAudibly, this._normalize);
     }
 
     isSliceable() {
@@ -662,7 +688,8 @@ class FfmpegAudioClipData implements AudioData {
     constructor(
         private readonly _file: FfmpegAudioFile,
         startMs: number,
-        endMs: number
+        endMs: number,
+        private readonly _normalize: boolean
     ) {
         this._startMs = Math.max(0, startMs);
         this._endMs = Math.max(this._startMs, endMs);
@@ -767,7 +794,7 @@ class FfmpegAudioClipData implements AudioData {
     }
 
     slice(startMs: number, endMs: number) {
-        return new FfmpegAudioClipData(this._file, startMs, endMs);
+        return new FfmpegAudioClipData(this._file, startMs, endMs, this._normalize);
     }
 
     isSliceable() {
@@ -794,13 +821,14 @@ class FfmpegAudioClipData implements AudioData {
         }
         if (this._endMs <= this._startMs) throw new Error('Requested audio clip has an empty range');
         try {
-            return await source.clipAudio({
+            const clip = await source.clipAudio({
                 file: source.file,
                 trackIndex: this._file.ffmpegAudioTrackIndex,
                 startMs: this._startMs,
                 endMs: this._endMs,
                 signal,
             });
+            return this._normalize ? await normalizeOpusLoudness(clip) : clip;
         } catch (error) {
             if (signal.aborted) throw new ClippingCancelledError();
             this._preparationError = AudioErrorCode.captureFailed;
@@ -945,7 +973,13 @@ export default class AudioClip {
         this.data = data;
     }
 
-    static fromCard(card: CardModel, paddingStart: number, paddingEnd: number, recordAudibly: boolean) {
+    static fromCard(
+        card: CardModel,
+        paddingStart: number,
+        paddingEnd: number,
+        recordAudibly: boolean,
+        normalizeAudio = false
+    ) {
         const fileSourceAlive =
             !card.file?.audioUnavailable &&
             (usesFfmpegAudio(card.file)
@@ -959,7 +993,8 @@ export default class AudioClip {
                 card.file,
                 Math.max(0, card.subtitle.start - paddingStart),
                 card.subtitle.end + paddingEnd,
-                recordAudibly
+                recordAudibly,
+                normalizeAudio
             );
         }
 
@@ -974,7 +1009,8 @@ export default class AudioClip {
                 card.audio.playbackRate ?? 1,
                 card.audio.base64,
                 card.audio.extension,
-                card.audio.error
+                card.audio.error,
+                normalizeAudio
             );
         }
 
@@ -988,7 +1024,8 @@ export default class AudioClip {
         playbackRate: number,
         base64: string,
         extension: AudioModel['extension'],
-        error: AudioErrorCode | undefined
+        error: AudioErrorCode | undefined,
+        normalizeAudio = false
     ) {
         return new AudioClip(
             new Base64AudioData(
@@ -998,20 +1035,22 @@ export default class AudioClip {
                 playbackRate,
                 base64,
                 extension,
-                error
+                error,
+                normalizeAudio
             )
         );
     }
 
-    static fromFile(file: FileModel, start: number, end: number, recordAudibly: boolean) {
+    static fromFile(file: FileModel, start: number, end: number, recordAudibly: boolean, normalizeAudio = false) {
         return new AudioClip(
             usesFfmpegAudio(file)
-                ? new FfmpegAudioClipData(file, start, end)
+                ? new FfmpegAudioClipData(file, start, end, normalizeAudio)
                 : new FileAudioData(
                       { name: file.name, blobUrl: file.blobUrl, trackId: file.audioTrack },
                       start,
                       end,
-                      recordAudibly
+                      recordAudibly,
+                      normalizeAudio
                   )
         );
     }
@@ -1111,11 +1150,13 @@ export const audioModelFromCard = async (
         paddingStart,
         paddingEnd,
         recordAudibly,
+        normalizeAudio,
         mp3WorkerFactory,
     }: {
         paddingStart: number;
         paddingEnd: number;
         recordAudibly: boolean;
+        normalizeAudio?: boolean;
         mp3WorkerFactory?: () => Worker;
     }
 ): Promise<AudioModel | undefined> => {
@@ -1123,7 +1164,7 @@ export const audioModelFromCard = async (
         return card.audio;
     }
 
-    const clip = AudioClip.fromCard(card, paddingStart, paddingEnd, recordAudibly);
+    const clip = AudioClip.fromCard(card, paddingStart, paddingEnd, recordAudibly, normalizeAudio);
 
     if (clip === undefined) {
         return undefined;

@@ -96,6 +96,7 @@ import ClearCopyHistoryHandler from '@/handlers/asbplayerv2/clear-copy-history-h
 import SaveCopyHistoryHandler from '@/handlers/asbplayerv2/save-copy-history-handler';
 import PageConfigHandler from '@/handlers/asbplayerv2/page-config-handler';
 import EncodeMp3Handler from '@/handlers/video/encode-mp3-handler';
+import NormalizeAudioHandler from '@/handlers/video/normalize-audio-handler';
 import { defaultDictionaryCachePipelines } from '@project/common/dictionary-db';
 import { DictionaryDB } from '@project/common/dictionary-db/dictionary-db';
 import DictionaryHandler from '@/handlers/dictionary/dictionary-handler';
@@ -230,6 +231,7 @@ export default defineBackground(() => {
         new ClipboardWriteBackgroundHandler({ allowDevOrigin: import.meta.env.DEV }),
         new ClipboardWriteForegroundHandler(),
         new EncodeMp3Handler(),
+        new NormalizeAudioHandler(),
         new DictionaryHandler(dictionaryDB, tabRegistry),
         new VideoDisappearedHandler(tabRegistry),
         new RequestingActiveTabPermissionHandler(),

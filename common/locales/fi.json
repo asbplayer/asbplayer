@@ -490,6 +490,7 @@
         "misc": "Muut",
         "tools": "Tools",
         "mp3Preference": "Uudelleenkoodaa ääntä mp3 (hitaampi)",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "Muistion Tyyppi",
         "pages": "Pages",
         "preCacheSubtitleDom": "Välimuistin tekstitys DOM",

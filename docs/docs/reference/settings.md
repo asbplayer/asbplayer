@@ -112,6 +112,14 @@ When enabled, asbplayer extracts audio clips from supported local media containe
 
 Recorded audio is not encoded as an `mp3` by default. This setting will cause audio to be re-encoded as an `mp3`. In general there's no reason to turn this setting off, especially for users who want to review their cards on iOS.
 
+### Normalize volume of recorded audio {#normalize-volume-of-recorded-audio}
+
+Adjusts the volume of audio recorded from streaming video and local files so that cards mined from different sources sound about equally loud. For streaming video, this also evens out differences caused by the volume of the video player, but a muted video still produces silent audio. Disabled by default. Cards that have already been exported are not affected.
+
+The volume is stored in the header of the recording, so normalizing doesn't reduce audio quality. If [re-encoding audio as mp3](#re-encode-audio-as-mp3) is enabled, the `mp3` is normalized as well.
+
+When the browser records audio from a local file, the first preview in the Anki export dialog has the original volume because the audio is still being recorded. Playing it again uses the normalized volume. This doesn't apply to audio [captured with FFmpeg](#use-ffmpeg-to-capture-audio-from-local-video).
+
 ### Audio padding start {#audio-padding-start}
 
 How many milliseconds **before** the target subtitle to start recording audio.
