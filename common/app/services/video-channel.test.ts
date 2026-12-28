@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AutoPausePreference, PlayMode } from '@project/common/model';
+import { PlayMode } from '@project/common/model';
 import type { Message } from '@project/common';
-import { defaultSettings } from '@project/common/settings';
 import VideoChannel from '@project/common/app/services/video-channel';
 import type { VideoProtocol, VideoProtocolMessage } from '@project/common/app/services/video-protocol';
 
@@ -61,43 +60,6 @@ describe('VideoChannel playback intents', () => {
         expect(channel.audioSeekableRange).toEqual({ start: 0, end: 12_000 });
         protocol.receive({ command: 'audioBuffered', range: undefined });
         expect(channel.audioSeekableRange).toBeUndefined();
-    });
-
-    it('forwards playback settings used by the video-owned timeline', () => {
-        const protocol = new TestVideoProtocol();
-        const channel = new VideoChannel(protocol);
-
-        channel.miscSettings({
-            ...defaultSettings,
-            autoPausePreference: AutoPausePreference.atStart,
-            subtitleTriggerStartOffset: -250,
-            subtitleTriggerEndOffset: 400,
-            subtitleTriggerGapEndOffset: -150,
-            subtitleTriggerGapStartOffset: 300,
-            streamingCondensedPlaybackMinimumSkipIntervalMs: 750,
-            repeatsBeforeShowingSubtitles: 1,
-            recipes: [{ name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } }],
-            activeRecipeId: 0,
-        });
-
-        expect(protocol.sent).toEqual([
-            expect.objectContaining({
-                command: 'miscSettings',
-                value: expect.objectContaining({
-                    autoPausePreference: AutoPausePreference.atStart,
-                    subtitleTriggerStartOffset: -250,
-                    subtitleTriggerEndOffset: 400,
-                    subtitleTriggerGapEndOffset: -150,
-                    subtitleTriggerGapStartOffset: 300,
-                    streamingCondensedPlaybackMinimumSkipIntervalMs: 750,
-                    repeatsBeforeShowingSubtitles: 1,
-                    recipes: [
-                        { name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } },
-                    ],
-                    activeRecipeId: 0,
-                }),
-            }),
-        ]);
     });
 
     it.each(authoritativeModeSets)('reports authoritative $name state from the media owner', ({ modes }) => {

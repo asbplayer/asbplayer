@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Command, SettingsUpdatedMessage } from '@project/common';
-import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
+import type { AsbplayerSettings, SettingsLoader } from '@project/common/settings';
 import { asbError } from '@project/common/log';
 import { send } from '@project/extension/src/services/messaging';
 
@@ -14,16 +14,16 @@ export const notifySettingsUpdated = (): void => {
 };
 
 export const useSettingsUpdates = (
-    settingsProvider: SettingsProvider,
+    settingsLoader: Pick<SettingsLoader, 'save'>,
     setSettings: Dispatch<SetStateAction<AsbplayerSettings | undefined>>
 ) =>
     useCallback(
         (change: Partial<AsbplayerSettings>) => {
             setSettings((previous) => previous && { ...previous, ...change });
-            void settingsProvider
-                .set(change)
+            void settingsLoader
+                .save(change)
                 .then(notifySettingsUpdated)
                 .catch((error) => asbError('settings', 'Failed to save settings:', error));
         },
-        [settingsProvider, setSettings]
+        [settingsLoader, setSettings]
     );
