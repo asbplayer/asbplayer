@@ -103,6 +103,7 @@ export default function SettingsDialog({
     return (
         <Dialog
             open={open}
+            closeAfterTransition={false}
             maxWidth="md"
             fullWidth
             fullScreen={fullScreen}
