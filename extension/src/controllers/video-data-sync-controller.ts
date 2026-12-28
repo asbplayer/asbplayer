@@ -64,6 +64,7 @@ async function html(lang: string) {
 interface ShowOptions {
     reason: VideoDataUiOpenReason;
     fromAsbplayerId?: string;
+    error?: string;
 }
 
 type RequestSubtitlesOptions =
@@ -79,6 +80,14 @@ const subtitleParsingSettingsKeys = [
 
 type SubtitleParsingSettings = Pick<AsbplayerSettings, (typeof subtitleParsingSettingsKeys)[number]>;
 
+type Picker = {
+    readonly location: string;
+    load?: SubtitleLoad;
+    wasPaused?: boolean;
+    fullscreenElement?: Element;
+    activeElement?: Element;
+};
+
 type SubtitleLoad = {
     controller: AbortController;
     location: string;
@@ -86,15 +95,23 @@ type SubtitleLoad = {
     selection?: { tracks: ConfirmedVideoDataSubtitleTrack[]; syncWithAsbplayerId?: string };
 };
 
-const fetchDataForLanguageOnDemand = (language: string): Promise<VideoData> => {
-    return new Promise((resolve) => {
-        const listener = (event: Event) => {
-            const data = (event as CustomEvent).detail as VideoData;
-            resolve(data);
-            document.removeEventListener('asbplayer-synced-language-data', listener, false);
+const fetchDataForLanguageOnDemand = (language: string, signal: AbortSignal): Promise<VideoData> => {
+    return new Promise((resolve, reject) => {
+        signal.throwIfAborted();
+        // The page can finish a cancelled track switch after the next selection has started.
+        const request = { language, requestId: uuid() };
+        const abort = () => reject(signal.reason);
+        const onResponse = (event: Event) => {
+            const response = (event as CustomEvent<{ requestId?: string; data: VideoData }>).detail;
+            if (response?.requestId !== request.requestId) return;
+            document.removeEventListener('asbplayer-synced-language-data', onResponse);
+            signal.removeEventListener('abort', abort);
+            resolve(response.data);
         };
-        document.addEventListener('asbplayer-synced-language-data', listener, false);
-        document.dispatchEvent(new CustomEvent('asbplayer-get-synced-language-data', { detail: language }));
+        signal.addEventListener('abort', abort, { once: true });
+        document.addEventListener('asbplayer-synced-language-data', onResponse, { signal });
+        const detail = typeof cloneInto === 'function' ? cloneInto(request, document.defaultView) : request;
+        document.dispatchEvent(new CustomEvent('asbplayer-get-synced-language-data', { detail }));
     });
 };
 
@@ -110,11 +127,8 @@ export default class VideoDataSyncController {
     private _lastLanguagesSynced: { [key: string]: string[] };
     private _emptySubtitle: VideoDataSubtitleTrack;
     private _syncedData?: VideoData;
-    private _wasPaused?: boolean;
-    private _playBlocker?: () => void;
-    private _openedLocation?: string;
-    private _fullscreenElement?: Element;
-    private _activeElement?: Element;
+    private _picker?: Picker;
+    private readonly _blockPlay = () => this._context.pause();
     private _autoSyncAttempted: boolean = false;
     private _refreshingOpenPicker: boolean = false;
     private _dataReceivedListener?: (event: Event) => void;
@@ -149,6 +163,7 @@ export default class VideoDataSyncController {
     }
 
     unbind() {
+        this._picker = undefined;
         this.cancelSubtitleLoad({ clearSubtitles: false });
         if (this._dataReceivedListener) {
             this._dataReceivedEventTarget?.removeEventListener(
@@ -162,8 +177,7 @@ export default class VideoDataSyncController {
         this._dataReceivedEventTarget = undefined;
         this._syncedData = undefined;
         this._refreshingOpenPicker = false;
-        this._cleanupPlayBlocker();
-        this._openedLocation = undefined;
+        this._context.video.removeEventListener('play', this._blockPlay);
         this._frame.unbind();
     }
 
@@ -205,7 +219,7 @@ export default class VideoDataSyncController {
     }
 
     get openedLocation(): string | undefined {
-        return this._openedLocation;
+        return this._picker?.location;
     }
 
     async requestSubtitles(request: RequestSubtitlesOptions) {
@@ -223,15 +237,15 @@ export default class VideoDataSyncController {
         // so player events do not clobber an in-progress user selection. On a true
         // soft-navigation or an explicitly reported video change, dismiss the stale
         // picker and continue.
-        if (this.pickerVisible && request.kind === 'reload') {
-            const locationChanged = this.openedLocation !== undefined && window.location.href !== this.openedLocation;
+        if (this._picker && request.kind === 'reload') {
+            const locationChanged = window.location.href !== this._picker.location;
             if (locationChanged || request.videoChanged) {
                 asbTrace('subtitle/request', 'Closing stale subtitle picker before reloading tracks', {
                     locationChanged,
                     videoChanged: request.videoChanged,
                 });
                 this._hideAndResume();
-            } else {
+            } else if (this.pickerVisible) {
                 return;
             }
         }
@@ -292,28 +306,61 @@ export default class VideoDataSyncController {
         }
     }
 
-    async show({ reason, fromAsbplayerId }: ShowOptions) {
-        const client = await this._client();
-        const additionalFields: Partial<VideoDataUiModel> = {
-            open: true,
-            openReason: reason,
-        };
+    async show({ reason, fromAsbplayerId, error }: ShowOptions) {
+        if (this._picker) return;
+        const picker: Picker = { location: window.location.href };
+        this._picker = picker;
+        try {
+            const language = await this._settings.getSingle('language');
+            if (this._picker !== picker) return;
+            this._frame.language = language;
+            const [client, pageDelegate, themeType, profiles, activeProfile, globalState] = await Promise.all([
+                this._client(),
+                currentPageDelegate(),
+                this._context.settings.getSingle('themeType'),
+                this._context.settings.profiles(),
+                this._context.settings.activeProfile(),
+                globalStateProvider.get([
+                    'ftueHasSeenSubtitleTrackSelector',
+                    'genericSubtitleParser',
+                    'onlineSubtitleSourceConfig',
+                ]),
+            ]);
+            if (this._picker !== picker) return;
 
-        if (fromAsbplayerId !== undefined) {
-            additionalFields.openedFromAsbplayerId = fromAsbplayerId;
-        }
+            const isGenericPage = pageDelegate.config.generic === true;
+            const model: VideoDataUiModel = {
+                open: true,
+                openReason: reason,
+                openedFromAsbplayerId: fromAsbplayerId ?? '',
+                settings: { themeType, profiles, activeProfile: activeProfile?.name },
+                hasSeenFtue: globalState.ftueHasSeenSubtitleTrackSelector,
+                hideRememberTrackPreferenceToggle:
+                    this._isTutorial || pageDelegate.config.hideRememberTrackPreferenceToggle === true,
+                isGenericPage,
+                showGenericPageOption:
+                    !this._isTutorial && (isGenericPage || pageDelegate.config.pageScript === undefined),
+                genericSubtitleParser: globalState.genericSubtitleParser.pages[window.location.host]?.parse ?? 'off',
+                onlineSubtitleSourceConfig: globalState.onlineSubtitleSourceConfig,
+                ...this._trackState(),
+                ...(error === undefined ? {} : { error, isLoading: false }),
+            };
+            client.updateState(model);
+            this._prepareShow(picker);
+            this._frame.show();
 
-        const model = await this._buildModel(additionalFields);
-        this._prepareShow();
-        client.updateState(model);
-
-        const pageDelegate = await currentPageDelegate();
-        if (pageDelegate.config.refreshSubtitleDataOnPickerOpen === true) {
-            void this.requestSubtitles({ kind: 'refresh-open-picker' });
+            if (pageDelegate.config.refreshSubtitleDataOnPickerOpen) {
+                await this.requestSubtitles({ kind: 'refresh-open-picker' });
+            }
+        } catch (error) {
+            if (this._picker !== picker) return;
+            this._hideAndResume();
+            asbError('video/sync', 'Failed to open subtitle picker:', error);
         }
     }
 
-    private async _buildModel(additionalFields: Partial<VideoDataUiModel>) {
+    // Read the tracks after asynchronous setup. They may arrive while the frame is still hidden.
+    private _trackState() {
         const subtitleTrackChoices = this._syncedData?.subtitles ?? [];
         const subs = this._matchLastSyncedWithAvailableTracks();
         const autoSelectedTracks: VideoDataSubtitleTrack[] = subs.autoSelectedTracks;
@@ -322,67 +369,14 @@ export default class VideoDataSyncController {
               // See asbplayer-tutorial-page.ts
               ['1', emptySubtitleSlotId, emptySubtitleSlotId]
             : autoSelectedTracks.map((subtitle) => subtitle.id || emptySubtitleSlotId);
-        const defaultCheckboxState = !this._isTutorial && subs.completeMatch;
-        const themeType = await this._context.settings.getSingle('themeType');
-        const profilesPromise = this._context.settings.profiles();
-        const activeProfilePromise = this._context.settings.activeProfile();
-        const globalState = await globalStateProvider.get([
-            'ftueHasSeenSubtitleTrackSelector',
-            'genericSubtitleParser',
-            'onlineSubtitleSourceConfig',
-        ]);
-        const hasSeenFtue = globalState.ftueHasSeenSubtitleTrackSelector;
-        const onlineSubtitleSourceConfig = globalState.onlineSubtitleSourceConfig;
-        const pageDelegate = await currentPageDelegate();
-        const hideRememberTrackPreferenceToggle =
-            this._isTutorial || pageDelegate.config.hideRememberTrackPreferenceToggle === true;
-        const isGenericPage = pageDelegate.config.generic === true;
-        const showGenericPageOption =
-            !this._isTutorial && (isGenericPage || pageDelegate.config.pageScript === undefined);
-        const genericSubtitleParser = globalState.genericSubtitleParser.pages[window.location.host]?.parse ?? 'off';
-        return this._syncedData
-            ? {
-                  isLoading: this._syncedData.subtitles === undefined,
-                  suggestedName: this._syncedData.basename,
-                  selectedSubtitle: autoSelectedTrackIds,
-                  subtitles: subtitleTrackChoices,
-                  error: this._syncedData.error,
-                  defaultCheckboxState: defaultCheckboxState,
-                  openedFromAsbplayerId: '',
-                  settings: {
-                      themeType: themeType,
-                      profiles: await profilesPromise,
-                      activeProfile: (await activeProfilePromise)?.name,
-                  },
-                  hasSeenFtue,
-                  hideRememberTrackPreferenceToggle,
-                  isGenericPage,
-                  showGenericPageOption,
-                  genericSubtitleParser,
-                  onlineSubtitleSourceConfig,
-                  ...additionalFields,
-              }
-            : {
-                  isLoading: this._context.hasPageScript,
-                  suggestedName: document.title,
-                  selectedSubtitle: autoSelectedTrackIds,
-                  error: '',
-                  subtitles: subtitleTrackChoices,
-                  defaultCheckboxState: defaultCheckboxState,
-                  openedFromAsbplayerId: '',
-                  settings: {
-                      themeType: themeType,
-                      profiles: await profilesPromise,
-                      activeProfile: (await activeProfilePromise)?.name,
-                  },
-                  hasSeenFtue,
-                  hideRememberTrackPreferenceToggle,
-                  isGenericPage,
-                  showGenericPageOption,
-                  genericSubtitleParser,
-                  onlineSubtitleSourceConfig,
-                  ...additionalFields,
-              };
+        return {
+            isLoading: this._syncedData ? this._syncedData.subtitles === undefined : this._context.hasPageScript,
+            suggestedName: this._syncedData?.basename ?? document.title,
+            selectedSubtitle: autoSelectedTrackIds,
+            subtitles: subtitleTrackChoices,
+            error: this._syncedData?.error ?? '',
+            defaultCheckboxState: !this._isTutorial && subs.completeMatch,
+        };
     }
 
     private _matchLastSyncedWithAvailableTracks() {
@@ -438,9 +432,8 @@ export default class VideoDataSyncController {
         if (this._updateOpenPickerFromRefresh(previousData, data)) return;
 
         const wasLoading = previousData?.subtitles === undefined;
-        if (await this._handleAutoSync(wasLoading)) return;
-
-        await this._updatePickerAfterDataReceived(wasLoading);
+        if (await this._handleAutoSync()) return;
+        if (wasLoading && this.pickerVisible) this._frame.clientIfLoaded?.updateState(this._trackState());
     }
 
     private _updateOpenPickerFromRefresh(previousData: VideoData | undefined, data: VideoData): boolean {
@@ -462,15 +455,12 @@ export default class VideoDataSyncController {
         return true;
     }
 
-    private async _handleAutoSync(wasLoading: boolean): Promise<boolean> {
+    private async _handleAutoSync(): Promise<boolean> {
         if (this._syncedData?.subtitles === undefined || !(await this._canAutoSync())) return false;
         if (this._autoSyncAttempted) return true;
         this._autoSyncAttempted = true;
 
-        if (this.pickerVisible) {
-            if (wasLoading) this._frame.clientIfLoaded?.updateState(await this._buildModel({})); // Picker is open in loading state. Populate it now that tracks have arrived.
-            return true;
-        }
+        if (this._picker) return false;
 
         const subs = this._matchLastSyncedWithAvailableTracks();
         const shouldPrompt = subs.completeMatch
@@ -480,7 +470,7 @@ export default class VideoDataSyncController {
             availableTrackCount: this._syncedData.subtitles.length,
             rememberedLanguageCount: this.lastLanguagesSynced.length,
             completeMatch: subs.completeMatch,
-            autoSelectedTrackCount: subs.autoSelectedTracks.length,
+            autoSelectedTrackCount: subs.autoSelectedTracks.filter((track) => track.id !== emptySubtitleSlotId).length,
             shouldPrompt,
         });
 
@@ -494,23 +484,20 @@ export default class VideoDataSyncController {
         return true;
     }
 
-    private async _updatePickerAfterDataReceived(wasLoading: boolean) {
-        if (this.pickerVisible && !wasLoading) return;
-        this._frame.clientIfLoaded?.updateState(await this._buildModel({}));
-    }
-
     private async _canAutoSync(): Promise<boolean> {
         const page = await currentPageDelegate();
         return this._autoSync === true && page.canAutoSync(this._context.video);
     }
 
     private async _client() {
-        this._frame.language = await this._settings.getSingle('language');
         const isNewClient = await this._frame.bind();
-        const client = await this._frame.client();
+        const client = this._frame.clientIfLoaded;
+        if (!client) throw new DOMException('Picker frame was removed', 'AbortError');
 
         if (isNewClient) {
             client.onMessage((message) => {
+                const picker = this._picker;
+                if (!picker) return;
                 void (async () => {
                     if ('openSettings' === message.command) {
                         const openSettingsCommand: VideoToExtensionCommand<OpenAsbplayerSettingsMessage> = {
@@ -573,11 +560,15 @@ export default class VideoDataSyncController {
                     }
 
                     if ('cancel' === message.command) {
-                        this._hideAndResume();
+                        if (picker.load && picker.load === this._subtitleLoad) {
+                            this.cancelSubtitleLoad({ clearSubtitles: false });
+                        } else {
+                            this._hideAndResume();
+                        }
                         return;
                     }
 
-                    let dataWasSynced = true;
+                    let dataWasSynced = false;
 
                     if ('confirm' === message.command) {
                         const confirmMessage = message as VideoDataUiBridgeConfirmMessage;
@@ -593,67 +584,63 @@ export default class VideoDataSyncController {
                                 });
                         }
 
+                        if (this._picker !== picker) return;
                         const data = confirmMessage.data;
 
                         dataWasSynced = await this._syncDataArray(data, {
                             isNewSource: true,
+                            picker,
                             syncWithAsbplayerId: confirmMessage.syncWithAsbplayerId,
                         });
                     } else if ('openFile' === message.command) {
-                        dataWasSynced = false;
-                        const load = this._beginSubtitleLoad({ clearSubtitles: true });
+                        const load = this._beginSubtitleLoad({ clearSubtitles: true, picker });
                         const openFileMessage = message as VideoDataUiBridgeOpenFileMessage;
                         const subtitleFiles = openFileMessage.subtitles;
 
                         try {
-                            await this._syncSubtitles(
-                                subtitleFiles.map((subtitleFile) => ({ fileParts: [subtitleFile] })),
-                                load.controller.signal,
-                                undefined
+                            await this._context.loadSubtitles(
+                                subtitleFiles.map((file) => ({ fileParts: [file] })),
+                                { signal: load.controller.signal }
                             );
-                            dataWasSynced = true;
+                            dataWasSynced = !load.controller.signal.aborted;
                         } catch (e) {
-                            if (!load.controller.signal.aborted && e instanceof Error) {
-                                await this._reportError(e.message);
+                            if (!load.controller.signal.aborted) {
+                                await this._reportError(e instanceof Error ? e.message : String(e));
                             }
                         } finally {
                             if (this._subtitleLoad === load) this._subtitleLoad = undefined;
                         }
                     }
 
-                    if (dataWasSynced) {
+                    if (dataWasSynced && this._picker === picker) this._hideAndResume();
+                })().catch((error) => {
+                    if (this._picker === picker && (message.command === 'confirm' || message.command === 'openFile')) {
                         this._hideAndResume();
                     }
-                })().catch((error) => asbError('video/sync', error));
+                    asbError('video/sync', error);
+                });
             });
         }
 
-        this._frame.show();
         return client;
     }
 
-    private _prepareShow() {
-        this._openedLocation = window.location.href;
-        this._wasPaused = this._wasPaused ?? this._context.video.paused;
+    private _prepareShow(picker: Picker) {
+        picker.wasPaused = this._context.video.paused;
         this._context.pause();
 
         // Some players (e.g. Hulu) call video.play() on an internal timer that
         // ignores the picker being open. Re-pause on any play event until the
         // picker is dismissed.
-        if (!this._playBlocker) {
-            this._playBlocker = () => {
-                this._context.pause();
-            };
-            this._context.video.addEventListener('play', this._playBlocker);
-        }
+        this._context.video.addEventListener('play', this._blockPlay);
 
         if (document.fullscreenElement) {
-            this._fullscreenElement = document.fullscreenElement;
+            picker.fullscreenElement = document.fullscreenElement;
             void document.exitFullscreen();
         }
 
         if (document.activeElement) {
-            this._activeElement = document.activeElement;
+            picker.activeElement = document.activeElement;
         }
 
         this._context.keyBindings.unbind();
@@ -661,66 +648,56 @@ export default class VideoDataSyncController {
         this._context.mobileVideoOverlayController.forceHide = true;
     }
 
-    private _cleanupPlayBlocker() {
-        if (this._playBlocker) {
-            this._context.video.removeEventListener('play', this._playBlocker);
-            this._playBlocker = undefined;
-        }
-    }
-
     private _hideAndResume() {
-        this._cleanupPlayBlocker();
-        this._openedLocation = undefined;
+        const picker = this._picker;
+        if (!picker) return;
+        this._picker = undefined;
+        this._context.video.removeEventListener('play', this._blockPlay);
         this._refreshingOpenPicker = false;
+        this._frame.hide();
+        if (picker.wasPaused === undefined) return;
         this._context.keyBindings.bind(this._context);
         this._context.subtitleController.forceHideSubtitles = false;
         this._context.mobileVideoOverlayController.forceHide = false;
-        this._frame?.hide();
 
-        if (this._fullscreenElement) {
-            void this._fullscreenElement.requestFullscreen();
-            this._fullscreenElement = undefined;
+        if (picker.fullscreenElement) {
+            void picker.fullscreenElement.requestFullscreen().catch((error) => asbError('video/sync', error));
         }
 
-        if (this._activeElement) {
-            if (typeof (this._activeElement as HTMLElement).focus === 'function') {
-                (this._activeElement as HTMLElement).focus();
-            }
-
-            this._activeElement = undefined;
+        if (picker.activeElement instanceof HTMLElement) {
+            picker.activeElement.focus();
         } else {
             window.focus();
         }
 
-        if (!this._wasPaused) {
-            // This can trigger a loop of pause/play when loading subtitles from subtitle picker
-            // while the video is playing due to _playBlocker(). To avoid this, we disable mouseover pause
-            // temporarily until the play() promise resolves. This became an issue with the addition of
-            // PlaybackEngine which moved away from setIntervals() for playback semantics which exposed the core issue.
+        if (!picker.wasPaused) {
+            // Hovering subtitles under the dismissed picker can immediately pause playback again.
             const enablePauseOnHover = this._context.disablePauseOnHover();
             void this._context
                 .play()
                 .finally(enablePauseOnHover)
                 .catch((error) => asbError('video/sync', 'Failed to resume playback after subtitle selection:', error));
         }
-
-        this._wasPaused = undefined;
+        this._frame.clientIfLoaded?.updateState({ open: false });
     }
 
     cancelSubtitleLoad({ clearSubtitles }: { clearSubtitles: boolean }) {
         const load = this._subtitleLoad;
-        load?.controller.abort();
+        if (!load) return;
         this._subtitleLoad = undefined;
-        if (clearSubtitles && load?.selection) {
+        load.controller.abort();
+        if (this._picker?.load === load) this._hideAndResume();
+        if (clearSubtitles && load.selection) {
             this._context.updateSubtitleSource({ type: 'snapshot', tracks: [] });
         }
     }
 
-    private _beginSubtitleLoad({ clearSubtitles }: { clearSubtitles: boolean }): SubtitleLoad {
+    private _beginSubtitleLoad({ clearSubtitles, picker }: { clearSubtitles: boolean; picker?: Picker }): SubtitleLoad {
         // A refresh retains the active selection until its replacement is ready, including while fetching companions.
         const selection = clearSubtitles ? undefined : this._subtitleLoad?.selection;
         this.cancelSubtitleLoad({ clearSubtitles });
         const load = { controller: new AbortController(), location: window.location.href, selection };
+        if (picker) picker.load = load;
         this._subtitleLoad = load;
         return load;
     }
@@ -737,9 +714,9 @@ export default class VideoDataSyncController {
 
     private async _syncDataArray(
         data: ConfirmedVideoDataSubtitleTrack[],
-        options: { isNewSource: boolean; syncWithAsbplayerId?: string }
+        options: { isNewSource: boolean; syncWithAsbplayerId?: string; picker?: Picker }
     ) {
-        const load = this._beginSubtitleLoad({ clearSubtitles: options.isNewSource });
+        const load = this._beginSubtitleLoad({ clearSubtitles: options.isNewSource, picker: options.picker });
         const { syncWithAsbplayerId } = options;
         const { signal } = load.controller;
         const progressive = data.some((track) => track.progressive);
@@ -761,13 +738,6 @@ export default class VideoDataSyncController {
                               signal
                           );
                 signal.throwIfAborted();
-                if (fileParts === undefined) {
-                    load.controller.abort();
-                    if (!options.isNewSource) {
-                        this._context.failSubtitleLoad(`Failed to retrieve ${name}.${extension}`);
-                    }
-                    return false;
-                }
                 tracks.push({ fileParts });
             }
             if (progressive) {
@@ -775,7 +745,7 @@ export default class VideoDataSyncController {
             } else {
                 await this._syncSubtitles(tracks, signal, syncWithAsbplayerId);
             }
-            return true;
+            return !signal.aborted;
         } catch (error) {
             if (signal.aborted) return false;
             load.controller.abort();
@@ -903,7 +873,7 @@ export default class VideoDataSyncController {
         url: string | string[],
         isLocalSubtitleFile: boolean | undefined,
         signal: AbortSignal
-    ): Promise<SerializedSubtitleFile[] | undefined> {
+    ): Promise<SerializedSubtitleFile[]> {
         const startedAt = performance.now();
         if (url === '-') {
             return [
@@ -915,25 +885,14 @@ export default class VideoDataSyncController {
         }
 
         if (url === 'lazy') {
-            if (language === undefined) {
-                await this._reportError('Unable to determine language');
-                return undefined;
-            }
-
-            const data = await fetchDataForLanguageOnDemand(language);
-
-            if (data.error) {
-                await this._reportError(data.error);
-                return undefined;
-            }
+            if (language === undefined) throw new Error('Unable to determine language');
+            const data = await fetchDataForLanguageOnDemand(language, signal);
+            if (data.error) throw new Error(data.error);
 
             const lazilyFetchedUrl = data.subtitles?.find((t) => t.language === language)?.url;
-
-            if (lazilyFetchedUrl === undefined) {
-                await this._reportError('Failed to fetch subtitles for specified language');
-                return undefined;
+            if (!lazilyFetchedUrl || lazilyFetchedUrl === 'lazy') {
+                throw new Error('Failed to fetch subtitles for specified language');
             }
-
             url = lazilyFetchedUrl;
         }
 
@@ -944,25 +903,20 @@ export default class VideoDataSyncController {
                   ? 'inline-data'
                   : 'remote';
             const response = await fetch(url, { signal })
-                .catch(async (error) => {
+                .catch((error) => {
                     asbTrace('subtitle/error', 'Subtitle retrieval request failed', {
                         extension,
                         sourceKind,
                         durationMs: performance.now() - startedAt,
                         errorName: error instanceof Error ? error.name : typeof error,
                     });
-                    if (!signal.aborted) await this._reportError(error.message);
-                    return undefined;
+                    throw error;
                 })
                 .finally(() => {
                     if (isLocalSubtitleFile) {
                         URL.revokeObjectURL(url);
                     }
                 });
-
-            if (!response) {
-                return undefined;
-            }
 
             if (!response.ok) {
                 asbError('subtitle/error', 'Subtitle retrieval returned an unsuccessful status', {
@@ -977,7 +931,7 @@ export default class VideoDataSyncController {
             return [
                 {
                     name: `${name}.${extension}`,
-                    base64: response ? bufferToBase64(await response.arrayBuffer()) : '',
+                    base64: bufferToBase64(await response.arrayBuffer()),
                 },
             ];
         }
@@ -1041,16 +995,10 @@ export default class VideoDataSyncController {
     }
 
     private async _reportError(error: string) {
-        const client = await this._client();
-        const themeType = await this._context.settings.getSingle('themeType');
-
-        this._prepareShow();
-
-        return client.updateState({
-            open: true,
-            isLoading: false,
-            error,
-            themeType: themeType,
-        });
+        if (this._picker) {
+            this._frame.clientIfLoaded?.updateState({ open: true, isLoading: false, error });
+        } else {
+            await this.show({ reason: VideoDataUiOpenReason.failedToAutoLoadPreferredTrack, error });
+        }
     }
 }

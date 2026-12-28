@@ -7,9 +7,5 @@ configureExtensionLogProvider();
 window.addEventListener('load', () => {
     const root = document.getElementById('root') as HTMLElement;
     const bridge = renderStatisticsOverlayOneUncollectedUi(root);
-    const listener = new FrameBridgeServer(bridge);
-    listener.bind();
-    window.addEventListener('unload', () => {
-        listener.unbind();
-    });
+    new FrameBridgeServer(bridge).bind();
 });

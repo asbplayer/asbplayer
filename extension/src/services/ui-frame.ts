@@ -6,15 +6,17 @@ import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/
 
 export const uiFrameForHtml = (html: (lang: string) => Promise<string>) => {
     return new UiFrame(async (frame: HTMLIFrameElement, lang: string) => {
+        const content = await html(lang);
+        if (!frame.isConnected) return;
         if (isFirefoxBuild) {
             // Firefox does not allow document.write() into the about:blank iframe.
-            frame.srcdoc = await html(lang);
+            frame.srcdoc = content;
         } else {
             // On Chromium, use document.write() since it allows the loading of extension scripts
             // into the iframe without additional work.
             const doc = frame.contentDocument!;
             doc.open();
-            doc.write(await html(lang));
+            doc.write(content);
             doc.close();
         }
     });
@@ -36,7 +38,7 @@ export default class UiFrame {
     private _frame: HTMLIFrameElement | undefined;
     private _language: string = project.defaultLanguage;
     private _dirty = true;
-    private _bound = false;
+    private _initializing?: Promise<void>;
 
     constructor(frameInitializer: FrameInitializer) {
         this._frameInitializer = frameInitializer;
@@ -60,7 +62,7 @@ export default class UiFrame {
     }
 
     get bound() {
-        return this._bound;
+        return this.clientIfLoaded !== undefined;
     }
 
     get frame() {
@@ -68,43 +70,52 @@ export default class UiFrame {
     }
 
     get clientIfLoaded() {
-        return this._client;
-    }
-
-    async bind(): Promise<boolean> {
-        return this._init();
+        return this._initializing ? undefined : this._client;
     }
 
     async client() {
-        await this._init();
-        return this._client!;
+        await this.bind();
+        const client = this.clientIfLoaded;
+        if (!client) throw new DOMException('Frame was removed', 'AbortError');
+        return client;
     }
 
-    private async _init() {
+    /** Only the caller that created the frame installs its message handler. */
+    async bind(): Promise<boolean> {
         if (!this._dirty) {
+            await this._initializing;
             return false;
         }
 
+        this.unbind();
+        const frame = document.createElement('iframe');
+        frame.classList.add('asbplayer-ui-frame', 'asbplayer-hide', frameColorSchemeClass());
+        frame.setAttribute('allowtransparency', 'true');
+        document.body.appendChild(frame);
+
+        const client = new FrameBridgeClient(frame, this._fetchOptions);
+        this._frame = frame;
+        this._client = client;
         this._dirty = false;
-        this._bound = true;
-        this._client?.unbind();
-        this._frame?.remove();
-
-        this._frame = document.createElement('iframe');
-        this._frame.classList.add('asbplayer-ui-frame');
-        this._frame.classList.add(frameColorSchemeClass());
-        this._frame.setAttribute('allowtransparency', 'true');
-
-        this._client = new FrameBridgeClient(this._frame, this._fetchOptions);
-        document.body.appendChild(this._frame);
-
-        await this._frameInitializer(this._frame, this._language);
-        await this._client.bind();
+        this._initializing = this._initialize(frame, client);
+        await this._initializing;
         return true;
     }
 
+    private async _initialize(frame: HTMLIFrameElement, client: FrameBridgeClient) {
+        try {
+            // Listen before the child can announce readiness, including during document.write().
+            await Promise.all([client.bind(), this._frameInitializer(frame, this._language)]);
+            if (client !== this._client) throw new DOMException('Frame was replaced', 'AbortError');
+            this._initializing = undefined;
+        } catch (error) {
+            if (client === this._client) this.unbind();
+            throw error;
+        }
+    }
+
     show() {
-        this._frame?.classList.remove('asbplayer-hide');
+        if (this.bound) this._frame?.classList.remove('asbplayer-hide');
     }
 
     hide() {
@@ -116,5 +127,8 @@ export default class UiFrame {
         this._dirty = true;
         this._client?.unbind();
         this._frame?.remove();
+        this._frame = undefined;
+        this._client = undefined;
+        this._initializing = undefined;
     }
 }

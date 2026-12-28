@@ -10,6 +10,7 @@ import type {
     ConfirmedVideoDataSubtitleTrack,
     Message,
     VideoDataUiBridgeConfirmMessage,
+    VideoDataUiBridgeOpenFileMessage,
     VideoDataUiModel,
     IndexedSubtitleModel,
     LoadableSubtitleTrack,
@@ -366,6 +367,7 @@ describe('Binding playback mode integration', () => {
         const frame = {
             hidden: true,
             bind: async () => true,
+            clientIfLoaded: client,
             client: async () => client,
             show() {
                 frame.hidden = false;
@@ -431,7 +433,7 @@ describe('Binding playback mode integration', () => {
         return `Dialogue: 0,${time(second)},${time(second + 1)},Default,,0,0,0,,${text}\n`;
     };
 
-    async function openProgressivePicker() {
+    async function openProgressivePicker(initiallyPaused = true) {
         syncControllerMock.actualController ??= (
             await vi.importActual<{ default: typeof ActualVideoDataSyncController }>(
                 '@project/extension/src/controllers/video-data-sync-controller'
@@ -440,7 +442,19 @@ describe('Binding playback mode integration', () => {
         syncControllerMock.useRealController = true;
         Object.assign(globalThis, { TextDecoder, File: NodeFile, Blob: NodeBlob });
         const video = createVideo();
-        Object.defineProperty(video, 'paused', { configurable: true, value: true });
+        Object.defineProperty(video, 'paused', { configurable: true, value: initiallyPaused });
+        if (!initiallyPaused) {
+            vi.spyOn(video, 'pause').mockImplementation(() => {
+                if (video.paused) return;
+                Object.defineProperty(video, 'paused', { value: true });
+                video.dispatchEvent(new Event('pause'));
+            });
+            vi.spyOn(video, 'play').mockImplementation(async () => {
+                if (!video.paused) return;
+                Object.defineProperty(video, 'paused', { value: false });
+                video.dispatchEvent(new Event('play'));
+            });
+        }
         const binding = new Binding(video, bindingOptions(false, false));
         binding.bind();
         await flushPlaybackTiming();
@@ -549,6 +563,117 @@ describe('Binding playback mode integration', () => {
             expect(binding.subtitleController.subtitles.map((cue) => cue.text)).toEqual(['Replacement']);
         } finally {
             binding.unbind();
+        }
+    });
+
+    it.each(['replacement', 'cancel'] as const)(
+        'restores playback when %s interrupts a pending subtitle selection',
+        async (action) => {
+            const stream = await openProgressivePicker(false);
+            const { binding } = stream;
+            try {
+                const pending = Promise.withResolvers<Response>();
+                stream.fetcher.mockImplementationOnce((_url, options) => {
+                    const signal = options!.signal!;
+                    signal.addEventListener('abort', () => pending.reject(signal.reason), { once: true });
+                    return pending.promise;
+                });
+                await stream.confirm([{ ...progressiveChoice, progressive: false }]);
+                expect(binding.videoDataSyncController.pickerVisible).toBe(true);
+                expect(binding.video.paused).toBe(true);
+
+                if (action === 'replacement') {
+                    await binding.loadSubtitles([
+                        { fileParts: [new File(['1\n00:00:01,000 --> 00:00:04,000\nReplacement'], 'replacement.srt')] },
+                    ]);
+                    expect(binding.subtitleController.subtitles.map((cue) => cue.text)).toEqual(['Replacement']);
+                } else {
+                    pickerMessage({ command: 'cancel' });
+                }
+                await flushPlaybackTiming();
+
+                expect(stream.fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+                expect(binding.videoDataSyncController.pickerVisible).toBe(false);
+                expect(binding.video.paused).toBe(false);
+                expect(pickerStates.at(-1)).toEqual({ open: false });
+            } finally {
+                binding.unbind();
+            }
+        }
+    );
+
+    it('can retry failed picker setup without interrupting playback or the previous subtitle stream', async () => {
+        const stream = await openProgressivePicker(false);
+        const { binding } = stream;
+        try {
+            await stream.confirm([progressiveChoice]);
+            const picker = binding.videoDataSyncController;
+            vi.spyOn(binding.settings, 'profiles').mockRejectedValueOnce(new Error('Settings unavailable'));
+            await picker.show({ reason: VideoDataUiOpenReason.userRequested });
+            expect(picker.pickerVisible).toBe(false);
+            expect(binding.video.paused).toBe(false);
+
+            await picker.show({ reason: VideoDataUiOpenReason.userRequested });
+            expect(picker.pickerVisible).toBe(true);
+            pickerMessage({ command: 'cancel' });
+            await stream.append(assHeader + assDialogue('Still playing', 1));
+            expect(binding.video.paused).toBe(false);
+            expect(binding.subtitleController.subtitles.map((cue) => cue.text)).toEqual(['Still playing']);
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('loads local files through the picker and leaves an initially paused video paused', async () => {
+        const { binding } = await openProgressivePicker();
+        try {
+            const message: VideoDataUiBridgeOpenFileMessage = {
+                command: 'openFile',
+                subtitles: [new File(['1\n00:00:01,000 --> 00:00:04,000\nLocal'], 'local.srt')],
+            };
+            pickerMessage(message);
+            await flushPlaybackTiming();
+
+            expect(binding.subtitleController.subtitles.map((cue) => cue.text)).toEqual(['Local']);
+            expect(binding.videoDataSyncController.pickerVisible).toBe(false);
+            expect(binding.video.paused).toBe(true);
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('ignores a late language reply after cancelling and reopening the picker', async () => {
+        const stream = await openProgressivePicker(false);
+        const requests: string[] = [];
+        const capture = (event: Event) => requests.push((event as CustomEvent).detail.requestId);
+        document.addEventListener('asbplayer-get-synced-language-data', capture);
+        try {
+            const lazy = { ...progressiveChoice, progressive: false, url: 'lazy', language: 'ja' };
+            await stream.confirm([lazy]);
+            pickerMessage({ command: 'cancel' });
+            await flushPlaybackTiming();
+            expect(stream.binding.video.paused).toBe(false);
+
+            await stream.confirm([{ ...lazy, language: 'en' }]);
+            expect(requests).toHaveLength(2);
+            const reply = (requestId: string, error: string) => {
+                document.dispatchEvent(
+                    new CustomEvent('asbplayer-synced-language-data', { detail: { requestId, data: { error } } })
+                );
+            };
+            reply(requests[0], 'stale reply');
+            await flushPlaybackTiming();
+            expect(pickerStates.at(-1)?.error).toBeFalsy();
+            reply(requests[1], 'current reply');
+            await flushPlaybackTiming();
+            expect(pickerStates.at(-1)?.error).toContain('current reply');
+            expect(pickerStates.at(-1)?.isLoading).toBe(false);
+            pickerMessage({ command: 'cancel' });
+            await flushPlaybackTiming();
+            expect(stream.binding.video.paused).toBe(false);
+        } finally {
+            document.removeEventListener('asbplayer-get-synced-language-data', capture);
+            stream.binding.unbind();
         }
     });
 

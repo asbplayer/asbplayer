@@ -13,19 +13,12 @@ export default class FrameBridgeClient {
 
     private frameId?: string;
     private windowMessageListener?: (event: MessageEvent) => void;
-    private bindPromise?: Promise<void>;
+    private cancelPendingBind?: (error: Error) => void;
     private serverMessageListener?: (message: any) => Promise<void>;
 
     constructor(frame: HTMLIFrameElement, fetchOptions?: FetchOptions) {
         this.frame = frame;
         this.fetchOptions = fetchOptions;
-        this.bindPromise = undefined;
-    }
-
-    async bind() {
-        this.bindPromise = this.bindPromise || this._bindClient();
-
-        return this.bindPromise;
     }
 
     updateState(state: any) {
@@ -72,29 +65,31 @@ export default class FrameBridgeClient {
     }
 
     unbind() {
+        this.cancelPendingBind?.(new DOMException('Frame binding was cancelled', 'AbortError'));
         if (this.windowMessageListener) {
             window.removeEventListener('message', this.windowMessageListener);
             this.windowMessageListener = undefined;
         }
 
+        this.frameId = undefined;
         this.serverMessageListener = undefined;
     }
 
-    _bindClient(): Promise<void> {
+    bind(): Promise<void> {
         return new Promise((resolve, reject) => {
-            let ready = false;
-
             this.windowMessageListener = (event) => {
-                if (event.source !== this.frame.contentWindow || event.data.sender !== 'asbplayer-frame') {
+                if (event.source !== this.frame.contentWindow || event.data?.sender !== 'asbplayer-frame') {
                     return;
                 }
 
                 const message = event.data.message;
 
-                switch (message.command) {
+                switch (message?.command) {
                     case 'ready':
-                        this.frameId = event.data.message.frameId;
-                        ready = true;
+                        if (typeof message.frameId !== 'string' || !message.frameId) return;
+                        this.frameId = message.frameId;
+                        clearTimeout(timeout);
+                        this.cancelPendingBind = undefined;
                         resolve();
                         break;
                     case 'onServerMessage':
@@ -111,16 +106,14 @@ export default class FrameBridgeClient {
                 }
             };
 
-            setTimeout(() => {
-                if (!ready) {
-                    reject(new Error('Timed out waiting for frame to be ready'));
-
-                    if (this.windowMessageListener) {
-                        window.removeEventListener('message', this.windowMessageListener);
-                        this.windowMessageListener = undefined;
-                    }
-                }
+            const timeout = setTimeout(() => {
+                this.cancelPendingBind?.(new DOMException('Timed out waiting for frame to be ready', 'TimeoutError'));
             }, 10000);
+            this.cancelPendingBind = (error) => {
+                clearTimeout(timeout);
+                this.cancelPendingBind = undefined;
+                reject(error);
+            };
             window.addEventListener('message', this.windowMessageListener);
         });
     }
