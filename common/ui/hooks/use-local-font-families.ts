@@ -11,7 +11,8 @@ export const useLocalFontFamilies = () => {
         if (localFontsAvailable) {
             void navigator.permissions
                 .query({ name: 'local-fonts' as PermissionName })
-                .then((result) => setLocalFontsPermission(result.state));
+                .then((result) => setLocalFontsPermission(result.state))
+                .catch((error: unknown) => asbError('fonts', error));
         }
     }, []);
 
@@ -38,8 +39,20 @@ export const useLocalFontFamilies = () => {
     }, [updateLocalFontsPermission]);
 
     useEffect(() => {
-        updateLocalFonts();
-    }, [updateLocalFonts]);
+        if (localFontsPermission !== 'granted') return;
+        if (document.visibilityState === 'visible') {
+            updateLocalFonts();
+            return;
+        }
+
+        const onVisibilityChange = () => {
+            if (document.visibilityState !== 'visible') return;
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            updateLocalFonts();
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+    }, [localFontsPermission, updateLocalFonts]);
 
     return {
         updateLocalFontsPermission,
