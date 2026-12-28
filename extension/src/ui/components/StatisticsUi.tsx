@@ -63,7 +63,7 @@ const StatisticsUi = () => {
         };
         send(command);
     }, []);
-    const currentTabId = useCurrentTabId();
+    const currentTabId = useCurrentTabId({ currentWindowOnly: false });
     const currentMediaIdWithSubtitles = useMediaId({
         whereAsbplayer: (a) => a.tab?.id === currentTabId,
         whereVideoElement: (v) => v.id === currentTabId,

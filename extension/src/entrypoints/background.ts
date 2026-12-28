@@ -511,10 +511,8 @@ export default defineBackground(() => {
     tabRegistry.onAsbplayerInstance(updateWebSocketClientState);
     tabRegistry.onSyncedElement(updateWebSocketClientState);
     browser.runtime.onConnect.addListener((port) => {
-        const asbplayerId = /asbplayer-side-panel-(.+)/.exec(port.name)?.[1];
-        if (asbplayerId) {
-            port.onDisconnect.addListener(() => void tabRegistry.onAsbplayerRemoved(asbplayerId));
-        }
+        const asbplayerId = /^asbplayer-side-panel-(.+)/.exec(port.name)?.[1];
+        if (asbplayerId) tabRegistry.onSidePanelConnected(asbplayerId, port);
     });
 
     const action = browser.action || browser.browserAction;

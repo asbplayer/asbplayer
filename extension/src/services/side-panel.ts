@@ -1,7 +1,42 @@
 import type { SidePanelLocation } from '@project/common';
+import { asbError } from '@project/common/log';
 
 const appRequestedLocationKey = 'sidePanelAppRequestedLocation';
 const extensionRequestedLocationKey = 'sidePanelExtensionRequestedLocation';
+
+const reconnectDelayMs = 250;
+
+/** Register before the first heartbeat so the background can reply directly to this panel. */
+export const connectSidePanel = (asbplayerId: string) => {
+    const currentWindow = browser.windows.getCurrent();
+    let port: Browser.runtime.Port | undefined;
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = () => {
+        const connection = browser.runtime.connect({ name: `asbplayer-side-panel-${asbplayerId}` });
+        port = connection;
+        connection.onMessage.addListener((command) => window.postMessage(command));
+        connection.onDisconnect.addListener(() => {
+            if (port !== connection) return;
+            port = undefined;
+            // The background service worker can restart while the panel stays open.
+            if (browser.runtime?.id) reconnect = setTimeout(connect, reconnectDelayMs);
+        });
+        void currentWindow
+            .then(({ id }) => {
+                if (port === connection) connection.postMessage({ windowId: id });
+            })
+            .catch((error) => asbError('side-panel', 'Failed to register the panel window:', error));
+    };
+
+    connect();
+    return () => {
+        clearTimeout(reconnect);
+        const connection = port;
+        port = undefined;
+        connection?.disconnect();
+    };
+};
 
 export const setAppRequestedLocation = async (location: SidePanelLocation) => {
     await setRequestedLocation(appRequestedLocationKey, location);
