@@ -922,6 +922,12 @@ When automatic subtitle loading fails, prompt before trying to load detected sub
 
 Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters.
 
+### Only detect videos on supported and configured sites {#limit-video-detection}
+
+Enable this setting to detect videos only on built-in sites and hosts you add through **Add or manage sites** under [All Other Sites](#all-other-sites). You can leave subtitle detection off for a host and still load subtitles manually. Each frame is checked separately, so a supported player embedded on another site can still be detected.
+
+The setting is off by default. It does not change browser permissions. Reload open pages after changing it.
+
 ### Target language codes for machine translation (YouTube only) {#youtube-translation-languages}
 
 Specifies which target languages to use for YouTube's machine translation. When languages are specified here, additional tracks for each target language appear in the subtitle track selector.
