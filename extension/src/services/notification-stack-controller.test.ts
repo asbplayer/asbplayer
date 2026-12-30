@@ -46,7 +46,7 @@ describe('NotificationStackController', () => {
         vi.useRealTimers();
     });
 
-    it('stacks newest-first, caps at 3, and expires the pruned oldest entry', () => {
+    it('stacks newest-first and silently caps auto-dismissible entries at 3', () => {
         const onDismiss = vi.fn();
         const onTimeout = vi.fn();
         controller.notify({ key: 'one', text: 'One', onDismiss, onTimeout });
@@ -56,11 +56,36 @@ describe('NotificationStackController', () => {
 
         expect(view.notifications.map((entry) => entry.key)).toEqual(['four', 'three', 'two']);
         expect(view.notifications[1]).toMatchObject({ key: 'three', severity: 'error', text: 'Three' });
-        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(onTimeout).not.toHaveBeenCalled();
         expect(onDismiss).not.toHaveBeenCalled();
 
         vi.advanceTimersByTime(60_000);
-        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(onTimeout).not.toHaveBeenCalled();
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['three']);
+    });
+
+    it('caps persistent errors unless they are explicitly exempt', () => {
+        controller.notify({ key: 'error-1', text: 'Error 1', severity: 'error' });
+        controller.notify({ key: 'error-2', text: 'Error 2', severity: 'error' });
+        controller.notify({ key: 'error-3', text: 'Error 3', severity: 'error' });
+        controller.notify({ key: 'error-4', text: 'Error 4', severity: 'error' });
+
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['error-4', 'error-3', 'error-2']);
+    });
+
+    it('keeps action and explicitly exempt entries when evicting', () => {
+        controller.notify({ key: 'exempt', text: 'Update', autoHideDuration: null, evictionExempt: true });
+        controller.notify({
+            key: 'action',
+            text: 'Resume',
+            autoHideDuration: 6000,
+            action: { label: 'Resume now', onAction: vi.fn() },
+        });
+        controller.notify({ key: 'one', text: 'One' });
+        controller.notify({ key: 'two', text: 'Two' });
+        controller.notify({ key: 'three', text: 'Three' });
+
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['three', 'action', 'exempt']);
     });
 
     it('auto-hides info and warning independently and keeps errors persistent', () => {

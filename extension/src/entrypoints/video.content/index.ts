@@ -118,6 +118,7 @@ export default defineContentScript({
                             severity: 'info',
                             updateAlert: { version, href },
                             autoHideDuration: null,
+                            evictionExempt: true,
                         });
                     })
                     .catch((error) => asbError('video/update-alert', 'Failed to show the update alert:', error));

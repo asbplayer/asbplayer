@@ -34,6 +34,7 @@ import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import CustomFieldDialog from '@project/common/ui/components/CustomFieldDialog';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
+import { LocalizedError } from '@project/common/util/localized-error';
 
 const defaultDeckName = 'Sentences';
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
@@ -162,6 +163,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [showAnkiConnectApiKey, setShowAnkiConnectApiKey] = useState<boolean>(() => !settings.ankiConnectApiKey);
     const [fieldNames, setFieldNames] = useState<string[]>();
     const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] = useState<{ name: string }>();
+    const [testCardError, setTestCardError] = useState<string>();
     const handleCloseCustomFieldTemplate = useCallback(() => setCustomFieldTemplateDialogState(undefined), []);
     const handleOpenCustomFieldTemplate = useCallback((name: string) => {
         setCustomFieldTemplateDialogState({ name });
@@ -480,8 +482,19 @@ const AnkiSettingsTab: React.FC<Props> = ({
             onTutorialStepChanged(TutorialStep.done);
         }
 
-        await exportCard(await testCard(), settings, isMobile ? 'default' : 'gui');
-    }, [tutorialStep, settings, isMobile, testCard, onTutorialStepChanged]);
+        try {
+            await exportCard(await testCard(), settings, isMobile ? 'default' : 'gui');
+            setTestCardError(undefined);
+        } catch (error) {
+            if (error instanceof LocalizedError) {
+                setTestCardError(t(error.locKey, error.locParams) ?? '<failed to localize error>');
+            } else if (error instanceof Error) {
+                setTestCardError(error.message);
+            } else {
+                setTestCardError(String(error));
+            }
+        }
+    }, [tutorialStep, settings, isMobile, testCard, onTutorialStepChanged, t]);
 
     const ankiFieldModels = sortedAnkiFieldModels(settings);
     const customFieldTemplateErrors = useMemo(() => {
@@ -816,6 +829,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                         </Button>
                     </TutorialBubble>
                 )}
+                {testCardError !== undefined && <FormHelperText error>{testCardError}</FormHelperText>}
             </Stack>
         </>
     );

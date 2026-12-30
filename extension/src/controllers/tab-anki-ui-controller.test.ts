@@ -104,8 +104,9 @@ describe('TabAnkiUiController history export notifications', () => {
         await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(1));
 
         expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'info',
-            text: 'Exported card: Note 1',
+            severity: 'success',
+            locKey: 'info.exportedCard',
+            replacements: { result: 'Note 1' },
         });
         controller.unbind();
     });
@@ -116,8 +117,9 @@ describe('TabAnkiUiController history export notifications', () => {
         await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(1));
 
         expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'info',
-            text: 'Updated card: Note 2',
+            severity: 'success',
+            locKey: 'info.updatedCard',
+            replacements: { result: 'Note 2' },
         });
         controller.unbind();
     });
@@ -147,12 +149,13 @@ describe('TabAnkiUiController history export notifications', () => {
         await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(2));
 
         expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(1, {
-            severity: 'warning',
-            text: 'Hint: Requires: sentence; Extra: Template skipped an empty value',
+            severity: 'success',
+            locKey: 'info.exportedCard',
+            replacements: { result: 'Note 1' },
         });
         expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(2, {
-            severity: 'info',
-            text: 'Exported card: Note 1',
+            severity: 'warning',
+            text: 'Hint: Requires: sentence; Extra: Template skipped an empty value',
         });
         controller.unbind();
     });

@@ -17,6 +17,7 @@ export const fieldDiagnostics = (fields: FieldMap<RenderedCustomField>): FieldDi
                 field,
                 severity: 'warning',
                 message: `Requires: ${result.unresolved.join(', ')}`,
+                requirements: result.unresolved,
             });
         }
     }

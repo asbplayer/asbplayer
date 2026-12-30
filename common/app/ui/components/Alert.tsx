@@ -66,6 +66,10 @@ interface Props {
     onMouseEnter?: (key?: string) => void;
     /** Receives the notification key when rendered from notifications. */
     onMouseLeave?: (key?: string) => void;
+    /** Receives the notification key when focus enters a notification. */
+    onFocus?: (key?: string) => void;
+    /** Receives the notification key when focus leaves a notification. */
+    onBlur?: (key?: string) => void;
     severity?: AlertColor | undefined;
     disableAutoHide?: boolean;
     anchor?: 'top' | 'bottom';
@@ -149,6 +153,8 @@ interface AlertItemProps extends AlertNotificationValue {
     onExitedAnimation: (id: number) => void;
     onMouseEnter?: (key?: string) => void;
     onMouseLeave?: (key?: string) => void;
+    onFocus?: (key?: string) => void;
+    onBlur?: (key?: string) => void;
 }
 
 function AlertItem({
@@ -163,6 +169,8 @@ function AlertItem({
     onExitedAnimation,
     onMouseEnter,
     onMouseLeave,
+    onFocus,
+    onBlur,
     children,
     severity,
     disableAutoHide,
@@ -172,23 +180,36 @@ function AlertItem({
     const classes = useAlertStyles();
     const { t } = useTranslation();
     const closeText = t('action.close');
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+    const onNotificationCloseRef = useRef(onNotificationClose);
+    onNotificationCloseRef.current = onNotificationClose;
+    const closeReportedRef = useRef(false);
+
+    useEffect(() => {
+        if (open) closeReportedRef.current = false;
+    }, [open]);
+
+    const reportClose = useCallback(
+        (reason: AlertNotificationCloseReason) => {
+            if (closeReportedRef.current) return;
+            closeReportedRef.current = true;
+            onNotificationCloseRef.current?.(notificationKey, reason);
+            onCloseRef.current(id);
+        },
+        [id, notificationKey]
+    );
 
     useEffect(() => {
         if (!open || disableAutoHide) {
             return;
         }
 
-        const timeout = setTimeout(() => {
-            onNotificationClose?.(notificationKey, 'timeout');
-            onClose(id);
-        }, autoHideDuration);
+        const timeout = setTimeout(() => reportClose('timeout'), autoHideDuration);
         return () => clearTimeout(timeout);
-    }, [id, notificationKey, autoHideResetKey, open, autoHideDuration, disableAutoHide, onClose, onNotificationClose]);
+    }, [autoHideDuration, autoHideResetKey, disableAutoHide, open, reportClose]);
 
-    const handleClose = () => {
-        onNotificationClose?.(notificationKey, 'dismiss');
-        onClose(id);
-    };
+    const handleClose = () => reportClose('dismiss');
     const alertAction =
         action != null && dismissible ? (
             <>
@@ -201,8 +222,24 @@ function AlertItem({
             action
         );
 
+    const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+        if (onFocus === undefined || event.currentTarget.contains(event.relatedTarget)) {
+            return;
+        }
+
+        onFocus(notificationKey);
+    };
+
+    const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+        if (onBlur === undefined || event.currentTarget.contains(event.relatedTarget)) {
+            return;
+        }
+
+        onBlur(notificationKey);
+    };
+
     return (
-        <div className={classes.root}>
+        <div className={classes.root} onFocus={handleFocus} onBlur={handleBlur}>
             <Grow in={open} onExited={() => onExitedAnimation(id)}>
                 <MuiAlert
                     severity={severity}
@@ -244,11 +281,28 @@ function deduplicateAlertNotifications(notifications: readonly AlertNotification
  * same position updates that stack entry in place so its position and exit animation are preserved. Keyed entries
  * omitted from the latest notifications prop are closed so controlled stacks can remove entries.
  */
-function updateAlertNotificationStack(
-    current: readonly Stack<AlertNotificationValue>[],
-    newNotifications: readonly Stack<AlertNotificationValue>[],
-    closeOmittedKeyedNotifications: boolean
-): Stack<AlertNotificationValue>[] {
+function updateAlertNotificationStack({
+    current,
+    newNotifications,
+    closeOmittedKeyedNotifications,
+    singleton,
+}: {
+    readonly current: readonly Stack<AlertNotificationValue>[];
+    readonly newNotifications: readonly Stack<AlertNotificationValue>[];
+    readonly closeOmittedKeyedNotifications: boolean;
+    readonly singleton: boolean;
+}): Stack<AlertNotificationValue>[] {
+    if (singleton) {
+        if (newNotifications.length === 0) return [...current];
+
+        const existing = current[0];
+        const next = newNotifications[0];
+
+        return existing === undefined
+            ? [...newNotifications]
+            : [{ id: existing.id, value: { ...next.value, autoHideResetKey: existing.value.autoHideResetKey } }];
+    }
+
     const currentByKey = new Map<string, Stack<AlertNotificationValue>>();
     for (const notification of current) {
         const key = notification.value.notificationKey;
@@ -357,11 +411,12 @@ export default function Alert(props: Props) {
                 })
                 .filter((notif) => !!notif.value.children);
             setNotifications((current) => {
-                const next = updateAlertNotificationStack(
+                const next = updateAlertNotificationStack({
                     current,
                     newNotifications,
-                    props.closeOmittedKeyedNotifications ?? false
-                );
+                    closeOmittedKeyedNotifications: props.closeOmittedKeyedNotifications ?? false,
+                    singleton: props.notifications === undefined,
+                });
                 return next.length === current.length && next.every((entry, index) => entry === current[index])
                     ? current
                     : next;
@@ -392,6 +447,8 @@ export default function Alert(props: Props) {
             onExitedAnimation={removeNotification}
             onMouseEnter={props.onMouseEnter}
             onMouseLeave={props.onMouseLeave}
+            onFocus={props.onFocus}
+            onBlur={props.onBlur}
             open={notification.value.open && props.open}
         />
     ));

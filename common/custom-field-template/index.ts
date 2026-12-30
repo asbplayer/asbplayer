@@ -83,10 +83,10 @@ export function templatesMissingWordOrDefinition(
         for (const dependency of compiled.template.dependencies) {
             if (dependency === 'surrounding') continue;
 
-            const requires: readonly ContextValueRequirement[] = contextValues[dependency].requires;
+            const requirements: readonly ContextValueRequirement[] = contextValues[dependency].requirements;
 
-            if (requires.includes('word') && values.word === '') return true;
-            if (requires.includes('definition') && values.definition === '') return true;
+            if (requirements.includes('word') && values.word === '') return true;
+            if (requirements.includes('definition') && values.definition === '') return true;
         }
     }
 

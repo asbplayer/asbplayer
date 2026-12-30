@@ -3,10 +3,11 @@ export interface Stack<T> {
     value: T;
 }
 
-export type NotificationSeverity = 'error' | 'warning' | 'info';
+export type NotificationSeverity = 'error' | 'warning' | 'info' | 'success';
 
 export const defaultNotificationAutoHideDurationMs: Readonly<Record<NotificationSeverity, number | null>> = {
     info: 3000,
+    success: 3000,
     warning: 5000,
     error: null,
 };

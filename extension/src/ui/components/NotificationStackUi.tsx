@@ -82,6 +82,8 @@ export default function NotificationStackUi({
                 severity: entry.severity,
                 message: entry.updateAlert ? (
                     <UpdateAlertContent version={entry.updateAlert.version} href={entry.updateAlert.href} />
+                ) : entry.locKey !== undefined ? (
+                    { locKey: entry.locKey, replacements: entry.replacements ?? {} }
                 ) : (
                     (entry.text ?? '')
                 ),
@@ -131,6 +133,8 @@ export default function NotificationStackUi({
                         onNotificationClose={handleNotificationClose}
                         onMouseEnter={handleHoverStart}
                         onMouseLeave={handleHoverEnd}
+                        onFocus={handleHoverStart}
+                        onBlur={handleHoverEnd}
                         onClose={() => {}}
                     />
                 </div>

@@ -3320,12 +3320,61 @@ describe('Binding playback mode integration', () => {
         ]);
 
         expect(notification).toHaveBeenNthCalledWith(1, {
+            severity: 'success',
             locKey: 'info.exportedCard',
             replacements: { result: 'Note 1' },
         });
         expect(notification).toHaveBeenNthCalledWith(2, {
             severity: 'warning',
             text: 'Hint: Requires: sentence',
+        });
+        binding.unbind();
+    });
+
+    it('shows notify-error diagnostics at error severity', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'notify-error',
+                        locKey: 'info.error',
+                        locParams: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+        });
+
+        notification.mockClear();
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: { command: 'notify-error', message: 'Plain error' },
+                },
+                {},
+                () => undefined
+            );
+        }
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Plain error' },
         });
         binding.unbind();
     });

@@ -137,4 +137,38 @@ describe('NotificationStackUi', () => {
         for (const callback of resizeCallbacks) callback();
         expect(vi.mocked(props.onResize)).toHaveBeenLastCalledWith(322, 78);
     });
+
+    it('reports focus changes as hover events for keyboard users', () => {
+        const props = render([{ key: 'focus', severity: 'info', text: 'Focus me', action: { label: 'Act' } }]);
+        const alert = container.querySelector<HTMLElement>('[role="alert"]')!;
+        const buttons = Array.from(alert.querySelectorAll('button'));
+
+        act(() => void buttons[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        expect(props.onHoverStart).toHaveBeenCalledWith('focus');
+        act(
+            () =>
+                void buttons[0].dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: buttons[1] }))
+        );
+        expect(props.onHoverEnd).not.toHaveBeenCalled();
+        act(() => void buttons[1].dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
+        expect(props.onHoverEnd).toHaveBeenCalledWith('focus');
+    });
+
+    it('renders localized notification entries through the common Alert component', () => {
+        render([
+            {
+                key: 'exported',
+                severity: 'info',
+                locKey: 'info.exportedCard',
+                replacements: { result: 'Note 1' },
+            },
+        ]);
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe('info.exportedCard');
+    });
+
+    it('renders success notifications with MUI success styling', () => {
+        render([{ key: 'exported', severity: 'success', text: 'Exported' }]);
+        const alert = container.querySelector<HTMLElement>('[role="alert"]');
+        expect(alert?.classList.contains('MuiAlert-standardSuccess')).toBe(true);
+    });
 });

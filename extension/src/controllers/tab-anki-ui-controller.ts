@@ -28,7 +28,6 @@ import { send, request } from '@project/extension/src/services/messaging';
 import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
 import { formatFieldDiagnostics } from '@project/common/custom-field-template';
 import i18n from 'i18next';
-import { i18nInit } from '@project/extension/src/services/i18n';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -242,29 +241,26 @@ export class TabAnkiUiController {
         if (this._unbound) return;
         const warnings = exportedMessage.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
 
-        if (warnings.length > 0) {
+        if (exportedMessage.mode !== 'gui' && exportedMessage.result) {
+            const locKey =
+                exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
+                    ? 'info.updatedCard'
+                    : 'info.exportedCard';
             this._viewportNotificationStack.notify({
-                severity: 'warning',
-                text: formatFieldDiagnostics(warnings),
+                severity: 'success',
+                locKey,
+                replacements: { result: exportedMessage.result },
             });
         }
 
-        if (exportedMessage.mode === 'gui' || !exportedMessage.result) return;
-        void (async () => {
-            try {
-                const language = await this._settings.getSingle('language');
-                await i18nInit(language);
-                if (this._unbound) return;
-                const locKey =
-                    exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
-                        ? 'info.updatedCard'
-                        : 'info.exportedCard';
-                const text = i18n.t(locKey, { result: exportedMessage.result });
-                this._viewportNotificationStack.notify({ severity: 'info', text });
-            } catch (error) {
-                asbError('anki/ui', 'Failed to show export notification:', error);
-            }
-        })();
+        if (warnings.length > 0) {
+            this._viewportNotificationStack.notify({
+                severity: 'warning',
+                text: formatFieldDiagnostics(warnings, (values) =>
+                    i18n.t('customField.requires', { values: values.join(', ') })
+                ),
+            });
+        }
     }
 
     unbind() {

@@ -1,5 +1,4 @@
 import type {
-    NotificationStackEntry,
     NotificationStackEvent,
     NotificationStackEventMessage,
     NotificationStackHostToExtensionCommand,
@@ -16,14 +15,16 @@ import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/
 import { send } from '@project/extension/src/services/messaging';
 import { v4 as uuidv4 } from 'uuid';
 
-export type NotificationViewEntry = NotificationStackEntry;
+export type NotificationViewEntry = NotificationStackModel['notifications'][number];
 export type NotificationViewEvent = NotificationStackEvent;
-export type NotificationUpdateAlertContent = NonNullable<NotificationStackEntry['updateAlert']>;
+export type NotificationUpdateAlertContent = NonNullable<NotificationViewEntry['updateAlert']>;
 
 export interface NotificationInput {
     readonly key?: string;
     readonly severity?: NotificationSeverity;
     readonly text?: string;
+    readonly locKey?: string;
+    readonly replacements?: Readonly<Record<string, string>>;
     readonly updateAlert?: NotificationUpdateAlertContent;
     /** A number overrides the severity default; `null` is persistent regardless of severity. */
     readonly autoHideDuration?: number | null;
@@ -31,17 +32,22 @@ export interface NotificationInput {
     readonly onDismiss?: () => void;
     readonly onTimeout?: () => void;
     readonly pauseOnHover?: boolean;
+    /** Keep this entry when cap eviction removes older auto-dismissible entries. */
+    readonly evictionExempt?: boolean;
 }
 
 interface Entry {
     readonly key: string;
     readonly severity: NotificationSeverity;
     readonly text?: string;
+    readonly locKey?: string;
+    readonly replacements?: Readonly<Record<string, string>>;
     readonly updateAlert?: NotificationUpdateAlertContent;
     readonly action?: { readonly label: string; readonly onAction: () => void };
     readonly onDismiss?: () => void;
     readonly onTimeout?: () => void;
     readonly pauseOnHover: boolean;
+    readonly evictionExempt: boolean;
     readonly autoHideDuration: number | null;
     timer?: ReturnType<typeof setTimeout>;
     hovered: boolean;
@@ -80,6 +86,7 @@ const notificationStackModel = (
         key: entry.key,
         severity: entry.severity,
         text: entry.text,
+        ...(entry.locKey === undefined ? {} : { locKey: entry.locKey, replacements: entry.replacements }),
         updateAlert: entry.updateAlert,
         action: entry.action ? { label: entry.action.label } : undefined,
     })),
@@ -161,28 +168,41 @@ export class NotificationStackController {
             key,
             severity,
             text: input.text,
+            locKey: input.locKey,
+            replacements: input.replacements,
             updateAlert: input.updateAlert,
             action: input.action,
             onDismiss: input.onDismiss,
             onTimeout: input.onTimeout,
             pauseOnHover: input.pauseOnHover ?? false,
+            evictionExempt: input.evictionExempt ?? false,
             autoHideDuration,
             hovered: false,
         };
 
         const existingIndex = this.entries.findIndex((candidate) => candidate.key === key);
-        const evicted: Entry[] = [];
         if (existingIndex >= 0) {
             this.clearTimer(this.entries[existingIndex]);
             this.entries[existingIndex] = entry;
         } else {
             this.entries.unshift(entry);
             while (this.entries.length > this.maxVisible) {
-                const removed = this.entries.pop();
-                if (removed) {
-                    this.clearTimer(removed);
-                    evicted.push(removed);
+                let evictIndex = -1;
+
+                // Evict the oldest entry that isn't protected by an action or explicit exemption.
+                for (let index = this.entries.length - 1; index >= 0; --index) {
+                    const candidate = this.entries[index];
+                    if (candidate === entry || candidate.action !== undefined || candidate.evictionExempt) {
+                        continue;
+                    }
+                    evictIndex = index;
+                    break;
                 }
+
+                if (evictIndex < 0) break;
+
+                const [removed] = this.entries.splice(evictIndex, 1);
+                if (removed) this.clearTimer(removed);
             }
         }
 
@@ -190,8 +210,6 @@ export class NotificationStackController {
             this.scheduleTimer(entry, entry.autoHideDuration);
         }
         this.render();
-        // Cap eviction is an automatic expiry, so run the same callback as a timeout.
-        for (const removed of evicted) this.invoke(removed.onTimeout, 'timeout');
         return key;
     }
 
@@ -256,6 +274,7 @@ export class NotificationStackController {
                 key: entry.key,
                 severity: entry.severity,
                 text: entry.text,
+                ...(entry.locKey === undefined ? {} : { locKey: entry.locKey, replacements: entry.replacements }),
                 updateAlert: entry.updateAlert,
                 action: entry.action ? { label: entry.action.label } : undefined,
             }))
@@ -577,6 +596,10 @@ export class ViewportNotificationStackView implements NotificationStackView {
         if (iframe.parentElement !== host) host.appendChild(iframe);
     }
 
+    /**
+     * Best-effort fullscreen element. Unlike the binding-specific notification stack, there
+     * isn't a specific fullscreen tree to latch onto.
+     */
     private fullscreenHost(): HTMLElement {
         const fullscreenElement = document.fullscreenElement;
         if (

@@ -391,7 +391,6 @@ function App({
         open: boolean;
         notifications: readonly AlertNotification[];
     }>({ open: false, notifications: [] });
-    const alertKeyRef = useRef(0);
     const [lastError, setLastError] = useState<any>();
     const [jumpToSubtitle, setJumpToSubtitle] = useState<SubtitleModel>();
     const [rewindSubtitle, setRewindSubtitle] = useState<SubtitleModel>();
@@ -404,7 +403,6 @@ function App({
             setAlertState({
                 open: true,
                 notifications: notifications.map((notification) => ({
-                    key: `app-alert-${alertKeyRef.current++}`,
                     message: notification.message,
                     severity: notification.severity,
                 })),
@@ -599,7 +597,12 @@ function App({
                     (diagnostic) => diagnostic.severity === 'warning'
                 );
                 if (warnings.length > 0) {
-                    notifications.push({ message: formatFieldDiagnostics(warnings), severity: 'warning' });
+                    notifications.push({
+                        message: formatFieldDiagnostics(warnings, (values) =>
+                            t('customField.requires', { values: values.join(', ') })
+                        ),
+                        severity: 'warning',
+                    });
                 }
 
                 showAlerts(notifications);

@@ -507,7 +507,12 @@ export default class Binding {
 
         if (warnings.length === 0) return;
 
-        this.notification({ severity: 'warning', text: formatFieldDiagnostics(warnings) });
+        this.notification({
+            severity: 'warning',
+            text: formatFieldDiagnostics(warnings, (values) =>
+                i18n.t('customField.requires', { values: values.join(', ') })
+            ),
+        });
     }
 
     notifyCardResult(
@@ -516,15 +521,17 @@ export default class Binding {
         diagnostics?: readonly FieldDiagnostic[]
     ) {
         if (command === 'card-saved') {
-            this.notification(
-                this.copyToClipboardOnMine
+            this.notification({
+                severity: 'success',
+                ...(this.copyToClipboardOnMine
                     ? { locKey: 'info.copiedSubtitle2', replacements: { result } }
-                    : { locKey: 'info.savedTimestamp', replacements: { timestamp: result } }
-            );
+                    : { locKey: 'info.savedTimestamp', replacements: { timestamp: result } }),
+            });
             return;
         }
 
         this.notification({
+            severity: 'success',
             locKey: command === 'card-updated' ? 'info.updatedCard' : 'info.exportedCard',
             replacements: { result },
         });
@@ -561,11 +568,10 @@ export default class Binding {
             return undefined;
         }
 
-        const notificationText = text ?? (locKey ? i18n.t(locKey, replacements ?? {}) : undefined);
         return this.bindingNotificationStack.notify({
             key,
             severity,
-            text: notificationText,
+            ...(text !== undefined ? { text } : locKey !== undefined ? { locKey, replacements } : {}),
             updateAlert,
             autoHideDuration,
             action,
@@ -1318,10 +1324,19 @@ export default class Binding {
                     }
                     case 'notify-error': {
                         const notifyErrorMessage = request.message as NotifyErrorMessage;
-                        this.notification({
-                            locKey: 'info.error',
-                            replacements: { message: notifyErrorMessage.message },
-                        });
+                        if (notifyErrorMessage.locKey !== undefined) {
+                            this.notification({
+                                severity: 'error',
+                                locKey: notifyErrorMessage.locKey,
+                                replacements: notifyErrorMessage.locParams,
+                            });
+                        } else {
+                            this.notification({
+                                severity: 'error',
+                                locKey: 'info.error',
+                                replacements: { message: notifyErrorMessage.message },
+                            });
+                        }
                         break;
                     }
                     case 'recording-started':

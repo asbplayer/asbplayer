@@ -15,7 +15,7 @@ export interface ExprFunction {
     /** Parameter names for completion display. */
     readonly params?: readonly string[];
     /** Requirements beyond the arguments. */
-    readonly requires?: readonly ContextDependency[];
+    readonly requirements?: readonly ContextDependency[];
     readonly requiresAnnotations?: boolean;
     readonly debounceMs?: number;
     /** Skip the call when any value its arguments reference is empty. */
@@ -127,12 +127,12 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
     // history views defer it.
     surrounding_subtitle: {
         ...exactlyOne('offset'),
-        requires: ['surrounding'],
+        requirements: ['surrounding'],
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), false),
     },
     surrounding_subtitle_furigana: {
         ...exactlyOne('offset'),
-        requires: ['surrounding'],
+        requirements: ['surrounding'],
         requiresAnnotations: true,
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), true),
     },

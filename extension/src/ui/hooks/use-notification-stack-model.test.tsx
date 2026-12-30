@@ -108,4 +108,51 @@ describe('useNotificationStackModel', () => {
         act(() => root.unmount());
         expect(listeners).toHaveLength(0);
     });
+
+    it('retries when the initial model request resolves undefined', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.mocked(request)
+                .mockResolvedValueOnce(undefined)
+                .mockResolvedValueOnce(model('stack-1', 'one', 'First'));
+            await act(async () => root.render(<Harness />));
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1000);
+            });
+            await vi.waitFor(() => expect(container.textContent).toContain('First'));
+            expect(request).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not let a slow initial reply overwrite a published update', async () => {
+        let resolveInitial!: (model: NotificationStackModel) => void;
+        vi.mocked(request).mockReturnValueOnce(
+            new Promise<NotificationStackModel>((resolve) => {
+                resolveInitial = resolve;
+            })
+        );
+        await act(async () => root.render(<Harness />));
+
+        await act(async () => {
+            for (const listener of listeners) {
+                listener({
+                    sender: 'asbplayer-video-to-notification-stack',
+                    message: {
+                        command: 'update-notification-stack-model',
+                        model: model('stack-1', 'two', 'Second'),
+                    },
+                });
+            }
+        });
+        expect(container.textContent).toContain('Second');
+
+        await act(async () => {
+            resolveInitial(model('stack-1', 'one', 'First'));
+            await Promise.resolve();
+        });
+        expect(container.textContent).toContain('Second');
+        expect(container.textContent).not.toContain('First');
+    });
 });

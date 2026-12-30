@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LocalizedError } from '@project/common/util/localized-error';
 import {
     CustomFieldTemplateError,
     FieldMap,
@@ -30,7 +31,12 @@ describe('fieldDiagnostics', () => {
         expect(fieldDiagnostics(fields)).toEqual([
             { field: 'Hint', severity: 'error', message: 'Unknown identifier "nope"' },
             { field: 'Extra', severity: 'info', message: 'An info message' },
-            { field: 'Extra', severity: 'warning', message: 'Requires: card_word, card_sentence' },
+            {
+                field: 'Extra',
+                severity: 'warning',
+                message: 'Requires: card_word, card_sentence',
+                requirements: ['card_word', 'card_sentence'],
+            },
         ]);
     });
 
@@ -41,8 +47,16 @@ describe('fieldDiagnostics', () => {
         ];
 
         expect(formatFieldDiagnostics(diagnostics)).toBe('Hint: Warning message; Extra: Error message');
-        expect(new CustomFieldTemplateError(diagnostics).message).toBe(
-            'Custom field template error: Extra: Error message'
-        );
+        expect(
+            formatFieldDiagnostics(
+                [{ field: 'Extra', severity: 'warning', message: 'fallback', requirements: ['card_word'] }],
+                (values) => `Translated: ${values.join(', ')}`
+            )
+        ).toBe('Extra: Translated: card_word');
+        const error = new CustomFieldTemplateError(diagnostics);
+        expect(error).toBeInstanceOf(LocalizedError);
+        expect(error.locKey).toBe('info.error');
+        expect(error.locParams).toEqual({ message: 'Hint: Warning message; Extra: Error message' });
+        expect(error.message).toBe('Hint: Warning message; Extra: Error message');
     });
 });

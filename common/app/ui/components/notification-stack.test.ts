@@ -37,6 +37,7 @@ it('deduplicates keyed entries in place while preserving unkeyed entries', () =>
 it('defines persistent error default duration and timed info/warning defaults', () => {
     expect(defaultNotificationAutoHideDurationMs).toEqual({
         info: 3000,
+        success: 3000,
         warning: 5000,
         error: null,
     });

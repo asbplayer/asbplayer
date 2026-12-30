@@ -428,4 +428,101 @@ describe('Alert', () => {
         act(() => void alert.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
         expect(onMouseLeave).toHaveBeenCalledWith('hover');
     });
+
+    it('calls per-notification focus callbacks only when focus enters or leaves the alert', () => {
+        const onFocus = vi.fn();
+        const onBlur = vi.fn();
+        renderNotifications(
+            [
+                {
+                    key: 'focus',
+                    message: <button>Focus me</button>,
+                    severity: 'info',
+                    action: <button>Act</button>,
+                },
+            ],
+            undefined,
+            { onFocus, onBlur }
+        );
+        const button = container.querySelector('button')!;
+
+        act(() => void button.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        expect(onFocus).toHaveBeenCalledWith('focus');
+
+        const otherButton = container.querySelectorAll('button')[1];
+        if (otherButton) {
+            act(
+                () =>
+                    void button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: otherButton }))
+            );
+            expect(onBlur).not.toHaveBeenCalled();
+        }
+
+        act(() => void button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
+        expect(onBlur).toHaveBeenCalledWith('focus');
+    });
+
+    it('replaces singleton children notifications on re-render without resetting the timer', () => {
+        const onClose = vi.fn();
+        const renderSingleton = () => {
+            act(() => {
+                root.render(
+                    <Alert useAppLogo={false} open={true} onClose={onClose}>
+                        <span>Singleton message</span>
+                    </Alert>
+                );
+            });
+        };
+
+        renderSingleton();
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        act(() => void vi.advanceTimersByTime(2000));
+        renderSingleton();
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+
+        act(() => void vi.advanceTimersByTime(1001));
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a closed notification only once', () => {
+        const onNotificationClose = vi.fn();
+        renderNotifications(
+            [
+                {
+                    key: 'once',
+                    message: 'Once',
+                    severity: 'info',
+                    autoHideDuration: 100,
+                    action: <button>Act</button>,
+                },
+            ],
+            undefined,
+            { dismissible: true, onNotificationClose }
+        );
+
+        act(() => void vi.advanceTimersByTime(101));
+        const closeButton = container.querySelector<HTMLButtonElement>('button[aria-label]');
+        expect(closeButton).not.toBeNull();
+        act(() => closeButton!.click());
+        expect(onNotificationClose).toHaveBeenCalledTimes(1);
+        expect(onNotificationClose).toHaveBeenCalledWith('once', 'timeout');
+    });
+
+    it('does not reset the auto-hide timer when callbacks change identity', () => {
+        const onNotificationClose = vi.fn();
+        const notification = {
+            key: 'stable',
+            message: 'Stable',
+            severity: 'info' as const,
+            autoHideDuration: 100,
+        };
+
+        const replacement = vi.fn();
+        renderNotifications([notification], undefined, { onNotificationClose });
+        act(() => void vi.advanceTimersByTime(60));
+        renderNotifications([notification], undefined, { onNotificationClose: replacement });
+        act(() => void vi.advanceTimersByTime(41));
+        expect(replacement).toHaveBeenCalledWith('stable', 'timeout');
+    });
 });

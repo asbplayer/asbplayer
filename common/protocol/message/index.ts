@@ -1007,11 +1007,23 @@ export interface DownloadAudioMessage extends Message, CardModel {
     readonly command: 'download-audio';
 }
 
-export interface NotifyErrorMessage extends Message {
+interface NotifyErrorMessageBase extends Message {
     readonly command: 'notify-error';
-    readonly message: string;
-    readonly diagnostics?: readonly FieldDiagnostic[];
 }
+
+export type NotifyErrorMessage = NotifyErrorMessageBase &
+    (
+        | {
+              readonly message: string;
+              readonly locKey?: never;
+              readonly locParams?: never;
+          }
+        | {
+              readonly locKey: string;
+              readonly locParams: Readonly<Record<string, string>>;
+              readonly message?: never;
+          }
+    );
 
 export interface RequestMobileOverlayModelMessage extends Message {
     readonly command: 'request-mobile-overlay-model';

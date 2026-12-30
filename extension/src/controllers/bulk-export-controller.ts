@@ -4,13 +4,45 @@ import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { send } from '@project/extension/src/services/messaging';
-import { formatFieldDiagnostics } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import i18n from 'i18next';
 
 export interface BulkExportStartedPayload extends Message {
     command: 'bulk-export-started';
     total: number;
 }
+
+export interface BulkWarningSummaryEntry {
+    readonly diagnostic: FieldDiagnostic;
+    readonly count: number;
+}
+
+export const maxBulkWarningSummaryLength = 1000;
+
+export const formatBulkWarningSummary = (
+    entries: Iterable<BulkWarningSummaryEntry>,
+    formatRequirements?: (values: readonly string[]) => string
+): string | undefined => {
+    let summary = '';
+
+    for (const { diagnostic, count } of entries) {
+        const message =
+            diagnostic.requirements !== undefined && formatRequirements !== undefined
+                ? formatRequirements(diagnostic.requirements)
+                : diagnostic.message;
+        const fragment = `${diagnostic.field}: ${message}${count > 1 ? ` (x${count})` : ''}`;
+        const candidate = summary ? `${summary}; ${fragment}` : fragment;
+
+        if (candidate.length > maxBulkWarningSummaryLength) {
+            summary = `${candidate.slice(0, maxBulkWarningSummaryLength - 3)}...`;
+            break;
+        }
+
+        summary = candidate;
+    }
+
+    return summary || undefined;
+};
 
 export default class BulkExportController {
     private readonly _context: Binding;
@@ -19,7 +51,7 @@ export default class BulkExportController {
     private _queue: number[] = [];
     private _currentIndex = 0;
     private _inFlight = false;
-    private _warnings: FieldDiagnostic[] = [];
+    private _warnings = new Map<string, BulkWarningSummaryEntry>();
     private _listener?: (
         message: any,
         sender: Browser.runtime.MessageSender,
@@ -52,9 +84,7 @@ export default class BulkExportController {
                     return false;
                 }
 
-                this._warnings.push(
-                    ...(exported.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [])
-                );
+                this._addWarnings(exported.diagnostics);
                 this._inFlight = false;
                 this._currentIndex++;
 
@@ -126,7 +156,7 @@ export default class BulkExportController {
         this._exporting = true;
         this._cancelled = false;
         this._inFlight = false;
-        this._warnings = [];
+        this._warnings.clear();
 
         // Inform background (for CardPublisher state) and any UIs (e.g. SidePanel) about start and total
         const startedMessage = {
@@ -153,7 +183,7 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
-        this._warnings = [];
+        this._flushWarnings();
 
         // Pause video to stop any ongoing recording
         this._context.pause();
@@ -166,6 +196,34 @@ export default class BulkExportController {
             src: this._context.registeredVideoSrc,
         };
         send(cancelledMessage);
+    }
+
+    private _addWarnings(diagnostics?: readonly FieldDiagnostic[]): void {
+        for (const diagnostic of diagnostics ?? []) {
+            if (diagnostic.severity !== 'warning') continue;
+
+            const key = `${diagnostic.field}\u0000${diagnostic.message}`;
+            const existing = this._warnings.get(key);
+
+            if (existing) {
+                this._warnings.set(key, { ...existing, count: existing.count + 1 });
+            } else {
+                this._warnings.set(key, { diagnostic, count: 1 });
+            }
+        }
+    }
+
+    private _flushWarnings(): void {
+        if (this._warnings.size === 0) return;
+
+        const text = formatBulkWarningSummary(this._warnings.values(), (values) =>
+            i18n.t('customField.requires', { values: values.join(', ') })
+        );
+        this._warnings.clear();
+
+        if (text !== undefined) {
+            this._context.notification({ key: 'bulk-export-warnings', severity: 'warning', text });
+        }
     }
 
     private _sendNext() {
@@ -222,11 +280,7 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
-
-        if (this._warnings.length > 0) {
-            this._context.notification({ severity: 'warning', text: formatFieldDiagnostics(this._warnings) });
-            this._warnings = [];
-        }
+        this._flushWarnings();
 
         const completedMessage = {
             sender: 'asbplayerv2',
@@ -245,6 +299,7 @@ export default class BulkExportController {
         const total = this._queue.length;
         const current = Math.min(this._currentIndex, total);
         this._context.notification({
+            key: 'bulk-export-progress',
             locKey: 'info.exportedCard',
             replacements: {
                 result: `${current}/${total}`,

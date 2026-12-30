@@ -7,20 +7,23 @@ import type {
 } from '@project/common';
 import { asbLog } from '@project/common/log';
 import { request } from '@project/extension/src/services/messaging';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export const useNotificationStackModel = () => {
     const [stackId] = useState(() => new URLSearchParams(window.location.search).get('stackId'));
     const [model, setModel] = useState<NotificationStackModel>();
     const [isActive, setIsActive] = useState(true);
+    const modelPublishedRef = useRef(false);
 
     useEffect(() => {
         if (!stackId) {
             return;
         }
 
+        modelPublishedRef.current = false;
+
         const requestModel = async () => {
-            if (cancelled) return;
+            if (cancelled || modelPublishedRef.current) return;
             const command: NotificationStackToVideoCommand<RequestNotificationStackModelMessage> = {
                 sender: 'asbplayer-notification-stack-to-video',
                 message: {
@@ -30,11 +33,14 @@ export const useNotificationStackModel = () => {
             };
             const initialModel = await request<NotificationStackModel | undefined>(command);
             if (cancelled) return;
-            if (initialModel === undefined) return;
+            if (initialModel === undefined) {
+                throw new Error('No notification stack model response');
+            }
             if (initialModel.stackId !== stackId) {
                 setIsActive(false);
                 return;
             }
+            if (modelPublishedRef.current) return;
             setModel(initialModel);
         };
 
@@ -77,6 +83,7 @@ export const useNotificationStackModel = () => {
             if (command.message.model.stackId !== stackId) {
                 return;
             }
+            modelPublishedRef.current = true;
             setModel(command.message.model);
             setIsActive(true);
         };

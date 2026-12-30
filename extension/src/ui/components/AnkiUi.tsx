@@ -1,6 +1,7 @@
 import { asbError } from '@project/common/log';
 import { encodeClipboardPng } from '@project/common/util/clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
     MediaFragmentModel,
     AudioModel,
@@ -35,6 +36,7 @@ import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template';
+import { LocalizedError } from '@project/common/util/localized-error';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
 import type { ExportParams } from '@project/common/integrations/anki';
 import { Anki } from '@project/common/integrations/anki';
@@ -49,6 +51,7 @@ interface Props {
 }
 
 export default function AnkiUi({ bridge }: Props) {
+    const { t } = useTranslation();
     const [open, setOpen] = useState<boolean>(false);
     const [disabled, setDisabled] = useState<boolean>(false);
     const [canRerecord, setCanRerecord] = useState<boolean>(false);
@@ -212,7 +215,9 @@ export default function AnkiUi({ bridge }: Props) {
                 asbError('anki/ui', e);
                 setAlertSeverity('error');
 
-                if (e instanceof Error) {
+                if (e instanceof LocalizedError) {
+                    setAlert(t(e.locKey, e.locParams) ?? '<failed to localize error>');
+                } else if (e instanceof Error) {
                     setAlert(e.message);
                 } else {
                     setAlert(String(e));
@@ -223,7 +228,7 @@ export default function AnkiUi({ bridge }: Props) {
                 setDisabled(false);
             }
         },
-        [anki, bridge, savedState]
+        [anki, bridge, savedState, t]
     );
 
     const handleCancel = useCallback(() => {

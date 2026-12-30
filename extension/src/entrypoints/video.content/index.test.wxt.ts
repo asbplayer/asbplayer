@@ -76,6 +76,7 @@ describe('video content script update alert', () => {
                 href: expect.stringContaining('/releases/tag/'),
             },
             autoHideDuration: null,
+            evictionExempt: true,
         });
         expect(document.querySelector('.asbplayer-notification-viewport-frame')).not.toBeNull();
 

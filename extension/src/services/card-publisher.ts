@@ -16,6 +16,7 @@ import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
 import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
 import { CustomFieldTemplateError } from '@project/common/custom-field-template';
+import { LocalizedError } from '@project/common/util/localized-error';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import { send, sendToTab } from '@project/extension/src/services/messaging';
 
@@ -239,23 +240,21 @@ export class CardPublisher {
     }
 
     private _notifyError(e: unknown, src: string | undefined, tabId: number) {
-        let message: string;
-
-        if (e instanceof Error) {
-            message = e.message;
-        } else if (typeof e === 'string') {
-            message = e;
-        } else {
-            message = String(e);
-        }
+        const notifyErrorMessage: NotifyErrorMessage =
+            e instanceof LocalizedError
+                ? {
+                      command: 'notify-error',
+                      locKey: e.locKey,
+                      locParams: e.locParams,
+                  }
+                : {
+                      command: 'notify-error',
+                      message: e instanceof Error ? e.message : typeof e === 'string' ? e : String(e),
+                  };
 
         const notifyErrorCommand: ExtensionToVideoCommand<NotifyErrorMessage> = {
             sender: 'asbplayer-extension-to-video',
-            message: {
-                command: 'notify-error',
-                message,
-                diagnostics: e instanceof CustomFieldTemplateError ? e.diagnostics : undefined,
-            },
+            message: notifyErrorMessage,
             src,
         };
         sendToTab(tabId, notifyErrorCommand);
