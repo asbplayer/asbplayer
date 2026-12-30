@@ -188,7 +188,7 @@ describe('expression rendering', () => {
             const result = await render('{{ replace "a" "a" "b" }}{{ card_word }}');
 
             expect(result.value).toBe('猫');
-            expect(result.diagnostics).toEqual([{ message: 'Function "replace" failed: boom' }]);
+            expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "replace" failed: boom' }]);
         } finally {
             (expressionFunctions.replace as { call: typeof original }).call = original;
         }
@@ -209,7 +209,9 @@ describe('output limit', () => {
         const result = await compiled.template.render(exprContext());
 
         expect(result.value).toBe('');
-        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
+        expect(result.diagnostics).toEqual([
+            { severity: 'error', message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` },
+        ]);
     });
 
     it('caps accumulated output across statements', async () => {
@@ -225,7 +227,9 @@ describe('output limit', () => {
         const result = await compiled.template.render(exprContext());
 
         expect(result.value).toBe('');
-        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
+        expect(result.diagnostics).toEqual([
+            { severity: 'error', message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` },
+        ]);
     });
 
     it('stops nested replace amplification before it grows unbounded', async () => {
@@ -234,6 +238,8 @@ describe('output limit', () => {
         const result = await render(`{{ ${expression} }}`);
 
         expect(result.value).toBe('');
-        expect(result.diagnostics).toEqual([{ message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` }]);
+        expect(result.diagnostics).toEqual([
+            { severity: 'error', message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` },
+        ]);
     });
 });

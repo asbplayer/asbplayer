@@ -44,8 +44,14 @@ export default function CustomField({
     const value = overridden ? overrideValue : text;
     const empty = value === '';
     const canGenerate = deferred === true && !overridden;
-    // The diagnostic describes the rendered value, which the override replaces.
-    const diagnostic = overridden ? undefined : diagnostics?.[0];
+    // Diagnostics describe the rendered value, which the override replaces.
+    const visibleDiagnostics = overridden ? [] : (diagnostics ?? []);
+    const hasError = visibleDiagnostics.some((diagnostic) => diagnostic.severity === 'error');
+    const hasWarning = !hasError && visibleDiagnostics.some((diagnostic) => diagnostic.severity === 'warning');
+    const diagnostic =
+        visibleDiagnostics.find((candidate) => candidate.severity === 'error') ??
+        visibleDiagnostics.find((candidate) => candidate.severity === 'warning') ??
+        visibleDiagnostics[0];
     const unresolvedHelperText =
         unresolved !== undefined && unresolved.length > 0
             ? t('customField.requires', { values: unresolved.join(', ') })
@@ -55,13 +61,13 @@ export default function CustomField({
         <TextField
             key={name}
             variant="filled"
-            color="primary"
+            color={hasWarning ? 'warning' : 'primary'}
             fullWidth
             multiline
             maxRows={8}
             label={name}
             value={value}
-            error={diagnostic !== undefined}
+            error={hasError}
             helperText={diagnostic?.message ?? unresolvedHelperText}
             onChange={(e) => {
                 if (overridden) {

@@ -352,8 +352,11 @@ export default class AnkiUiController {
                                     exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
                                         ? 'card-updated'
                                         : 'card-exported',
-                                    exportedMessage.result
+                                    exportedMessage.result,
+                                    exportedMessage.diagnostics
                                 );
+                            } else {
+                                context.notifyExportDiagnostics(exportedMessage.diagnostics);
                             }
 
                             void context.settings

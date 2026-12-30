@@ -45,10 +45,12 @@ import { snapshotAnkiSettings } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
 import { Anki, prepareCardExportFields } from '@project/common/integrations/anki';
 import type { ExportParams } from '@project/common/integrations/anki';
-import { CustomFieldRenderSession } from '@project/common/custom-field-template';
+import { CustomFieldRenderSession, formatFieldDiagnostics } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
 import Alert from '@project/common/app/ui/components/Alert';
+import type { AlertNotification } from '@project/common/app/ui/components/Alert';
 import AnkiDialog from '@project/common/ui/components/AnkiDialog';
 import Paper from '@mui/material/Paper';
 import DragOverlay from '@project/common/app/ui/components/DragOverlay';
@@ -385,33 +387,54 @@ function App({
     const [theaterMode, setTheaterMode] = useState<boolean>(playbackPreferences.theaterMode);
     const [hideSubtitlePlayer, setHideSubtitlePlayer] = useState<boolean>(playbackPreferences.hideSubtitleList);
     const [videoPopOut, setVideoPopOut] = useState<boolean>(false);
-    const [alert, setAlert] = useState<string>();
-    const [alertOpen, setAlertOpen] = useState<boolean>(false);
-    const [alertSeverity, setAlertSeverity] = useState<AlertColor>();
+    const [alertState, setAlertState] = useState<{
+        open: boolean;
+        notifications: readonly AlertNotification[];
+    }>({ open: false, notifications: [] });
+    const alertKeyRef = useRef(0);
     const [lastError, setLastError] = useState<any>();
     const [jumpToSubtitle, setJumpToSubtitle] = useState<SubtitleModel>();
     const [rewindSubtitle, setRewindSubtitle] = useState<SubtitleModel>();
     const [loadingSources, setLoadingSources] = useState<FileWithId[]>([]);
     const [tab, setTab] = useState<VideoTabModel>();
+    const showAlerts = useCallback(
+        (notifications: readonly { readonly message: string; readonly severity?: AlertColor }[]) => {
+            if (notifications.length === 0) return;
+
+            setAlertState({
+                open: true,
+                notifications: notifications.map((notification) => ({
+                    key: `app-alert-${alertKeyRef.current++}`,
+                    message: notification.message,
+                    severity: notification.severity,
+                })),
+            });
+        },
+        []
+    );
+    const showAlert = useCallback(
+        (message: string, severity?: AlertColor) => showAlerts([{ message, severity }]),
+        [showAlerts]
+    );
     const handleError = useCallback(
         (message: any) => {
             asbError('app/errors', message);
             setLastError(message);
-            setAlertSeverity('error');
 
+            let text: string;
             if (message instanceof LocalizedError) {
-                setAlert(t(message.locKey, message.locParams) ?? '<failed to localize error>');
+                text = t(message.locKey, message.locParams) ?? '<failed to localize error>';
             } else if (message instanceof Error) {
-                setAlert(message.message);
+                text = message.message;
             } else if (typeof message === 'string') {
-                setAlert(message);
+                text = message;
             } else {
-                setAlert(String(message));
+                text = String(message);
             }
 
-            setAlertOpen(true);
+            showAlert(text, 'error');
         },
-        [t]
+        [showAlert, t]
     );
     const handleSourcesApplied = useCallback(
         ({ newVideo, loadingSources, resetJumpToSubtitle }: SourcesAppliedEvent) => {
@@ -483,8 +506,6 @@ function App({
 
     const handleCopyLastError = useCallback(
         (error: string) => {
-            setAlertSeverity('info');
-
             let truncatedError: string;
             const maxErrorLength = 32;
 
@@ -494,10 +515,9 @@ function App({
                 truncatedError = error;
             }
 
-            setAlert(t('info.copiedSubtitle', { text: truncatedError }));
-            setAlertOpen(true);
+            showAlert(t('info.copiedSubtitle', { text: truncatedError }), 'info');
         },
-        [t]
+        [showAlert, t]
     );
 
     const handleAnkiDialogRequest = useCallback(
@@ -557,12 +577,13 @@ function App({
     settingsRef.current = settings;
 
     const handleAnkiDialogProceed = useCallback(
-        async (params: ExportParams, operationAnki?: Anki) => {
+        async (params: ExportParams, operationAnki?: Anki, preparedDiagnostics: readonly FieldDiagnostic[] = []) => {
             setAnkiDialogDisabled(true);
 
             try {
                 const exportAnki = operationAnki ?? new Anki(snapshotAnkiSettings(settingsRef.current), fetcher);
-                const result = await exportAnki.export(params);
+                const { result, diagnostics } = await exportAnki.export(params);
+                const notifications: { message: string; severity?: AlertColor }[] = [];
 
                 // guiAddCards only opens Anki's Add Cards dialog; its result is a provisional note ID, not an export.
                 if (result && params.mode !== 'gui') {
@@ -571,10 +592,17 @@ function App({
                             ? 'info.updatedCard'
                             : 'info.exportedCard';
 
-                    setAlertSeverity('success');
-                    setAlert(t(locKey, { result }));
-                    setAlertOpen(true);
+                    notifications.push({ message: t(locKey, { result }), severity: 'success' });
                 }
+
+                const warnings = [...preparedDiagnostics, ...diagnostics].filter(
+                    (diagnostic) => diagnostic.severity === 'warning'
+                );
+                if (warnings.length > 0) {
+                    notifications.push({ message: formatFieldDiagnostics(warnings), severity: 'warning' });
+                }
+
+                showAlerts(notifications);
 
                 if (params.mode !== 'gui') {
                     setAnkiDialogOpen(false);
@@ -604,6 +632,7 @@ function App({
             handleError,
             t,
             dictionaryProvider,
+            showAlerts,
         ]
     );
 
@@ -657,13 +686,12 @@ function App({
             switch (postMineAction ?? PostMineAction.none) {
                 case PostMineAction.none: {
                     const savedText = card.subtitle.text || humanReadableTime(card.subtitle.start);
-                    setAlertSeverity('success');
-                    setAlert(
+                    showAlert(
                         card.subtitle.text && settingsRef.current.copyToClipboardOnMine
                             ? t('info.copiedSubtitle2', { result: savedText })
-                            : t('info.savedTimestamp', { timestamp: savedText })
+                            : t('info.savedTimestamp', { timestamp: savedText }),
+                        'success'
                     );
-                    setAlertOpen(true);
                     break;
                 }
                 case PostMineAction.showAnkiDialog:
@@ -692,8 +720,16 @@ function App({
 
                     try {
                         const mode = postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default';
-                        const { text, track1, track2, track3, source, existingNote, customFieldValues } =
-                            await prepareCardExportFields(newCard, exportSettings, exportAnki, mode);
+                        const {
+                            text,
+                            track1,
+                            track2,
+                            track3,
+                            source,
+                            existingNote,
+                            customFieldValues,
+                            customFieldDiagnostics,
+                        } = await prepareCardExportFields(newCard, exportSettings, exportAnki, mode);
 
                         void handleAnkiDialogProceed(
                             {
@@ -721,7 +757,8 @@ function App({
                                 mode,
                                 note: existingNote,
                             },
-                            exportAnki
+                            exportAnki,
+                            customFieldDiagnostics
                         ).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
                     } catch (e) {
                         setExportingCards((cards) => cards.filter((card) => card !== newCard));
@@ -742,6 +779,7 @@ function App({
             handleAnkiDialogProceed,
             handleAnkiDialogRequest,
             extension,
+            showAlert,
             t,
         ]
     );
@@ -862,7 +900,7 @@ function App({
         setDisableKeyEvents(true);
         setSettingsDialogOpen(true);
     }, []);
-    const handleAlertClosed = useCallback(() => setAlertOpen(false), []);
+    const handleAlertClosed = useCallback(() => setAlertState({ open: false, notifications: [] }), []);
     const handleCloseSettings = useCallback(() => {
         setSettingsDialogOpen(false);
         setSettingsDialogScrollToId(undefined);
@@ -1555,11 +1593,16 @@ function App({
     }, [settingsHash, settingsUrl]);
 
     useEffect(() => {
-        if (sources.videoFile && alertOpen && alert && alertSeverity) {
-            videoChannelRef.current?.alert(alert, alertSeverity);
-            setAlertOpen(false);
+        if (!sources.videoFile || inVideoPlayer || !alertState.open) return;
+
+        for (const notification of alertState.notifications) {
+            if (typeof notification.message === 'string') {
+                videoChannelRef.current?.alert(notification.message, notification.severity ?? 'info');
+            }
         }
-    }, [sources.videoFile, alert, alertSeverity, alertOpen]);
+
+        setAlertState((current) => ({ ...current, open: false }));
+    }, [sources.videoFile, inVideoPlayer, alertState]);
 
     const handleCopyImageToClipboard = useCallback((blob: Blob) => {
         void clipboardWrite(blob).catch((error) => asbError('app/clipboard', error));
@@ -1730,10 +1773,13 @@ function App({
                     onDragEnter={handleDragEnter}
                     onDragLeave={handleDragLeave}
                 >
-                    {!sources.videoFile && !inVideoPlayer && (
-                        <Alert open={alertOpen} useAppLogo={false} onClose={handleAlertClosed} severity={alertSeverity}>
-                            {alert}
-                        </Alert>
+                    {(!sources.videoFile || inVideoPlayer) && (
+                        <Alert
+                            open={alertState.open}
+                            useAppLogo={false}
+                            onClose={handleAlertClosed}
+                            notifications={alertState.notifications}
+                        />
                     )}
                     {inVideoPlayer ? (
                         <>

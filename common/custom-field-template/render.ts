@@ -4,6 +4,9 @@ import type { ContextValueName, ExprContext } from '@project/common/custom-field
 import { expressionFunctions, functionFor, isTruthy } from '@project/common/custom-field-template/functions';
 import type { ExprValue, FunctionRegistry } from '@project/common/custom-field-template/functions';
 import { errorMessage, parse } from '@project/common/custom-field-template/handlebars';
+import type { Diagnostic } from '@project/common/custom-field-template/diagnostics';
+
+export type { Diagnostic, DiagnosticSeverity } from '@project/common/custom-field-template/diagnostics';
 
 export const MAX_OUTPUT_LENGTH = 1_000_000;
 
@@ -15,16 +18,15 @@ class OutputLimitError extends Error {
     }
 }
 
-export interface Diagnostic {
-    readonly message: string;
-}
-
-export interface RenderResult {
+export interface RenderedCustomField {
     readonly value: string;
     readonly diagnostics: readonly Diagnostic[];
     /** Context values that were empty, so an effectful call was skipped. Sorted. */
     readonly unresolved: readonly string[];
 }
+
+/** Low-level rendering does not know which field owns the result. */
+export type RenderResult = RenderedCustomField;
 
 /** Handlebars literals are typed; the old template language passed numbers as strings. */
 const normalizeParam = (value: unknown): ExprValue => {
@@ -252,7 +254,7 @@ class Renderer {
             return value;
         } catch (e) {
             if (e instanceof OutputLimitError) throw e;
-            this.diagnostics.push({ message: `Function "${name}" failed: ${errorMessage(e)}` });
+            this.diagnostics.push({ severity: 'error', message: `Function "${name}" failed: ${errorMessage(e)}` });
             if (memoized) this.cache.set(key, '');
             return '';
         }
@@ -279,6 +281,7 @@ export async function renderParsedTemplate(
         };
     } catch (e) {
         diagnostics.push({
+            severity: 'error',
             message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
         });
         return { value: '', diagnostics, unresolved: [...unresolved].sort() };
@@ -297,6 +300,7 @@ export async function renderTemplate(
             value: '',
             diagnostics: [
                 {
+                    severity: 'error',
                     message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
                 },
             ],

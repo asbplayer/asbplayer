@@ -26,9 +26,7 @@ const Harness = (props: HarnessProps) => {
     return (
         <output>
             {JSON.stringify({
-                values: latest.values,
-                diagnostics: latest.diagnostics,
-                unresolved: latest.unresolved,
+                fields: latest.fields,
                 pending: latest.pending,
                 deferred: latest.deferred,
             })}
@@ -62,8 +60,7 @@ it('renders templated fields through the session', async () => {
     await show({ templated: '{{ card_word }}', manual: undefined }, { card_word: 'cat' });
 
     expect(displayed()).toMatchObject({
-        values: { templated: 'cat' },
-        diagnostics: { templated: [] },
+        fields: { templated: { value: 'cat', diagnostics: [], unresolved: [] } },
         pending: {},
         deferred: {},
     });
@@ -73,7 +70,7 @@ it('renders again when the context changes', async () => {
     await show({ templated: '{{ card_word }}' }, { card_word: 'cat' });
     await show({ templated: '{{ card_word }}' }, { card_word: 'dog' });
 
-    expect(displayed().values).toEqual({ templated: 'dog' });
+    expect(displayed().fields).toEqual({ templated: { value: 'dog', diagnostics: [], unresolved: [] } });
 });
 
 it('force renders on request', async () => {
@@ -81,5 +78,8 @@ it('force renders on request', async () => {
 
     await act(async () => latest!.forceRender('templated'));
 
-    expect(displayed()).toMatchObject({ values: { templated: 'cat' }, pending: {} });
+    expect(displayed()).toMatchObject({
+        fields: { templated: { value: 'cat', diagnostics: [], unresolved: [] } },
+        pending: {},
+    });
 });

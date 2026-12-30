@@ -7,12 +7,14 @@ import { HttpFetcher } from '@project/common/fetcher';
 import { ankiSettingsFieldKeys, ankiSubtitleFieldKeys, snapshotAnkiSettings } from '@project/common/settings';
 import type { AnkiSettings, AnkiSettingsFieldKey } from '@project/common/settings';
 import {
+    CustomFieldTemplateError,
     FieldMap,
+    fieldDiagnostics,
     renderCustomFieldTemplates,
     templatedCustomFieldSources,
     templatesMissingWordOrDefinition,
 } from '@project/common/custom-field-template';
-import type { CustomFieldValue } from '@project/common/custom-field-template';
+import type { CustomFieldValue, FieldDiagnostic, RenderedCustomField } from '@project/common/custom-field-template';
 import sanitize from 'sanitize-filename';
 
 const ANKI_CARDS_INFO_BATCH_SIZE = 10;
@@ -205,6 +207,11 @@ interface Base64Exportable {
     base64: () => Promise<string>;
 }
 
+export interface AnkiExportResult<T = unknown> {
+    readonly result: T;
+    readonly diagnostics: readonly FieldDiagnostic[];
+}
+
 export interface PreparedCardExportFields {
     readonly text: string;
     readonly track1: string;
@@ -213,6 +220,7 @@ export interface PreparedCardExportFields {
     readonly source: string;
     readonly existingNote: NoteInfo | undefined;
     readonly customFieldValues: Record<string, string>;
+    readonly customFieldDiagnostics: readonly FieldDiagnostic[];
 }
 
 /**
@@ -268,6 +276,11 @@ export async function prepareCardExportFields(
         deck: settings.deck,
         noteType: settings.noteType,
     });
+    const customFieldDiagnostics = fieldDiagnostics(templatedCustomFieldValues);
+
+    if (customFieldDiagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
+        throw new CustomFieldTemplateError(customFieldDiagnostics);
+    }
 
     return {
         text,
@@ -276,11 +289,14 @@ export async function prepareCardExportFields(
         track3,
         source,
         existingNote,
+        customFieldDiagnostics,
         // Templates win over stored manual values so a re-export picks up template
         // changes, but explicit overrides win over templates.
         customFieldValues: {
             ...card.customFieldValues,
-            ...templatedCustomFieldValues.toRecord(),
+            ...FieldMap.fromEntries(
+                [...templatedCustomFieldValues.entries()].map(([name, result]) => [name, result.value] as const)
+            ).toRecord(),
             ...customFieldOverrides.toRecord(),
         },
     };
@@ -292,16 +308,11 @@ export async function exportCard(
     exportMode: AnkiExportMode = 'default',
     fetcher?: Fetcher,
     noteId?: number
-): Promise<string> {
+): Promise<AnkiExportResult> {
     const settings = snapshotAnkiSettings(ankiSettings);
     const anki = new Anki(settings, fetcher);
-    const { text, track1, track2, track3, source, existingNote, customFieldValues } = await prepareCardExportFields(
-        card,
-        settings,
-        anki,
-        exportMode,
-        noteId
-    );
+    const { text, track1, track2, track3, source, existingNote, customFieldValues, customFieldDiagnostics } =
+        await prepareCardExportFields(card, settings, anki, exportMode, noteId);
     const audioClip =
         card.audio === undefined
             ? undefined
@@ -315,7 +326,7 @@ export async function exportCard(
                   card.audio.error
               );
 
-    return anki.export({
+    const { result, diagnostics } = await anki.export({
         text,
         track1,
         track2,
@@ -342,6 +353,11 @@ export async function exportCard(
         noteId,
         note: existingNote,
     });
+
+    return {
+        result,
+        diagnostics: [...customFieldDiagnostics, ...diagnostics],
+    };
 }
 
 export interface CreateModelParams {
@@ -635,7 +651,7 @@ export class Anki {
         return result.requireApikey === true || result.requireApiKey === true || Anki.requiresApiKey(result.error);
     }
 
-    async export(params: ExportParams): Promise<any> {
+    async export(params: ExportParams): Promise<AnkiExportResult> {
         const operation = new Anki(snapshotAnkiSettings(this.settingsProvider), this.fetcher);
         return operation.exportWithSnapshot(params);
     }
@@ -657,7 +673,7 @@ export class Anki {
         ankiConnectUrl,
         noteId,
         note: existingNote,
-    }: ExportParams): Promise<any> {
+    }: ExportParams): Promise<AnkiExportResult> {
         const subtitleTextByFieldKey: Record<(typeof ankiSubtitleFieldKeys)[number], string | undefined> = {
             sentenceField: text,
             track1Field: track1,
@@ -718,16 +734,24 @@ export class Anki {
             this._encodeMedia(exportableAudio, 'audio'),
             this._encodeMedia(exportableImage, image?.extension === 'webm' ? 'clip' : 'image'),
             Promise.all(
-                Object.entries(customFieldValues ?? {}).map(
-                    async ([name, value]) => [name, typeof value === 'string' ? value : await value.resolve()] as const
-                )
+                Object.entries(customFieldValues ?? {}).map(async ([name, value]) => {
+                    const result: RenderedCustomField =
+                        typeof value === 'string' ? { value, diagnostics: [], unresolved: [] } : await value.resolve();
+                    return [name, result] as const;
+                })
             ),
         ]);
+        const customFieldResults = FieldMap.fromEntries(resolvedCustomFieldValues);
+        const diagnostics = fieldDiagnostics(customFieldResults);
 
-        for (const [customFieldName, value] of resolvedCustomFieldValues) {
+        if (diagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
+            throw new CustomFieldTemplateError(diagnostics);
+        }
+
+        for (const [customFieldName, result] of customFieldResults.entries()) {
             if (!Object.hasOwn(this.settingsProvider.customAnkiFields, customFieldName)) continue;
 
-            this._appendField(fields, this.settingsProvider.customAnkiFields[customFieldName], value, true);
+            this._appendField(fields, this.settingsProvider.customAnkiFields[customFieldName], result.value, true);
         }
 
         if (encodedAudio) {
@@ -740,13 +764,16 @@ export class Anki {
 
         params.note['fields'] = fields;
 
+        let result: unknown;
+
         switch (mode) {
             case 'gui':
-                return (await this._executeAction('guiAddCards', params, ankiConnectUrl)).result;
+                result = (await this._executeAction('guiAddCards', params, ankiConnectUrl)).result;
+                break;
             case 'updateLast': {
                 // A pre-fetched note fixes the target for the whole operation; resolve it only once.
                 const lastNoteId = existingNote?.noteId ?? lastNoteIdOf(recentNotes);
-                const result = await this._updateNoteFields(lastNoteId, existingNote, params, tags, ankiConnectUrl);
+                result = await this._updateNoteFields(lastNoteId, existingNote, params, tags, ankiConnectUrl);
 
                 if (updateMatchingNotes && text && this.settingsProvider.sentenceField) {
                     const mediaFields: Record<string, string> = {};
@@ -767,7 +794,7 @@ export class Anki {
                     );
                 }
 
-                return result;
+                break;
             }
             case 'updateSpecific': {
                 const targetNoteId = noteId ?? existingNote?.noteId;
@@ -776,13 +803,17 @@ export class Anki {
                     throw new Error('noteId is required for updateSpecific mode');
                 }
 
-                return this._updateNoteFields(targetNoteId, existingNote, params, tags, ankiConnectUrl);
+                result = await this._updateNoteFields(targetNoteId, existingNote, params, tags, ankiConnectUrl);
+                break;
             }
             case 'default':
-                return (await this._executeAction('addNote', params, ankiConnectUrl)).result;
+                result = (await this._executeAction('addNote', params, ankiConnectUrl)).result;
+                break;
             default:
                 throw new Error('Unknown export mode: ' + mode);
         }
+
+        return { result, diagnostics };
     }
 
     private _appendField(fields: any, fieldName: string | undefined, value: string | undefined, multiline: boolean) {

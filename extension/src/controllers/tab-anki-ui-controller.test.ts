@@ -132,6 +132,45 @@ describe('TabAnkiUiController history export notifications', () => {
         controller.unbind();
     });
 
+    it('forwards export diagnostics as one warning notification', async () => {
+        const { controller } = await connect();
+        const diagnostics = [
+            { field: 'Hint', severity: 'warning', message: 'Requires: sentence' },
+            { field: 'Extra', severity: 'warning', message: 'Template skipped an empty value' },
+        ];
+        messageListener!({
+            command: 'exported',
+            mode: 'export',
+            result: 'Note 1',
+            diagnostics,
+        });
+        await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(2));
+
+        expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(1, {
+            severity: 'warning',
+            text: 'Hint: Requires: sentence; Extra: Template skipped an empty value',
+        });
+        expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(2, {
+            severity: 'info',
+            text: 'Exported card: Note 1',
+        });
+        controller.unbind();
+    });
+
+    it('shows warnings even when the export has no result', async () => {
+        const { controller } = await connect();
+        messageListener!({
+            command: 'exported',
+            mode: 'gui',
+            diagnostics: [{ field: 'Hint', severity: 'warning', message: 'Requires: sentence' }],
+        });
+        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
+            severity: 'warning',
+            text: 'Hint: Requires: sentence',
+        });
+        controller.unbind();
+    });
+
     it('unbinds the frame without disposing shared notifications', async () => {
         const { controller: shared, frame: sharedFrame } = await connect();
         shared.unbind();

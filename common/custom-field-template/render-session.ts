@@ -3,7 +3,8 @@ import type { ContextDependency, ExprContext } from '@project/common/custom-fiel
 import { dependencyValue } from '@project/common/custom-field-template/context';
 import type { FieldMap } from '@project/common/custom-field-template/field-map';
 
-import type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
+import { compileErrorDiagnostics } from '@project/common/custom-field-template/diagnostics';
+import type { RenderedCustomField } from '@project/common/custom-field-template/render';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { CompileResult, CompiledTemplate } from '@project/common/custom-field-template/template';
 
@@ -21,20 +22,17 @@ export interface CustomFieldRenderInputs {
 }
 
 export interface CustomFieldSnapshot {
-    readonly values: Record<string, string>;
-    readonly diagnostics: Record<string, readonly Diagnostic[]>;
-    /** Context values that were empty, so an effectful call was skipped. */
-    readonly unresolved: Record<string, readonly string[]>;
+    readonly fields: Readonly<Record<string, RenderedCustomField>>;
     /** Per field: present while that field's render is scheduled or in flight. */
     readonly pending: Readonly<Record<string, true>>;
     /** Per field: not rendered yet because it may have side effects. */
     readonly deferred: Readonly<Record<string, true>>;
 }
 
-/** A field value the export path can materialize later, instead of blocking the dialog. */
+/** A field result the export path can materialize later, instead of blocking the dialog. */
 export interface CustomFieldValue {
-    /** Current value, joining or starting a render. */
-    resolve(): Promise<string>;
+    /** Current result, joining or starting a render. */
+    resolve(): Promise<RenderedCustomField>;
 }
 
 /**
@@ -47,7 +45,7 @@ class FieldRenderState {
     /** Signature of the render that is already scheduled or in flight. */
     inFlightSignature: string | undefined;
     /** In-flight render, so callers can join it instead of starting another. */
-    inFlight: Promise<RenderResult> | undefined;
+    inFlight: Promise<RenderedCustomField> | undefined;
     deferUntilFirstRender = true;
 
     private timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,9 +88,9 @@ class FieldRenderState {
     launch(
         signature: string,
         debounceMs: number,
-        createRender: () => Promise<RenderResult>,
-        onResult: (result: RenderResult) => void
-    ): Promise<RenderResult> | undefined {
+        createRender: () => Promise<RenderedCustomField>,
+        onResult: (result: RenderedCustomField) => void
+    ): Promise<RenderedCustomField> | undefined {
         this.clearTimer();
         this.inFlightSignature = signature;
 
@@ -117,9 +115,9 @@ class FieldRenderState {
 
     private startNow(
         signature: string,
-        createRender: () => Promise<RenderResult>,
-        onResult: (result: RenderResult) => void
-    ): Promise<RenderResult> {
+        createRender: () => Promise<RenderedCustomField>,
+        onResult: (result: RenderedCustomField) => void
+    ): Promise<RenderedCustomField> {
         const generation = ++this.generation;
 
         this.clearTimer();
@@ -169,10 +167,10 @@ const withoutEntry = <T>(record: Readonly<Record<string, T>>, name: string): Rec
     return copy;
 };
 
+const EMPTY_RENDERED_CUSTOM_FIELD: RenderedCustomField = { value: '', diagnostics: [], unresolved: [] };
+
 const emptySnapshot = (): CustomFieldSnapshot => ({
-    values: emptyRecord(),
-    diagnostics: emptyRecord(),
-    unresolved: emptyRecord(),
+    fields: emptyRecord(),
     pending: emptyRecord(),
     deferred: emptyRecord(),
 });
@@ -192,8 +190,10 @@ class CustomFieldSnapshotStore {
         };
     };
 
-    value(name: string): string {
-        return Object.hasOwn(this.snapshot.values, name) ? (this.snapshot.values[name] ?? '') : '';
+    result(name: string): RenderedCustomField {
+        return Object.hasOwn(this.snapshot.fields, name)
+            ? (this.snapshot.fields[name] ?? EMPTY_RENDERED_CUSTOM_FIELD)
+            : EMPTY_RENDERED_CUSTOM_FIELD;
     }
 
     isDeferred(name: string): boolean {
@@ -202,9 +202,7 @@ class CustomFieldSnapshotStore {
 
     prune(keepNames: ReadonlySet<string>): void {
         const presentNames = new Set([
-            ...Object.keys(this.snapshot.values),
-            ...Object.keys(this.snapshot.diagnostics),
-            ...Object.keys(this.snapshot.unresolved),
+            ...Object.keys(this.snapshot.fields),
             ...Object.keys(this.snapshot.pending),
             ...Object.keys(this.snapshot.deferred),
         ]);
@@ -212,29 +210,23 @@ class CustomFieldSnapshotStore {
 
         if (staleNames.length === 0) return;
 
-        const values = copyRecord(this.snapshot.values);
-        const diagnostics = copyRecord(this.snapshot.diagnostics);
-        const unresolved = copyRecord(this.snapshot.unresolved);
+        const fields = copyRecord(this.snapshot.fields);
         const pending = copyRecord(this.snapshot.pending);
         const deferred = copyRecord(this.snapshot.deferred);
 
         for (const name of staleNames) {
-            delete values[name];
-            delete diagnostics[name];
-            delete unresolved[name];
+            delete fields[name];
             delete pending[name];
             delete deferred[name];
         }
 
-        this.replace({ values, diagnostics, unresolved, pending, deferred });
+        this.replace({ fields, pending, deferred });
     }
 
-    commitResult(name: string, result: RenderResult): void {
+    commitResult(name: string, result: RenderedCustomField): void {
         this.replace({
             ...this.snapshot,
-            values: withEntry(this.snapshot.values, name, result.value),
-            diagnostics: withEntry(this.snapshot.diagnostics, name, result.diagnostics),
-            unresolved: withEntry(this.snapshot.unresolved, name, result.unresolved),
+            fields: withEntry(this.snapshot.fields, name, result),
             pending: withoutEntry(this.snapshot.pending, name),
             deferred: withoutEntry(this.snapshot.deferred, name),
         });
@@ -259,9 +251,16 @@ class CustomFieldSnapshotStore {
     }
 
     clearUnresolved(name: string): void {
-        if (!Object.hasOwn(this.snapshot.unresolved, name)) return;
+        if (!Object.hasOwn(this.snapshot.fields, name)) return;
 
-        this.replace({ ...this.snapshot, unresolved: withoutEntry(this.snapshot.unresolved, name) });
+        const field = this.snapshot.fields[name];
+
+        if (field === undefined || field.unresolved.length === 0) return;
+
+        this.replace({
+            ...this.snapshot,
+            fields: withEntry(this.snapshot.fields, name, { ...field, unresolved: [] }),
+        });
     }
 
     dispose(): void {
@@ -316,19 +315,19 @@ export class CustomFieldRenderSession {
     };
 
     /**
-     * A value for the export path. Returns the shown value when current, joins an
+     * A result for the export path. Returns the shown result when current, joins an
      * in-flight render, and otherwise renders immediately rather than waiting for
      * the debounce. A deferred field renders only if the user already asked for it.
      */
     value(name: string): CustomFieldValue {
         const inputs = this.inputs;
-        const shown = this.snapshots.value(name);
+        const shown = this.snapshots.result(name);
         const field = this.fields.get(name);
         const rendering = field !== undefined && field.rendering;
         const deferred = this.snapshots.isDeferred(name) && !rendering;
 
         return {
-            resolve: () => (deferred ? Promise.resolve(shown) : this.renderValue(name, inputs)),
+            resolve: () => (deferred ? Promise.resolve(shown) : this.renderValueResult(name, inputs)),
         };
     }
 
@@ -354,8 +353,11 @@ export class CustomFieldRenderSession {
         return result;
     }
 
-    private async renderValue(name: string, inputs: CustomFieldRenderInputs | undefined): Promise<string> {
-        const shown = this.snapshots.value(name);
+    private async renderValueResult(
+        name: string,
+        inputs: CustomFieldRenderInputs | undefined
+    ): Promise<RenderedCustomField> {
+        const shown = this.snapshots.result(name);
 
         if (inputs === undefined) return shown;
 
@@ -365,25 +367,27 @@ export class CustomFieldRenderSession {
 
         const compiled = this.compiledTemplate(source);
 
-        if (!compiled.ok) return '';
+        if (!compiled.ok) {
+            return { value: '', diagnostics: compileErrorDiagnostics(compiled.errors), unresolved: [] };
+        }
 
         const { template } = compiled;
         const signature = signatureFor(source, inputs.context, template.dependencies);
         const field = this.ensureField(name);
 
         if (field.isRendered(signature) && field.inFlightSignature === undefined) {
-            return this.snapshots.value(name);
+            return this.snapshots.result(name);
         }
 
         if (field.inFlight !== undefined && field.hasInFlightSignature(signature)) {
-            return (await field.inFlight).value;
+            return field.inFlight;
         }
 
         this.cancelRender(field);
 
         const render = this.startRender(field, source, template, signature, inputs.context);
 
-        return render === undefined ? shown : (await render).value;
+        return render === undefined ? shown : render;
     }
 
     private apply(): void {
@@ -430,7 +434,7 @@ export class CustomFieldRenderSession {
                 field.failToCompile(signature);
                 this.snapshots.commitResult(name, {
                     value: '',
-                    diagnostics: compiled.errors.map((message) => ({ message })),
+                    diagnostics: compileErrorDiagnostics(compiled.errors),
                     unresolved: [],
                 });
                 continue;
@@ -483,7 +487,7 @@ export class CustomFieldRenderSession {
         signature: string,
         context: ExprContext,
         debounceMs = 0
-    ): Promise<RenderResult> | undefined {
+    ): Promise<RenderedCustomField> | undefined {
         const name = field.name;
 
         this.snapshots.clearUnresolved(name);

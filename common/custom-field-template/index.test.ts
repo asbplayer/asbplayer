@@ -10,6 +10,25 @@ import { subtitle } from '@project/common/custom-field-template/test-context';
 
 const emptyValues = { word: '', definition: '' };
 const fieldMap = (record: Record<string, string | undefined>) => FieldMap.fromRecord<string | undefined>(record);
+const fieldContext = (overrides: Partial<FieldTemplateContext> = {}): FieldTemplateContext => ({
+    card: {
+        subtitle: subtitle('cue', 0, 1),
+        surroundingSubtitles: [],
+        subtitleFileName: '',
+        mediaTimestamp: 0,
+    },
+    text: '',
+    word: '猫',
+    definition: '',
+    source: '',
+    url: '',
+    track1: '',
+    track2: '',
+    track3: '',
+    deck: '',
+    noteType: '',
+    ...overrides,
+});
 
 describe('templatesMissingWordOrDefinition', () => {
     it('is false without templates', () => {
@@ -105,31 +124,48 @@ describe('prototype-named custom fields', () => {
             ['__proto__', '{{ card_word }}'],
             ['constructor', '{{ card_sentence }}'],
         ]);
-        const field: FieldTemplateContext = {
-            card: {
-                subtitle: subtitle('cue', 0, 1),
-                surroundingSubtitles: [],
-                subtitleFileName: '',
-                mediaTimestamp: 0,
-            },
-            text: '',
-            word: '猫',
-            definition: '',
-            source: '',
-            url: '',
-            track1: '',
-            track2: '',
-            track3: '',
-            deck: '',
-            noteType: '',
-        };
-
-        const rendered = await renderCustomFieldTemplates(fieldMap(templates), field);
+        const rendered = await renderCustomFieldTemplates(fieldMap(templates), fieldContext());
 
         expect(rendered.has('__proto__')).toBe(true);
-        expect(rendered.get('__proto__')).toBe('猫');
+        expect(rendered.get('__proto__')?.value).toBe('猫');
         expect(rendered.has('constructor')).toBe(true);
-        expect(rendered.get('constructor')).toBe('');
+        expect(rendered.get('constructor')?.value).toBe('');
         expect(Object.hasOwn(rendered.toRecord(), '__proto__')).toBe(true);
+    });
+});
+
+describe('renderCustomFieldTemplates', () => {
+    it('returns structured results for successful templates and omits manual fields', async () => {
+        const rendered = await renderCustomFieldTemplates(
+            fieldMap({
+                Word: '{{ card_word }}',
+                Empty: '   ',
+                Manual: undefined,
+                Definition: '{{ card_definition }}',
+            }),
+            fieldContext({ definition: 'cat' })
+        );
+
+        expect(rendered.toRecord()).toEqual({
+            Word: { value: '猫', diagnostics: [], unresolved: [] },
+            Definition: { value: 'cat', diagnostics: [], unresolved: [] },
+        });
+    });
+
+    it('returns compile errors per field without preventing other renders', async () => {
+        const rendered = await renderCustomFieldTemplates(
+            fieldMap({
+                Valid: '{{ card_word }}',
+                Invalid: '{{ nope }}',
+            }),
+            fieldContext()
+        );
+
+        expect(rendered.get('Valid')).toEqual({ value: '猫', diagnostics: [], unresolved: [] });
+        expect(rendered.get('Invalid')).toMatchObject({
+            value: '',
+            unresolved: [],
+            diagnostics: [{ severity: 'error', message: 'Unknown identifier "nope"' }],
+        });
     });
 });

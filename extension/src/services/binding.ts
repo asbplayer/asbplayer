@@ -151,6 +151,8 @@ import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
 import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { formatFieldDiagnostics } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import type { NotificationUpdateAlertContent } from '@project/extension/src/services/notification-stack-controller';
 import type { NotificationSeverity } from '@project/common/app/ui/components/notification-stack';
 
@@ -493,7 +495,19 @@ export default class Binding {
         return this.subtitleController.subtitleFileNames?.[track] ?? '';
     }
 
-    notifyCardResult(command: 'card-exported' | 'card-updated' | 'card-saved', result: string) {
+    notifyExportDiagnostics(diagnostics?: readonly FieldDiagnostic[]) {
+        const warnings = diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
+
+        if (warnings.length === 0) return;
+
+        this.notification({ severity: 'warning', text: formatFieldDiagnostics(warnings) });
+    }
+
+    notifyCardResult(
+        command: 'card-exported' | 'card-updated' | 'card-saved',
+        result: string,
+        diagnostics?: readonly FieldDiagnostic[]
+    ) {
         if (command === 'card-saved') {
             this.notification(
                 this.copyToClipboardOnMine
@@ -507,6 +521,7 @@ export default class Binding {
             locKey: command === 'card-updated' ? 'info.updatedCard' : 'info.exportedCard',
             replacements: { result },
         });
+        this.notifyExportDiagnostics(diagnostics);
         this.subtitleController.subtitleAnnotations.ankiCardWasModified();
     }
 
@@ -1240,7 +1255,12 @@ export default class Binding {
                             | CardExportedMessage
                             | CardSavedMessage;
 
-                        this.notifyCardResult(cardMessage.command, cardMessage.cardName);
+                        const bulk = cardMessage.command === 'card-exported' && cardMessage.isBulkExport === true;
+                        this.notifyCardResult(
+                            cardMessage.command,
+                            cardMessage.cardName,
+                            cardMessage.command === 'card-saved' || bulk ? undefined : cardMessage.diagnostics
+                        );
 
                         this.ankiUiSavedState = {
                             ...cardMessage,

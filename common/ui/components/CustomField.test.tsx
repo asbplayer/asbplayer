@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomField from '@project/common/ui/components/CustomField';
+import type { Diagnostic } from '@project/common/custom-field-template';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -33,7 +34,7 @@ describe('CustomField', () => {
         pending?: boolean;
         overrideValue?: string;
         templated?: boolean;
-        diagnostics?: readonly { message: string }[];
+        diagnostics?: readonly Diagnostic[];
         unresolved?: readonly string[];
         deferred?: boolean;
         onGenerate?: () => void;
@@ -128,17 +129,43 @@ describe('CustomField', () => {
     it('shows the first diagnostic as an error', () => {
         const { helperText } = renderField({
             text: '',
-            diagnostics: [{ message: 'Unknown function "nope"' }, { message: 'Render failed: boom' }],
+            diagnostics: [
+                { severity: 'error', message: 'Unknown function "nope"' },
+                { severity: 'error', message: 'Render failed: boom' },
+            ],
         });
 
         expect(helperText?.textContent).toBe('Unknown function "nope"');
         expect(helperText?.classList.contains('Mui-error')).toBe(true);
     });
 
+    it('shows warnings without marking the field as an error', () => {
+        const { helperText } = renderField({
+            text: '',
+            diagnostics: [{ severity: 'warning', message: 'Template skipped an empty value' }],
+        });
+
+        expect(helperText?.textContent).toBe('Template skipped an empty value');
+        expect(helperText?.classList.contains('Mui-error')).toBe(false);
+    });
+
+    it('prefers an error over a warning when both are present', () => {
+        const { helperText } = renderField({
+            text: '',
+            diagnostics: [
+                { severity: 'warning', message: 'Warning message' },
+                { severity: 'error', message: 'Error message' },
+            ],
+        });
+
+        expect(helperText?.textContent).toBe('Error message');
+        expect(helperText?.classList.contains('Mui-error')).toBe(true);
+    });
+
     it('prefers a diagnostic over the unresolved helper text', () => {
         const { helperText } = renderField({
             text: '',
-            diagnostics: [{ message: 'Function "prompt" failed: no model' }],
+            diagnostics: [{ severity: 'error', message: 'Function "prompt" failed: no model' }],
             unresolved: ['word'],
         });
 
@@ -149,7 +176,7 @@ describe('CustomField', () => {
         const { helperText } = renderField({
             text: 'computed',
             overrideValue: 'typed',
-            diagnostics: [{ message: 'Unknown function "nope"' }],
+            diagnostics: [{ severity: 'error', message: 'Unknown function "nope"' }],
         });
 
         expect(helperText).toBeNull();

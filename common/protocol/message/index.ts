@@ -15,6 +15,7 @@ import type {
     TokenStatus,
 } from '@project/common/settings';
 import type { GenericParseType, GlobalState, OnlineSubtitleSourceConfig } from '@project/common/global-state';
+import type { FieldDiagnostic } from '@project/common/custom-field-template/diagnostics';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type {
     RectModel,
@@ -264,6 +265,7 @@ export interface TakeScreenshotToVideoPlayerMessage extends Message {
 export interface CardUpdatedMessage extends Message, CardModel {
     readonly command: 'card-updated';
     readonly cardName: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface CardUpdatedDialogMessage extends Message {
@@ -276,6 +278,7 @@ export interface CardExportedMessage extends Message, CardModel {
     readonly isBulkExport?: boolean;
     readonly skippedDuplicate?: boolean;
     readonly exportError?: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface CardExportedDialogMessage extends Message {
@@ -652,6 +655,7 @@ export interface AnkiUiBridgeExportedMessage extends Message {
     readonly mode: AnkiExportMode;
     /** Note id from AnkiConnect, when it returned one. */
     readonly result?: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface VideoDataUiBridgeConfirmMessage extends Message {
@@ -1006,6 +1010,7 @@ export interface DownloadAudioMessage extends Message, CardModel {
 export interface NotifyErrorMessage extends Message {
     readonly command: 'notify-error';
     readonly message: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface RequestMobileOverlayModelMessage extends Message {

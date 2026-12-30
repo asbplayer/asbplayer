@@ -26,6 +26,7 @@ import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { send, request } from '@project/extension/src/services/messaging';
 import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { formatFieldDiagnostics } from '@project/common/custom-field-template';
 import i18n from 'i18next';
 import { i18nInit } from '@project/extension/src/services/i18n';
 
@@ -238,7 +239,17 @@ export class TabAnkiUiController {
     }
 
     private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
-        if (this._unbound || exportedMessage.mode === 'gui' || !exportedMessage.result) return;
+        if (this._unbound) return;
+        const warnings = exportedMessage.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
+
+        if (warnings.length > 0) {
+            this._viewportNotificationStack.notify({
+                severity: 'warning',
+                text: formatFieldDiagnostics(warnings),
+            });
+        }
+
+        if (exportedMessage.mode === 'gui' || !exportedMessage.result) return;
         void (async () => {
             try {
                 const language = await this._settings.getSingle('language');

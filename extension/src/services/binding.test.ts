@@ -3295,6 +3295,27 @@ describe('Binding playback mode integration', () => {
         binding.unbind();
     });
 
+    it('shows warning diagnostics after card export notifications', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+
+        binding.notifyCardResult('card-exported', 'Note 1', [
+            { field: 'Hint', severity: 'warning', message: 'Requires: sentence' },
+        ]);
+
+        expect(notification).toHaveBeenNthCalledWith(1, {
+            locKey: 'info.exportedCard',
+            replacements: { result: 'Note 1' },
+        });
+        expect(notification).toHaveBeenNthCalledWith(2, {
+            severity: 'warning',
+            text: 'Hint: Requires: sentence',
+        });
+        binding.unbind();
+    });
+
     it('suppresses binding notifications for clean screenshots without clearing them', async () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();

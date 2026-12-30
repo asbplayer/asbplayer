@@ -182,13 +182,14 @@ export default function AnkiUi({ bridge }: Props) {
             setDisabled(true);
 
             try {
-                const result = await anki!.export(params);
+                const { result, diagnostics } = await anki!.export(params);
 
                 const message: AnkiUiBridgeExportedMessage = {
                     command: 'exported',
                     mode: params.mode,
                     result:
                         params.mode === 'gui' || result === undefined || result === null ? undefined : String(result),
+                    diagnostics: diagnostics.length > 0 ? diagnostics : undefined,
                 };
                 bridge.sendMessageFromServer(message);
 

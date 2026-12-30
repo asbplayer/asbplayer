@@ -215,7 +215,9 @@ describe('async helpers', () => {
         const result = await template.render(exprContext({ card_word: '猫' }));
 
         expect(result.value).toBe('猫');
-        expect(result.diagnostics).toEqual([{ message: 'Function "ask" failed: model unavailable' }]);
+        expect(result.diagnostics).toEqual([
+            { severity: 'error', message: 'Function "ask" failed: model unavailable' },
+        ]);
     });
 
     it('reports pure-helper errors once in a single pass', async () => {
@@ -232,7 +234,7 @@ describe('async helpers', () => {
         const result = await template.render(exprContext());
 
         expect(result.value).toBe('got:');
-        expect(result.diagnostics).toEqual([{ message: 'Function "broken" failed: boom' }]);
+        expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "broken" failed: boom' }]);
     });
 
     it('collects debounce and effect metadata from untaken branches', () => {
@@ -373,7 +375,7 @@ describe('async helpers', () => {
         const result = await template.render(exprContext());
 
         expect(result.value).toBe('ask(ab)');
-        expect(result.diagnostics).toEqual([{ message: 'Function "broken" failed: boom' }]);
+        expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "broken" failed: boom' }]);
     });
 
     it('rejects inline arguments and else on block helpers', () => {

@@ -1,6 +1,8 @@
 import { buildExprContext, contextValues } from '@project/common/custom-field-template/context';
 import type { ContextValueRequirement, FieldTemplateContext } from '@project/common/custom-field-template/context';
 import { FieldMap } from '@project/common/custom-field-template/field-map';
+import { compileErrorDiagnostics } from '@project/common/custom-field-template/diagnostics';
+import type { RenderedCustomField } from '@project/common/custom-field-template/render';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import type { AnkiSettings } from '@project/common/settings/settings';
 
@@ -25,7 +27,14 @@ export {
     insertCompletion,
     templateCompletions,
 } from '@project/common/custom-field-template/completions';
-export type { Diagnostic, RenderResult } from '@project/common/custom-field-template/render';
+export type {
+    Diagnostic,
+    DiagnosticSeverity,
+    FieldDiagnostic,
+} from '@project/common/custom-field-template/diagnostics';
+export { CustomFieldTemplateError, formatFieldDiagnostics } from '@project/common/custom-field-template/diagnostics';
+export { fieldDiagnostics } from '@project/common/custom-field-template/field-diagnostics';
+export type { RenderedCustomField, RenderResult } from '@project/common/custom-field-template/render';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';
 export { FieldMap } from '@project/common/custom-field-template/field-map';
 export { compileTemplateUncached as compileTemplate } from '@project/common/custom-field-template/template';
@@ -92,16 +101,32 @@ export function templatesMissingWordOrDefinition(
 export async function renderCustomFieldTemplates(
     templates: FieldMap<string | undefined>,
     field: FieldTemplateContext
-): Promise<FieldMap<string>> {
+): Promise<FieldMap<RenderedCustomField>> {
     const context = buildExprContext(field);
     const entries = await Promise.all(
-        [...templates.entries()].map(async ([name, source]): Promise<readonly [string, string] | undefined> => {
-            if (source === undefined || source.trim() === '') return undefined;
+        [...templates.entries()].map(
+            async ([name, source]): Promise<readonly [string, RenderedCustomField] | undefined> => {
+                if (source === undefined || source.trim() === '') return undefined;
 
-            const compiled = compileTemplateUncached(source);
-            return [name, compiled.ok ? (await compiled.template.render(context)).value : ''];
-        })
+                const compiled = compileTemplateUncached(source);
+
+                if (!compiled.ok) {
+                    return [
+                        name,
+                        {
+                            value: '',
+                            diagnostics: compileErrorDiagnostics(compiled.errors),
+                            unresolved: [],
+                        },
+                    ];
+                }
+
+                return [name, await compiled.template.render(context)];
+            }
+        )
     );
 
-    return FieldMap.fromEntries(entries.filter((entry): entry is readonly [string, string] => entry !== undefined));
+    return FieldMap.fromEntries(
+        entries.filter((entry): entry is readonly [string, RenderedCustomField] => entry !== undefined)
+    );
 }

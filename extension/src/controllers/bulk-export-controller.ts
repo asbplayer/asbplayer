@@ -4,6 +4,8 @@ import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { send } from '@project/extension/src/services/messaging';
+import { formatFieldDiagnostics } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
 
 export interface BulkExportStartedPayload extends Message {
     command: 'bulk-export-started';
@@ -17,6 +19,7 @@ export default class BulkExportController {
     private _queue: number[] = [];
     private _currentIndex = 0;
     private _inFlight = false;
+    private _warnings: FieldDiagnostic[] = [];
     private _listener?: (
         message: any,
         sender: Browser.runtime.MessageSender,
@@ -49,11 +52,17 @@ export default class BulkExportController {
                     return false;
                 }
 
+                this._warnings.push(
+                    ...(exported.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [])
+                );
                 this._inFlight = false;
                 this._currentIndex++;
 
                 if (exported.exportError) {
                     asbError('anki/export', 'Bulk export error:', exported.exportError);
+                    if (exported.diagnostics?.some((diagnostic) => diagnostic.severity === 'error')) {
+                        this._context.notification({ severity: 'error', text: exported.exportError });
+                    }
                 } else if (exported.skippedDuplicate) {
                     this._context.notification({
                         locKey: 'info.cardNotExported',
@@ -117,6 +126,7 @@ export default class BulkExportController {
         this._exporting = true;
         this._cancelled = false;
         this._inFlight = false;
+        this._warnings = [];
 
         // Inform background (for CardPublisher state) and any UIs (e.g. SidePanel) about start and total
         const startedMessage = {
@@ -143,6 +153,7 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
+        this._warnings = [];
 
         // Pause video to stop any ongoing recording
         this._context.pause();
@@ -211,6 +222,11 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
+
+        if (this._warnings.length > 0) {
+            this._context.notification({ severity: 'warning', text: formatFieldDiagnostics(this._warnings) });
+            this._warnings = [];
+        }
 
         const completedMessage = {
             sender: 'asbplayerv2',

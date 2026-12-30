@@ -5,7 +5,7 @@ import DeckFieldTutorialBubble from '@project/common/ui/components/DeckFieldTuto
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import { Trans, useTranslation } from 'react-i18next';
 import AnkiSelect from '@project/common/ui/components/AnkiSelect';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -33,6 +33,7 @@ import { Anki, exportCard } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import CustomFieldDialog from '@project/common/ui/components/CustomFieldDialog';
+import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 
 const defaultDeckName = 'Sentences';
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
@@ -483,6 +484,21 @@ const AnkiSettingsTab: React.FC<Props> = ({
     }, [tutorialStep, settings, isMobile, testCard, onTutorialStepChanged]);
 
     const ankiFieldModels = sortedAnkiFieldModels(settings);
+    const customFieldTemplateErrors = useMemo(() => {
+        const errors = new Map<string, string>();
+
+        for (const [name, field] of Object.entries(customAnkiFieldSettings)) {
+            const template = field.template;
+
+            if (template === undefined || template.trim() === '') continue;
+
+            const compiled = compileTemplateUncached(template);
+
+            if (!compiled.ok) errors.set(name, compiled.errors[0] ?? 'Invalid template');
+        }
+
+        return errors;
+    }, [customAnkiFieldSettings]);
     const ankiConnectApiKeyVisible = showAnkiConnectApiKey || !ankiConnectApiKey;
 
     return (
@@ -771,6 +787,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
                                     onOpenCustomFieldTemplate={() => handleOpenCustomFieldTemplate(model.key)}
                                     removable
                                     extensionSupportsCustomFieldTemplates={supportsCustomFieldTemplates}
+                                    validationError={customFieldTemplateErrors.get(model.key)}
                                     {...rest}
                                 />
                             )}

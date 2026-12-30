@@ -334,8 +334,11 @@ const AnkiDialog = ({
         context: fieldTemplateContext,
     });
     const renderedFieldValues = useMemo(
-        () => FieldMap.fromRecord(renderedCustomFields.values),
-        [renderedCustomFields.values]
+        () =>
+            FieldMap.fromEntries(
+                Object.entries(renderedCustomFields.fields).map(([name, field]) => [name, field.value] as const)
+            ),
+        [renderedCustomFields.fields]
     );
     const resolvedCustomFieldValues = useMemo(
         () =>
@@ -830,6 +833,12 @@ const AnkiDialog = ({
 
     const disableApplyTextSelection = card.surroundingSubtitles.filter((s) => s.text.trim() !== '').length === 0;
     const ankiFieldModels = sortedAnkiFieldModels(settings);
+    const hasHiddenCustomFieldError = Object.entries(renderedCustomFields.fields).some(
+        ([name, field]) =>
+            Object.hasOwn(settings.customAnkiFieldSettings, name) &&
+            settings.customAnkiFieldSettings[name]?.display === false &&
+            field.diagnostics.some((diagnostic) => diagnostic.severity === 'error')
+    );
 
     useEffect(() => {
         if (!open) {
@@ -996,7 +1005,11 @@ const AnkiDialog = ({
                                     onOpenSettings();
                                 }}
                             >
-                                <Badge invisible={ankiIsAvailable} badgeContent={'!'} color="error">
+                                <Badge
+                                    invisible={ankiIsAvailable && !hasHiddenCustomFieldError}
+                                    badgeContent={'!'}
+                                    color="error"
+                                >
                                     <SettingsIcon />
                                 </Badge>
                             </IconButton>
@@ -1110,8 +1123,8 @@ const AnkiDialog = ({
                                             name={model.key}
                                             text={resolvedCustomFieldValues.get(model.key) ?? ''}
                                             pending={renderedCustomFields.pending[model.key] === true}
-                                            diagnostics={renderedCustomFields.diagnostics[model.key]}
-                                            unresolved={renderedCustomFields.unresolved[model.key]}
+                                            diagnostics={renderedCustomFields.fields[model.key]?.diagnostics}
+                                            unresolved={renderedCustomFields.fields[model.key]?.unresolved}
                                             deferred={renderedCustomFields.deferred[model.key] === true}
                                             onGenerate={() => renderedCustomFields.forceRender(model.key)}
                                             overrideValue={activeCustomFieldOverrides.get(model.key)}
