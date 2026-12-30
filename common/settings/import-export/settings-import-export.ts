@@ -389,6 +389,7 @@ export const settingsSchema = z
         streamingSubsDragAndDrop: z.boolean(),
         streamingAutoSync: z.boolean(),
         streamingAutoSyncPromptOnFailure: z.boolean(),
+        streamingLimitVideoDetection: z.boolean(),
         streamingLastLanguagesSynced: z.record(z.string(), z.array(z.string())),
         streamingCondensedPlaybackMinimumSkipIntervalMs: z.number(),
         streamingScreenshotDelay: z.number(),

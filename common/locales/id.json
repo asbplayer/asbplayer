@@ -273,6 +273,9 @@
                 "youtube": {
                     "targetLanguages": "Kode bahasa target untuk terjemahan mesin"
                 },
+                "limitVideoDetection": "Only detect videos on supported and configured sites",
+                "limitVideoDetectionHelp": "Includes the sites below and any you add under All Other Sites. Reload open pages after changes.",
+                "manageSites": "Add or manage sites",
                 "allOtherSites": "All Other Sites",
                 "siteHost": "Host",
                 "invalidHost": "Enter a valid host (e.g. example.com or localhost:8080) without protocol or path.",

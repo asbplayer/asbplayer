@@ -3,6 +3,8 @@ import NumericSettingInput from '@project/common/ui/components/NumericSettingInp
 import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import Link from '@mui/material/Link';
+import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TableContainer from '@mui/material/TableContainer';
@@ -308,6 +310,32 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                 {pageConfigs && (
                     <>
                         <SettingsSection>{t('settings.pages')}</SettingsSection>
+                        {showAllOtherSites && (
+                            <>
+                                <SwitchLabelWithHoverEffect
+                                    control={
+                                        <Switch
+                                            checked={settings.streamingLimitVideoDetection}
+                                            onChange={(e) =>
+                                                onSettingChanged('streamingLimitVideoDetection', e.target.checked)
+                                            }
+                                        />
+                                    }
+                                    label={t('extension.settings.pages.limitVideoDetection')}
+                                    labelPlacement="start"
+                                />
+                                <Typography variant="body2" color="text.secondary">
+                                    {t('extension.settings.pages.limitVideoDetectionHelp')}{' '}
+                                    <Link
+                                        component="button"
+                                        variant="inherit"
+                                        onClick={() => setGenericPagesFormOpen(true)}
+                                    >
+                                        {t('extension.settings.pages.manageSites')}
+                                    </Link>
+                                </Typography>
+                            </>
+                        )}
                         <TableContainer variant="outlined" component={Paper} style={{ height: 'auto' }}>
                             <Table>
                                 <TableBody>

@@ -643,6 +643,7 @@ export interface StreamingVideoSettings {
     readonly streamingSubsDragAndDrop: boolean;
     readonly streamingAutoSync: boolean;
     readonly streamingAutoSyncPromptOnFailure: boolean;
+    readonly streamingLimitVideoDetection: boolean;
     // Last language selected in subtitle track selector, keyed by domain
     // Used to auto-selecting a language in subtitle track selector, if it's available
     readonly streamingLastLanguagesSynced: { [key: string]: string[] };
