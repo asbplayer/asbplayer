@@ -1,6 +1,6 @@
 import { asbError } from '@project/common/log';
 import type { AsbplayerSettings } from '@project/common/settings';
-import { SettingsProvider } from '@project/common/settings';
+import { SettingsLoader, SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSettingsProfileContext } from '@project/common/ui/hooks/use-settings-profile-context';
@@ -15,33 +15,31 @@ export const useSettings = () => {
     );
     const settingsProvider = useMemo<SettingsProvider>(() => new SettingsProvider(new ExtensionSettingsStorage()), []);
     const [settings, setSettings] = useState<AsbplayerSettings>();
-    const refreshSettings = useCallback(
+    const settingsLoader = useMemo(
         () =>
-            settingsProvider
-                .getAll()
-                .then(setSettings)
-                .catch((error) => {
-                    asbError('settings', 'Failed to load settings:', error);
-                }),
+            new SettingsLoader(settingsProvider, setSettings, (error) => {
+                asbError('settings', 'Failed to load settings:', error);
+            }),
         [settingsProvider]
     );
+    const refreshSettings = useCallback(() => settingsLoader.load(), [settingsLoader]);
 
     useEffect(() => {
-        void refreshSettings();
+        refreshSettings();
     }, [refreshSettings]);
 
     useEffect(() => {
-        browser.runtime.onMessage.addListener((request) => {
-            if (request.message?.command === 'settings-updated') {
-                void refreshSettings();
-            }
-        });
+        const listener = (request: { message?: { command?: string } }) => {
+            if (request?.message?.command === 'settings-updated') refreshSettings();
+        };
+        browser.runtime.onMessage.addListener(listener);
+        return () => browser.runtime.onMessage.removeListener(listener);
     }, [refreshSettings]);
 
-    const onSettingsChanged = useSettingsUpdates(settingsProvider, setSettings);
+    const onSettingsChanged = useSettingsUpdates(settingsLoader, setSettings);
 
     const handleProfileChanged = useCallback(() => {
-        void refreshSettings();
+        refreshSettings();
         notifySettingsUpdated();
     }, [refreshSettings]);
 

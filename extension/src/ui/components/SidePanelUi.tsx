@@ -3,7 +3,7 @@ import SidePanel from '@project/extension/src/ui/components/SidePanel';
 import { createTheme } from '@project/common/ui/theme';
 import { asbError } from '@project/common/log';
 import type { AsbplayerSettings } from '@project/common/settings';
-import { SettingsProvider } from '@project/common/settings';
+import { SettingsLoader, SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import type { ExtensionMessage } from '@project/common/app';
 import { useChromeExtension } from '@project/common/app/ui/hooks/use-chrome-extension';
@@ -22,26 +22,25 @@ const SidePanelUi = () => {
     const [settings, setSettings] = useState<AsbplayerSettings>();
     const extension = useChromeExtension({ component: 'sidePanel' });
     const theme = useMemo(() => settings && createTheme(settings.themeType), [settings]);
+    const settingsLoader = useMemo(
+        () =>
+            new SettingsLoader(settingsProvider, setSettings, (error) => {
+                asbError('settings', 'Failed to load extension settings:', error);
+            }),
+        []
+    );
 
-    const onSettingsChanged = useSettingsUpdates(settingsProvider, setSettings);
+    const onSettingsChanged = useSettingsUpdates(settingsLoader, setSettings);
 
     useEffect(() => {
-        void settingsProvider
-            .getAll()
-            .then(setSettings)
-            .catch((error) => asbError('settings', 'Failed to load extension settings:', error));
-    }, []);
+        settingsLoader.load();
+    }, [settingsLoader]);
 
     useEffect(() => {
         return extension.subscribe((message: ExtensionMessage) => {
-            if (message.data.command === 'settings-updated') {
-                void settingsProvider
-                    .getAll()
-                    .then(setSettings)
-                    .catch((error) => asbError('settings', 'Failed to load extension settings:', error));
-            }
+            if (message.data.command === 'settings-updated') settingsLoader.load();
         });
-    }, [extension]);
+    }, [extension, settingsLoader]);
 
     if (!settings || theme === undefined) {
         return null;

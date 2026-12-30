@@ -4,13 +4,10 @@ import type {
     SubtitleReference,
 } from '@project/common/subtitle-reader/subtitle-stream';
 import type {
-    AnkiSettings,
     ApplyStrategy,
     AsbplayerSettings,
-    MiscSettings,
     PageSettings,
     SettingsFormPageConfig,
-    SubtitleSettings,
     TokenState,
     TokenStatus,
 } from '@project/common/settings';
@@ -564,11 +561,6 @@ export interface LocalSubtitlesResponseMessage extends MessageWithId {
     readonly response: RequestSubtitlesResponse;
 }
 
-export interface SubtitleSettingsToVideoMessage extends Message {
-    readonly command: 'subtitleSettings';
-    readonly value: SubtitleSettings;
-}
-
 export interface PlayModeMessage extends Message {
     readonly command: 'playMode';
     readonly playMode: PlayMode;
@@ -599,11 +591,6 @@ export interface FinishedAnkiDialogRequestToVideoMessage extends Message {
     readonly resume: boolean;
 }
 
-export interface AnkiSettingsToVideoMessage extends Message {
-    readonly command: 'ankiSettings';
-    readonly value: AnkiSettings;
-}
-
 export interface AnkiDialogSettingsMessage extends Message {
     readonly command: 'settings';
     readonly settings: AnkiDialogSettings;
@@ -618,11 +605,6 @@ export interface ActiveProfileMessage extends Message {
 
 export interface AnkiDialogDismissedQuickSelectFtueMessage extends Message {
     readonly command: 'dismissedQuickSelectFtue';
-}
-
-export interface MiscSettingsToVideoMessage extends Message {
-    readonly command: 'miscSettings';
-    readonly value: MiscSettings;
 }
 
 export interface AnkiUiBridgeRewindMessage extends Message {

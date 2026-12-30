@@ -2,7 +2,7 @@ import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-s
 import { asbError } from '@project/common/log';
 import type { Fetcher } from '@project/common';
 import type { AsbplayerSettings, SettingsProvider } from '@project/common/settings';
-import { isSaveOnlySettings } from '@project/common/settings';
+import { isSaveOnlySettings, SettingsLoader } from '@project/common/settings';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import App from '@project/client/src/components/App';
 import type { AppSettingsStorage } from '@project/common/app/services/app-settings-storage';
@@ -47,15 +47,15 @@ const RootApp = ({
     const dictionaryProvider = useMemo(() => new DictionaryProvider(dictionaryStorage), [dictionaryStorage]);
     const [settings, setSettings] = useState<AsbplayerSettings>();
     const [globalState, setGlobalState] = useState<GlobalState>();
-
-    const refreshSettings = useCallback(() => {
-        void settingsProvider
-            .getAll()
-            .then(setSettings)
-            .catch((error) => {
+    const settingsLoader = useMemo(
+        () =>
+            new SettingsLoader(settingsProvider, setSettings, (error) => {
                 asbError('app/settings', 'Failed to load settings:', error);
-            });
-    }, [settingsProvider]);
+            }),
+        [settingsProvider]
+    );
+
+    const refreshSettings = useCallback(() => settingsLoader.load(), [settingsLoader]);
 
     useEffect(() => {
         refreshSettings();
@@ -63,10 +63,16 @@ const RootApp = ({
 
     const handleSettingsChanged = useCallback(
         async (settings: Partial<AsbplayerSettings>) => {
-            if (!isSaveOnlySettings(settings)) setSettings((s) => ({ ...s!, ...settings }));
-            await settingsProvider.set(settings);
+            // Save-only settings are not shown, so loads need not wait for them
+            if (isSaveOnlySettings(settings)) {
+                await settingsProvider.set(settings);
+                return;
+            }
+
+            setSettings((s) => ({ ...s!, ...settings }));
+            await settingsLoader.save(settings);
         },
-        [settingsProvider]
+        [settingsProvider, settingsLoader]
     );
 
     const handleProfileChanged = useCallback(() => {

@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PlayMode, PostMineAction } from '@project/common/model';
 import type { Message, SubtitleModel } from '@project/common';
 import PlayerChannel from '@project/common/app/services/player-channel';
-import { defaultSettings } from '@project/common/settings';
-import type { MiscSettings } from '@project/common/settings';
 import VideoChannel from '@project/common/app/services/video-channel';
 import type { VideoProtocol } from '@project/common/app/services/video-protocol';
 import { SubtitleStream } from '@project/common/subtitle-reader/subtitle-stream';
@@ -103,29 +101,6 @@ describe('PlayerChannel playback state', () => {
         ]);
         player.close();
         owner.close();
-    });
-
-    it('delivers recipe and playback setting changes until the subscription is removed', () => {
-        const channel = new PlayerChannel('test-channel');
-        const broadcastChannel = TestBroadcastChannel.instance!;
-        const received: MiscSettings[] = [];
-        const unsubscribe = channel.onMiscSettings((settings) => received.push(settings));
-        const settings: MiscSettings = {
-            ...defaultSettings,
-            recipes: [{ name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } }],
-            activeRecipeId: 0,
-            playbackRate: 1.2,
-        };
-        const receive = (value: MiscSettings) =>
-            broadcastChannel.onmessage?.(new MessageEvent('message', { data: { command: 'miscSettings', value } }));
-
-        receive(settings);
-        receive({ ...settings, activeRecipeId: null });
-        unsubscribe();
-        receive({ ...settings, playbackRate: 1.5 });
-
-        expect(received).toEqual([settings, { ...settings, activeRecipeId: null }]);
-        channel.close();
     });
 
     it('delivers the mined subtitle and timestamp through the player channel', () => {

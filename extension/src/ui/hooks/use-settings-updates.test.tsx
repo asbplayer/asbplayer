@@ -1,9 +1,9 @@
-import React, { act, useState } from 'react';
+import React, { act, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayMode } from '@project/common';
 import { DefaultKeyBinder } from '@project/common/key-binder';
-import { defaultSettings, SettingsProvider } from '@project/common/settings';
+import { defaultSettings, SettingsLoader, SettingsProvider } from '@project/common/settings';
 import type { AsbplayerSettings } from '@project/common/settings';
 import { useRecipeKeyBindings } from '@project/common/ui/hooks/use-recipe-key-bindings';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
@@ -60,7 +60,8 @@ describe('extension recipe settings updates', () => {
         const subtitles = [{ text: 'subtitle', start: 0, end: 1000, originalStart: 0, originalEnd: 1000, track: 0 }];
         function Player() {
             const [settings, setSettings] = useState<AsbplayerSettings | undefined>(initial);
-            const onSettingsChanged = useSettingsUpdates(provider, setSettings);
+            const loader = useMemo(() => new SettingsLoader(provider, setSettings, vi.fn()), []);
+            const onSettingsChanged = useSettingsUpdates(loader, setSettings);
             useRecipeKeyBindings(keyBinder, settings!, onSettingsChanged, false, subtitles);
             return <output>{settings!.activeRecipeId ?? 'disabled'}</output>;
         }
@@ -83,5 +84,89 @@ describe('extension recipe settings updates', () => {
             }))
         );
         expect((await provider.getAll()).recipes).toEqual(initial.recipes);
+    });
+
+    it('keeps rapid recipe cycling from reverting when settings-updated reloads overlap saves', async () => {
+        const backing = new MockStorageArea();
+        const pendingSets: (() => void)[] = [];
+        let delayWrites = false;
+        const storage = {
+            onChanged: backing.onChanged,
+            get: backing.get.bind(backing),
+            remove: backing.remove.bind(backing),
+            clear: backing.clear.bind(backing),
+            set: (items: { [key: string]: any }) => {
+                if (!delayWrites) return backing.set(items);
+                return new Promise<void>((resolve) => {
+                    pendingSets.push(() => {
+                        void backing.set(items).then(resolve);
+                    });
+                });
+            },
+        };
+        const provider = new SettingsProvider(new ExtensionSettingsStorage(storage));
+        const initial: AsbplayerSettings = {
+            ...defaultSettings,
+            recipes: [
+                { name: 'Reading', playbackModes: [PlayMode.autoPause], settings: { playbackRate: 0.8 } },
+                { name: 'Listening', playbackModes: [PlayMode.repeat], settings: { playbackRate: 1.2 } },
+            ],
+        };
+        await provider.set(initial);
+        delayWrites = true;
+
+        let activeLoader!: SettingsLoader;
+        Object.defineProperty(globalThis, 'browser', {
+            configurable: true,
+            value: {
+                runtime: {
+                    sendMessage: async () => {
+                        activeLoader.load();
+                    },
+                },
+            },
+        });
+        const keyBinder = new DefaultKeyBinder({
+            ...defaultSettings.keyBindSet,
+            cycleRecipesForward: { keys: 'f' },
+        });
+        const subtitles = [{ text: 'subtitle', start: 0, end: 1000, originalStart: 0, originalEnd: 1000, track: 0 }];
+        function Player() {
+            const [settings, setSettings] = useState<AsbplayerSettings | undefined>(initial);
+            const loader = useMemo(() => new SettingsLoader(provider, setSettings, vi.fn()), []);
+            activeLoader = loader;
+            const onSettingsChanged = useSettingsUpdates(loader, setSettings);
+            useRecipeKeyBindings(keyBinder, settings!, onSettingsChanged, false, subtitles);
+            return <output>{settings!.activeRecipeId ?? 'disabled'}</output>;
+        }
+        await act(async () => root.render(<Player />));
+
+        const pressCycle = async () => {
+            await act(async () => {
+                for (const type of ['keydown', 'keyup']) {
+                    const event = new KeyboardEvent(type, { key: 'f', bubbles: true, cancelable: true });
+                    Object.defineProperty(event, 'keyCode', { value: 70 });
+                    document.dispatchEvent(event);
+                }
+            });
+        };
+
+        await pressCycle();
+        expect(container.textContent).toBe('0');
+        await pressCycle();
+        expect(container.textContent).toBe('1');
+        expect(pendingSets).toHaveLength(2);
+
+        // First save finishes and echoes settings-updated while the second save is still in flight
+        await act(async () => {
+            pendingSets.shift()!();
+        });
+        expect(container.textContent).toBe('1');
+
+        await act(async () => {
+            pendingSets.shift()!();
+        });
+        expect(container.textContent).toBe('1');
+        expect(await provider.getSingle('activeRecipeId')).toBe(1);
     });
 });
