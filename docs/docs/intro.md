@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Auto-pause**: Automatically pause at the beginning or end of every subtitle.
     - **Repeat**: Automatically repeat subtitles indefinitely or for a specified number of times.
 - **Use customizable [recipes](./guides/recipes.md)** to create and import immersion presets with asbplayer's rich playback features.
+- **Integrate with external browser extensions** via the extension's [external API](./reference/external-api.md).
 - **Annotate subtitles** with the help of tools such as [Yomitan](https://yomitan.wiki/)
     - **Word styling** (color/underline/outline, etc.) based on a word's status (uncollected/unknown/learning, etc.) synced from Anki, WaniKani, and/or tracked locally in asbplayer.
     - **Reading annotation** for reading displayed above each word or based on status.
