@@ -1,0 +1,35 @@
+{
+    "extensionDescription": {
+        "message": "強化串流影片體驗，協助語言學習。"
+    },
+    "shortcutOpenSidePanel": {
+        "message": "顯示/隱藏側邊欄"
+    },
+    "shortcutMineSubtitleDescription": {
+        "message": "挖掘目前字幕。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+    },
+    "shortcutMineSubtitleAndOpenDialogDescription": {
+        "message": "挖掘目前字幕並開啟 Anki 匯出對話框。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+    },
+    "shortcutUpdateLastCardDescription": {
+        "message": "使用 asbplayer 擷取的媒體更新上一張建立的 Anki 卡片。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+    },
+    "shortcutExportCardDescription": {
+        "message": "略過對話框，直接匯出卡片至 Anki。"
+    },
+    "shortcutTakeScreenshotDescription": {
+        "message": "手動截圖，覆蓋挖掘時自動擷取的截圖。"
+    },
+    "shortcutToggleRecordingDescription": {
+        "message": "手動開始/停止錄製音訊，即使已載入字幕檔案。"
+    },
+    "shortcutSelectSubtitleTrackDescription": {
+        "message": "選取要載入的字幕軌道。"
+    },
+    "contextMenuMineSubtitle": {
+        "message": "挖掘字幕"
+    },
+    "contextMenuLoadSubtitles": {
+        "message": "載入字幕"
+    }
+}

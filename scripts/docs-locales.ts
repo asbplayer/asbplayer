@@ -29,7 +29,7 @@ export function searchLanguage(locale: string): string {
 
 /** Combined multi-language index, one entry per site locale plus English. */
 export function searchLanguages(languages: readonly { code: string }[]): string[] {
-    return ['en', ...docsLocales(languages).map(searchLanguage)];
+    return [...new Set(['en', ...docsLocales(languages).map(searchLanguage)])];
 }
 
 /**

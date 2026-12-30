@@ -19,6 +19,7 @@ files:
                             'pt-BR': 'pt_BR',
                             'ru': 'ru',
                             'zh-CN': 'zh_CN',
+                            'zh-TW': 'zh_TW',
                             'fi': 'fi',
                             'fr': 'fr',
                             'ko': 'ko',
