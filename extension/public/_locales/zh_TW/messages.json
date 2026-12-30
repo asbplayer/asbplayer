@@ -6,22 +6,22 @@
         "message": "顯示/隱藏側邊欄"
     },
     "shortcutMineSubtitleDescription": {
-        "message": "挖掘目前字幕。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+        "message": "挖掘目前字幕。若影片無字幕同步，則開始/停止錄音。"
     },
     "shortcutMineSubtitleAndOpenDialogDescription": {
-        "message": "挖掘目前字幕並開啟 Anki 匯出對話框。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+        "message": "挖掘目前字幕並開啟 Anki 匯出對話框。若影片無字幕同步，則開始/停止錄音。"
     },
     "shortcutUpdateLastCardDescription": {
-        "message": "使用 asbplayer 擷取的媒體更新上一張建立的 Anki 卡片。當影片未載入字幕檔案而同步時，開始/停止錄製音訊。"
+        "message": "用 asbplayer 擷取的媒體更新上一張 Anki 卡片。若影片未載入字幕檔案而同步，則開始/停止錄音。"
     },
     "shortcutExportCardDescription": {
         "message": "略過對話框，直接匯出卡片至 Anki。"
     },
     "shortcutTakeScreenshotDescription": {
-        "message": "手動截圖，覆蓋挖掘時自動擷取的截圖。"
+        "message": "手動截圖，取代挖掘時自動擷取的畫面。"
     },
     "shortcutToggleRecordingDescription": {
-        "message": "手動開始/停止錄製音訊，即使已載入字幕檔案。"
+        "message": "即使已載入字幕，也可手動開始/停止錄音。"
     },
     "shortcutSelectSubtitleTrackDescription": {
         "message": "選取要載入的字幕軌道。"
