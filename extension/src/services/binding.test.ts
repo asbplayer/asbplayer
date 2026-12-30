@@ -2229,15 +2229,25 @@ describe('Binding playback mode integration', () => {
 
         binding.togglePlayMode(PlayMode.fastForward);
 
-        expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.fastForwardMode\ninfo.enabledFastForwardPlayback',
+        expect(notification).toHaveBeenNthCalledWith(1, {
+            key: 'playback-modes-summary',
+            text: 'settings.playbackModes: controls.fastForwardMode',
+        });
+        expect(notification).toHaveBeenNthCalledWith(2, {
+            key: 'playback-mode-transition',
+            text: 'info.enabledFastForwardPlayback',
         });
 
         notification.mockClear();
         binding.togglePlayMode(PlayMode.normal);
 
-        expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.normalMode\ninfo.disabledFastForwardPlayback',
+        expect(notification).toHaveBeenNthCalledWith(1, {
+            key: 'playback-modes-summary',
+            text: 'settings.playbackModes: controls.normalMode',
+        });
+        expect(notification).toHaveBeenNthCalledWith(2, {
+            key: 'playback-mode-transition',
+            text: 'info.disabledFastForwardPlayback',
         });
         binding.unbind();
     });
@@ -2989,7 +2999,8 @@ describe('Binding playback mode integration', () => {
         sendSubtitles(binding, [makeSubtitle()]);
 
         expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.fastForwardMode',
+            key: 'playback-modes-summary',
+            text: 'settings.playbackModes: controls.fastForwardMode',
             autoHideDuration: 6000,
         });
         binding.unbind();
@@ -3009,11 +3020,14 @@ describe('Binding playback mode integration', () => {
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(1);
+        expect(notification).toHaveBeenCalledTimes(2);
         expect(notification.mock.calls[0][0]).toMatchObject({ autoHideDuration: 6000 });
-        expect(notification.mock.calls[0][0].text).toMatch(
-            /^\+375 ms \| .* \| settings\.playbackModes:\ncontrols\.fastForwardMode$/
-        );
+        expect(notification.mock.calls[0][0].text).toMatch(/^\+375 ms \| /);
+        expect(notification.mock.calls[1][0]).toEqual({
+            key: 'playback-modes-summary',
+            text: 'settings.playbackModes: controls.fastForwardMode',
+            autoHideDuration: 6000,
+        });
         binding.unbind();
     });
 

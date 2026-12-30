@@ -26,6 +26,7 @@ import {
 } from '@project/common/playback/controllers/playback-mode-controller';
 import type {
     PlaybackModeNotificationFormatOptions,
+    PlaybackModeNotificationText,
     PlayModeTransition,
 } from '@project/common/playback/controllers/playback-mode-controller';
 import type { SubtitleOffsetOptions } from '@project/common/playback/playback-engine';
@@ -476,19 +477,25 @@ export default class Binding {
     private _handlePlaybackModesChanged(
         transition: PlayModeTransition,
         options: Omit<PlaybackModeNotificationFormatOptions, 'summarySeparator'> = {}
-    ): string | undefined {
+    ): PlaybackModeNotificationText[] {
         this._notifyPlaybackModes(transition.modes);
-        if (!transition.added.size && !transition.removed.size) return;
+        if (!transition.added.size && !transition.removed.size) return [];
         this.mobileVideoOverlayController.setPlaybackModes(transition.modes);
         void this.mobileVideoOverlayController.updateModel();
-        return formatPlaybackModeNotifications(transition, {
-            ...options,
-            summarySeparator: ':\n',
-        })
-            .map((notification) =>
-                typeof notification.text === 'string' ? notification.text : notification.text(i18n.t)
-            )
-            .join('\n');
+        return formatPlaybackModeNotifications(transition, options);
+    }
+
+    private _notifyPlaybackModeNotifications(
+        notifications: readonly PlaybackModeNotificationText[],
+        autoHideDuration?: number
+    ): void {
+        for (const notification of notifications) {
+            this.notification({
+                key: notification.key,
+                text: typeof notification.text === 'string' ? notification.text : notification.text(i18n.t),
+                ...(autoHideDuration === undefined ? {} : { autoHideDuration }),
+            });
+        }
     }
 
     subtitleFileName(track: number = 0) {
@@ -763,8 +770,8 @@ export default class Binding {
                     });
                 },
                 playbackModesChanged: (transition) => {
-                    const notification = this._handlePlaybackModesChanged(transition);
-                    if (notification) this.notification({ text: notification });
+                    const notifications = this._handlePlaybackModesChanged(transition);
+                    this._notifyPlaybackModeNotifications(notifications);
                 },
                 initialPlaybackSettingsChanged: (settings) => {
                     asbTrace('playback/binding', 'Applying initial playback settings to media owner', {
@@ -775,21 +782,25 @@ export default class Binding {
                     if (this.subtitleController.subtitles.length > 0) {
                         this._notifySubtitleOffset(settings.subtitleOffset);
                     }
-                    const notifications = settings.notifications.offsetAndRate.map((notification) =>
+                    const offsetAndRate = settings.notifications.offsetAndRate.map((notification) =>
                         notification.type === 'message'
                             ? notification.message
                             : i18n.t(notification.notification.locKey, notification.notification.replacements)
                     );
-                    const playbackMode = this._handlePlaybackModesChanged(settings.playbackModeTransition, {
-                        includeTransition: false,
-                    });
-                    if (playbackMode) notifications.push(playbackMode);
-                    if (settings.recipeName !== null) {
-                        notifications.push(formatRecipeNotification(settings.recipeName).text(i18n.t));
-                    }
-                    if (notifications.length) {
+                    if (offsetAndRate.length > 0) {
                         this.notification({
-                            text: notifications.join(playbackModeNotificationJoin),
+                            text: offsetAndRate.join(playbackModeNotificationJoin),
+                            autoHideDuration: settings.autoHideDuration,
+                        });
+                    }
+                    const playbackModeNotifications = this._handlePlaybackModesChanged(
+                        settings.playbackModeTransition,
+                        { includeTransition: false }
+                    );
+                    this._notifyPlaybackModeNotifications(playbackModeNotifications, settings.autoHideDuration);
+                    if (settings.recipeName !== null) {
+                        this.notification({
+                            text: formatRecipeNotification(settings.recipeName).text(i18n.t),
                             autoHideDuration: settings.autoHideDuration,
                         });
                     }
