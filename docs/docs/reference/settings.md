@@ -72,6 +72,12 @@ Default tags to supply with each card.
 
 Configures the desired playback state after triggering a mining action.
 
+| Setting                                 | Behavior                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| Keep previous state (as before mining)  | Restores the playback state from before mining started (default)       |
+| Always play                             | Resumes playback after mining finishes                                 |
+| Always pause                            | Keeps playback paused after mining finishes                            |
+
 ### Copy mined subtitles to clipboard {#copy-mined-subtitles-to-clipboard}
 
 If enabled, copies the target subtitle to clipboard anytime mining action is triggered.
@@ -1001,6 +1007,11 @@ Substrings matched by the regex above are replaced with the value of this settin
 ### Subtitle HTML {#subtitle-html}
 
 How to handle HTML that appears in subtitle files.
+
+| Setting | Behavior                                                               |
+| ------- | ---------------------------------------------------------------------- |
+| Remove  | Strips HTML tags from subtitle text (default)                          |
+| Render  | Renders HTML tags present in subtitle text                             |
 
 ### Detect and Display Ruby {#detect-and-display-ruby}
 
