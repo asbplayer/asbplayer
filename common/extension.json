@@ -40,6 +40,11 @@
             "version": 29
         },
         {
+            "code": "zh_TW",
+            "url": "/locales/zh_TW.json",
+            "version": 1
+        },
+        {
             "code": "ru",
             "url": "/locales/ru.json",
             "version": 28
