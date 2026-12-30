@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { JSX } from 'react';
 import type { MutablePageConfig, Page, PageConfig, PageSettings, YoutubePage } from '@project/common/settings';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,8 @@ import { pageMetadata } from '@project/common/pages';
 import ListField from '@project/common/ui/components/ListField';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
+import SettingDifferenceDot from '@project/common/ui/components/SettingDifference';
+import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 
 const maxAdditionalHostsLength = 50;
 const youtubeTargetLanguageLimit = 3;
@@ -120,11 +123,19 @@ const YoutubePageSettingsForm = (props: PageSettingsFormProps) => {
             additionalControls={
                 <ListField
                     textFieldComponent={SettingsTextField}
-                    label={t('extension.settings.pages.youtube.targetLanguages')}
+                    label={
+                        <>
+                            {t('extension.settings.pages.youtube.targetLanguages')}
+                            <SettingDifferenceDot differs={!!targetLanguages?.length} />
+                        </>
+                    }
                     items={targetLanguages ?? []}
                     onItemsChange={(newTargetLanguages) => {
                         if (newTargetLanguages.length <= youtubeTargetLanguageLimit) {
-                            onPageChanged('youtube', { ...page, targetLanguages: newTargetLanguages });
+                            onPageChanged('youtube', {
+                                ...page,
+                                targetLanguages: newTargetLanguages.length ? newTargetLanguages : undefined,
+                            });
                         }
                     }}
                 />
@@ -145,6 +156,25 @@ const DefaultPageSettingsForm = ({
     onPageChanged,
 }: PageSettingsFormProps) => {
     const { t } = useTranslation();
+    const {
+        confirming: confirmingRevert,
+        confirm: confirmRevert,
+        reset: resetRevertConfirmation,
+    } = useConfirmation(() =>
+        onPageChanged(pageKey, {
+            ...page,
+            overrides: undefined,
+            additionalHosts: undefined,
+            targetLanguages: undefined,
+        })
+    );
+    const prevPageKeyRef = useRef(pageKey);
+    useEffect(() => {
+        if (!open || !hasModifications || prevPageKeyRef.current !== pageKey) {
+            prevPageKeyRef.current = pageKey;
+            resetRevertConfirmation();
+        }
+    }, [open, hasModifications, pageKey, resetRevertConfirmation]);
     const handleOverrideFieldChanged = <K extends keyof MutablePageConfig>(key: K, value: MutablePageConfig[K]) => {
         const newOverrides = { ...page.overrides, [key]: value };
         if (typeof newOverrides[key] === 'string' && newOverrides[key] === (defaultPageConfig[key] ?? '')) {
@@ -186,17 +216,11 @@ const DefaultPageSettingsForm = ({
                                 severity="warning"
                                 action={
                                     <Button
-                                        onClick={() =>
-                                            onPageChanged(pageKey, {
-                                                ...page,
-                                                overrides: undefined,
-                                                additionalHosts: undefined,
-                                                targetLanguages: undefined,
-                                            })
-                                        }
+                                        color={confirmingRevert ? 'error' : 'primary'}
+                                        onClick={confirmRevert}
                                         size="small"
                                     >
-                                        {t('action.revert')}
+                                        {t(confirmingRevert ? 'action.confirm' : 'action.revert')}
                                     </Button>
                                 }
                             >
@@ -209,7 +233,13 @@ const DefaultPageSettingsForm = ({
                             value={defaultPageConfig.hostRegex}
                         />
                         <ListField
-                            label={t('extension.settings.pages.additionalHosts')}
+                            textFieldComponent={SettingsTextField}
+                            label={
+                                <>
+                                    {t('extension.settings.pages.additionalHosts')}
+                                    <SettingDifferenceDot differs={!!page.additionalHosts?.length} />
+                                </>
+                            }
                             items={page.additionalHosts ?? []}
                             onItemsChange={(additionalHosts) => {
                                 if (totalLength(additionalHosts) > maxAdditionalHostsLength) {
@@ -229,6 +259,7 @@ const DefaultPageSettingsForm = ({
                         <PageIntegrationFields
                             key={pageKey}
                             config={{ ...defaultPageConfig, ...page.overrides }}
+                            defaultConfig={defaultPageConfig}
                             additionalControls={additionalControls}
                             showExtendedFields={extensionSupportsExtendedPageSettings}
                             onChange={handleOverrideFieldChanged}

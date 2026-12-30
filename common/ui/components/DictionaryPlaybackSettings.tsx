@@ -10,6 +10,7 @@ import {
 import type { DictionaryPlaybackConfig, DictionaryPlaybackFeature } from '@project/common/settings';
 import React from 'react';
 import { tokenStatusSelectionLabels } from '@project/common/util';
+import { arrayEquals } from '@project/common/util/array-equals';
 import { useTranslation } from 'react-i18next';
 import Checkbox from '@mui/material/Checkbox';
 import Box from '@mui/material/Box';
@@ -26,9 +27,12 @@ import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import NumericSettingInput from '@project/common/ui/components/NumericSettingInput';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import ResponsiveSettingsStack from '@project/common/ui/components/ResponsiveSettingsStack';
+import SettingDifferenceDot from '@project/common/ui/components/SettingDifference';
 
 interface Props {
     config: DictionaryPlaybackConfig;
+    /** Config that this one overrides. Fields whose values differ from it are marked. */
+    baseline: DictionaryPlaybackConfig;
     disabled?: boolean;
     onChange: (config: DictionaryPlaybackConfig) => void;
 }
@@ -48,7 +52,7 @@ const optionValues = (value: unknown): number[] => {
     return [];
 };
 
-const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disabled = false }) => {
+const DictionaryPlaybackSettings: React.FC<Props> = ({ config, baseline, onChange, disabled = false }) => {
     const { t } = useTranslation();
     const label = (value: number) =>
         value < NUM_TOKEN_STATUSES
@@ -61,12 +65,16 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
         feature: K,
         update: Partial<DictionaryPlaybackConfig[K]['rules']>
     ) => onChange({ ...config, [feature]: { ...config[feature], rules: { ...config[feature].rules, ...update } } });
-    const selectedOptions = (feature: keyof DictionaryPlaybackConfig) =>
+    const selectedOptionsFor = (config: DictionaryPlaybackConfig, feature: keyof DictionaryPlaybackConfig) =>
         options.filter((value) =>
             value < NUM_TOKEN_STATUSES
                 ? config[feature].onStatuses[value].enabled
                 : config[feature].onStates[value - NUM_TOKEN_STATUSES].enabled
         );
+    const selectedOptions = (feature: keyof DictionaryPlaybackConfig) => selectedOptionsFor(config, feature);
+    const baselineDifference = (field: (config: DictionaryPlaybackConfig) => number | boolean) => (
+        <SettingDifferenceDot differs={field(config) !== field(baseline)} />
+    );
     const renderWordSelection = (feature: keyof DictionaryPlaybackConfig) => {
         const featureConfig = config[feature];
         const selected = selectedOptions(feature);
@@ -78,7 +86,12 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                 color="primary"
                 variant="outlined"
                 size="small"
-                label={t(`settings.${featureLabel[feature]}`)}
+                label={
+                    <>
+                        {t(`settings.${featureLabel[feature]}`)}
+                        <SettingDifferenceDot differs={!arrayEquals(selected, selectedOptionsFor(baseline, feature))} />
+                    </>
+                }
                 value={selected}
                 SelectProps={{
                     multiple: true,
@@ -160,7 +173,12 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                 <NumericSettingInput
                                     fullWidth
                                     color="primary"
-                                    label={t('settings.dictionaryPlaybackMinWords')}
+                                    label={
+                                        <>
+                                            {t('settings.dictionaryPlaybackMinWords')}
+                                            {baselineDifference((config) => config[feature].rules.minWords)}
+                                        </>
+                                    }
                                     disabled={disabled || !selected.length}
                                     value={rules.minWords}
                                     commitOnBlur
@@ -173,7 +191,12 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                 <NumericSettingInput
                                     fullWidth
                                     color="primary"
-                                    label={t('settings.dictionaryPlaybackMaxWords')}
+                                    label={
+                                        <>
+                                            {t('settings.dictionaryPlaybackMaxWords')}
+                                            {baselineDifference((config) => config[feature].rules.maxWords)}
+                                        </>
+                                    }
                                     disabled={disabled || !selected.length}
                                     value={rules.maxWords}
                                     commitOnBlur
@@ -191,7 +214,12 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                 <NumericSettingInput
                                     fullWidth
                                     color="primary"
-                                    label={t('settings.dictionaryPlaybackMinFrequency')}
+                                    label={
+                                        <>
+                                            {t('settings.dictionaryPlaybackMinFrequency')}
+                                            {baselineDifference((config) => config[feature].rules.minFrequency)}
+                                        </>
+                                    }
                                     disabled={disabled || !selected.length}
                                     value={rules.minFrequency}
                                     commitOnBlur
@@ -204,7 +232,12 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                 <NumericSettingInput
                                     fullWidth
                                     color="primary"
-                                    label={t('settings.dictionaryPlaybackMaxFrequency')}
+                                    label={
+                                        <>
+                                            {t('settings.dictionaryPlaybackMaxFrequency')}
+                                            {baselineDifference((config) => config[feature].rules.maxFrequency)}
+                                        </>
+                                    }
                                     disabled={disabled || !selected.length}
                                     value={rules.maxFrequency}
                                     commitOnBlur
@@ -223,7 +256,14 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                     <NumericSettingInput
                                         fullWidth
                                         color="primary"
-                                        label={t('settings.dictionaryPlaybackWholeSubtitleMatchThreshold')}
+                                        label={
+                                            <>
+                                                {t('settings.dictionaryPlaybackWholeSubtitleMatchThreshold')}
+                                                {baselineDifference(
+                                                    (config) => config.wordVisibility.wholeSubtitleMatchThreshold
+                                                )}
+                                            </>
+                                        }
                                         disabled={disabled || !selected.length}
                                         value={config.wordVisibility.wholeSubtitleMatchThreshold * 100}
                                         normalizeValue={(value) =>
@@ -266,7 +306,15 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                                 }
                                             />
                                         }
-                                        label={t('settings.dictionaryPlaybackHideWordsIndividuallyUntilThreshold')}
+                                        label={
+                                            <>
+                                                {t('settings.dictionaryPlaybackHideWordsIndividuallyUntilThreshold')}
+                                                {baselineDifference(
+                                                    (config) =>
+                                                        config.wordVisibility.hideWordsIndividuallyUntilThreshold
+                                                )}
+                                            </>
+                                        }
                                         labelPlacement="start"
                                     />
                                 </>
@@ -292,14 +340,29 @@ const DictionaryPlaybackSettings: React.FC<Props> = ({ config, onChange, disable
                                                 }
                                             />
                                         }
-                                        label={t('settings.dictionaryPlaybackFastForwardComprehension')}
+                                        label={
+                                            <>
+                                                {t('settings.dictionaryPlaybackFastForwardComprehension')}
+                                                {baselineDifference(
+                                                    (config) => config.fastForward.rateByComprehension.enabled
+                                                )}
+                                            </>
+                                        }
                                         labelPlacement="start"
                                     />
                                     {config.fastForward.rateByComprehension.enabled && (
                                         <NumericSettingInput
                                             fullWidth
                                             color="primary"
-                                            label={t('settings.dictionaryPlaybackMinimumComprehension')}
+                                            label={
+                                                <>
+                                                    {t('settings.dictionaryPlaybackMinimumComprehension')}
+                                                    {baselineDifference(
+                                                        (config) =>
+                                                            config.fastForward.rateByComprehension.minimumPercent
+                                                    )}
+                                                </>
+                                            }
                                             disabled={disabled}
                                             value={config.fastForward.rateByComprehension.minimumPercent}
                                             commitOnBlur

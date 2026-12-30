@@ -529,6 +529,7 @@
         "allSubtitleTracks": "All",
         "subtitleTrackChoice": "Track {{trackNumber}}",
         "subtitleTrackSelectorHelper": "Changes settings for ALL tracks. Settings that already have track-specific values are hidden.",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "Ukrywa zaznaczone ścieżki napisów, rozmywając je. Rozmycie można deaktywować najeżdżając na nie myszką.",
         "tabName": "Nazwa karty",
         "subtitleRegexFilter": "Filtr Regex napisów",

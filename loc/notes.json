@@ -560,6 +560,7 @@
         "settings.allSubtitleTracks": "Option of the subtitle track selector that selects all subtitle tracks at once.",
         "settings.subtitleTrackChoice": "Option of the subtitle track selector for a single subtitle track. {{trackNumber}} is the track number starting at 1. Also used to refer to a specific track elsewhere in the UI.",
         "settings.subtitleTrackSelectorHelper": "Helper text for the subtitle track selector, shown when 'All' is selected. Track-specific settings that have already been customized are not shown in that mode.",
+        "settings.settingDiffers": "Tooltip for a dot or superscript track numbers beside a setting whose value differs from what it is compared with: the same setting on the listed subtitle tracks, the profile value in a playback recipe, or a streaming site's built-in default.",
         "settings.subtitleBlurDescription": "Tooltip text for the subtitle blur setting.",
         "settings.subtitleRegexFilterDocs": "Tooltip and accessibility label for the link to the subtitle text filtering guide in the docs.",
         "settings.convertNetflixRuby": "Misc setting that detects Netflix-style parenthesized readings in subtitles, such as 漢字(かんじ), and displays them as furigana-style ruby text.",

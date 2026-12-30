@@ -19,9 +19,10 @@ import {
     PauseOnHoverMode,
     updateSeekableTracksValue,
     autoPausePreferenceForCheckboxChange,
+    areDictionaryPlaybackConfigsEqual,
     NUM_DICTIONARY_TRACKS,
 } from '@project/common/settings';
-import type { AsbplayerSettings } from '@project/common/settings';
+import type { AsbplayerSettings, RecipeSettingKey } from '@project/common/settings';
 import { isTrackSeekable } from '@project/common/util/bitset';
 
 import { AutoPausePreference } from '@project/common/model';
@@ -32,11 +33,10 @@ import KeyboardShortcutLink from '@project/common/ui/components/KeyboardShortcut
 import NumericSettingInput from '@project/common/ui/components/NumericSettingInput';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import DictionaryPlaybackSettings from '@project/common/ui/components/DictionaryPlaybackSettings';
+import SettingDifferenceDot from '@project/common/ui/components/SettingDifference';
 import { normalizePlaybackRate, normalizeAutoPauseDurationBounds } from '@project/common/util';
 
 interface Props {
-    readOnly?: boolean;
-    modes?: React.ReactNode;
     settings: AsbplayerSettings;
     onSettingChanged: <K extends keyof AsbplayerSettings>(key: K, value: AsbplayerSettings[K]) => Promise<void>;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
@@ -54,25 +54,44 @@ interface Props {
     onSelectedDictionaryTrackChanged: (track: number) => void;
 }
 
-const PlaybackSettingsFields: React.FC<Props> = ({
-    readOnly = false,
-    modes,
-    settings,
-    onSettingChanged,
-    onSettingsChanged,
-    extensionInstalled,
-    extensionSupportsPauseOnHover,
-    extensionSupportsSeekableTrackSetting,
-    supportsPlaybackEngine,
-    supportsAutoPauseResume,
-    onViewPlaybackModeKeyboardShortcuts,
-    onViewPlaybackRateKeyboardShortcuts,
-    onViewSubtitleKeyboardShortcuts,
-    onAnnotationSettingsClick,
-    supportsDictionaryPlayback,
-    selectedDictionaryTrack,
-    onSelectedDictionaryTrackChanged,
-}) => {
+type FieldsProps = Omit<Props, 'supportsDictionaryPlayback'> &
+    (
+        | {
+              supportsDictionaryPlayback: true;
+              readOnly: boolean;
+              modes?: React.ReactNode;
+              /** Profile settings that a rendered recipe overrides. Fields whose values differ from them are marked. */
+              baselineSettings: AsbplayerSettings;
+          }
+        | {
+              supportsDictionaryPlayback: false;
+              readOnly?: undefined;
+              modes?: undefined;
+              baselineSettings?: undefined;
+          }
+    );
+
+const PlaybackSettingsFields: React.FC<FieldsProps> = (props) => {
+    const {
+        readOnly = false,
+        modes,
+        settings,
+        baselineSettings,
+        onSettingChanged,
+        onSettingsChanged,
+        extensionInstalled,
+        extensionSupportsPauseOnHover,
+        extensionSupportsSeekableTrackSetting,
+        supportsPlaybackEngine,
+        supportsAutoPauseResume,
+        onViewPlaybackModeKeyboardShortcuts,
+        onViewPlaybackRateKeyboardShortcuts,
+        onViewSubtitleKeyboardShortcuts,
+        onAnnotationSettingsClick,
+        supportsDictionaryPlayback,
+        selectedDictionaryTrack,
+        onSelectedDictionaryTrackChanged,
+    } = props;
     const { t } = useTranslation();
     const {
         seekableTracks,
@@ -97,6 +116,15 @@ const PlaybackSettingsFields: React.FC<Props> = ({
         streamingCondensedPlaybackMinimumSkipIntervalMs,
         dictionaryTracks,
     } = settings;
+    const baselineDifference = (key: RecipeSettingKey) => (
+        <SettingDifferenceDot differs={Boolean(baselineSettings && settings[key] !== baselineSettings[key])} />
+    );
+    const dictionaryTrackDiffers = (track: number, baseline: AsbplayerSettings) =>
+        !areDictionaryPlaybackConfigsEqual(
+            dictionaryTracks[track].dictionaryPlaybackConfig,
+            baseline.dictionaryTracks[track].dictionaryPlaybackConfig
+        );
+    const dictionaryTrackIndices = [...Array(NUM_DICTIONARY_TRACKS).keys()];
     const autoPauseAtStart = autoPausePreference !== AutoPausePreference.atEnd;
     const autoPauseAtEnd = autoPausePreference !== AutoPausePreference.atStart;
     const handleAutoPausePreferenceChanged = useCallback(
@@ -136,6 +164,7 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                     <FormControl>
                         <FormLabel component="legend" sx={{ display: 'flex' }}>
                             {t('settings.seekableTracks')}
+                            {baselineDifference('seekableTracks')}
                             <KeyboardShortcutLink onClick={onViewSubtitleKeyboardShortcuts} preset="formLabel" />
                         </FormLabel>
                         <FormGroup>
@@ -168,7 +197,10 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                 )}
                 {(!extensionInstalled || extensionSupportsPauseOnHover) && (
                     <FormControl>
-                        <FormLabel component="legend">{t('settings.pauseOnHoverMode')}</FormLabel>
+                        <FormLabel component="legend">
+                            {t('settings.pauseOnHoverMode')}
+                            {baselineDifference('pauseOnHoverMode')}
+                        </FormLabel>
                         <RadioGroup row={false}>
                             <LabelWithHoverEffect
                                 control={
@@ -228,6 +260,7 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                             label={
                                 <>
                                     {t('settings.playbackRate')}
+                                    {baselineDifference('playbackRate')}
                                     <KeyboardShortcutLink
                                         onClick={onViewPlaybackRateKeyboardShortcuts}
                                         preset="numericalInputLabel"
@@ -249,7 +282,10 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                 )}
                 <SettingsSubSection>{t('settings.subtitleTriggers')}</SettingsSubSection>
                 <FormControl>
-                    <FormLabel component="legend">{t('settings.autoPausePreference')}</FormLabel>
+                    <FormLabel component="legend">
+                        {t('settings.autoPausePreference')}
+                        {baselineDifference('autoPausePreference')}
+                    </FormLabel>
                     {supportsPlaybackEngine ? (
                         <>
                             <FormGroup row>
@@ -324,6 +360,7 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                         <FormControl>
                             <FormLabel component="legend" sx={{ display: 'flex' }}>
                                 {t('settings.autoPauseResumeMode')}
+                                {baselineDifference('autoPauseResumeMode')}
                                 <KeyboardShortcutLink
                                     onClick={onViewPlaybackModeKeyboardShortcuts}
                                     preset="formLabel"
@@ -383,7 +420,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                     disabled={readOnly}
                                     color="primary"
                                     fullWidth
-                                    label={t('settings.autoPauseFixedDuration')}
+                                    label={
+                                        <>
+                                            {t('settings.autoPauseFixedDuration')}
+                                            {baselineDifference('autoPauseFixedDurationMs')}
+                                        </>
+                                    }
                                     value={autoPauseFixedDurationMs}
                                     onValueChange={(value) => void onSettingChanged('autoPauseFixedDurationMs', value)}
                                     slotProps={{
@@ -395,7 +437,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                     disabled={readOnly}
                                     color="primary"
                                     fullWidth
-                                    label={t('settings.autoPauseResumeDelay')}
+                                    label={
+                                        <>
+                                            {t('settings.autoPauseResumeDelay')}
+                                            {baselineDifference('autoPauseResumeDelayMs')}
+                                        </>
+                                    }
                                     value={autoPauseResumeDelayMs}
                                     onValueChange={(value) => void onSettingChanged('autoPauseResumeDelayMs', value)}
                                     slotProps={{
@@ -412,7 +459,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                         disabled={readOnly}
                                         color="primary"
                                         fullWidth
-                                        label={t('settings.autoPauseMinimumDuration')}
+                                        label={
+                                            <>
+                                                {t('settings.autoPauseMinimumDuration')}
+                                                {baselineDifference('autoPauseMinimumDurationMs')}
+                                            </>
+                                        }
                                         value={autoPauseMinimumDurationMs}
                                         onValueChange={handleAutoPauseMinimumDurationChanged}
                                         slotProps={{
@@ -424,7 +476,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                         disabled={readOnly}
                                         color="primary"
                                         fullWidth
-                                        label={t('settings.autoPauseMaximumDuration')}
+                                        label={
+                                            <>
+                                                {t('settings.autoPauseMaximumDuration')}
+                                                {baselineDifference('autoPauseMaximumDurationMs')}
+                                            </>
+                                        }
                                         helperText={t('settings.autoPauseMaximumDurationHelperText')}
                                         value={autoPauseMaximumDurationMs}
                                         onValueChange={handleAutoPauseMaximumDurationChanged}
@@ -439,7 +496,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                         disabled={readOnly}
                                         color="primary"
                                         fullWidth
-                                        label={t('settings.autoPauseTimePerCharacter')}
+                                        label={
+                                            <>
+                                                {t('settings.autoPauseTimePerCharacter')}
+                                                {baselineDifference('autoPauseTimePerCharacterMs')}
+                                            </>
+                                        }
                                         value={autoPauseTimePerCharacterMs}
                                         onValueChange={(value) =>
                                             void onSettingChanged('autoPauseTimePerCharacterMs', value)
@@ -453,7 +515,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                         disabled={readOnly}
                                         color="primary"
                                         fullWidth
-                                        label={t('settings.autoPauseResumeDelay')}
+                                        label={
+                                            <>
+                                                {t('settings.autoPauseResumeDelay')}
+                                                {baselineDifference('autoPauseResumeDelayMs')}
+                                            </>
+                                        }
                                         value={autoPauseResumeDelayMs}
                                         onValueChange={(value) =>
                                             void onSettingChanged('autoPauseResumeDelayMs', value)
@@ -469,6 +536,7 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                         <FormControl>
                             <FormLabel component="legend" sx={{ display: 'flex' }}>
                                 {t('settings.subtitleVisibility')}
+                                {baselineDifference('subtitleVisibility')}
                                 <KeyboardShortcutLink
                                     onClick={onViewPlaybackModeKeyboardShortcuts}
                                     preset="formLabel"
@@ -536,7 +604,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                 disabled={readOnly}
                                 color="primary"
                                 fullWidth
-                                label={t('settings.repeatCountPreference')}
+                                label={
+                                    <>
+                                        {t('settings.repeatCountPreference')}
+                                        {baselineDifference('repeatCountPreference')}
+                                    </>
+                                }
                                 commitOnBlur
                                 integerOnly
                                 helperText={t('settings.repeatCountPreferenceHelperText')}
@@ -564,7 +637,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                     disabled={readOnly}
                                     color="primary"
                                     fullWidth
-                                    label={t('settings.repeatsBeforeShowingSubtitles')}
+                                    label={
+                                        <>
+                                            {t('settings.repeatsBeforeShowingSubtitles')}
+                                            {baselineDifference('repeatsBeforeShowingSubtitles')}
+                                        </>
+                                    }
                                     commitOnBlur
                                     integerOnly
                                     value={Math.min(repeatsBeforeShowingSubtitles, repeatCountPreference || Infinity)}
@@ -585,7 +663,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                 disabled={readOnly}
                                 color="primary"
                                 fullWidth
-                                label={t('settings.subtitleTriggerStartOffset')}
+                                label={
+                                    <>
+                                        {t('settings.subtitleTriggerStartOffset')}
+                                        {baselineDifference('subtitleTriggerStartOffset')}
+                                    </>
+                                }
                                 value={subtitleTriggerStartOffset}
                                 onValueChange={(value) => void onSettingChanged('subtitleTriggerStartOffset', value)}
                                 slotProps={{
@@ -601,7 +684,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                 disabled={readOnly}
                                 color="primary"
                                 fullWidth
-                                label={t('settings.subtitleTriggerEndOffset')}
+                                label={
+                                    <>
+                                        {t('settings.subtitleTriggerEndOffset')}
+                                        {baselineDifference('subtitleTriggerEndOffset')}
+                                    </>
+                                }
                                 value={subtitleTriggerEndOffset}
                                 onValueChange={(value) => void onSettingChanged('subtitleTriggerEndOffset', value)}
                                 slotProps={{
@@ -626,7 +714,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                             disabled={readOnly}
                             color="primary"
                             fullWidth
-                            label={t('settings.fastForwardPlaybackMinimumSkipInterval')}
+                            label={
+                                <>
+                                    {t('settings.fastForwardPlaybackMinimumSkipInterval')}
+                                    {baselineDifference('fastForwardPlaybackMinimumSkipIntervalMs')}
+                                </>
+                            }
                             value={fastForwardPlaybackMinimumSkipIntervalMs}
                             onValueChange={(value) =>
                                 void onSettingChanged('fastForwardPlaybackMinimumSkipIntervalMs', value)
@@ -645,7 +738,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                     <NumericSettingInput
                         disabled={readOnly}
                         fullWidth
-                        label={t('settings.fastForwardModePlaybackRate')}
+                        label={
+                            <>
+                                {t('settings.fastForwardModePlaybackRate')}
+                                {baselineDifference('fastForwardModePlaybackRate')}
+                            </>
+                        }
                         value={fastForwardModePlaybackRate}
                         color="primary"
                         normalizeValue={normalizePlaybackRate}
@@ -662,7 +760,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                     disabled={readOnly}
                     color="primary"
                     fullWidth
-                    label={t('settings.condensedPlaybackMinimumSkipInterval')}
+                    label={
+                        <>
+                            {t('settings.condensedPlaybackMinimumSkipInterval')}
+                            {baselineDifference('streamingCondensedPlaybackMinimumSkipIntervalMs')}
+                        </>
+                    }
                     value={streamingCondensedPlaybackMinimumSkipIntervalMs}
                     onValueChange={(value) =>
                         void onSettingChanged('streamingCondensedPlaybackMinimumSkipIntervalMs', value)
@@ -684,7 +787,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                 disabled={readOnly}
                                 color="primary"
                                 fullWidth
-                                label={t('settings.subtitleTriggerGapStartOffset')}
+                                label={
+                                    <>
+                                        {t('settings.subtitleTriggerGapStartOffset')}
+                                        {baselineDifference('subtitleTriggerGapStartOffset')}
+                                    </>
+                                }
                                 value={subtitleTriggerGapStartOffset}
                                 onValueChange={(value) => void onSettingChanged('subtitleTriggerGapStartOffset', value)}
                                 slotProps={{
@@ -701,7 +809,12 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                                 disabled={readOnly}
                                 color="primary"
                                 fullWidth
-                                label={t('settings.subtitleTriggerGapEndOffset')}
+                                label={
+                                    <>
+                                        {t('settings.subtitleTriggerGapEndOffset')}
+                                        {baselineDifference('subtitleTriggerGapEndOffset')}
+                                    </>
+                                }
                                 value={subtitleTriggerGapEndOffset}
                                 onValueChange={(value) => void onSettingChanged('subtitleTriggerGapEndOffset', value)}
                                 slotProps={{
@@ -721,7 +834,7 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                     </>
                 )}
             </div>
-            {supportsDictionaryPlayback && (
+            {props.supportsDictionaryPlayback && (
                 <div id="dictionary-playback-settings">
                     <SettingsSection
                         docs={{ path: 'docs/reference/settings#playback-annotation', lang: settings.language }}
@@ -742,19 +855,35 @@ const PlaybackSettingsFields: React.FC<Props> = ({
                             color="primary"
                             variant="outlined"
                             size="small"
-                            label={t('settings.subtitleTrack')}
+                            label={
+                                <>
+                                    {t('settings.subtitleTrack')}
+                                    <SettingDifferenceDot
+                                        differs={dictionaryTrackIndices.some((track) =>
+                                            dictionaryTrackDiffers(track, props.baselineSettings)
+                                        )}
+                                    />
+                                </>
+                            }
                             value={selectedDictionaryTrack}
                             onChange={(event) => onSelectedDictionaryTrackChanged(Number(event.target.value))}
                         >
-                            {[...Array(NUM_DICTIONARY_TRACKS).keys()].map((track) => (
+                            {dictionaryTrackIndices.map((track) => (
                                 <MenuItem key={track} value={track}>
                                     {t('settings.subtitleTrackChoice', { trackNumber: track + 1 })}
+                                    <SettingDifferenceDot
+                                        differs={dictionaryTrackDiffers(track, props.baselineSettings)}
+                                    />
                                 </MenuItem>
                             ))}
                         </SettingsTextField>
                         <DictionaryPlaybackSettings
                             disabled={readOnly}
                             config={dictionaryTracks[selectedDictionaryTrack].dictionaryPlaybackConfig}
+                            baseline={
+                                props.baselineSettings.dictionaryTracks[selectedDictionaryTrack]
+                                    .dictionaryPlaybackConfig
+                            }
                             onChange={(dictionaryPlaybackConfig) => {
                                 const newTracks = [...dictionaryTracks];
                                 newTracks[selectedDictionaryTrack] = {
@@ -777,7 +906,9 @@ const PlaybackSettingsTab: React.FC<Props> = (props) =>
             {(settings, onChange, modes, readOnly) => (
                 <PlaybackSettingsFields
                     {...props}
+                    supportsDictionaryPlayback
                     settings={settings}
+                    baselineSettings={props.settings}
                     modes={modes}
                     readOnly={readOnly}
                     onSettingsChanged={onChange}
@@ -786,7 +917,7 @@ const PlaybackSettingsTab: React.FC<Props> = (props) =>
             )}
         </RecipeSettings>
     ) : (
-        <PlaybackSettingsFields {...props} />
+        <PlaybackSettingsFields {...props} supportsDictionaryPlayback={false} />
     );
 
 export default PlaybackSettingsTab;

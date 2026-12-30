@@ -20,6 +20,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import Tooltip from '@project/common/ui/components/Tooltip';
+import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 import Typography from '@mui/material/Typography';
 import type { Theme } from '@mui/material/styles';
 import type { CopyHistoryItem } from '@project/common';
@@ -317,6 +318,16 @@ export default function CopyHistoryList({
         [onDelete]
     );
 
+    const {
+        confirming: confirmingDeleteAll,
+        confirm: confirmDeleteAll,
+        reset: resetDeleteAllConfirmation,
+    } = useConfirmation(onDeleteAll);
+
+    useEffect(() => {
+        if (!open || !items.length) resetDeleteAllConfirmation();
+    }, [open, items.length, resetDeleteAllConfirmation]);
+
     let content;
 
     if (items.length > 0) {
@@ -437,12 +448,12 @@ export default function CopyHistoryList({
                 <List className={classes.list}>{elements}</List>
                 <Button
                     variant="contained"
-                    color="primary"
+                    color={confirmingDeleteAll ? 'error' : 'primary'}
                     className={classes.clearButton}
                     startIcon={<DeleteIcon />}
-                    onClick={onDeleteAll}
+                    onClick={confirmDeleteAll}
                 >
-                    {t('copyHistory.deleteAll')}
+                    {t(confirmingDeleteAll ? 'action.confirm' : 'copyHistory.deleteAll')}
                 </Button>
             </Paper>
         );

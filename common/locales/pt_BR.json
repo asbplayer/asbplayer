@@ -529,6 +529,7 @@
         "allSubtitleTracks": "Todos",
         "subtitleTrackChoice": "Faixa {{trackNumber}}",
         "subtitleTrackSelectorHelper": "Muda as configurações para TODAS as faixas. Configurações que já possuem valores específicas para faixa estão escondidos.",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "Oculta as faixas de legendas selecionadas desfocando-as. Não pode ser desfocado ao passar o mouse.",
         "tabName": "Nome da guia",
         "subtitleRegexFilter": "Filtro regex da legenda",

@@ -529,6 +529,7 @@
         "allSubtitleTracks": "Kaikki",
         "subtitleTrackChoice": "Kappaleen {{trackNumber}}",
         "subtitleTrackSelectorHelper": "Muutokset KAIKKI kappaleita. Asetukset, joilla on jo raidalle asetetut arvot on piilotettu.",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "Piilottaa valitut tekstityskappaleet hämärtämällä niitä. Voi olla puristumaton hiiren liikutuksessa.",
         "tabName": "Sarkaimen nimi",
         "subtitleRegexFilter": "Tekstityksen regex suodatin",

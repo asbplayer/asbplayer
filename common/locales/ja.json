@@ -529,6 +529,7 @@
         "allSubtitleTracks": "全て",
         "subtitleTrackChoice": "字幕トラック{{trackNumber}}",
         "subtitleTrackSelectorHelper": "設定の変更は全トラックに適用されます。トラックごとに異なる値が設定されている場合、その設定は表示されません。",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "字幕トラックをぼかします。マウスホバーでぼかしを解除できます。",
         "tabName": "タブ名",
         "subtitleRegexFilter": "字幕の正規表現フィルタ",

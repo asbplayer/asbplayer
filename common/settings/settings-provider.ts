@@ -12,6 +12,7 @@ import type {
 } from '@project/common/settings/settings';
 import {
     AutoPauseResumeMode,
+    compareTextSubtitleSettingsField,
     SubtitleListPreference,
     SubtitleListTimestampDisplay,
     SubtitleVisibility,
@@ -450,6 +451,27 @@ export const textSubtitleSettingsAreDirty = (settings: SubtitleSettings, track: 
         track !== 0 &&
         !deepEquals(textSubtitleSettingsForTrack(settings, 0), textSubtitleSettingsForTrack(settings, track))
     );
+};
+
+/** For each text setting, the tracks among `tracks` whose value differs from the value for `track`. */
+export const textSubtitleSettingsDifferingTracks = (
+    settings: SubtitleSettings,
+    track: number,
+    tracks: readonly number[]
+): Record<keyof TextSubtitleSettings, number[]> => {
+    const comparedSettings = textSubtitleSettingsForTrack(settings, track) as TextSubtitleSettings;
+    const trackSettings = tracks.map((other) => ({
+        track: other,
+        settings: textSubtitleSettingsForTrack(settings, other) as TextSubtitleSettings,
+    }));
+    return Object.fromEntries(
+        textSubtitleSettingsKeys.map((key) => [
+            key,
+            trackSettings.flatMap((other) =>
+                compareTextSubtitleSettingsField(key, comparedSettings, other.settings) ? [] : [other.track]
+            ),
+        ])
+    ) as Record<keyof TextSubtitleSettings, number[]>;
 };
 
 type SettingsDeserializers = { [key in keyof AsbplayerSettings]: (serialized: string) => any };

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
 import type { Profile } from '@project/common/settings';
+import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 import type { TFunction } from 'i18next';
 
 const maxProfileNameLength = 16;
@@ -62,6 +64,37 @@ const useMenuItemStyles = makeStyles<Theme, ProfileMenuStyleProps>(() => ({
             : { margin: 0 },
 }));
 
+interface DeleteProfileButtonProps {
+    profileName: string;
+    onRemoveProfile: (name: string) => void;
+}
+
+function DeleteProfileButton({ profileName, onRemoveProfile }: DeleteProfileButtonProps) {
+    const { t } = useTranslation();
+    const { confirming, confirm } = useConfirmation(() => onRemoveProfile(profileName));
+
+    return (
+        <Button
+            size="small"
+            color={confirming ? 'error' : 'inherit'}
+            aria-label={t(confirming ? 'action.confirm' : 'action.delete')}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+                e.stopPropagation();
+                confirm();
+            }}
+            sx={{
+                minWidth: 0,
+                p: confirming ? '2px 8px' : '4px',
+                lineHeight: 1.2,
+                color: confirming ? undefined : 'action.active',
+            }}
+        >
+            {confirming ? t('action.confirm') : <DeleteIcon fontSize="small" />}
+        </Button>
+    );
+}
+
 // MUI requires <MenuItem> to be a direct descendent of the parent select menu.
 // So this function is not itself a component, but returns the <MenuItem> component instead.
 function renderMenuItem({
@@ -93,15 +126,7 @@ function renderMenuItem({
             </div>
 
             {profile !== undefined && !collapsed && (
-                <IconButton
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={() => {
-                        onRemoveProfile(profile.name);
-                    }}
-                    style={{ padding: 4, marginRight: collapsed ? 16 : 0 }}
-                >
-                    <DeleteIcon fontSize="small" />
-                </IconButton>
+                <DeleteProfileButton profileName={profile.name} onRemoveProfile={onRemoveProfile} />
             )}
         </MenuItem>
     );

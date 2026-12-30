@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 
 export interface DeferredTextFieldProps {
-    label: string;
+    label: ReactNode;
     value: string;
     validate?: (value: string) => boolean;
     onCommit: (value: string) => void;
