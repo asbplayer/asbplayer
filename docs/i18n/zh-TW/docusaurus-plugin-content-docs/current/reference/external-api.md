@@ -1,39 +1,39 @@
 ---
 sidebar_position: 2
-description: Technical reference for asbplayer’s external interface and the WebSocket server that implements it.
+description: asbplayer 外部介面與實作它的 WebSocket 伺服器的技術參考。
 ---
 
 import project, { ankiConnectUrl } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
-# External API {#external-api}
+# 外部 API {#external-api}
 
-This page is intended to be an technical reference on asbplayer's external interface. Below are ways to call the interface:
+本頁旨在作為 asbplayer 外部介面的技術參考。以下是可以呼叫該介面的方式：
 
-- The <a href={`${project.urls.repo}/tree/main/scripts/web-socket-server`}>pre-packaged WebSocket server</a>. See the [guide](../guides/web-socket-server.md) for how to setup the WebSocket server.
-- (v1.23 and above) Using an extension-to-extension connection obtained from [browser.runtime.connect](https://developer.chrome.com/docs/extensions/reference/api/runtime#method-connect). See the [guide](../guides/external-extensions.md) for how to connect to asbplayer from another extension.
+- <a href={`${project.urls.repo}/tree/main/scripts/web-socket-server`}>預先封裝的 WebSocket 伺服器</a>。設定 WebSocket 伺服器的方式請參閱[指南](../guides/web-socket-server.md)。
+- （v1.23 以上）使用透過 [browser.runtime.connect](https://developer.chrome.com/docs/extensions/reference/api/runtime#method-connect) 取得的擴充功能對擴充功能連線。從其他擴充功能連線至 asbplayer 的方式請參閱[指南](../guides/external-extensions.md)。
 
-## Commands {#commands}
+## 指令 {#commands}
 
-asbplayer responds to the following commands, represented as JSON-RPC messages. The OpenRPC schema can be found [here](https://github.com/asbplayer/asbplayer/blob/main/external-api/openrpc.json).
+asbplayer 會回應以下指令，以 JSON-RPC 訊息表示。OpenRPC 結構描述可於[此處](https://github.com/asbplayer/asbplayer/blob/main/external-api/openrpc.json)找到。
 
 :::info
-asbplayer extensions v1.22 and below support the schema `{ command, messageId, body }` instead of `{ method, id, params }`.
+v1.22 及以下的 asbplayer 擴充功能支援結構描述 `{ command, messageId, body }`，而非 `{ method, id, params }`。
 :::
 
 ## `mine-subtitle` {#mine-subtitle}
 
-Mines from the active tab by default. Set `mediaId` to an ID returned by [`get-bound-media`](#get-bound-media) to target specific media. If the media is not found or has no subtitles, `published` is `false`.
+預設會從目前分頁挖掘。將 `mediaId` 設為 [`get-bound-media`](#get-bound-media) 回傳的 ID，即可指定特定媒體。如果找不到媒體或媒體沒有字幕，`published` 為 `false`。
 
-When `postMineAction` is `2`, `noteId` selects the Anki note to update. If omitted, the last-added note is updated. `noteId` applies to streaming media only and is ignored for local media.
+當 `postMineAction` 為 `2` 時，`noteId` 會選取要更新的 Anki 筆記。如果省略，則更新最後新增的筆記。`noteId` 僅適用於串流媒體，對本機媒體會被忽略。
 
-When `forceCapture` lists `audio` or `image`, that media is captured onto the saved card even when the recording settings are off. Failed captures still save the card, with the error code in `audio.error` or `image.error` (see [`get-mining-history`](#get-mining-history)).
+當 `forceCapture` 列出 `audio` 或 `image` 時，即使錄音設定已關閉，該媒體仍會擷取至儲存的卡片。擷取失敗仍會儲存卡片，錯誤代碼會放在 `audio.error` 或 `image.error`（參見 [`get-mining-history`](#get-mining-history)）。
 
-> `mediaId` and `noteId` require extension v1.20.0 or later.
+> `mediaId` 與 `noteId` 需要擴充功能 v1.20.0 以上。
 
-> `asbplayerCardId` and `forceCapture` require extension v1.24.0 or later.
+> `asbplayerCardId` 與 `forceCapture` 需要擴充功能 v1.24.0 以上。
 
-### Request {#mine-subtitle-request}
+### 請求 {#mine-subtitle-request}
 
     ```javascript
     {
@@ -41,35 +41,35 @@ When `forceCapture` lists `audio` or `image`, that media is captured onto the sa
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "method": "mine-subtitle",
         "params": {
-            // 0 = "None", 1 = "Show Anki dialog", 2 = "Update last card", 3 = "Export card", 4 = "Select cards to update"
+            // 0 = "無", 1 = "顯示 Anki 對話框", 2 = "更新上一張卡片", 3 = "匯出卡片", 4 = "選取要更新的卡片"
             "postMineAction": 1,
-            // Key-value pairs corresponding to an Anki note type
+            // 對應 Anki 筆記類型的鍵值對
             "fields": {
                 "key1": "value1",
                 "key2": "value2"
             },
-            // Optional media id from `get-bound-media`
+            // 選填的媒體 ID，來自 `get-bound-media`
             "mediaId": "a1b2c3d4e5f6",
-            // Optional Anki note id to update when postMineAction is 2 (streaming media only)
+            // 當 postMineAction 為 2 時要更新的選填 Anki 筆記 ID（僅限串流媒體）
             "noteId": 1752856898044,
-            // Optional card UUID for card that is saved into asbplayer's mining history.
-            // If the specified card ID already exists in mining history, then the saved card is replaced.
+            // 儲存至 asbplayer 挖掘紀錄之卡片的選填卡片 UUID。
+            // 如果指定的卡片 ID 已存在於挖掘紀錄中，儲存的卡片會被取代。
             "asbplayerCardId": "9cc59267-1a4d-4070-a020-3a4d0d4e508a",
-            // Media to capture onto the saved card even when the recording settings are off.
+            // 即使錄音設定關閉，也要擷取至儲存卡片的媒體。
             "forceCapture": ["audio", "image"]
         }
     }
     ```
 
-### Response {#mine-subtitle-response}
+### 回應 {#mine-subtitle-response}
 
     ```javascript
     {
         "jsonrpc": "2.0",
-        // Same id received in request
+        // 與請求中收到相同的 id
         "id": "10281760-d787-4356-8572-f698d8ff3884",
         "result": {
-            // Whether the command was successfully published to an asbplayer client
+            // 指令是否成功發布至 asbplayer 用戶端
             "published": true
         }
     }
@@ -77,11 +77,11 @@ When `forceCapture` lists `audio` or `image`, that media is captured onto the sa
 
 ## `load-subtitles` {#load-subtitles}
 
-Loads the files into the active tab's media by default, showing the video selector when the tab has more than one video. Set `mediaId` to an ID returned by [`get-bound-media`](#get-bound-media) to load the files directly into that media.
+預設會將檔案載入至目前分頁的媒體，當分頁有多部影片時會顯示影片選擇器。將 `mediaId` 設為 [`get-bound-media`](#get-bound-media) 回傳的 ID，即可將檔案直接載入至該媒體。
 
-> `mediaId` requires extension v1.23.0 or later. Earlier versions load the files into every tab with a bound video
+> `mediaId` 需要擴充功能 v1.23.0 以上。較早的版本會將檔案載入至每個有綁定影片的分頁。
 
-### Request {#load-subtitles-request}
+### 請求 {#load-subtitles-request}
 
 ```javascript
 {
@@ -90,23 +90,23 @@ Loads the files into the active tab's media by default, showing the video select
     "method": "load-subtitles",
     "params": {
         "files": [{
-            // Name of the file, including its extension
+            // 檔案名稱，包含副檔名
             "name": "some-file.srt",
-            // Base64-encoded file contents
+            // Base64 編碼的檔案內容
             "base64": "Zm9vYmFyY..."
         }],
-        // Optional media id from `get-bound-media`
+        // 選填的媒體 ID，來自 `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
 ```
 
-### Response {#load-subtitles-response}
+### 回應 {#load-subtitles-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "3565510c-342f-4cec-ad2e-dee81af88d75",
     "result": {}
 }
@@ -114,11 +114,11 @@ Loads the files into the active tab's media by default, showing the video select
 
 ## `seek-timestamp` {#seek-timestamp}
 
-Seeks the active tab's media by default. Set `mediaId` to an ID returned by [`get-bound-media`](#get-bound-media) to target specific media.
+預設會跳轉目前分頁的媒體。將 `mediaId` 設為 [`get-bound-media`](#get-bound-media) 回傳的 ID，即可指定特定媒體。
 
-> `mediaId` requires extension v1.20.0+. Seeking local media requires extension v1.23.0+
+> `mediaId` 需要擴充功能 v1.20.0 以上。跳轉本機媒體需要擴充功能 v1.23.0 以上。
 
-### Request {#seek-timestamp-request}
+### 請求 {#seek-timestamp-request}
 
 ```javascript
 {
@@ -126,20 +126,20 @@ Seeks the active tab's media by default. Set `mediaId` to an ID returned by [`ge
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "method": "seek-timestamp",
     "params": {
-        //The timestamp to seek in seconds
+        // 要跳轉的時間戳記（秒）
         "timestamp": 30.5,
-        // Optional media id from `get-bound-media`
+        // 選填的媒體 ID，來自 `get-bound-media`
         "mediaId": "a1b2c3d4e5f6"
     }
 }
 ```
 
-### Response {#seek-timestamp-response}
+### 回應 {#seek-timestamp-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "6e4b2d8f-3a1c-4d9e-8f7b-2c0a9d5e1f3b",
     "result": {}
 }
@@ -147,11 +147,11 @@ Seeks the active tab's media by default. Set `mediaId` to an ID returned by [`ge
 
 ## `get-bound-media` {#get-bound-media}
 
-> Requires extension v1.20.0+
+> 需要擴充功能 v1.20.0 以上。
 
-Returns the media asbplayer is currently tracking, including both `streaming` and `local` media.
+回傳 asbplayer 目前追蹤的媒體，包括 `streaming` 與 `local` 媒體。
 
-### Request {#get-bound-media-request}
+### 請求 {#get-bound-media-request}
 
 ```javascript
 {
@@ -162,31 +162,31 @@ Returns the media asbplayer is currently tracking, including both `streaming` an
 }
 ```
 
-### Response {#get-bound-media-response}
+### 回應 {#get-bound-media-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
         "media": [{
-            // Identifier for the media
+            // 媒體的識別碼
             "id": "a1b2c3d4e5f6",
-            // Type of media: "streaming" or "local"
+            // 媒體類型："streaming" 或 "local"
             "type": "streaming",
-            // Display title for the media, if available
+            // 媒體的顯示標題（若有）
             "title": "Title of the Video",
-            // Favicon of the tab containing the media, if available
+            // 包含該媒體之分頁的 Favicon（若有）
             "faviconUrl": "https://example.com/favicon.ico",
-            // Subtitle tracks currently loaded for this media. Empty if none are loaded.
+            // 此媒體目前載入的字幕軌道。未載入任何軌道時為空。
             "loadedSubtitles": [{
-                // Track number
+                // 軌道編號
                 "trackNumber": 0,
-                // File name of the subtitle track
+                // 字幕軌道的檔案名稱
                 "fileName": "subtitles.srt"
             }],
-            // Whether the media's tab is the active tab of its window
+            // 媒體所在分頁是否為其視窗的作用中分頁
             "active": true
         }]
     }
@@ -195,11 +195,11 @@ Returns the media asbplayer is currently tracking, including both `streaming` an
 
 ## `get-mining-history` {#get-mining-history}
 
-> Requires extension v1.24.0+
+> 需要擴充功能 v1.24.0 以上。
 
-Queries asbplayer mining history.
+查詢 asbplayer 的挖掘歷史。
 
-### Request {#get-mining-history-request}
+### 請求 {#get-mining-history-request}
 
 ```javascript
 {
@@ -207,59 +207,59 @@ Queries asbplayer mining history.
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "method": "get-mining-history",
     "params": {
-        // Optional filter to apply to mining history query.
+        // 套用至挖掘紀錄查詢的選填篩選條件。
         "filter": {
-            // Optional card IDs to filter on. If not specified (no cardIds key), means "any card ID."
+            // 要篩選的選填卡片 ID。未指定時（沒有 cardIds 鍵）表示「任何卡片 ID」。
             "cardIds": ["0d4016ef-0b86-4259-a9bd-bd881ca55144", "ad6f113c-f84b-4f32-a3a8-c75bfcbcceaf"]
         },
-        // Required limit
+        // 必填的限制數量
         "limit": 10
     }
 }
 ```
 
-### Response {#get-mining-history-response}
+### 回應 {#get-mining-history-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "9f1c2b3a-4d5e-6f70-8190-a1b2c3d4e5f6",
     "result": {
-        // Fetched cards
+        // 取得的卡片
         "cards": [
             {
-                // Card ID in asbplayer's mining history
+                // asbplayer 挖掘紀錄中的卡片 ID
                 "id": "18347f58-9be0-49ef-8177-97e957754f4e",
-                // Subtitle model
+                // 字幕模型
                 "subtitle": {
                     "start": 1920,
                     "end": 4390,
                     "text": "LLMについてよく耳にする否定的な意見としては...",
                     "track": 0
                 },
-                // URL field if present
+                // URL 欄位（若有）
                 "url": "https://www.youtube.com/...",
-                // Image if present
+                // 圖片（若有）
                 "image": {
-                    // Base64-encoded image
+                    // Base64 編碼的圖片
                     "base64": "UklGRlYfCQBXRUJQVlA4WAoAAAACAAAA1QYA1wM...",
-                    // Image extension
+                    // 圖片副檔名
                     "extension": "webp",
-                    // Optional flag indicating the image is animated
+                    // 表示圖片為動態圖片的選填旗標
                     "animated": true
                 },
-                // Audio if present
+                // 音訊（若有）
                 "audio": {
-                    // Base64-encoded audio
+                    // Base64 編碼的音訊
                     "base64": "//u0BAAP8AAAaQAAAAgAAA0g...",
-                    // Audio extension
+                    // 音訊副檔名
                     "extension": "mp3",
-                    // Audio padding start
+                    // 音訊開頭留白
                     "paddingStart": 0,
-                    // Audio padding end
+                    // 音訊結尾留白
                     "paddingEnd": 500,
-                    // Playback rate
+                    // 播放速度
                     "playbackRate": 1
                 }
             }
@@ -270,12 +270,12 @@ Queries asbplayer mining history.
 
 ## `get-subtitles` {#get-subtitles}
 
-> Requires extension v1.20.0+
+> 需要擴充功能 v1.20.0 以上。
 
-Returns the subtitles currently loaded for a piece of media. By default it targets the active tab's media; pass a `mediaId` from [`get-bound-media`](#get-bound-media) to target specific media.
-Returns an empty list when no matching media is found or no subtitles are loaded.
+回傳某個媒體目前載入的字幕。預設會針對目前分頁的媒體；傳入來自 [`get-bound-media`](#get-bound-media) 的 `mediaId` 即可指定特定媒體。
+找不到符合的媒體或未載入字幕時，會回傳空清單。
 
-### Request {#get-subtitles-request}
+### 請求 {#get-subtitles-request}
 
 ```javascript
 {
@@ -283,23 +283,23 @@ Returns an empty list when no matching media is found or no subtitles are loaded
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "method": "get-subtitles",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // 選填的媒體 ID，來自 `get-bound-media`。省略時預設為目前分頁。
         "mediaId": "a1b2c3d4e5f6",
-        // Optional track numbers from `get-bound-media`. Returns all loaded tracks when omitted.
+        // 選填的軌道編號，來自 `get-bound-media`。省略時回傳所有已載入的軌道。
         "trackNumbers": [0]
     }
 }
 ```
 
-### Response {#get-subtitles-response}
+### 回應 {#get-subtitles-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "2d7e8a1b-9c4f-4e3a-8b6d-1f0c5a2e9d7b",
     "result": {
-        // Loaded subtitles. `start`/`end` are in milliseconds; `track` is the loaded track number.
+        // 已載入的字幕。`start`/`end` 以毫秒為單位；`track` 為已載入的軌道編號。
         "subtitles": [
             { "text": "Hello", "start": 1000, "end": 2000, "track": 0 }
         ]
@@ -309,13 +309,13 @@ Returns an empty list when no matching media is found or no subtitles are loaded
 
 ## `get-playback-state` {#get-playback-state}
 
-> Requires extension v1.25.0+
+> 需要擴充功能 v1.25.0 以上。
 
-Returns the current playback state of a single video. By default it targets the active tab's media; pass a `mediaId` from [`get-bound-media`](#get-bound-media) to target specific media.
-Unlike `get-bound-media`, the state is read from the video when the request is made, so it can be polled.
-`playbackState` is absent when no matching media is found. Streaming media only.
+回傳單一影片目前的播放狀態。預設會針對目前分頁的媒體；傳入來自 [`get-bound-media`](#get-bound-media) 的 `mediaId` 即可指定特定媒體。
+與 `get-bound-media` 不同，狀態會在提出請求時從影片讀取，因此可以輪詢。
+找不到符合的媒體時不會有 `playbackState`。僅限串流媒體。
 
-### Request {#get-playback-state-request}
+### 請求 {#get-playback-state-request}
 
 ```javascript
 {
@@ -323,29 +323,29 @@ Unlike `get-bound-media`, the state is read from the video when the request is m
     "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
     "method": "get-playback-state",
     "params": {
-        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        // 選填的媒體 ID，來自 `get-bound-media`。省略時預設為目前分頁。
         "mediaId": "a1b2c3d4e5f6"
     }
 }
 ```
 
-### Response {#get-playback-state-response}
+### 回應 {#get-playback-state-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "5f1b9c2e-7a3d-4e8f-9b1a-2c6d0e4f8a13",
     "result": {
-        // Absent when no matching media is found
+        // 找不到符合的媒體時不存在
         "playbackState": {
             "currentTimeMs": 61234,
             "paused": false,
             "playbackRate": 1,
-            // Changes when subtitles are loaded, replaced or cleared, or their timing changes.
-            // Compare for equality only.
+            // 字幕載入、取代、清除或時間變更時會改變。
+            // 僅用於相等比較。
             "subtitlesRevision": 1795878000000,
-            // Wall-clock time (milliseconds since the epoch) at which `currentTimeMs` was read
+            // 讀取 `currentTimeMs` 時的實際時間（自紀元起的毫秒數）
             "sampledAt": 1795878123456
         }
     }
@@ -354,26 +354,26 @@ Unlike `get-bound-media`, the state is read from the video when the request is m
 
 ## `client-info` {#client-info}
 
-Returns asbplayer client info, such as supported protocols. The latest versions of asbplayer support JSON-RPC.
+回傳 asbplayer 用戶端資訊，例如支援的通訊協定。最新版本的 asbplayer 支援 JSON-RPC。
 
-### Request {#client-info-request}
+### 請求 {#client-info-request}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Request id used to correlate the probe response
+    // 用於對應探測回應的請求 ID
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "method": "client-info",
     "params": {}
 }
 ```
 
-### Response {#client-info-response}
+### 回應 {#client-info-response}
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request
+    // 與請求中收到相同的 id
     "id": "e3b0c442-98fc-4c14-9b2c-1c5a2e9d7b6f",
     "result": {
         "protocols": ["jsonrpc-2.0"]
@@ -383,9 +383,9 @@ Returns asbplayer client info, such as supported protocols. The latest versions 
 
 ## `rpc.discover` {#rpc-discover}
 
-Returns the OpenRPC document for the running build. Use it to discover the current method names, params, results, and transport tags instead of hard-coding them.
+回傳目前建置版本的 OpenRPC 文件。用它來探索目前的方法名稱、參數、結果與傳輸標籤，而不必硬編碼。
 
-### Request {#rpc-discover-request}
+### 請求 {#rpc-discover-request}
 
 ```javascript
 {
@@ -396,39 +396,39 @@ Returns the OpenRPC document for the running build. Use it to discover the curre
 }
 ```
 
-### Response {#rpc-discover-response}
+### 回應 {#rpc-discover-response}
 
-Returns the OpenRPC document describing the supported JSON-RPC methods. See [`external-api/openrpc.json`](https://github.com/asbplayer/asbplayer/blob/main/external-api/openrpc.json) for the full document.
+回傳描述所支援 JSON-RPC 方法的 OpenRPC 文件。完整文件請參閱 [`external-api/openrpc.json`](https://github.com/asbplayer/asbplayer/blob/main/external-api/openrpc.json)。
 
-## Error codes {#error-codes}
+## 錯誤代碼 {#error-codes}
 
-Errors use the standard JSON-RPC error object:
+錯誤使用標準 JSON-RPC 錯誤物件：
 
 ```javascript
 {
     "jsonrpc": "2.0",
-    // Same id received in request, or null when the request id is unusable
+    // 與請求中收到相同的 id，或當請求 id 無法使用時為 null
     "id": "10281760-d787-4356-8572-f698d8ff3884",
     "error": {
         "code": -32602,
         "message": "Invalid params",
-        // Optional additional details
+        // 選填的額外詳細資訊
         "data": []
     }
 }
 ```
 
-| Code     | Meaning          | Notes                                                           |
+| 代碼     | 意義          | 備註                                                           |
 | -------- | ---------------- | --------------------------------------------------------------- |
-| `-32700` | Parse error      | The frame is not valid JSON.                                    |
-| `-32600` | Invalid request  | The frame is not a valid JSON-RPC request.                      |
-| `-32601` | Method not found | Unknown method, or a method unavailable on that transport.      |
-| `-32602` | Invalid params   | The method's params failed schema validation.                   |
-| `-32603` | Internal error   | The handler failed or returned a result that failed validation. |
-| `-32000` | Request timeout  | A server did not receive a response from asbplayer in time.     |
-| `-32001` | No clients       | A server has no connected asbplayer to forward the request to.  |
-| `-32002` | Not approved     | An external extension sent a command before being approved.     |
+| `-32700` | 解析錯誤      | 框架不是有效的 JSON。                                    |
+| `-32600` | 無效請求  | 框架不是有效的 JSON-RPC 請求。                      |
+| `-32601` | 找不到方法 | 未知的方法，或該傳輸方式不支援的方法。      |
+| `-32602` | 無效參數   | 方法的參數未通過結構描述驗證。                   |
+| `-32603` | 內部錯誤   | 處理常式失敗，或回傳的結果未通過驗證。 |
+| `-32000` | 請求逾時  | 伺服器未在時間內收到 asbplayer 的回應。     |
+| `-32001` | 沒有用戶端       | 伺服器沒有已連線的 asbplayer 可轉送請求。  |
+| `-32002` | 未獲核准     | 外部擴充功能在獲得核准前傳送了指令。     |
 
-Notifications are never answered, including when handling fails. A request with an unusable `id` receives an error response with `id: null`.
+通知永遠不會收到回應，包括處理失敗時。`id` 無法使用的請求會收到 `id: null` 的錯誤回應。
 
-The Go server's HTTP bridge maps these errors to HTTP statuses; see [`external-api/README.md`](https://github.com/asbplayer/asbplayer/blob/main/external-api/README.md#error-codes).
+Go 伺服器的 HTTP 橋接器會將這些錯誤對應至 HTTP 狀態碼；參見 [`external-api/README.md`](https://github.com/asbplayer/asbplayer/blob/main/external-api/README.md#error-codes)。

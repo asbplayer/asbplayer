@@ -2,21 +2,21 @@
 sidebar_position: 10
 ---
 
-# Audio track selection {#audio-track-selection}
+# 音軌選擇 {#audio-track-selection}
 
-## Subtitle picker
+## 字幕選擇器
 
-When you open a local video with multiple audio tracks, the subtitle picker opens automatically. You can reopen it with **Load Subtitles** in the playback controls. Choose an audio track at the top of the picker.
+當你開啟含有多個音軌的本機影片時，字幕選擇器會自動開啟。你可以透過播放控制項中的**載入字幕**再次開啟。在選擇器頂端選擇音軌。
 
-- **Default** lets your browser choose the audio track. If it can't play any of the tracks, asbplayer can convert one automatically.
-- When you choose a specific track, asbplayer converts it for playback and remembers your choice when you restore your last session.
+- **預設**讓你的瀏覽器選擇音軌。如果瀏覽器無法播放任何音軌，asbplayer 可以自動轉換其中一個。
+- 當你選擇特定音軌時，asbplayer 會轉換該音軌以供播放，並在還原上次工作階段時記住你的選擇。
 
-If the file has one audio track, it appears as the only choice whenever you open the picker. A single audio track never opens the picker on its own.
+如果檔案只有一個音軌，當你開啟選擇器時，它會是唯一的選項。單一音軌絕不會自行開啟選擇器。
 
-## Playback controls
+## 播放控制項
 
-With **Default** selected in the subtitle picker, look for the music-note **Select Audio Track** button. It appears when your browser offers at least two tracks and asbplayer doesn't need to convert the audio.
+在字幕選擇器中選取**預設**後，尋找音符圖示的**選取音軌**按鈕。當瀏覽器提供至少兩個音軌且 asbplayer 不需要轉換音訊時，該按鈕就會出現。
 
 :::warning
-In Chrome, the playback button requires **Experimental Web Platform features** in `chrome://flags`. Enabling this setting can cause many issues with Chrome on various websites. The subtitle picker works with this setting off.
+在 Chrome 中，此播放按鈕需要在 `chrome://flags` 中啟用**實驗性網路平台功能**。啟用這個設定可能會在各網站上造成許多 Chrome 問題。字幕選擇器在關閉此設定時仍可運作。
 :::

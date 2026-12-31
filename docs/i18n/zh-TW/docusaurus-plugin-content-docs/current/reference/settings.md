@@ -6,466 +6,466 @@ import project from '@site/src/project';
 
 import NoteAddIcon from '@site/src/components/NoteAddIcon';
 
-# Settings {#settings}
+# 設定 {#settings}
 
 ## <a href={new URL('?view=settings#anki-settings', project.urls.app).href}>Anki</a> {#anki}
 
 ### AnkiConnect URL {#ankiconnect-url}
 
-URL to the AnkiConnect server running as on addon inside Anki.
+Anki 中作為外掛執行的 AnkiConnect 伺服器 URL。
 
-### AnkiConnect API Key {#ankiconnect-api-key}
+### AnkiConnect API 金鑰 {#ankiconnect-api-key}
 
-API key configured in AnkiConnect when API key protection is enabled.
+啟用 API 金鑰保護時，在 AnkiConnect 中設定的 API 金鑰。
 
-### Refresh Anki Card Browser after updating cards {#refresh-anki-card-browser}
+### 更新卡片後重新整理 Anki 卡片瀏覽器 {#refresh-anki-card-browser}
 
-When enabled, refreshes the open Anki Card Browser after asbplayer updates a card so that its fields display their current values. This may bring the Card Browser window to the foreground. This setting is disabled by default.
+啟用後，asbplayer 更新卡片時會重新整理已開啟的 Anki 卡片瀏覽器，讓欄位顯示目前的值。這可能會將卡片瀏覽器視窗移至前景。此設定預設為停用。
 
-### Deck {#deck}
+### 牌組 {#deck}
 
-Anki deck where cards are sent.
+卡片要傳送到的 Anki 牌組。
 
-### Note Type {#note-type}
+### 筆記類型 {#note-type}
 
-Anki note type to use for cards. A note type defines a "model" and a "view" for the cards. More specifically, a set of card fields, and an HTML template that determines how to render those fields on the card's front and back.
+卡片使用的 Anki 筆記類型。筆記類型為卡片定義「模型」與「檢視」，更具體地說，是一組卡片欄位，以及決定如何在卡片正反面呈現這些欄位的 HTML 範本。
 
-### Card Fields {#card-fields}
+### 卡片欄位 {#card-fields}
 
-Each card field setting determines what content gets mapped to which field of the configured note type. The **field label** - Sentence, Definition, Word, Image, Audio, or URL - is the **content** - and the **field value** is the **field inside the note type**.
+每個卡片欄位設定會決定哪些內容對應到已設定筆記類型的哪個欄位。**欄位標籤** — 句子、釋義、單字、圖片、音訊或 URL — 是**內容**，而**欄位值**則是**筆記類型中的欄位**。
 
-Fields will appear in the **Anki Export Dialog** in the order that they appear in the settings. The order can be changed using the **⋮ menu** → **Move Down** or **Move Up**.
+欄位會依設定中的順序顯示在 **Anki 匯出對話框**中。可以使用 **⋮ 選單** → **下移**或**上移**來變更順序。
 
-| Field                 | Content                                            |
+| 欄位                 | 內容                                            |
 | --------------------- | -------------------------------------------------- |
-| Sentence (all tracks) | All subtitles at the mined timestamp               |
-| Definition            | The user-provided word definition                  |
-| Word                  | The user-provided word                             |
-| Audio                 | Audio recorded from video source                   |
-| Image                 | Screenshot of video source                         |
-| Source                | Subtitle file or video name and timestamp          |
-| URL                   | Current URL if card was mined from streaming video |
-| Subtitle Track 1      | Subtitles from track 1 at the mined timestamp      |
-| Subtitle Track 2      | Subtitles from track 2 at the mined timestamp      |
-| Subtitle Track 3      | Subtitles from track 3 at the mined timestamp      |
-| Custom Fields         | User-provided values                               |
+| 句子（所有軌道） | 挖掘時間點的所有字幕               |
+| 釋義            | 使用者提供的詞彙釋義                  |
+| 單字                  | 使用者提供的詞彙                             |
+| 音訊                 | 從影片來源錄製的音訊                   |
+| 圖片                 | 影片來源的截圖                         |
+| 來源                | 字幕檔案或影片名稱與時間戳記          |
+| URL                   | 從串流影片挖掘卡片時的目前 URL |
+| 字幕軌道 1      | 挖掘時間點軌道 1 的字幕      |
+| 字幕軌道 2      | 挖掘時間點軌道 2 的字幕      |
+| 字幕軌道 3      | 挖掘時間點軌道 3 的字幕      |
+| 自訂欄位         | 使用者提供的值                               |
 
-### Tags {#tags}
+### 標籤 {#tags}
 
-Default tags to supply with each card.
+每張卡片預設附帶的標籤。
 
-## <a href={new URL('?view=settings#mining-settings', project.urls.app).href}>Mining</a> {#mining}
+## <a href={new URL('?view=settings#mining-settings', project.urls.app).href}>挖掘</a> {#mining}
 
-### Mining button default action {#mining-button-default-action}
+### 挖掘按鈕預設操作 {#mining-button-default-action}
 
-"Mining button" <NoteAddIcon/> refers to the leftmost button that appears in the **Overlay UI**, and the button that appears next to subtitles in the **Subtitle List**. This setting configures what those buttons do.
+「挖掘按鈕」<NoteAddIcon/> 是指**懸浮介面**中最左側的按鈕，以及**字幕清單**中字幕旁的按鈕。此設定會決定這些按鈕的行為。
 
-| Setting                 | Behavior                                                                                                                                                                                               |
+| 設定                 | 行為                                                                                                                                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Show Anki dialog        | Record target subtitle in mining history and show **Anki Export Dialog**                                                                                                                               |
-| Update last card        | Record target subtitle in mining history and update the last card in the configured deck with all asbplayer-provided context - all fields except the user-provided definition, word, and custom fields |
-| Show update card dialog | Record target subtitle in mining history and show the dialog for updating the last card with asbplayer-provided context                                                                                |
-| Export card             | Record target subtitle in mining history and export a card _only_ with asbplayer-provided context - all fields except the user-provided definition, word, and custom fields                            |
-| None                    | Record target subtitle in mining history                                                                                                                                                               |
+| 顯示 Anki 對話框        | 將目標字幕記錄至挖掘紀錄並顯示 **Anki 匯出對話框**                                                                                                                               |
+| 更新上一張卡片        | 將目標字幕記錄至挖掘紀錄，並使用 asbplayer 提供的所有內容更新已設定牌組中的上一張卡片 — 使用者提供的釋義、單字與自訂欄位以外的所有欄位 |
+| 顯示更新卡片對話框 | 將目標字幕記錄至挖掘紀錄，並顯示用 asbplayer 提供的內容更新上一張卡片的對話框                                                                                |
+| 匯出卡片             | 將目標字幕記錄至挖掘紀錄，並*僅*使用 asbplayer 提供的內容匯出卡片 — 使用者提供的釋義、單字與自訂欄位以外的所有欄位                            |
+| 無                    | 將目標字幕記錄至挖掘紀錄                                                                                                                                                               |
 
-### Post-mining playback state {#post-mining-playback-state}
+### 挖掘後播放狀態 {#post-mining-playback-state}
 
-Configures the desired playback state after triggering a mining action.
+設定觸發挖掘動作後所需的播放狀態。
 
-### Copy mined subtitles to clipboard {#copy-mined-subtitles-to-clipboard}
+### 挖掘時將字幕複製至剪貼簿 {#copy-mined-subtitles-to-clipboard}
 
-If enabled, copies the target subtitle to clipboard anytime mining action is triggered.
+啟用後，每次觸發挖掘動作時都會將目標字幕複製到剪貼簿。
 
-### Always use subtitle text for sentence field {#always-use-subtitle-text-for-sentence-field}
+### 一律將字幕文字填入句子欄位 {#always-use-subtitle-text-for-sentence-field}
 
-When enabled, fills the Sentence field with the mined subtitle text from all tracks, even if an external application supplies different sentence text. This is useful when [mining with Yomitan](../guides/one-click-mining.md).
+啟用後，會以所有軌道中挖掘的字幕文字填入句子欄位，即使外部應用程式提供不同的句子文字。搭配 [Yomitan 挖掘](../guides/one-click-mining.md)時很實用。
 
-### When updating last card, also update sentence for cards that have the same subtitle text {#update-sentence-for-cards-with-the-same-subtitle-text}
+### 更新上一張卡片時，一併更新相同字幕卡片的例句 {#update-sentence-for-cards-with-the-same-subtitle-text}
 
-When enabled, the **Update last card** mining action also replaces the Sentence field and any configured Subtitle Track 1–3 fields on consecutively created notes whose existing sentence matches the exported sentence. The update tries to preserve each note's highlighting. Track fields without exported text are left unchanged. If a subtitle field shares an Anki field with a non-subtitle field, such as Definition, the sentence update leaves that field unchanged on earlier notes.
+啟用後，**更新上一張卡片**挖掘動作也會替換連續建立且現有句子與匯出句子相符的筆記中的句子欄位，以及任何已設定的字幕軌道 1–3 欄位。更新時會盡量保留每則筆記的突顯。沒有匯出文字的軌道欄位會保持不變。如果字幕欄位與非字幕欄位（例如釋義）共用同一個 Anki 欄位，句子更新會在較早的筆記中讓該欄位保持不變。
 
-This setting copies the sentence selected for the current export. Enable [**Always use subtitle text for sentence field**](#always-use-subtitle-text-for-sentence-field) to use the full mined subtitle text. The [image/audio update](#update-all-cards-with-the-same-subtitle-text) is independent.
+此設定會複製目前匯出所選取的句子。啟用[**一律將字幕文字填入句子欄位**](#always-use-subtitle-text-for-sentence-field)可使用完整的挖掘字幕文字。[圖片／音訊更新](#update-all-cards-with-the-same-subtitle-text)則獨立於此設定。
 
-Matching uses the main Sentence field, ignores sentence markup, and accepts either sentence being contained in the other, so a note containing only the first line can match a full subtitle. The search includes notes added within the last two Anki days and stops at the first different or missing sentence. A sentence field and nonempty export sentence are required, including when updating track fields. This setting is disabled by default and does not affect updates to a specifically selected card.
+比對使用主要句子欄位、忽略句子標記，並接受任一句子包含另一句子，因此只包含第一行的筆記也能符合完整字幕。搜尋範圍包含過去兩個 Anki 日內新增的筆記，並在第一個不同或缺少句子時停止。必須設定句子欄位且匯出的句子不能為空，更新軌道欄位時也一樣。此設定預設為停用，且不會影響對特定選取卡片的更新。
 
-### When updating last card, also update image/audio for cards that have the same subtitle text {#update-all-cards-with-the-same-subtitle-text}
+### 更新上一張卡片時，一併更新相同字幕卡片的圖片／音訊 {#update-all-cards-with-the-same-subtitle-text}
 
-When enabled, the **Update last card** mining action also updates the audio and image fields on consecutively created notes from the same subtitle line. Each preceding note keeps its word, definition, and custom fields. Its subtitle fields are unchanged unless the [sentence update](#update-sentence-for-cards-with-the-same-subtitle-text) is also enabled. Matching ignores sentence markup and allows the sentence to be part of the mined subtitle context.
+啟用後，**更新上一張卡片**挖掘動作也會更新由同一行字幕連續建立的筆記中的音訊與圖片欄位。每則先前的筆記會保留其單字、釋義與自訂欄位。除非同時啟用[句子更新](#update-sentence-for-cards-with-the-same-subtitle-text)，否則其字幕欄位保持不變。比對會忽略句子標記，並允許句子是挖掘字幕上下文的一部分。
 
-The search includes notes added within the last two Anki days and stops at the first different or missing sentence. A sentence field must be configured, and the exported sentence must contain text, not just whitespace or markup. This setting is disabled by default and does not affect updates to a specifically selected card.
+搜尋範圍包含過去兩個 Anki 日內新增的筆記，並在第一個不同或缺少句子時停止。必須設定句子欄位，且匯出的句子必須包含文字，不能只有空白或標記。此設定預設為停用，且不會影響對特定選取卡片的更新。
 
-### Play audio while recording from local video {#play-audio-while-recording-from-local-video}
+### 錄製本機影片音訊時同時播放聲音 {#play-audio-while-recording-from-local-video}
 
-asbplayer uses the browser's built-in [MediaRecorder](https://developer.mozilla.org/ja/docs/Web/API/MediaRecorder) API to record audio from local video files. This setting configures whether sound should play during recording.
+asbplayer 使用瀏覽器內建的 [MediaRecorder](https://developer.mozilla.org/ja/docs/Web/API/MediaRecorder) API 錄製本機影片檔案的音訊。此設定決定錄音期間是否要播放聲音。
 
-### Re-encode audio as mp3 {#re-encode-audio-as-mp3}
+### 將音訊重新編碼為 MP3 {#re-encode-audio-as-mp3}
 
-Recorded audio is not encoded as an `mp3` by default. This setting will cause audio to be re-encoded as an `mp3`. In general there's no reason to turn this setting off, especially for users who want to review their cards on iOS.
+錄製的音訊預設不會編碼為 `mp3`。啟用此設定會讓音訊重新編碼為 `mp3`。一般來說沒有理由關閉此設定，尤其是想在 iOS 上複習卡片的用戶。
 
-### Audio padding start {#audio-padding-start}
+### 音訊開頭留白 {#audio-padding-start}
 
-How many milliseconds **before** the target subtitle to start recording audio.
+在目標字幕**之前**多少毫秒開始錄製音訊。
 
-### Audio padding end {#audio-padding-end}
+### 音訊結尾留白 {#audio-padding-end}
 
-How many milliseconds **after** the target subtitle to stop recording audio.
+在目標字幕**之後**多少毫秒停止錄製音訊。
 
-### Image capture format (website only) {#image-capture-format}
+### 畫面擷取格式（僅限網站） {#image-capture-format}
 
-Specifies the image capture format for mined cards. Only available on the website for local video files where the only additional option is "video clip."
+指定挖掘卡片的畫面擷取格式。僅適用於網站上的本機影片檔案，額外選項只有「影片片段」。
 
-### Max capture width/height {#max-capture-dimensions}
+### 擷取最大寬度／高度 {#max-capture-dimensions}
 
-Max width/height in pixels of screenshots. `0` means "no limit."
+截圖的最大寬度／高度（像素）。`0` 表示「不限制」。
 
-### Trim black bars from screenshots {#trim-black-bars-from-screenshots}
+### 裁切截圖黑邊 {#trim-black-bars-from-screenshots}
 
-When enabled, trims black bars due to letterboxing from screenshots.
+啟用後，會裁切截圖中因寬螢幕黑邊而產生的黑邊。
 
-### Clip trim start/end {#clip-trim-start-end}
+### 片段開頭／結尾裁切 {#clip-trim-start-end}
 
-Specifies how much time to trim off the start and end of a subtitle's time interval when determining the default time interval for the video clip. Only available when the video clip image capture format is selected.
+指定決定影片片段預設時間範圍時，要從字幕時間區間的開頭與結尾裁掉多少時間。僅在選取影片片段畫面擷取格式時可用。
 
-### Max clip length {#max-clip-length}
+### 最大片段長度 {#max-clip-length}
 
-Specifies the max video clip length. Only available when video clip image capture format is selected.
+指定影片片段的最大長度。僅在選取影片片段畫面擷取格式時可用。
 
-### Screenshot capture delay {#screenshot-capture-delay}
+### 截圖延遲 {#screenshot-capture-delay}
 
-How long to wait after the target subtitle appears before taking the screenshot.
+目標字幕出現後要等待多久才截圖。
 
-### Surrounding subtitles count radius {#surrounding-subtitles-count-radius}
+### 上下文顯示範圍（前後句數） {#surrounding-subtitles-count-radius}
 
-At the bottom of **Anki Export Dialog** there's a slider which can be used to adjust the selected time interval. The slider includes surrounding subtitles as additional context. This setting controls limits the number of those surrounding subtitles.
+**Anki 匯出對話框**底部有一個滑桿，可調整選取的時間區間。滑桿會將前後字幕納入作為額外上下文。此設定會限制這些前後字幕的數量。
 
-### Surrounding subtitles time radius {#surrounding-subtitles-time-radius}
+### 上下文顯示範圍（前後時長） {#surrounding-subtitles-time-radius}
 
-At the bottom of **Anki Export Dialog** there's a slider which can be used to adjust the selected time interval. The slider includes surrounding subtitles as additional context. This setting controls the size of the allowed time interval around the target subtitle, for those surrounding subtitles.
+**Anki 匯出對話框**底部有一個滑桿，可調整選取的時間區間。滑桿會將前後字幕納入作為額外上下文。此設定會限制這些前後字幕與目標字幕之間允許的時間範圍大小。
 
-## <a href={new URL('?view=settings#subtitle-appearance', project.urls.app).href}>Subtitle appearance</a> {#subtitle-appearance}
+## <a href={new URL('?view=settings#subtitle-appearance', project.urls.app).href}>字幕外觀</a> {#subtitle-appearance}
 
-### Subtitle track {#subtitle-appearance-track}
+### 字幕軌道 {#subtitle-appearance-track}
 
-asbplayer can load multiple subtitle tracks simultaneously. This dropdown selects the track(s) to which the settings below will apply. The default selection is "All." Modifying any appearance setting with "All" selected, modifies that setting for all tracks simultaneously. When you configure a track-specific value for a setting, that setting disappears from the "All" page.
+asbplayer 可以同時載入多個字幕軌道。此下拉選單會選取下方設定要套用的軌道。預設選取「全部」。在選取「全部」時修改任何外觀設定，都會同時修改所有軌道的該設定。當你為某項設定設定特定軌道的值時，該設定會從「全部」頁面消失。
 
-### Subtitle preview {#subtitle-preview}
+### 字幕預覽 {#subtitle-preview}
 
-Preview and edit the subtitle text used to show the effect of the appearance settings.
+預覽並編輯用來展示外觀設定效果的字幕文字。
 
-### Styling {#styling}
+### 樣式 {#styling}
 
-| Setting                           | Description                                                                          | CSS property                |
+| 設定                           | 說明                                                                          | CSS 屬性                |
 | --------------------------------- | ------------------------------------------------------------------------------------ | --------------------------- |
-| Subtitle color                    | Color                                                                                | `color`                     |
-| Subtitle size                     | Size in `px`                                                                         | `font-size`                 |
-| Subtitle font thickness           | Font thickness                                                                       | `font-weight`               |
-| Subtitle outline color            | Color of the stroke                                                                  | `-webkit-text-stroke-color` |
-| Subtitle outline thickness        | Thickness of the stroke                                                              | `-webkit-text-stroke-width` |
-| Subtitle shadow color             | Color of the shadow                                                                  | `text-shadow`               |
-| Subtitle shadow thickness         | Thickness of the shadow                                                              | `text-shadow`               |
-| Subtitle background color         | Background color                                                                     | `background-color`          |
-| Subtitle background opacity       | Background opacity                                                                   | `background`                |
-| Subtitle font family              | Font. A dropdown of available fonts appears when local font access is granted.       | `font-family`               |
-| CSS:\<style key\>                 | String value of any custom CSS property added using the **Add Custom CSS** dropdown. | Custom property             |
-| Subtitle blur                     | Applies a blur effect to subtitles. Unblurs on hover.                                | `filter:blur(...)`          |
-| Image-based subtitle scale factor | Scales image-based subtitles.                                                        | —                           |
+| 字幕顏色                    | 顏色                                                                                | `color`                     |
+| 字幕大小                     | 以 `px` 為單位的大小                                                                         | `font-size`                 |
+| 字幕字型粗細           | 字型粗細                                                                       | `font-weight`               |
+| 字幕外框顏色            | 外框筆畫的顏色                                                                     | `-webkit-text-stroke-color` |
+| 字幕外框粗細        | 外框筆畫的粗細                                                              | `-webkit-text-stroke-width` |
+| 字幕陰影顏色             | 陰影的顏色                                                                        | `text-shadow`               |
+| 字幕陰影粗細         | 陰影的粗細                                                                        | `text-shadow`               |
+| 字幕背景色         | 背景顏色                                                                     | `background-color`          |
+| 字幕背景不透明度       | 背景不透明度                                                                   | `background`                |
+| 字幕字型           | 字型。授權存取本機字型時會出現可用字型的下拉選單。       | `font-family`               |
+| CSS:\<style key\>                 | 透過**新增自訂 CSS**下拉選單新增的任何自訂 CSS 屬性的字串值。 | 自訂屬性             |
+| 字幕模糊                     | 為字幕套用模糊效果。懸停時取消模糊。                                | `filter:blur(...)`          |
+| 圖片字幕縮放比例 | 縮放以圖片為主的字幕。                                                        | —                           |
 
-### Layout {#layout}
+### 版面配置 {#layout}
 
-| Setting                              | Description                                                                  |
+| 設定                              | 說明                                                                  |
 | ------------------------------------ | ---------------------------------------------------------------------------- |
-| Subtitle alignment                   | Whether to place subtitles at the top or bottom of the video element.        |
-| Subtitle position offset from bottom | Distance from the bottom of the video element of all bottom subtitle tracks. |
-| Subtitle position offset from top    | Distance from the top of the video element of all top subtitle tracks.       |
-| Subtitles width                      | Width of subtitle container, in `%` or pixels.                               |
+| 字幕位置                   | 將字幕放在影片元素的頂部或底部。        |
+| 字幕距底部偏移 | 所有底部字幕軌道與影片元素底部的距離。 |
+| 字幕距頂部偏移    | 所有頂部字幕軌道與影片元素頂部的距離。       |
+| 字幕寬度                      | 字幕容器的寬度，以 `%` 或像素為單位。                               |
 
-## <a href={new URL('?view=settings#keyboard-shortcuts', project.urls.app).href}>Keyboard shortcuts</a> {#keyboard-shortcuts}
+## <a href={new URL('?view=settings#keyboard-shortcuts', project.urls.app).href}>鍵盤快捷鍵</a> {#keyboard-shortcuts}
 
-Keyboard shortcuts can be used to access most of asbplayer's features.
+鍵盤快捷鍵可用來存取 asbplayer 的大多數功能。
 
-### <a href={new URL('?view=settings#subtitle-appearance', project.urls.app).href}>Subtitles</a> keyboard shortcuts {#subtitles-keyboard-shortcuts}
+### <a href={new URL('?view=settings#subtitle-appearance', project.urls.app).href}>字幕</a>鍵盤快捷鍵 {#subtitles-keyboard-shortcuts}
 
-| Behavior                             | Default shortcut |
+| 行為                             | 預設快捷鍵 |
 | ------------------------------------ | ---------------- |
-| Select subtitle tracks to load.      | Ctrl + Shift + F |
-| Toggle subtitles                     | ↓                |
-| Toggle subtitle track 1 in video     | 1                |
-| Toggle subtitle track 2 in video     | 2                |
-| Toggle subtitle track 3 in video     | 3                |
-| Toggle subtitle track 1 in asbplayer | W + 1            |
-| Toggle subtitle track 2 in asbplayer | W + 2            |
-| Toggle subtitle track 3 in asbplayer | W + 3            |
-| Unblur subtitle track 1 in asbplayer | B + 1            |
-| Unblur subtitle track 2 in asbplayer | B + 2            |
-| Unblur subtitle track 3 in asbplayer | B + 3            |
-| Move bottom subtitles up             |                  |
-| Move bottom subtitles down           |                  |
-| Move top subtitles up                |                  |
-| Move top subtitles down              |                  |
-| Copy current subtitle               |                  |
+| 選取要載入的字幕軌道。      | Ctrl + Shift + F |
+| 顯示／隱藏字幕                     | ↓                |
+| 在影片中顯示／隱藏字幕軌 1     | 1                |
+| 在影片中顯示／隱藏字幕軌 2     | 2                |
+| 在影片中顯示／隱藏字幕軌 3     | 3                |
+| 在 asbplayer 中顯示／隱藏字幕軌 1 | W + 1            |
+| 在 asbplayer 中顯示／隱藏字幕軌 2 | W + 2            |
+| 在 asbplayer 中顯示／隱藏字幕軌 3 | W + 3            |
+| 在 asbplayer 中取消字幕軌 1 的模糊 | B + 1            |
+| 在 asbplayer 中取消字幕軌 2 的模糊 | B + 2            |
+| 在 asbplayer 中取消字幕軌 3 的模糊 | B + 3            |
+| 將底部字幕上移             |                  |
+| 將底部字幕下移           |                  |
+| 將頂部字幕上移                |                  |
+| 將頂部字幕下移              |                  |
+| 複製目前字幕               |                  |
 
-### <a href={new URL('?view=settings#mining-settings', project.urls.app).href}>Mining</a> keyboard shortcuts {#mining-keyboard-shortcuts}
+### <a href={new URL('?view=settings#mining-settings', project.urls.app).href}>挖掘</a>鍵盤快捷鍵 {#mining-keyboard-shortcuts}
 
-| Behavior                                                                             | Default shortcut           |
+| 行為                                                                             | 預設快捷鍵           |
 | ------------------------------------------------------------------------------------ | -------------------------- |
-| Mine current subtitle                                                                | Ctrl + Shift + Z (website) |
-| Mine current subtitle and open Anki dialog                                           | Ctrl + Shift + X           |
-| Update last-created Anki card with asbplayer-captured screenshot, audio, etc.        | Ctrl + Shift + U           |
-| Export card to Anki, bypassing dialog.                                               |                            |
-| Manually take screenshot, overriding the one that is automatically taken when mining | Ctrl + Shift + V (website) |
-| Manually start/stop audio recording, even when a subtitle file is loaded.            | Ctrl + Shift + R (website) |
+| 挖掘目前字幕                                                                | Ctrl + Shift + Z（網站） |
+| 挖掘目前字幕並開啟 Anki 對話框                                           | Ctrl + Shift + X           |
+| 用 asbplayer 擷取的截圖、音訊等更新最後建立的 Anki 卡片        | Ctrl + Shift + U           |
+| 略過對話框，直接匯出卡片至 Anki。                                               |                            |
+| 手動截圖，取代挖掘時自動擷取的畫面 | Ctrl + Shift + V（網站） |
+| 即使已載入字幕檔案，仍手動開始／停止錄音。            | Ctrl + Shift + R（網站） |
 
-### <a href={new URL('?view=settings#playback', project.urls.app).href}>Playback</a> keyboard shortcuts {#playback-keyboard-shortcuts}
+### <a href={new URL('?view=settings#playback', project.urls.app).href}>播放</a>鍵盤快捷鍵 {#playback-keyboard-shortcuts}
 
-| Behavior                        | Default shortcut |
+| 行為                        | 預設快捷鍵 |
 | ------------------------------- | ---------------- |
-| Toggle side panel               | \`               |
-| Play/pause                      | Space            |
-| Toggle auto-pause               | Shift + P        |
-| Toggle condensed playback       | Shift + O        |
-| Toggle fast forward playback    | Shift + F        |
-| Toggle repeat mode              | Shift + R        |
-| Toggle when subtitles are shown |                  |
-| Cycle auto-pause resume mode    |                  |
-| Cycle through recipes forward   |                  |
-| Cycle through recipes backward  |                  |
-| Toggle recipe 1                 |                  |
-| Toggle recipe 2                 |                  |
-| Toggle recipe 3                 |                  |
-| Toggle recipe 4                 |                  |
-| Toggle recipe 5                 |                  |
-| Toggle recipe 6                 |                  |
-| Toggle recipe 7                 |                  |
-| Toggle recipe 8                 |                  |
-| Toggle recipe 9                 |                  |
-| Toggle recipe 10                |                  |
+| 顯示／隱藏側邊欄               | \`               |
+| 播放／暫停                      | Space            |
+| 切換自動暫停               | Shift + P        |
+| 切換精簡播放       | Shift + O        |
+| 切換快轉播放    | Shift + F        |
+| 切換重複播放模式              | Shift + R        |
+| 切換字幕顯示時機 |                  |
+| 循環切換自動暫停恢復模式    |                  |
+| 切換到下一個方案   |                  |
+| 切換到上一個方案  |                  |
+| 切換方案 1                 |                  |
+| 切換方案 2                 |                  |
+| 切換方案 3                 |                  |
+| 切換方案 4                 |                  |
+| 切換方案 5                 |                  |
+| 切換方案 6                 |                  |
+| 切換方案 7                 |                  |
+| 切換方案 8                 |                  |
+| 切換方案 9                 |                  |
+| 切換方案 10                |                  |
 
-### <a href={new URL('?view=settings#playback', project.urls.app).href}>Seek</a> keyboard shortcuts {#seek-keyboard-shortcuts}
+### <a href={new URL('?view=settings#playback', project.urls.app).href}>跳轉</a>鍵盤快捷鍵 {#seek-keyboard-shortcuts}
 
-| Behavior                                                                  | Default shortcut |
+| 行為                                                                  | 預設快捷鍵 |
 | ------------------------------------------------------------------------- | ---------------- |
-| Seek backward (default 3 seconds, [configurable](#seek-interval-seconds)) | A                |
-| Seek forward (default 3 seconds, [configurable](#seek-interval-seconds))  | D                |
-| Seek to previous subtitle                                                 | ←                |
-| Seek to next subtitle                                                     | →                |
-| Seek to beginning of current/previous subtitle                            | ↑                |
+| 向後跳轉（預設 3 秒，[可設定](#seek-interval-seconds)） | A                |
+| 向前跳轉（預設 3 秒，[可設定](#seek-interval-seconds)）  | D                |
+| 跳至上一句字幕                                                 | ←                |
+| 跳至下一句字幕                                                     | →                |
+| 跳至目前／上一句字幕開頭                            | ↑                |
 
-### <a href={new URL('?view=settings#playback', project.urls.app).href}>Playback rate</a> keyboard shortcuts {#playback-rate-keyboard-shortcuts}
+### <a href={new URL('?view=settings#playback', project.urls.app).href}>播放速度</a>鍵盤快捷鍵 {#playback-rate-keyboard-shortcuts}
 
-| Behavior               | Default shortcut |
+| 行為               | 預設快捷鍵 |
 | ---------------------- | ---------------- |
-| Increase playback rate | Ctrl + Shift + ] |
-| Decrease playback rate | Ctrl + Shift + [ |
+| 提高播放速度 | Ctrl + Shift + ] |
+| 降低播放速度 | Ctrl + Shift + [ |
 
-### <a href={new URL('?view=settings#playback', project.urls.app).href}>Subtitle offset</a> keyboard shortcuts {#subtitle-offset-keyboard-shortcuts}
+### <a href={new URL('?view=settings#playback', project.urls.app).href}>字幕偏移</a>鍵盤快捷鍵 {#subtitle-offset-keyboard-shortcuts}
 
-| Behavior                                                                 | Default shortcut |
+| 行為                                                                 | 預設快捷鍵 |
 | ------------------------------------------------------------------------ | ---------------- |
-| Adjust subtitle offset so that previous subtitle is at current timestamp | Ctrl + ←         |
-| Adjust subtitle offset so that next subtitle is at current timestamp     | Ctrl + →         |
-| Adjust subtitle offset by +100ms                                         | Ctrl + Shift + ← |
-| Adjust subtitle offset by -100ms                                         | Ctrl + Shift + → |
-| Reset subtitle offset                                                    | Ctrl + Shift + ↓ |
+| 調整字幕偏移，將上一句字幕對齊目前時間 | Ctrl + ←         |
+| 調整字幕偏移，將下一句字幕對齊目前時間     | Ctrl + →         |
+| 將字幕偏移調整 +100ms                                         | Ctrl + Shift + ← |
+| 將字幕偏移調整 -100ms                                         | Ctrl + Shift + → |
+| 重設字幕偏移                                                    | Ctrl + Shift + ↓ |
 
-### <a href={new URL('?view=settings#annotation', project.urls.app).href}>Annotation</a> keyboard shortcuts {#annotation-keyboard-shortcuts}
+### <a href={new URL('?view=settings#annotation', project.urls.app).href}>標註</a>鍵盤快捷鍵 {#annotation-keyboard-shortcuts}
 
-| Behavior                          | Default shortcut |
+| 行為                          | 預設快捷鍵 |
 | --------------------------------- | ---------------- |
-| Open statistics                   | Q + S            |
-| Jump to next word                 | Q + E            |
-| Jump to previous word             | Q + W            |
-| Mark hovered word as Mature       | Q + 5            |
-| Jump to next Mature word          |                  |
-| Jump to previous Mature word      |                  |
-| Mark hovered word as Young        | Q + 4            |
-| Jump to next Young word           |                  |
-| Jump to previous Young word       |                  |
-| Mark hovered word as Graduated    | Q + 3            |
-| Jump to next Graduated word       |                  |
-| Jump to previous Graduated word   |                  |
-| Mark hovered word as Learning     | Q + 2            |
-| Jump to next Learning word        |                  |
-| Jump to previous Learning word    |                  |
-| Mark hovered word as Unknown      | Q + 1            |
-| Jump to next Unknown word         |                  |
-| Jump to previous Unknown word     |                  |
-| Mark hovered word as Uncollected  | Q + 0            |
-| Jump to next Uncollected word     |                  |
-| Jump to previous Uncollected word |                  |
-| Toggle hovered word as Ignored    | Q + I            |
-| Jump to next Ignored word         |                  |
-| Jump to previous Ignored word     |                  |
+| 開啟統計                   | Q + S            |
+| 跳至下一個詞彙                 | Q + E            |
+| 跳至上一個詞彙                 | Q + W            |
+| 將懸停詞彙標記為熟練       | Q + 5            |
+| 跳至下一個熟練詞彙          |                  |
+| 跳至上一個熟練詞彙          |                  |
+| 將懸停詞彙標記為未熟練        | Q + 4            |
+| 跳至下一個未熟練詞彙           |                  |
+| 跳至上一個未熟練詞彙           |                  |
+| 將懸停詞彙標記為已掌握    | Q + 3            |
+| 跳至下一個已掌握詞彙       |                  |
+| 跳至上一個已掌握詞彙       |                  |
+| 將懸停詞彙標記為學習中     | Q + 2            |
+| 跳至下一個學習中詞彙        |                  |
+| 跳至上一個學習中詞彙        |                  |
+| 將懸停詞彙標記為未知      | Q + 1            |
+| 跳至下一個未知詞彙         |                  |
+| 跳至上一個未知詞彙         |                  |
+| 將懸停詞彙標記為未收集  | Q + 0            |
+| 跳至下一個未收集詞彙     |                  |
+| 跳至上一個未收集詞彙     |                  |
+| 切換懸停詞彙為已忽略    | Q + I            |
+| 跳至下一個已忽略詞彙         |                  |
+| 跳至上一個已忽略詞彙         |                  |
 
-### Seek interval (seconds) {#seek-interval-seconds}
+### 跳轉間隔（秒） {#seek-interval-seconds}
 
-Controls the interval used by the [Seek keyboard shortcuts](#seek-keyboard-shortcuts).
+控制[跳轉鍵盤快捷鍵](#seek-keyboard-shortcuts)使用的間隔。
 
-### Always play after invoking 'Seek to beginning of current/previous subtitle' {#always-play-on-subtitle-seek}
+### 觸發「跳至目前／上一句字幕開頭」後一律播放 {#always-play-on-subtitle-seek}
 
-Instead of retaining the current playback state, always play when using the [Seek keyboard shortcut](#seek-keyboard-shortcuts) that seeks to the beginning of the current/previous subtitle. Saves a keypress.
+使用跳至目前／上一句字幕開頭的[跳轉鍵盤快捷鍵](#seek-keyboard-shortcuts)時，不保留目前播放狀態而一律播放。可省下一次按鍵。
 
-### Playback speed adjust step {#playback-speed-adjust-step}
+### 播放速度調整步長 {#playback-speed-adjust-step}
 
-Increment to use when using the "increase/decrease playback rate" [keyboard shortcuts](#playback-rate-keyboard-shortcuts).
+使用「提高／降低播放速度」[鍵盤快捷鍵](#playback-rate-keyboard-shortcuts)時的增量。
 
-### Extension shortcuts {#extension-shortcuts}
+### 擴充功能快捷鍵 {#extension-shortcuts}
 
-When the browser extension is installed, some mining shortcuts (e.g. mine current subtitle, mine current subtitle and open Anki dialog) are implemented as browser commands rather than vanilla key event listeners, and can only be edited in the browser's extension shortcuts editor.
+安裝瀏覽器擴充功能後，某些挖掘快捷鍵（例如挖掘目前字幕、挖掘目前字幕並開啟 Anki 對話框）會以瀏覽器命令而非一般按鍵事件監聽器實作，因此只能在瀏覽器的擴充功能快捷鍵編輯器中編輯。
 
-- Chrome: `chrome://extensions/shortcuts`
-- Firefox: `about:addons` → `Manage Extension Shortcuts`
+- Chrome：`chrome://extensions/shortcuts`
+- Firefox：`about:addons` → `管理擴充功能快捷鍵`
 
-## <a href={new URL('?view=settings#annotation', project.urls.app).href}>Annotation</a> {#annotation}
+## <a href={new URL('?view=settings#annotation', project.urls.app).href}>標註</a> {#annotation}
 
-### Word Browser {#word-browser}
-
-:::info
-Only local words can be edited/deleted, external sources are read-only and can only update through [syncing](#re-build-anki-word-database).
-:::
-
-Opens the Word Browser, where you can view and manage all words in your local word database and Anki-synced word database.
-
-:::tip
-You can lookup words in any script of the language (e.g romaji/hiragana/katakana/kanji for Japanese).
-
-There are also some other common QOL substitutions, such as `e -> é` or `ss -> ß` done automatically.
-:::
-
-### Import Words {#import-words}
-
-Imports words into asbplayer's **local word database**.
-
-Imported words are considered local and take priority over the external sources when determining word status.
-
-The import dialog supports pasting arbitrary text (asbplayer will tokenize it) and importing previously-exported files.
-
-:::tip
-With [**Enable word collection from subtitles**](#enable-word-collection-from-subtitles) enabled, you can hover over words and use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) to change their status locally.
-:::
-
-### Export Words {#export-words}
-
-Exports your local word database so it can be backed up, moved to another device, or shared between the website and extension.
-
-### Re-Build Anki word database {#re-build-anki-word-database}
-
-Builds (or rebuilds) the local cache of word-status information sourced from Anki.
-
-:::tip
-The cache is also updated automatically during playback when a track is enabled and Anki is connectable.
-
-This button is disabled unless your annotation settings [benefit from Anki integration](../common-issues.md#enable-or-disable-annotation-for-a-track).
-
-To clear the Anki word database entries for a track, [follow these steps](../common-issues.md#clear-anki-word-database).
-:::
-
-### Re-Build WaniKani word database {#re-build-wanikani-word-database}
-
-Builds (or rebuilds) the local cache of vocabulary information sourced from WaniKani.
-
-:::tip
-The cache is also updated automatically during playback when a track is enabled and a token is configured.
-
-This button is disabled unless your annotation settings [benefit from WaniKani integration](../common-issues.md#enable-or-disable-annotation-for-a-track).
-
-To clear the WaniKani word database entries for a track, [follow these steps](../common-issues.md#clear-wanikani-word-database).
-:::
-
-### Subtitle track {#annotation-track}
-
-Selects which subtitle track these annotation settings apply to.
-
-### Colorize subtitles based on known words {#colorize-subtitles-based-on-known-words}
-
-Enables word-status styling (uncollected/unknown/learning/etc.). Styling uses the configured [**Word color style**](#word-color-style) and [**Word status colors**](#word-status-colors).
-
-### Enable word collection from subtitles {#enable-word-collection-from-subtitles}
-
-Enables marking word statuses and toggling **Ignored** on the selected track. Use the [Annotation keyboard shortcuts](#annotation-keyboard-shortcuts) on a hovered or keyboard-selected word, or tap a word and open the tag menu on [mobile](../guides/mobile.md#mobile-overlay). The track needs a working [Yomitan connection](../guides/annotation.md#setup). It is always on while [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words) is on.
-
-With coloring off, a label above the word shows the change once it is saved, such as **Unknown → Learning**.
+### 詞彙瀏覽器 {#word-browser}
 
 :::info
-Keyboard shortcuts need the player to have focus. If they do nothing, click the player to focus it. Shortcuts work for either the video or the subtitle list (but not both at the same time), depending on where the focus is. [**Highlight words on hover**](#highlight-words-on-hover) shows which word a shortcut applies to.
+只有本機詞彙可以編輯／刪除，外部來源為唯讀，只能透過[同步](#re-build-anki-word-database)更新。
 :::
 
-### Generate statistics automatically {#generate-statistics-automatically}
-
-Automatically generate statistics for the current media upon load. This will also enable the statistics overlay. The [Open statistics keyboard shortcut](#annotation-keyboard-shortcuts) is in the Annotation group.
-
-### Display word readings {#display-word-readings}
+開啟詞彙瀏覽器，你可以在那裡檢視並管理本機詞庫與 Anki 同步詞庫中的所有詞彙。
 
 :::tip
-When a selection contains only asbplayer subtitle content and includes base text, copying omits the annotations. If you select only annotations, such as a reading, frequency rank, or definition, the browser copies them normally.
+你可以使用語言中的任何書寫系統查詢詞彙（例如日文可用羅馬字／平假名／片假名／漢字）。
+
+還有一些其他常見的體驗改良替換會自動完成，例如 `e -> é` 或 `ss -> ß`。
 :::
 
-Shows readings (e.g. furigana) above words based on the word status and states.
+### 匯入詞彙 {#import-words}
 
-### Display word frequency {#display-word-frequency}
+將詞彙匯入 asbplayer 的**本機詞庫**。
 
-Shows a rank-based frequency value below words (when available) based on status and states. This is useful for prioritizing which words are worth spending time learning.
+匯入的詞彙會被視為本機詞彙，在決定詞彙狀態時優先於外部來源。
+
+匯入對話框支援貼上任意文字（asbplayer 會將其分詞）以及匯入先前匯出的檔案。
 
 :::tip
-Frequency information requires at least one rank-based frequency dictionary to be available in your Yomitan instance. If a frequency dictionary doesn't declare its mode, asbplayer will try to infer whether it is rank-based and use it accordingly.
-
-If multiple frequency numbers are available for a word, the lowest (most frequent) number is used.
+啟用[**允許直接從字幕收集詞彙**](#enable-word-collection-from-subtitles)後，你可以將滑鼠懸停在詞彙上，並使用[標註鍵盤快捷鍵](#annotation-keyboard-shortcuts)在本機變更其狀態。
 :::
 
-### Display pitch accent (Japanese) {#display-pitch-accent-japanese}
+### 匯出詞彙 {#export-words}
+
+匯出你的本機詞庫，以便備份、移至其他裝置，或在網站與擴充功能之間共用。
+
+### 重建 Anki 詞庫 {#re-build-anki-word-database}
+
+建立（或重建）來自 Anki 的詞彙狀態資訊本機快取。
+
+:::tip
+當軌道已啟用且 Anki 可連線時，快取也會在播放期間自動更新。
+
+除非你的標註設定[受益於 Anki 整合](../common-issues.md#enable-or-disable-annotation-for-a-track)，否則此按鈕會停用。
+
+若要清除軌道的 Anki 詞庫項目，請[依照這些步驟](../common-issues.md#clear-anki-word-database)。
+:::
+
+### 重建 WaniKani 詞庫 {#re-build-wanikani-word-database}
+
+建立（或重建）來自 WaniKani 的詞彙資訊本機快取。
+
+:::tip
+當軌道已啟用且已設定權杖時，快取也會在播放期間自動更新。
+
+除非你的標註設定[受益於 WaniKani 整合](../common-issues.md#enable-or-disable-annotation-for-a-track)，否則此按鈕會停用。
+
+若要清除軌道的 WaniKani 詞庫項目，請[依照這些步驟](../common-issues.md#clear-wanikani-word-database)。
+:::
+
+### 字幕軌道 {#annotation-track}
+
+選取這些標註設定要套用至哪個字幕軌道。
+
+### 依已知詞彙為字幕著色 {#colorize-subtitles-based-on-known-words}
+
+啟用詞彙狀態樣式（未收集／未知／學習中等）。樣式會使用已設定的[**詞彙著色樣式**](#word-color-style)與[**詞彙狀態顏色**](#word-status-colors)。
+
+### 允許直接從字幕收集詞彙 {#enable-word-collection-from-subtitles}
+
+啟用後，可在選取的軌道上標記詞彙狀態並切換**已忽略**。對懸停或鍵盤選取的詞彙使用[標註鍵盤快捷鍵](#annotation-keyboard-shortcuts)，或在[行動裝置](../guides/mobile.md#mobile-overlay)上輕點詞彙並開啟標籤選單。軌道需要可用的 [Yomitan 連線](../guides/annotation.md#setup)。啟用[**依已知詞彙為字幕著色**](#colorize-subtitles-based-on-known-words)時，此功能一律開啟。
+
+著色關閉時，詞彙上方的標籤會在變更儲存後顯示，例如 **未知 → 學習中**。
+
+:::info
+鍵盤快捷鍵需要播放器取得焦點。如果沒有作用，請點擊播放器使其取得焦點。快捷鍵會依焦點位置作用於影片或字幕清單（但不同時作用於兩者）。[**懸停時突顯詞彙**](#highlight-words-on-hover)會顯示快捷鍵將作用的詞彙。
+:::
+
+### 自動產生統計 {#generate-statistics-automatically}
+
+載入時自動為目前媒體產生統計。這也會啟用統計懸浮層。[開啟統計鍵盤快捷鍵](#annotation-keyboard-shortcuts)位於標註群組中。
+
+### 顯示詞彙讀音 {#display-word-readings}
+
+:::tip
+當選取範圍只包含 asbplayer 字幕內容且包含基礎文字時，複製時會略過標註。如果你只選取標註，例如讀音、詞頻排名或釋義，瀏覽器會照常複製它們。
+:::
+
+依詞彙狀態與標記在詞彙上方顯示讀音（例如假名注音）。
+
+### 顯示詞頻 {#display-word-frequency}
+
+依狀態與標記在詞彙下方顯示以排名為準的詞頻值（若有）。這有助於優先判斷哪些詞彙值得花時間學習。
+
+:::tip
+詞頻資訊需要你的 Yomitan 執行個體至少有一本依排名的詞頻字典。如果詞頻字典未宣告其模式，asbplayer 會嘗試推斷它是否以排名為準並據此使用。
+
+如果一個詞彙有多個詞頻數字可用，會使用最低（最常見）的數字。
+:::
+
+### 顯示高低音調（日文） {#display-pitch-accent-japanese}
 
 :::note
-Too see the pitch accent on furigana, it must be enabled via [**Display word readings**](#display-word-readings).
+若要在假名注音上看到高低音調，必須透過[**顯示詞彙讀音**](#display-word-readings)啟用。
 :::
 
-Shows pitch accent on furigana or the kana itself based on status and states.
+依狀態與標記在假名注音或假名本身顯示高低音調。
 
 :::info
-The attaching particle's pitch accent following a word is determined by the pitch accent of the word, if the data is available.
+詞彙後方附著助詞的高低音調會依該詞彙的高低音調決定，前提是有可用資料。
 
-Typically only kanji would receive furigana readings but with this feature enabled all characters in a word will receive furigana readings if at least one character is kanji. This makes it easier to reading the pitch accent for compound words.
+通常只有漢字會有假名注音讀音，但啟用此功能後，只要詞彙中至少有一個漢字，所有字元都會加上假名注音讀音。這讓複合詞的高低音調更容易閱讀。
 :::
 
-### Display word definitions {#display-word-definitions}
+### 顯示詞彙釋義 {#display-word-definitions}
 
 :::tip
-When a selection contains only asbplayer subtitle content and includes base text, copying omits the annotations. If you select only annotations, such as a reading, frequency rank, or definition, the browser copies them normally.
+當選取範圍只包含 asbplayer 字幕內容且包含基礎文字時，複製時會略過標註。如果你只選取標註，例如讀音、詞頻排名或釋義，瀏覽器會照常複製它們。
 :::
 
-Controls whether short definitions or explanations are displayed for each word based on the word status and states.
+控制是否依詞彙狀態與標記為每個詞彙顯示簡短的定義或說明。
 
-### Word field search strategy {#word-field-search-strategy}
+### 單字欄位搜尋策略 {#word-field-search-strategy}
 
-Controls how asbplayer matches a subtitle word against your known words.
+控制 asbplayer 如何將字幕詞彙與你的已知詞彙比對。
 
-- **Exact form collected**: the field must contain the exact surface form from the subtitle (running -> running).
-- **Lemma form collected**: you must have the lemma/base form collected (running -> run).
-- **Lemma or exact form collected**: treat the word as collected if either lemma or exact form matches (any of the above).
-- **Any form collected**: treat the word as collected if any related form matches (running -> run, ran, runs, etc.).
+- **符合已收集原詞**：欄位必須包含字幕中的完全相同表面形式（running -> running）。
+- **符合已收集詞元**：你必須已收集該詞元／基礎形式（running -> run）。
+- **符合已收集詞元或原詞**：只要詞元或原詞任一相符，就將該詞視為已收集（上述任一種）。
+- **符合任意已收集詞形**：只要有相關詞形相符，就將該詞視為已收集（running -> run、ran、runs 等）。
 
-When **Lemma form collected**, **Lemma or exact form collected**, or **Any form collected** is selected, [**Match across language scripts**](#match-across-language-scripts) controls whether lemma-based matching may cross between different scripts for a language (e.g Kanji, Hiragana, Katakana).
+選取**符合已收集詞元**、**符合已收集詞元或原詞**或**符合任意已收集詞形**時，[**跨文字系統比對**](#match-across-language-scripts)會控制詞元比對是否可以跨越同一語言的不同文字系統（例如漢字、平假名、片假名）。
 
-### Card choice priority {#card-choice-priority}
+### 卡片選取優先順序 {#card-choice-priority}
 
-If multiple Anki cards match a word, this controls which card is used to determine the word's status:
+如果有多張 Anki 卡片符合某個詞彙，此設定會控制使用哪張卡片來決定詞彙狀態：
 
-- **Field contains exact form** (fallback to best known card if multiple)
-- **Field contains lemma** (fallback to best known card if multiple)
-- **Best known card**
-- **Least known card**
+- **欄位包含原詞**（若有多張，則退而使用掌握度最高的卡片）
+- **欄位包含詞元**（若有多張，則退而使用掌握度最高的卡片）
+- **掌握度最高的卡片**
+- **掌握度最低的卡片**
 
-### Sentence field search strategy {#sentence-field-search-strategy}
+### 例句欄位搜尋策略 {#sentence-field-search-strategy}
 
-Controls how asbplayer searches your configured [**Anki sentence fields**](#anki-sentence-fields), it has the same options as [**Word field search strategy**](#word-field-search-strategy).
+控制 asbplayer 如何搜尋已設定的[**Anki 例句欄位**](#anki-sentence-fields)，選項與[**單字欄位搜尋策略**](#word-field-search-strategy)相同。
 
-When **Lemma form collected**, **Lemma or exact form collected**, or **Any form collected** is selected, [**Match across language scripts**](#match-across-language-scripts) controls whether lemma-based matching may cross between different scripts for a language (e.g Kanji, Hiragana, Katakana).
+選取**符合已收集詞元**、**符合已收集詞元或原詞**或**符合任意已收集詞形**時，[**跨文字系統比對**](#match-across-language-scripts)會控制詞元比對是否可以跨越同一語言的不同文字系統（例如漢字、平假名、片假名）。
 
 :::tip
-Since sentences will contain multiple words thus diluting the relevance of the card state to any individual word, it's best to keep this as **Exact form collected** unless you only have sentence cards.
+由於句子會包含多個詞彙，因而淡化卡片狀態與個別詞彙的關聯性，除非你只有句子卡片，否則最好將此設定保持為**符合已收集原詞**。
 :::
 
-### Match across language scripts {#match-across-language-scripts}
+### 跨文字系統比對 {#match-across-language-scripts}
 
-Controls whether lemma-based matching may cross between different scripts for a language (e.g Kanji, Hiragana, Katakana).
+控制詞元比對是否可以跨越同一語言的不同文字系統（例如漢字、平假名、片假名）。
 
 ```
 if true:
@@ -478,550 +478,550 @@ if false:
 
 ### Yomitan API URL {#yomitan-api-url}
 
-The URL for the Yomitan API endpoint. If the URL is unreachable or invalid, asbplayer will show an error.
+Yomitan API 端點的 URL。如果 URL 無法連線或無效，asbplayer 會顯示錯誤。
 
 :::tip
-You will need a configured [Yomitan](https://yomitan.wiki/) instance and the [yomitan-api](https://github.com/yomidevs/yomitan-api).
+你需要已設定的 [Yomitan](https://yomitan.wiki/) 執行個體與 [yomitan-api](https://github.com/yomidevs/yomitan-api)。
 :::
 
-### Yomitan parser {#yomitan-parser}
+### Yomitan 解析器 {#yomitan-parser}
 
-Selects which Yomitan parser to use for tokenizing subtitle text:
+選取要用來將字幕文字分詞的 Yomitan 解析器：
 
-- **Scanning Parser (All languages)**: Yomitan's internal parser that matches the longest words from your dictionaries.
-- **MeCab (Japanese)**: Uses MeCab to parse Japanese text. Requires Yomitan to be configured with MeCab support, preferably with at least one UniDic dictionary.
+- **掃描解析器（所有語言）**：Yomitan 的內部解析器，會從你的字典中比對最長的詞彙。
+- **MeCab（日文）**：使用 MeCab 解析日文文字。需要將 Yomitan 設定為支援 MeCab，最好至少有一本 UniDic 字典。
 
-### Max word length {#max-word-length}
+### 最大詞長 {#max-word-length}
 
 :::info
-This setting only applies to the Scanning Parser.
+此設定僅適用於掃描解析器。
 :::
 
-Limits the maximum word length that asbplayer will try to scan/tokenize for annotation.
+限制 asbplayer 嘗試掃描／分詞以進行標註的最大詞彙長度。
 
 :::tip
-Setting this too low will miss longer words, setting it too high may cause performance issues.
+設得太低會漏掉較長的詞彙，設得太高可能會造成效能問題。
 :::
 
-### Anki decks (optional) {#anki-decks}
+### Anki 牌組（選填） {#anki-decks}
 
-Restricts Anki searches to the selected decks. If left empty, asbplayer searches across all decks.
+將 Anki 搜尋限制在選取的牌組。如果留空，asbplayer 會搜尋所有牌組。
 
-### Anki word fields {#anki-word-fields}
+### Anki 單字欄位 {#anki-word-fields}
 
-Anki note fields that contain _only_ the target word. This is the recommended way to source known-status information from Anki.
+只包含目標詞彙的 Anki 筆記欄位。這是從 Anki 取得已知狀態資訊的建議方式。
 
-### Anki sentence fields {#anki-sentence-fields}
+### Anki 例句欄位 {#anki-sentence-fields}
 
-Anki note fields that contain a sentence (commonly used for sentence decks). This will be used as a fallback if there are no cards with the target word in [**Anki word fields**](#anki-word-fields).
+包含句子的 Anki 筆記欄位（常用於句子牌組）。如果[**Anki 單字欄位**](#anki-word-fields)中沒有包含目標詞彙的卡片，則會將此欄位作為備援。
 
-### Mature Anki stability/interval (days) {#mature-anki-stability-interval}
+### Anki 熟練卡片判定間隔／穩定度（天） {#mature-anki-stability-interval}
 
-Controls the cutoff (in days) for treating an Anki card as **Mature** versus lower maturity statuses.
+控制將 Anki 卡片視為**熟練**的門檻（天數），用於區分較低的掌握度狀態。
 
-- **Uncollected**: not found in Anki.
-- **Unknown**: found in Anki with `is:new`.
-- **Learning**: found in Anki with `is:learn`.
-- **Graduated**: found in Anki with `-is:new -is:learn prop:s<{ceil(cutoff / 2)}`.
-- **Young**: found in Anki with `-is:new -is:learn prop:s>=${ceil(cutoff / 2)} prop:s<${cutoff}`.
-- **Mature**: found in Anki with `-is:new -is:learn prop:s>=${cutoff}`.
+- **未收集**：在 Anki 中找不到。
+- **未知**：在 Anki 中以 `is:new` 找到。
+- **學習中**：在 Anki 中以 `is:learn` 找到。
+- **已掌握**：在 Anki 中以 `-is:new -is:learn prop:s<{ceil(cutoff / 2)}` 找到。
+- **未熟練**：在 Anki 中以 `-is:new -is:learn prop:s>=${ceil(cutoff / 2)} prop:s<${cutoff}` 找到。
+- **熟練**：在 Anki 中以 `-is:new -is:learn prop:s>=${cutoff}` 找到。
 
 :::tip
-If a card has its FSRS stability available (last review of the card was with FSRS enabled), it will be used instead of the interval.
+如果卡片有可用的 FSRS 穩定度（該卡片最後一次複習時已啟用 FSRS），就會使用穩定度而非間隔。
 
-For more information on word statuses, see [**Word status colors**](#word-status-colors).
+詞彙狀態的詳細資訊請參閱[**詞彙狀態顏色**](#word-status-colors)。
 :::
 
-### Treat suspended Anki cards as {#treat-suspended-anki-cards-as}
+### 將已暫停的 Anki 卡片視為 {#treat-suspended-anki-cards-as}
 
-Controls how **suspended** cards are treated when building word status from Anki:
+控制從 Anki 建立詞彙狀態時如何處理**已暫停**卡片：
 
-- **Normal**: use Anki status as-is.
-- Or choose a specific word status (e.g. **Mature**, **Unknown**, etc.) to force suspended cards to be treated as that status.
+- **正常**：照原樣使用 Anki 狀態。
+- 或選擇特定詞彙狀態（例如**熟練**、**未知**等），強制將已暫停卡片視為該狀態。
 
 :::tip
-If only some of the cards for a word are suspended, the suspended cards will be filtered out and the word status will be based on the unsuspended cards.
+如果某個詞彙只有部分卡片已暫停，已暫停的卡片會被過濾掉，詞彙狀態會依未暫停的卡片決定。
 
-For more information on word statuses, see [**Word status colors**](#word-status-colors).
+詞彙狀態的詳細資訊請參閱[**詞彙狀態顏色**](#word-status-colors)。
 :::
 
-### WaniKani API token {#wanikani-api-token}
+### WaniKani API 權杖 {#wanikani-api-token}
 
-Use the WaniKani API token to sync your known words from WaniKani. For setup, follow the instructions in the [annotations guide](../guides/annotation.md#setup).
+使用 WaniKani API 權杖從 WaniKani 同步你的已知詞彙。設定方式請依照[標註指南](../guides/annotation.md#setup)中的步驟。
 
-For asbplayer, we only use the `vocabulary` and `kana_vocabulary` subject types to determine known words. Statuses are determined based on the SRS stage based on the configured [spaced repetition system](https://docs.api.wanikani.com/20170710/#spaced-repetition-system) for that subject. WaniKani statuses are determined as follows:
+對 asbplayer 而言，我們只使用 `vocabulary` 與 `kana_vocabulary` 詞條類型來決定已知詞彙。狀態會依該詞條所設定的[間隔重複系統](https://docs.api.wanikani.com/20170710/#spaced-repetition-system)之 SRS 階段決定。WaniKani 狀態判定如下：
 
-- **Uncollected**: not found in WaniKani.
-- **Unknown**: found in WaniKani with an SRS stage below `Starting stage`.
-- **Learning**: found in WaniKani with an SRS stage at or above `Starting stage` and below `Passing stage`.
-- **Graduated**: found in WaniKani with an SRS stage in the lower half of the stages between `Passing stage` and `Burning stage`.
-- **Young**: found in WaniKani with an SRS stage in the upper half of the stages between `Passing stage` and `Burning stage`.
-- **Mature**: found in WaniKani with an SRS stage at or above `Burning stage`.
+- **未收集**：在 WaniKani 中找不到。
+- **未知**：在 WaniKani 中找到，SRS 階段低於 `Starting stage`。
+- **學習中**：在 WaniKani 中找到，SRS 階段等於或高於 `Starting stage` 且低於 `Passing stage`。
+- **已掌握**：在 WaniKani 中找到，SRS 階段位於 `Passing stage` 與 `Burning stage` 之間的前半段。
+- **未熟練**：在 WaniKani 中找到，SRS 階段位於 `Passing stage` 與 `Burning stage` 之間的後半段。
+- **熟練**：在 WaniKani 中找到，SRS 階段等於或高於 `Burning stage`。
 
 :::tip
-For more information on word statuses, see [**Word status colors**](#word-status-colors).
+詞彙狀態的詳細資訊請參閱[**詞彙狀態顏色**](#word-status-colors)。
 :::
 
-### Word color style {#word-color-style}
+### 詞彙著色樣式 {#word-color-style}
 
-Controls how status colors are applied to words for [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words):
+控制[**依已知詞彙為字幕著色**](#colorize-subtitles-based-on-known-words)時如何為詞彙套用狀態顏色：
 
-- **Text**: color of the word is changed.
-- **Background**: color behind the word is changed.
-- **Underline**: underline the word with the status color.
-- **Overline**: overline the word with the status color.
-- **Outline**: outline the word with the status color.
+- **文字**：變更詞彙的顏色。
+- **背景**：變更詞彙背後的顏色。
+- **底線**：以狀態顏色為詞彙加上底線。
+- **頂線**：以狀態顏色為詞彙加上頂線。
+- **外框**：以狀態顏色為詞彙加上外框。
 
 :::tip
-When using **Outline**, you may need to set [**Subtitle outline thickness**](#subtitle-appearance-track) to `0` for the best results.
+使用**外框**時，你可能需要將[**字幕外框粗細**](#subtitle-appearance-track)設為 `0` 以獲得最佳效果。
 :::
 
-### Thickness {#thickness}
+### 粗細 {#thickness}
 
-Controls the thickness (in pixels) of **Underline**, **Overline**, and **Outline** styling.
+控制**底線**、**頂線**與**外框**樣式的粗細（像素）。
 
-### Highlight words on hover {#highlight-words-on-hover}
+### 懸停時突顯詞彙 {#highlight-words-on-hover}
 
-Highlights the word under your pointer while the video or subtitle list has focus. This shows how Yomitan splits the subtitle into words.
+當影片或字幕清單取得焦點時，突顯指標下的詞彙。這會顯示 Yomitan 如何將字幕分割成詞彙。
 
-### Only display word color on hover {#only-display-word-color-on-hover}
+### 僅在懸停時顯示詞彙顏色 {#only-display-word-color-on-hover}
 
 :::note
-This setting only applies if [**Colorize subtitles based on known words**](#colorize-subtitles-based-on-known-words) is enabled.
+此設定僅在啟用[**依已知詞彙為字幕著色**](#colorize-subtitles-based-on-known-words)時適用。
 :::
 
-Choose separately for video and subtitle list:
+分別為影片與字幕清單選擇：
 
-- **Disabled** displays word colors normally.
-- **Enabled** reveals them throughout the cue on hover.
-- **Per word** reveals them only for the hovered or keyboard-selected word.
+- **已停用**：照常顯示詞彙顏色。
+- **已啟用**：在懸停時顯示整個提示範圍內的詞彙顏色。
+- **依詞顯示**：只為懸停或鍵盤選取的詞彙顯示。
 
-Existing annotation eligibility rules still apply.
+現有的標註適用規則仍然適用。
 
-### Only display word reading on hover {#only-display-word-reading-on-hover}
+### 僅在懸停時顯示詞彙讀音 {#only-display-word-reading-on-hover}
 
 :::note
-This setting only applies if [**Display word readings**](#display-word-readings) is enabled.
+此設定僅在啟用[**顯示詞彙讀音**](#display-word-readings)時適用。
 :::
 
-Choose separately for video and subtitle list:
+分別為影片與字幕清單選擇：
 
-- **Disabled** displays word readings normally.
-- **Enabled** reveals them throughout the cue on hover.
-- **Per word** reveals them only for the hovered or keyboard-selected word.
+- **已停用**：照常顯示詞彙讀音。
+- **已啟用**：在懸停時顯示整個提示範圍內的詞彙讀音。
+- **依詞顯示**：只為懸停或鍵盤選取的詞彙顯示。
 
-Existing annotation eligibility rules still apply.
+現有的標註適用規則仍然適用。
 
-### Only display word frequency on hover {#only-display-word-frequency-on-hover}
+### 僅在懸停時顯示詞頻 {#only-display-word-frequency-on-hover}
 
 :::note
-This setting only applies if [**Display word frequency**](#display-word-frequency) is enabled.
+此設定僅在啟用[**顯示詞頻**](#display-word-frequency)時適用。
 :::
 
-Choose separately for video and subtitle list:
+分別為影片與字幕清單選擇：
 
-- **Disabled** displays word frequency normally.
-- **Enabled** reveals it throughout the cue on hover.
-- **Per word** reveals it only for the hovered or keyboard-selected word.
+- **已停用**：照常顯示詞頻。
+- **已啟用**：在懸停時顯示整個提示範圍內的詞頻。
+- **依詞顯示**：只為懸停或鍵盤選取的詞彙顯示。
 
-Existing annotation eligibility rules still apply.
+現有的標註適用規則仍然適用。
 
-### Only display word definitions on hover {#only-display-word-definitions-on-hover}
+### 僅在懸停時顯示詞彙釋義 {#only-display-word-definitions-on-hover}
 
 :::note
-This setting only applies if [**Display word definitions**](#display-word-definitions) is enabled.
+此設定僅在啟用[**顯示詞彙釋義**](#display-word-definitions)時適用。
 :::
 
-Choose separately for video and subtitle list:
+分別為影片與字幕清單選擇：
 
-- **Disabled** displays word definitions normally.
-- **Enabled** reveals them throughout the cue on hover.
-- **Per word** reveals them only for the hovered or keyboard-selected word.
+- **已停用**：照常顯示詞彙釋義。
+- **已啟用**：在懸停時顯示整個提示範圍內的詞彙釋義。
+- **依詞顯示**：只為懸停或鍵盤選取的詞彙顯示。
 
-Existing annotation eligibility rules still apply.
+現有的標註適用規則仍然適用。
 
-### Only display pitch accent on hover {#only-display-pitch-accent-on-hover}
+### 僅在懸停時顯示高低音調 {#only-display-pitch-accent-on-hover}
 
 :::note
-This setting only applies if [**Display pitch accent (Japanese)**](#display-pitch-accent-japanese) is enabled.
+此設定僅在啟用[**顯示高低音調（日文）**](#display-pitch-accent-japanese)時適用。
 :::
 
-Choose separately for video and subtitle list:
+分別為影片與字幕清單選擇：
 
-- **Disabled** displays pitch accent normally.
-- **Enabled** reveals it throughout the cue on hover.
-- **Per word** reveals it only for the hovered or keyboard-selected word.
+- **已停用**：照常顯示高低音調。
+- **已啟用**：在懸停時顯示整個提示範圍內的高低音調。
+- **依詞顯示**：只為懸停或鍵盤選取的詞彙顯示。
 
-Existing annotation eligibility rules still apply.
+現有的標註適用規則仍然適用。
 
-### Word reading size {#word-reading-size}
+### 詞彙讀音大小 {#word-reading-size}
 
-Controls the size of word readings (furigana) in em units (% of subtitle font size).
+控制詞彙讀音（假名注音）的大小，以 em 為單位（佔字幕字型的百分比）。
 
-### Word frequency size {#word-frequency-size}
+### 詞頻大小 {#word-frequency-size}
 
-Controls the size of word frequency in em units (% of subtitle font size).
+控制詞頻的大小，以 em 為單位（佔字幕字型的百分比）。
 
-### Word definition size {#word-definition-size}
+### 詞彙釋義大小 {#word-definition-size}
 
-Controls the size of word definitions in em units (% of subtitle font size).
+控制詞彙釋義的大小，以 em 為單位（佔字幕字型的百分比）。
 
-### Pitch accent size {#pitch-accent-size}
+### 高低音調大小 {#pitch-accent-size}
 
-Controls the size of pitch accent in em units (% of subtitle font size).
+控制高低音調的大小，以 em 為單位（佔字幕字型的百分比）。
 
-### Word status colors {#word-status-colors}
+### 詞彙狀態顏色 {#word-status-colors}
 
-Each status has a configurable color and transparency used by [**Word color style**](#word-color-style) which can be individually enabled or disabled.
+每個狀態都有可設定的顏色與透明度，供[**詞彙著色樣式**](#word-color-style)使用，且可個別啟用或停用。
 
-- **Uncollected**: Word is not present in your asbplayer database.
-- **Unknown**: Word is present but considered unknown.
-- **Learning**: Word is currently learning.
-- **Graduated**: Word has graduated from learning.
-- **Young**: Word is known, but not yet mature.
-- **Mature**: Word is fully known (mature).
+- **未收集**：詞彙不在你的 asbplayer 詞庫中。
+- **未知**：詞彙存在但被視為未知。
+- **學習中**：詞彙正在學習中。
+- **已掌握**：詞彙已從學習階段畢業。
+- **未熟練**：詞彙已知，但尚未熟練。
+- **熟練**：詞彙已完全掌握（熟練）。
 
 :::tip
-You can disable status stylings per your liking, e.g. disabling **Mature** to reduce clutter.
+你可以依喜好停用狀態樣式，例如停用**熟練**以減少雜亂。
 
-You can reuse colors (e.g. **Graduated** and **Young**) if you don't want to differentiate between certain statuses.
+如果你不想區分某些狀態，可以重複使用顏色（例如**已掌握**與**未熟練**）。
 
-For how Anki Card statuses are determined, see [**Mature Anki stability/interval (days)**](#mature-anki-stability-interval).
-For how WaniKani statuses are determined, see [**WaniKani API token**](#wanikani-api-token).
+Anki 卡片狀態的判定方式請參閱[**Anki 熟練卡片判定間隔／穩定度（天）**](#mature-anki-stability-interval)。
+WaniKani 狀態的判定方式請參閱[**WaniKani API 權杖**](#wanikani-api-token)。
 :::
 
-## <a href={new URL('?view=settings#playback', project.urls.app).href}>Playback</a> {#playback}
+## <a href={new URL('?view=settings#playback', project.urls.app).href}>播放</a> {#playback}
 
-### Subtitle tracks affected by playback modes and keyboard shortcuts {#playback-subtitle-tracks}
+### 受播放模式和鍵盤快捷鍵影響的字幕軌道 {#playback-subtitle-tracks}
 
-Specifies which tracks will be considered when using the [Subtitles](#subtitles-keyboard-shortcuts) and [Seek](#seek-keyboard-shortcuts) keyboard shortcuts, or when using playback modes. For example, when condensed mode is enabled, blank space to be automatically skipped, is considered to be any part of the timeline without subtitles in the tracks specified by this option.
+指定使用[字幕](#subtitles-keyboard-shortcuts)與[跳轉](#seek-keyboard-shortcuts)鍵盤快捷鍵或播放模式時要納入考量的軌道。例如，啟用精簡模式時，要自動略過的空白會視為此選項所指定軌道中沒有字幕的任何時間軸部分。
 
-### Auto-pause when mousing over subtitles {#auto-pause-when-mousing-over-subtitles}
+### 滑鼠懸停於字幕時自動暫停 {#auto-pause-when-mousing-over-subtitles}
 
-Auto-pause behavior when mousing over subtitles. "Enabled with auto-resume" means that playback will automatically resume when mousing off of subtitles.
+滑鼠懸停在字幕上時的自動暫停行為。「啟用並自動恢復」表示滑鼠移離字幕時會自動恢復播放。
 
-### Playback modes {#playback-modes}
+### 播放模式 {#playback-modes}
 
-Playback modes can be toggled with the [Playback keyboard shortcuts](#playback-keyboard-shortcuts).
+可以使用[播放鍵盤快捷鍵](#playback-keyboard-shortcuts)切換播放模式。
 
-### Playback rate {#playback-rate}
+### 播放速度 {#playback-rate}
 
-Controls the normal media playback speed, including the speed used inside subtitles while fast-forward is enabled. New playback always starts at this rate. Use the [Playback rate keyboard shortcuts](#playback-rate-keyboard-shortcuts) to adjust it while watching.
+控制一般媒體播放速度，包括快轉啟用時字幕內使用的速度。新的播放一律以此速度開始。觀看時可以使用[播放速度鍵盤快捷鍵](#playback-rate-keyboard-shortcuts)調整。
 
-### Show playback rate notification {#show-playback-rate-notification}
+### 顯示播放速度通知 {#show-playback-rate-notification}
 
-Shows a notification when the playback rate changes outside fast-forward playback.
+當播放速度在快轉播放以外變更時顯示通知。
 
-### Auto-pause preference {#auto-pause-preference}
+### 自動暫停偏好 {#auto-pause-preference}
 
-When auto-pause is enabled, whether to auto-pause at the start, end, or both edges of subtitles. When both edges and repeat are enabled, repeats pauses at the end before repeating, but the start pause is skipped to prevent double pausing.
+啟用自動暫停時，要在字幕開頭、結尾或兩端自動暫停。同時啟用兩端與重複時，會在結尾暫停後再重複，但會略過開頭暫停以避免雙重暫停。
 
-### Repeat count preference {#repeat-count-preference}
+### 重複播放次數偏好 {#repeat-count-preference}
 
-Controls how many times each subtitle repeats before playback continues. A value of `0` repeats indefinitely.
+控制每句字幕在播放繼續前重複的次數。值為 `0` 表示無限重複。
 
-### Repeats before showing subtitles {#repeats-before-showing-subtitles}
+### 顯示字幕前重複播放次數 {#repeats-before-showing-subtitles}
 
-Suppress subtitles in a repeating segment until it has repeated this many times. `0` adds no suppression, `1` removes suppression from the first repeat.
+在重複區段中，直到重複達此次數前都隱藏字幕。`0` 不增加隱藏，`1` 從第一次重複起取消隱藏。
 
-### Subtitle trigger start and end offsets {#subtitle-trigger-start-and-end-offsets}
+### 字幕觸發開始與結束偏移 {#subtitle-trigger-start-and-end-offsets}
 
-Offsets the subtitle start and end triggers used by auto-pause and repeat in milliseconds. These offsets are applied after the global subtitle offset. Start and end offsets can be configured independently; positive values trigger playback effects later, while negative values trigger them earlier. Each shifted edge is limited by the media and neighboring subtitle-event boundaries. If the shifted start and end cross, their chronological roles are swapped.
+以毫秒為單位偏移自動暫停與重複使用的字幕開始與結束觸發點。這些偏移會在全域字幕偏移之後套用。開始與結束偏移可以個別設定；正值會較晚觸發播放效果，負值則較早觸發。每個位移後的邊緣都受媒體與相鄰字幕事件邊界限制。如果位移後的開始與結束跨越彼此，它們的時間順序角色會互換。
 
-### Fast-forward minimum skip interval {#fast-forward-minimum-skip-interval}
+### 快轉模式最小略過間隔 {#fast-forward-minimum-skip-interval}
 
-Fast-forward for the full gap between subtitles when the gap is at least this long. Shorter gaps stay at the normal playback rate.
+當字幕間的空白至少這麼長時，整段空白都會快轉。較短的空白則維持正常播放速度。
 
-### Fast-forward playback rate {#fast-forward-playback-rate}
+### 快轉模式播放速度 {#fast-forward-playback-rate}
 
-How fast to fast-forward when fast-forward mode is enabled.
+啟用快轉模式時要快轉多快。
 
-### Condensed playback minimum skip interval {#condensed-playback-minimum-skip-interval}
+### 精簡模式最小略過間隔 {#condensed-playback-minimum-skip-interval}
 
-When condensed playback is enabled, skip to the next subtitle only if the next subtitle is at least this amount of time away.
+啟用精簡播放時，只有在下一句字幕至少相距這麼多時間時才跳到下一句字幕。
 
-### Subtitle gap trigger start and end offsets {#subtitle-gap-trigger-start-and-end-offsets}
+### 字幕間隔觸發開始與結束偏移 {#subtitle-gap-trigger-start-and-end-offsets}
 
-Offsets the subtitle gap triggers used by fast-forward and condensed playback. The gap start offset is non-negative and moves the trigger later from the moment the subtitle ends; the gap end offset is non-positive and moves the trigger earlier from the moment before the next subtitle. Each gap is limited by the media and neighboring subtitle-event boundaries.
+偏移快轉與精簡播放使用的字幕間隔觸發點。間隔開始偏移為非負值，會從字幕結束的時刻將觸發點往後移；間隔結束偏移為非正值，會從下一句字幕之前的時刻將觸發點往前移。每個間隔都受媒體與相鄰字幕事件邊界限制。
 
-### Auto-pause resume mode {#auto-pause-resume-mode}
+### 自動暫停恢復模式 {#auto-pause-resume-mode}
 
-Controls how an automatic pause finishes.
+控制自動暫停如何結束。
 
-- **Manual**: Playback stays paused until you resume it.
+- **手動**：播放會保持暫停，直到你恢復播放。
 
-- **Fixed**: Every automatic pause lasts for the same configured time.
-  - Controls [Fixed pause duration](#fixed-pause-duration) and [Resume delay after auto-pause](#resume-delay-after-auto-pause).
+- **固定時間**：每次自動暫停都持續相同的設定時間。
+  - 控制[固定暫停時間](#fixed-pause-duration)與[自動暫停後恢復延遲](#resume-delay-after-auto-pause)。
 
-- **Subtitle length**: The pause duration is calculated from the subtitle's character count. Only subtitles on seekable tracks are counted, so a translation track loaded alongside the target language does not inflate the pause.
-  - Controls [Minimum pause duration](#minimum-pause-duration), [Maximum pause duration](#maximum-pause-duration), [Pause time per character](#pause-time-per-character), and [Resume delay after auto-pause](#resume-delay-after-auto-pause).
+- **依字幕長度**：暫停時間會依字幕的字元數計算。只會計算可跳轉軌道上的字幕，因此與目標語言一起載入的翻譯軌道不會延長暫停時間。
+  - 控制[最短暫停時間](#minimum-pause-duration)、[最長暫停時間](#maximum-pause-duration)、[每字元暫停時間](#pause-time-per-character)與[自動暫停後恢復延遲](#resume-delay-after-auto-pause)。
 
-### Fixed pause duration {#fixed-pause-duration}
+### 固定暫停時間 {#fixed-pause-duration}
 
-The amount of time an automatic pause lasts in **Fixed** mode.
+在**固定時間**模式下自動暫停持續的時間。
 
-### Minimum pause duration {#minimum-pause-duration}
+### 最短暫停時間 {#minimum-pause-duration}
 
-The shortest pause allowed in **Subtitle length** mode, regardless of the subtitle's character count.
+**依字幕長度**模式下允許的最短暫停時間，無論字幕的字元數為何。
 
-### Maximum pause duration {#maximum-pause-duration}
+### 最長暫停時間 {#maximum-pause-duration}
 
-The longest pause allowed in **Subtitle length** mode. A value of `0` means there is no upper limit. A nonzero maximum cannot be lower than the minimum pause duration.
+**依字幕長度**模式下允許的最長暫停時間。值為 `0` 表示沒有上限。非零的最大值不得低於最短暫停時間。
 
-### Pause time per character {#pause-time-per-character}
+### 每字元暫停時間 {#pause-time-per-character}
 
-The number of milliseconds assigned to each character in **Subtitle length** mode. The character count multiplied by this value is clamped between the minimum and maximum pause durations.
+**依字幕長度**模式下為每個字元指定的毫秒數。字元數乘以這個值後會限制在最短與最長暫停時間之間。
 
-### Resume delay after auto-pause {#resume-delay-after-auto-pause}
+### 自動暫停後恢復延遲 {#resume-delay-after-auto-pause}
 
-In **Fixed** and **Subtitle length** modes, an automatic pause runs in two phases: the subtitle is shown for the configured pause duration, then hidden while playback stays paused for the resume delay. This setting controls the length of that second phase.
+在**固定時間**與**依字幕長度**模式下，自動暫停分為兩個階段：字幕會先顯示設定的暫停時間，接著隱藏，同時播放保持暫停直到恢復延遲結束。此設定控制第二階段的長度。
 
-### Show subtitles {#show-subtitles}
+### 顯示字幕 {#show-subtitles}
 
-- **When due**: Subtitles appear while their timing is active.
+- **隨時間軸正常顯示**：字幕會在其時間範圍內顯示。
 
-- **While paused**: Subtitles appear only when they are due and playback is paused.
+- **暫停時**：字幕只在時間已到且播放暫停時顯示。
 
-- **While manually paused**: Subtitles appear only when they are due and playback is manually paused.
+- **手動暫停時**：字幕只在時間已到且播放為手動暫停時顯示。
 
-## <a href={new URL('?view=settings#playback', project.urls.app).href}>Playback > Annotation</a> {#playback-annotation}
+## <a href={new URL('?view=settings#playback', project.urls.app).href}>播放 > 標註</a> {#playback-annotation}
 
-These settings use the word statuses, states, and frequencies from [Annotation](#annotation) for the selected subtitle track. The auto-pause, condensed, fast-forward, and repeat rules take effect while their playback modes are on. **No word filter** means no statuses or states are selected for that track. Rules apply per track: a seekable track without statuses or states selected for one of those modes keeps that mode's usual behavior, even when it plays alongside a track that has rules.
+這些設定會使用選取字幕軌道的[標註](#annotation)詞彙狀態、標記與詞頻。自動暫停、精簡、快轉與重複規則會在各自的播放模式開啟時生效。**無詞彙篩選**表示該軌道未選取任何狀態或標記。規則依軌道套用：可跳轉軌道若未為某個模式選取狀態或標記，該模式對它仍會維持一般行為，即使它與有規則的軌道一起播放也一樣。
 
-### Subtitle track {#playback-annotation-track}
+### 字幕軌道 {#playback-annotation-track}
 
-Selects the subtitle track whose annotation playback settings you are editing. The selected track is shared with the Annotation tab.
+選取正在編輯其標註播放設定的字幕軌道。選取的軌道會與標註分頁共用。
 
-### Select first matching word on pause {#select-first-matching-word-on-pause}
+### 暫停時選取第一個符合的詞彙 {#select-first-matching-word-on-pause}
 
-Selects the first word matching any chosen status or state whenever playback pauses, including manual pauses, and after seeking while paused. Leave the selection empty to disable this behavior. Selection happens in the video player, or in the subtitle player when no video is loaded or connected.
+每當播放暫停時（包括手動暫停），以及暫停狀態下跳轉後，選取第一個符合任何所選狀態或標記的詞彙。將選取範圍留空即可停用此行為。選取會發生在影片播放器，或在未載入／未連線影片時發生在字幕播放器。
 
-When an [annotation-based auto-pause rule](#auto-pause-subtitles-containing-these-words) causes the pause, its matching word is selected instead. This dropdown continues to control selection on manual pauses.
+當[以標註為依據的自動暫停規則](#auto-pause-subtitles-containing-these-words)造成暫停時，會改為選取符合該規則的詞彙。此下拉選單仍控制手動暫停時的選取。
 
-Each of the word rules below has its own status and state selection, word-count limit, and frequency limit. A word must have a selected status or state and satisfy both limits.
+下方每個詞彙規則都有自己的狀態與標記選取、詞數限制與詞頻限制。詞彙必須具有所選的狀態或標記，並同時符合兩項限制。
 
-### Auto-pause subtitles containing these words {#auto-pause-subtitles-containing-these-words}
+### 字幕包含這些詞彙時自動暫停 {#auto-pause-subtitles-containing-these-words}
 
-When auto-pause mode is on, pause only on subtitles containing a matching word and select the first matching word. This takes precedence over [**Select first matching word on pause**](#select-first-matching-word-on-pause) for automatic pauses; that dropdown still applies on manual pauses.
+開啟自動暫停模式時，只在包含符合詞彙的字幕上暫停，並選取第一個符合的詞彙。自動暫停時此設定優先於[**暫停時選取第一個符合的詞彙**](#select-first-matching-word-on-pause)；該下拉選單仍適用於手動暫停。
 
-### Repeat subtitles containing these words {#repeat-subtitles-containing-these-words}
+### 字幕包含這些詞彙時重複播放 {#repeat-subtitles-containing-these-words}
 
-When repeat mode is on, repeat only subtitles containing a matching word.
+開啟重複模式時，只重複包含符合詞彙的字幕。
 
-### Play subtitles containing these words in condensed mode {#play-subtitles-containing-these-words-in-condensed-mode}
+### 精簡模式下播放包含這些詞彙的字幕 {#play-subtitles-containing-these-words-in-condensed-mode}
 
-When condensed mode is on, keep subtitles containing a matching word in the condensed timeline. Skip through other subtitles.
+開啟精簡模式時，將包含符合詞彙的字幕保留在精簡時間軸中。其他字幕則快速跳過。
 
-### Play subtitles containing these words at normal speed in fast-forward mode {#play-subtitles-containing-these-words-at-normal-speed-in-fast-forward-mode}
+### 快轉模式下，包含這些詞彙的字幕以正常速度播放 {#play-subtitles-containing-these-words-at-normal-speed-in-fast-forward-mode}
 
-When fast-forward mode is on, play subtitles containing a matching word at the normal playback rate. Fast-forward through other subtitles.
+開啟快轉模式時，以正常播放速度播放包含符合詞彙的字幕。其他字幕則快轉通過。
 
-### Adjust fast-forward rate by comprehension {#adjust-fast-forward-rate-by-comprehension}
+### 依理解度調整快轉速度 {#adjust-fast-forward-rate-by-comprehension}
 
-While fast-forward mode is on, use the sentence comprehension score to choose the rate within a subtitle.
+快轉模式開啟時，使用句子理解度分數在字幕內選擇速度。
 
-At or below [**Minimum comprehension**](#minimum-comprehension), use the normal playback rate; at 100%, use the configured fast-forward rate. Rates between those points are interpolated.
+等於或低於[**最低理解度**](#minimum-comprehension)時使用正常播放速度；達到 100% 時使用設定的快轉速度。兩點之間的速度會依比例插值。
 
-Changing the speed in a comprehension-controlled subtitle changes the configured fast-forward rate, then recalculates the applied rate from comprehension. This also applies when comprehension keeps the subtitle at normal speed. Keyboard shortcuts and player speed controls use the same behavior; the normal rate is unchanged.
+在受理解度控制的字幕中變更速度會變更設定的快轉速度，然後依理解度重新計算套用速度。即使理解度讓字幕保持正常速度也適用。鍵盤快捷鍵與播放器速度控制項也使用相同行為；正常速度不會改變。
 
-### Minimum comprehension {#minimum-comprehension}
+### 最低理解度 {#minimum-comprehension}
 
-Sets the percentage where acceleration starts (0–99%, default 60%).
+設定開始加速的百分比（0–99%，預設 60%）。
 
-### Show these words during playback {#show-these-words-during-playback}
+### 播放時顯示這些詞彙 {#show-these-words-during-playback}
 
-Select the statuses and states whose words should remain visible.
+選取應保持可見其詞彙的狀態與標記。
 
-### Hide the entire subtitle when at least this percentage of words would be hidden {#whole-subtitle-hidden-percentage}
+### 當被隱藏詞彙達到此比例時，隱藏整句字幕 {#whole-subtitle-hidden-percentage}
 
-Hide the whole subtitle when at least this percentage of its words would be hidden by the show rule. For example, at **80%**, if four words in a five-word subtitle would be hidden, the entire subtitle is hidden, including the one word selected to show. Punctuation and other non-letter characters do not count.
+當字幕中將被顯示規則隱藏的詞彙達到此百分比時，隱藏整句字幕。例如在 **80%** 時，如果五個詞彙的字幕中有四個會被隱藏，整句字幕都會被隱藏，包括被選取要顯示的那個詞彙。標點與其他非字母字元不計入。
 
-### Hide non-matching words individually {#hide-non-matching-words-individually}
+### 個別隱藏不符合的詞彙 {#hide-non-matching-words-individually}
 
-When enabled, words that do not meet the show rule are hidden individually while the subtitle is below the whole-subtitle threshold. When disabled, the subtitle stays fully visible until the threshold is reached.
+啟用後，不符合顯示規則的詞彙會在字幕低於整句隱藏門檻時個別隱藏。停用時，字幕會保持完全可見，直到達到門檻。
 
-### Minimum words per selected category {#minimum-words-per-selected-category}
+### 每個選取類別的最少詞數 {#minimum-words-per-selected-category}
 
-Each selected category (such as **Uncollected** or **Ignored**) is counted separately within a subtitle. If its count is below this limit, words in that category do not trigger the rule. `0` disables the limit.
+每個選取類別（例如**未收集**或**已忽略**）會在一句字幕中分開計數。如果數量低於此限制，該類別的詞彙不會觸發規則。`0` 會停用限制。
 
-### Maximum words per selected category {#maximum-words-per-selected-category}
+### 每個選取類別的最多詞數 {#maximum-words-per-selected-category}
 
-Each selected category (such as **Uncollected** or **Ignored**) is counted separately within a subtitle. If its count exceeds this limit, words in that category do not trigger the rule. `0` disables the limit.
+每個選取類別（例如**未收集**或**已忽略**）會在一句字幕中分開計數。如果數量超過此限制，該類別的詞彙不會觸發規則。`0` 會停用限制。
 
-### Only when word frequency is at least {#only-when-word-frequency-is-at-least}
+### 詞頻不低於 {#only-when-word-frequency-is-at-least}
 
-A matching word must have a frequency at or above this value. Missing frequency counts as `1`. `0` disables the limit.
+符合的詞彙詞頻必須等於或高於此值。缺少詞頻時以 `1` 計算。`0` 會停用限制。
 
-### Only when word frequency is at most {#only-when-word-frequency-is-at-most}
+### 詞頻不高於 {#only-when-word-frequency-is-at-most}
 
-A matching word must have a frequency at or below this value. Missing frequency counts as `1`. `0` disables the limit.
+符合的詞彙詞頻必須等於或低於此值。缺少詞頻時以 `1` 計算。`0` 會停用限制。
 
-## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming video</a> (extension only) {#streaming-video}
+## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>串流影片</a>（僅限擴充功能） {#streaming-video}
 
-Streaming video settings are available only when the browser extension is installed.
+串流影片設定僅在安裝瀏覽器擴充功能時可用。
 
-### When loading subtitles, also open subtitle list via the app in a separate tab {#open-subtitle-list-in-tab}
+### 載入字幕時，於新分頁開啟字幕清單 {#open-subtitle-list-in-tab}
 
-Anytime subtitles are loaded into a video element, opens the website, and syncs the loaded subtitles with the website in a separate tab.
+每當字幕載入至影片元素時，在新分頁開啟網站並將已載入的字幕與網站同步。
 
-### App URL {#app-url}
+### 應用程式 URL {#app-url}
 
-Determines where the extension fetches some configuration, and what URL to open when syncing subtitles to the website running in a separate tab. Essentially the website URL.
+決定擴充功能從哪裡取得部分設定，以及將字幕同步至在新分頁執行的網站時要開啟什麼 URL。基本上就是網站 URL。
 
-### Enable controls overlay {#enable-controls-overlay}
+### 啟用控制懸浮層 {#enable-controls-overlay}
 
-Display the overlay UI on video elements with loaded subtitles.
+在已載入字幕的影片元素上顯示懸浮介面。
 
-### Display subtitles {#display-subtitles}
+### 顯示字幕 {#display-subtitles}
 
-Display loaded subtitles on video elements.
+在影片元素上顯示已載入的字幕。
 
-### Record audio when mining {#record-audio-when-mining}
+### 挖掘時錄製音訊 {#record-audio-when-mining}
 
-When mining a subtitle, record the audio covered by the subtitle for inclusion in the flashcard.
+挖掘字幕時，錄製字幕涵蓋的音訊以供記憶卡片使用。
 
-### Take screenshot when mining {#take-screenshot-when-mining}
+### 挖掘時截圖 {#take-screenshot-when-mining}
 
-When mining a subtitle, take a screenshot for inclusion in the flashcard.
+挖掘字幕時，擷取截圖以供記憶卡片使用。
 
-### Clean screenshot when mining {#clean-screenshot-when-mining}
+### 純淨截圖（隱藏頁面遮擋元素） {#clean-screenshot-when-mining}
 
-When mining a subtitle and screenshots are enabled, keep the screenshot "clean" by removing any HTML elements on top of the video element before taking the screenshot.
+挖掘字幕並啟用截圖時，在截圖前移除影片元素上方任何 HTML 元素，讓截圖保持「純淨」。
 
-### Crop screenshot when mining {#crop-screenshot-when-mining}
+### 挖掘時裁切截圖 {#crop-screenshot-when-mining}
 
-When mining a subtitle, crop the screenshot to the video element.
+挖掘字幕時，將截圖裁切至影片元素。
 
-### Image capture format {#streaming-image-capture-format}
+### 畫面擷取格式 {#streaming-image-capture-format}
 
-Specifies the image capture format for cards mined from streaming video. The additional option is "Animated WebP," which captures the video playing in the tab for the subtitle's time interval - including the audio padding - and saves it as an animated image, instead of a single screenshot.
+指定從串流影片挖掘卡片的畫面擷取格式。額外選項是「動態 WebP」，會在字幕時間區間內（包括音訊前後留白）擷取分頁中播放的影片，並儲存為動態圖片，而非單張截圖。
 
-Animated WebP is only used while [recording audio when mining](#record-audio-when-mining) is enabled, and otherwise a screenshot is taken as usual. It applies to every way of mining that records media, including manual recording started and stopped with the record keyboard shortcut, which captures everything up to the moment recording is stopped (up to 30 seconds). Only one recording can run at a time. Animated WebP is not available in Firefox, and videos protected by DRM can't be captured. The tab has to stay visible while the clip is being captured, since Chrome stops rendering hidden tabs.
+動態 WebP 僅在啟用[挖掘時錄製音訊](#record-audio-when-mining)時使用，否則會照常截圖。它適用於所有會錄製媒體的挖掘方式，包括使用錄音快捷鍵開始與停止的手動錄音；手動錄音會擷取到停止錄音的那一刻為止（最多 30 秒）。同一時間只能錄製一次。Firefox 不支援動態 WebP，受 DRM 保護的影片也無法擷取。擷取片段期間分頁必須保持可見，因為 Chrome 會停止轉譯隱藏的分頁。
 
-### Animated image FPS {#animated-image-fps}
+### 動態圖片影格率 (FPS) {#animated-image-fps}
 
-How many frames per second to capture for animated WebP images. Longer clips automatically use fewer frames to keep the card small. Only available when the Animated WebP image capture format is selected.
+動態 WebP 圖片每秒要擷取的畫格數。較長的片段會自動使用較少畫格以保持卡片小巧。僅在選取動態 WebP 畫面擷取格式時可用。
 
-### Animated image quality {#animated-image-quality}
+### 動態圖片品質 {#animated-image-quality}
 
-Quality of each frame of animated WebP images, from `0.1` to `1`. Higher is better looking but results in a larger file. Only available when the Animated WebP image capture format is selected.
+動態 WebP 圖片每個畫格的品質，範圍從 `0.1` 到 `1`。越高畫質越好，但檔案也越大。僅在選取動態 WebP 畫面擷取格式時可用。
 
-### Allow subtitle file drag-and-drop {#allow-subtitle-file-drag-and-drop}
+### 允許拖放字幕檔案 {#allow-subtitle-file-drag-and-drop}
 
-Allow subtitle files to be drag-and-dropped into video elements.
+允許將字幕檔案拖放至影片元素中。
 
-### Auto-load detected subtitles {#auto-load-detected-subtitles}
+### 自動載入偵測到的字幕 {#auto-load-detected-subtitles}
 
-If subtitle auto-detection is supported on the current website, load them automatically. If multiple tracks are detected, load the track for the preferred language. The preferred language is the one that was last loaded with the "remember these track choices" box checked.
+如果目前網站支援字幕自動偵測，就自動載入字幕。如果偵測到多個軌道，會載入偏好語言的軌道。偏好語言是上次勾選「記住此網站的軌道選擇」時載入的語言。
 
-### Prompt when auto-loading detected subtitles fails {#prompt-on-subtitle-autoload-failure}
+### 自動載入字幕失敗時提示 {#prompt-on-subtitle-autoload-failure}
 
-When automatic subtitle loading fails, prompt before trying to load detected subtitles.
+當自動載入字幕失敗時，在嘗試載入偵測到的字幕前先提示。
 
-## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming video > Pages</a> {#pages}
+## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>串流影片 > 頁面</a> {#pages}
 
-Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters.
+針對 YouTube、Netflix 等頁面專屬整合的設定。asbplayer 已為每個頁面預先設定預設值。頁面區段可修改這些預設值，包括附加網域、路徑／雜湊正規表示式、偏好或忽略的影片 CSS 選擇器、Shadow DOM 影片搜尋、空白 `src` 綁定、將影片 `src` 變更視為新影片，以及自動同步篩選條件。
 
-### Target language codes for machine translation (YouTube only) {#youtube-translation-languages}
+### 機器翻譯的目標語言代碼（僅限 YouTube） {#youtube-translation-languages}
 
-Specifies which target languages to use for YouTube's machine translation. When languages are specified here, additional tracks for each target language appear in the subtitle track selector.
+指定 YouTube 機器翻譯要使用的目標語言。在此指定語言時，字幕軌道選擇器中會為每個目標語言顯示額外的軌道。
 
-### All Other Sites {#all-other-sites}
+### 所有其他網站 {#all-other-sites}
 
-Allows configuring sites that do not have a built-in integration by host (for example, `example.com` or `localhost:8080`). For each host, you can enable generic or aggressive subtitle detection, configure subtitle sync filters (path/hash regexes and auto-loading), and control video detection options such as shadow root search, blank `src` videos, treating `src` changes as a new video, and preferred or ignored video CSS selectors. Sites with a built-in integration always take precedence and are configured in their own entry outside of this section.
+可依網域（例如 `example.com` 或 `localhost:8080`）設定沒有內建整合的網站。對每個網域，你可以啟用通用或強力的字幕偵測、設定字幕同步篩選條件（路徑／雜湊正規表示式與自動載入），以及控制影片偵測選項，例如 Shadow DOM 搜尋、`src` 為空的影片、將 `src` 變更視為新影片，以及偏好或忽略的影片 CSS 選擇器。有內建整合的網站一律優先，並會在獨立的項目中設定，而非此區段。
 
-## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Misc</a> {#misc}
+## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>雜項</a> {#misc}
 
-### Import/export settings {#import-export-settings}
+### 匯入／匯出設定 {#import-export-settings}
 
-Imports or exports settings as a `json` file.
+以 `json` 檔案匯入或匯出設定。
 
-### Theme {#theme}
+### 佈景主題 {#theme}
 
-Display all asbplayer in a light or dark theme.
+以淺色或深色佈景主題顯示整個 asbplayer。
 
-### Language {#language}
+### 語言 {#language}
 
-Language to display UI in.
+顯示介面使用的語言。
 
-Note: not all strings have been localized in every language that asbplayer supports. Unlocalized will be displayed in English. Feel free to help out with localization at the [Crowdin project](https://crowdin.com/project/asbplayer).
+注意：並非每種 asbplayer 支援的語言都已翻譯所有字串。未在地化的字串會以英文顯示。歡迎在 [Crowdin 專案](https://crowdin.com/project/asbplayer)協助翻譯。
 
-### Auto-maximize local video {#auto-maximize-local-video}
+### 自動最大化本機影片 {#auto-maximize-local-video}
 
-Automatically maximize the local video when the subtitle panel is opened.
+開啟字幕面板時自動最大化本機影片。
 
-### Show mining button in subtitle list {#show-mining-button-in-subtitle-list}
+### 在字幕清單中顯示挖掘按鈕 {#show-mining-button-in-subtitle-list}
 
-When enabled, shows a mining button next to each subtitle in the subtitle list.
+啟用後，會在字幕清單中每句字幕旁顯示挖掘按鈕。
 
-### Subtitle list timestamps {#subtitle-list-timestamps}
+### 字幕清單時間戳記 {#subtitle-list-timestamps}
 
-Controls how timestamps are displayed in the subtitle list.
+控制字幕清單中時間戳記的顯示方式。
 
-- **Hidden**: Not shown.
-- **Start**: Shows subtitle's start timestamp only.
-- **Start and end**: Shows both start and end timestamps of the subtitle.
+- **隱藏**：不顯示。
+- **開始時間**：只顯示字幕的開始時間。
+- **開始與結束時間**：同時顯示字幕的開始與結束時間。
 
-### Remember subtitle offset {#remember-subtitle-offset}
+### 記住字幕偏移 {#remember-subtitle-offset}
 
-When enabled, timing offset is "sticky." Subtitles are loaded with the last-used offset.
+啟用後，時間偏移會「固定保留」。載入字幕時會使用上次使用的偏移。
 
-### Remember last playback rate {#remember-last-playback-rate}
+### 記住上次播放速度 {#remember-last-playback-rate}
 
-Updates the playback rate setting when the rate is changed on a video. When disabled, playback still starts at the configured playback rate, but changes made while watching remain temporary.
+當影片上的速度變更時更新播放速度設定。停用時，播放仍會以設定的播放速度開始，但觀看時所做的變更只會暫時保留。
 
-### Remember last playback modes {#remember-last-playback-modes}
+### 記住上次的播放模式 {#remember-last-playback-modes}
 
-Restores the last enabled playback modes when loading playback again. When disabled, playback starts in normal mode.
+再次載入播放時還原上次啟用的播放模式。停用時，播放會以正常模式開始。
 
-### Auto-copy current subtitle to clipboard {#auto-copy-current-subtitle-to-clipboard}
+### 自動複製目前字幕至剪貼簿 {#auto-copy-current-subtitle-to-clipboard}
 
-Automatically copies subtitle to clipboard when it appears on screen. Useful for sending subtitles to apps that can monitor the clipboard.
+字幕出現在畫面上時自動複製到剪貼簿。適合將字幕傳送至可監視剪貼簿的應用程式。
 
-### Subtitle tracks eligible for auto-copy {#subtitle-tracks-eligible-for-auto-copy}
+### 允許自動複製的字幕軌 {#subtitle-tracks-eligible-for-auto-copy}
 
-Specifies which tracks will be auto-copied when the [Auto-copy current subtitle to clipboard](#auto-copy-current-subtitle-to-clipboard) setting is enabled.
+指定啟用[自動複製目前字幕至剪貼簿](#auto-copy-current-subtitle-to-clipboard)設定時，要自動複製哪些軌道。
 
-### Show preview thumbnails {#show-preview-thumbnails}
+### 顯示預覽縮圖 {#show-preview-thumbnails}
 
-Shows preview thumbnails in the subtitle list.
+在字幕清單中顯示預覽縮圖。
 
-### Subtitle above thumbnail {#subtitle-above-thumbnail}
+### 字幕顯示在縮圖上方 {#subtitle-above-thumbnail}
 
-Shows the subtitle above the preview thumbnail in the subtitle list.
+在字幕清單中將字幕顯示在預覽縮圖上方。
 
-### Subtitle regex filter {#subtitle-regex-filter}
+### 字幕正規表示式篩選器 {#subtitle-regex-filter}
 
-Substrings matched by this regex will be replaced by the value of [Subtitle regex filter text replacement](#subtitle-regex-filter-text-replacement)
+符合此正規表示式的子字串會被[字幕正規表示式篩選取代文字](#subtitle-regex-filter-text-replacement)的值取代
 
-### Subtitle regex filter text replacement {#subtitle-regex-filter-text-replacement}
+### 字幕正規表示式篩選取代文字 {#subtitle-regex-filter-text-replacement}
 
-Substrings matched by the regex above are replaced with the value of this setting. If left empty, matched substrings are simply removed.
+符合上述正規表示式的子字串會以此設定的值取代。如果留空，符合的子字串只會被移除。
 
-### Subtitle HTML {#subtitle-html}
+### 字幕 HTML {#subtitle-html}
 
-How to handle HTML that appears in subtitle files.
+如何處理字幕檔案中出現的 HTML。
 
-### Detect and Display Ruby {#detect-and-display-ruby}
+### 偵測並顯示注音（Ruby） {#detect-and-display-ruby}
 
-When enabled, asbplayer will automatically detect Netflix-style word readings and display them stylistically using `ruby` tags. Netflix-style readings frequently appear in Japanese subtitles and look like `花子（はなこ）` where a reading in parentheses follows a word.
+啟用後，asbplayer 會自動偵測 Netflix 風格的詞彙讀音，並使用 `ruby` 標籤以樣式化方式顯示。Netflix 風格的讀音經常出現在日文字幕中，形式為 `花子（はなこ）`，即在詞彙後方加上括號中的讀音。
 
-### Enable WebSocket client {#enable-websocket-client}
+### 啟用 WebSocket 用戶端 {#enable-websocket-client}
 
-Enables the WebSocket client. Allows asbplayer to be controlled using the WebSocket interface.
+啟用 WebSocket 用戶端。允許使用 WebSocket 介面控制 asbplayer。
 
-### WebSocket Server URL {#websocket-server-url}
+### WebSocket 伺服器 URL {#websocket-server-url}
 
-The URL of the WebSocket server to connect to when enabling the WebSocket client. Usually this would be a locally-running instance of the [pre-packaged WebSocket server](../guides/web-socket-server.md).
+啟用 WebSocket 用戶端時要連線的 WebSocket 伺服器 URL。通常是本機執行的[預先封裝 WebSocket 伺服器](../guides/web-socket-server.md)執行個體。
 
-### Mining history storage limit {#mining-history-storage-limit}
+### 挖掘紀錄儲存上限 {#mining-history-storage-limit}
 
-Limits the number of cards that can be saved in the mining history.
+限制挖掘紀錄中可儲存的卡片數量。
 
-### Name of the tab {#name-of-the-tab}
+### 分頁名稱 {#name-of-the-tab}
 
-The name to use for the app tab.
+應用程式分頁要使用的名稱。
 
-## Profiles {#profiles}
+## 設定檔 {#profiles}
 
-A settings profile is a completely different set of settings values. The active settings profile can be changed from the settings UI or from the **Load Subtitles** and **Anki Export** dialogs.
+設定檔是一組完全不同的設定值。使用中的設定檔可以從設定介面或**載入字幕**與 **Anki 匯出**對話框變更。

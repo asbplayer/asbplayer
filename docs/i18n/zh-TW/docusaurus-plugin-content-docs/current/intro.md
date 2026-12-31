@@ -4,44 +4,44 @@ sidebar_position: 1
 
 import project from '@site/src/project';
 
-# What is asbplayer? {#what-is-asbplayer}
+# asbplayer 是什麼？ {#what-is-asbplayer}
 
-## A language-learning assistant {#a-language-learning-assistant}
+## 語言學習助手 {#a-language-learning-assistant}
 
-**asbplayer** is a language-learning assistant that makes it easier to learn languages through subtitled videos. Its original author created for himself to help with learning Japanese using [AJATT](https://tatsumoto-ren.github.io/blog/whats-ajatt.html). It was then popularized in the [Refold](https://refold.la/) Japanese-learning community as a **sentence mining** and **subtitle** tool. However, asbplayer's feature set is always growing. With asbplayer you can:
+**asbplayer** 是一款語言學習助手，讓你透過附字幕的影片更輕鬆地學習語言。原作者為了搭配 [AJATT](https://tatsumoto-ren.github.io/blog/whats-ajatt.html) 學習日文而為自己開發了它。後來，它在 [Refold](https://refold.la/) 日語學習社群中作為**句子挖掘**與**字幕**工具而廣為人知。不過，asbplayer 的功能仍在不斷增加。使用 asbplayer，你可以：
 
-- **Easily create high-quality, multimedia flashcards** out of subtitled videos.
-- **Load text-selectable subtitles onto most video sources**, including streaming sources. You can use **auto-detected subtitles** on popular streaming services like Netflix and YouTube, or your own **subtitle files**. A generic fallback subtitle detection algorithm allows asbplayer to detect subtitles on 85% of all other streaming services.
-- **Seek through subtitles** using a **navigable subtitle list**.
-- **Utilize customizable [keyboard shortcuts](./reference/settings.md#keyboard-shortcuts)** to access most of asbplayer's features.
-- **Optimize language acquisition** with **playback modes** like:
-    - **Condensed playback**: Skip unsubtitled sections of video.
-    - **Fast-forward playback**: Fast-forward through unsubtitled sections of video.
-    - **Auto-pause**: Automatically pause at the beginning or end of every subtitle.
-    - **Repeat**: Automatically repeat subtitles indefinitely or for a specified number of times.
-- **Use customizable [recipes](./guides/recipes.md)** to create and import immersion presets with asbplayer's rich playback features.
-- **Annotate subtitles** with the help of tools such as [Yomitan](https://yomitan.wiki/)
-    - **Word styling** (color/underline/outline, etc.) based on a word's status (uncollected/unknown/learning, etc.) synced from Anki, WaniKani, and/or tracked locally in asbplayer.
-    - **Reading annotation** for reading displayed above each word or based on status.
-    - **Accent annotation** such as pitch accent.
-    - **Frequency annotation** for rank-based frequency displayed below each word or based on status.
-    - **Glossary annotation** for a short definition or explanation of the word.
-    - **Statistics and Comprehension** on your known words for the current media.
-    - **Adaptive Playback** that uses **playback modes** and the annotation data to optimize your learning experience.
-    - **Word browser** to manage local and view words synced from external sources.
-    - Many more features for future releases! Some planned features include:
-        - **Auto mining** on uncollected/unknown/learning words.
-        - **Rich Anki Card Creation** for generating high-quality flashcards from annotated subtitles.
-        - **Statistics and Comprehension** on your known words across media.
+- **輕鬆製作高品質的多媒體記憶卡片**，從附字幕的影片中挖掘內容。
+- **為大多數影片來源載入可選取文字的字幕**，包括串流來源。你可以在 Netflix、YouTube 等熱門串流服務使用**自動偵測的字幕**，或使用自己的**字幕檔案**。通用的備援字幕偵測演算法讓 asbplayer 能夠偵測其他 85% 串流服務的字幕。
+- **使用可導覽的字幕清單**在字幕之間跳轉。
+- **運用可自訂的[鍵盤快捷鍵](./reference/settings.md#keyboard-shortcuts)**存取 asbplayer 的大多數功能。
+- **透過各種播放模式最佳化語言習得**，例如：
+    - **精簡播放**：跳過影片中沒有字幕的片段。
+    - **快轉播放**：快速快轉影片中沒有字幕的片段。
+    - **自動暫停**：在每句字幕的開頭或結尾自動暫停。
+    - **重複**：自動無限重複或依指定次數重複字幕。
+- **使用可自訂的[方案](./guides/recipes.md)**，搭配 asbplayer 豐富的播放功能建立並匯入沉浸式學習預設。
+- **搭配 [Yomitan](https://yomitan.wiki/) 等工具標註字幕**
+    - 依詞彙狀態（未收集／未知／學習中等）設定**詞彙樣式**（顏色／底線／外框等）；狀態可從 Anki、WaniKani 同步，和／或在 asbplayer 本機追蹤。
+    - **讀音標註**：在每個詞彙上方顯示讀音，或依狀態顯示。
+    - **音調標註**：例如高低音調。
+    - **詞頻標註**：在每個詞彙下方顯示依排名的詞頻，或依狀態顯示。
+    - **詞彙釋義標註**：顯示詞彙的簡短定義或說明。
+    - 針對目前媒體的已知詞彙提供**統計與理解度**。
+    - **自適應播放**：使用**播放模式**與標註資料最佳化你的學習體驗。
+    - **詞彙瀏覽器**：管理本機詞彙並檢視從外部來源同步的詞彙。
+    - 未來版本還有更多功能！預計推出的功能包括：
+        - 針對未收集／未知／學習中的詞彙進行**自動挖掘**。
+        - **豐富的 Anki 製卡功能**：從已標註的字幕產生高品質記憶卡片。
+        - 跨媒體的已知詞彙**統計與理解度**。
 
-## A website and browser extension {#a-website-and-browser-extension}
+## 網站與瀏覽器擴充功能 {#a-website-and-browser-extension}
 
-In order to make asbplayer as widely available as possible, asbplayer comes in two different forms, a <a href={project.urls.app}>website</a> which works with local video files, and a <a href={project.extension.chrome.storeUrl}>browser extension</a> which works with streaming video. Neither one is required to use the other - however, they work together to make the asbplayer user experience as seamless as possible.
+為了讓 asbplayer 能盡可能廣泛地被使用，asbplayer 提供兩種形式：可搭配本機影片檔案的<a href={project.urls.app}>網站</a>，以及可搭配串流影片的<a href={project.extension.chrome.storeUrl}>瀏覽器擴充功能</a>。兩者並非必須搭配使用，但一起使用能讓 asbplayer 的使用體驗更加順暢。
 
-## Why use asbplayer? {#why-use-asbplayer}
+## 為什麼要使用 asbplayer？ {#why-use-asbplayer}
 
-- You want a way to watch videos with text-selectable subtitles.
-- You want a way to create high-quality, multimedia flashcards out of video and subtitle sources.
-- The video sources you are using are obscure and not supported by other similar tools.
-- You are somewhat tools-savvy. You will most likely need to combine asbplayer with other tools (like a dictionary app) for a complete language-learning toolset.
-- You don't want to pay money. asbplayer is free to use and open-source.
+- 你想要一種能收看附可選取文字字幕的影片的方法。
+- 你想要一種能從影片與字幕來源製作高品質多媒體記憶卡片的方法。
+- 你使用的影片來源較為小眾，其他類似工具不支援。
+- 你對工具稍微有些熟悉。你很可能需要將 asbplayer 與其他工具（例如字典應用程式）搭配使用，才能擁有完整的語言學習工具組。
+- 你不想花錢。asbplayer 免費使用且開源。

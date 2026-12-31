@@ -6,47 +6,47 @@ import project from '@site/src/project';
 import Screenshot from '@site/src/components/Screenshot';
 import BrowserPopup from '@site/src/components/BrowserPopup';
 
-# Loading subtitles {#loading-subtitles}
+# 載入字幕 {#loading-subtitles}
 
-The first step to using asbplayer is to load subtitles onto a video source.
+使用 asbplayer 的第一步是為影片來源載入字幕。
 
-## Streaming video {#streaming-video}
+## 串流影片 {#streaming-video}
 
-1. Install the extension from Google's <a href={project.extension.chrome.storeUrl}>web store</a> for Chromium-based browsers, the Mozilla <a href={project.extension.firefox.storeUrl}>addon store</a> for Firefox, or from the <a href={`${project.urls.repo}/releases/latest`}>GitHub release</a>.
+1. 從 Google <a href={project.extension.chrome.storeUrl}>線上應用程式商店</a>（適用於 Chromium 瀏覽器）、Mozilla <a href={project.extension.firefox.storeUrl}>附加元件商店</a>（適用於 Firefox），或從 <a href={`${project.urls.repo}/releases/latest`}>GitHub 發行版本</a>安裝擴充功能。
 
     :::warning
-    asbplayer is missing some features on Firefox. See the [Compatibility](../compatibility.md#extension) section.  
+    Firefox 上的 asbplayer 缺少部分功能。請參閱[相容性](../compatibility.md#extension)章節。
     :::
 
-2. Click 🧩 icon in browser toolbar → asbplayer → **Side Panel**
+2. 點擊瀏覽器工具列中的 🧩 圖示 → asbplayer → **側邊欄**
 
     <div>
         <BrowserPopup
             src="/img/generated/extension-popup.png"
-            alt="The asbplayer popup opened from the browser toolbar, with the Side Panel button's tooltip"
+            alt="從瀏覽器工具列開啟的 asbplayer 彈出視窗，顯示側邊欄按鈕的工具提示"
         />
     </div>
 
-3. Click **Load Subtitles** to load subtitles onto any video on the current page.
+3. 點擊**載入字幕**，為目前頁面上的任何影片載入字幕。
 
 <div style={{ display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
     <Screenshot
         src="/img/generated/side-panel-load-subtitles.png"
-        alt="The asbplayer side panel with the Load Subtitles button selected"
+        alt="asbplayer 側邊欄，其中載入字幕按鈕處於選取狀態"
         width={220}
     />
     <Screenshot
         src="/img/generated/subtitle-file-dialog.png"
-        alt="The asbplayer subtitle dialog opened over a video, with a detected subtitle track selected"
+        alt="在影片上方開啟的 asbplayer 字幕對話框，已選取偵測到的字幕軌道"
         width={460}
     />
 </div>
 
 ### Android {#android}
 
-See the [Android guide](../guides/mobile.md#android).
+請參閱 [Android 指南](../guides/mobile.md#android)。
 
-## Video files {#video-files}
+## 影片檔案 {#video-files}
 
-1. Open the <a href={project.urls.app}>website</a>.
-2. Drag-and-drop video and subtitle files into the website.
+1. 開啟<a href={project.urls.app}>網站</a>。
+2. 將影片與字幕檔案拖放至網站中。

@@ -5,87 +5,87 @@ sidebar_position: 9
 import project, { webSocketHttpUrl } from '@site/src/project';
 import CodeBlock from '@theme/CodeBlock';
 
-# WebSocket server {#websocket-server}
+# WebSocket 伺服器 {#websocket-server}
 
-asbplayer takes advantage of the two-way nature of WebSocket connections in order to expose an interface accessible from outside of the browser.
+asbplayer 利用 WebSocket 連線的雙向特性，提供可從瀏覽器外部存取的介面。
 
-In this design, asbplayer is a **WebSocket client** that maintains a connection with a **WebSocket server** that runs locally on the user's computer. The server then exposes an HTTP interface that triggers commands to asbplayer, the client. A technical reference on the pre-packaged server is [here](../reference/external-api.md).
+在此設計中，asbplayer 是**WebSocket 用戶端**，與在使用者電腦本機執行的 **WebSocket 伺服器**維持連線。伺服器接著提供 HTTP 介面，用來觸發傳送給用戶端 asbplayer 的指令。預先封裝伺服器的技術參考請見[此處](../reference/external-api.md)。
 
-The server was originally written to enable a one-click mining flow that enriches AnkiConnect `addNote` requests with asbplayer-supplied media, and so one of its primary functions is also as an **AnkiConnect proxy**.
+伺服器最初的設計目的是實現一鍵挖掘流程，使用 asbplayer 提供的媒體充實 AnkiConnect 的 `addNote` 請求，因此它的主要功能之一也是作為 **AnkiConnect 代理伺服器**。
 
 :::note
-The preferred way to do one-click mining is with the [asbplayer Anki add-on](./one-click-mining.md#install-the-asbplayer-anki-add-on). The AnkiConnect proxy described below is an alternative.
+一鍵挖掘的首選方式是使用 [asbplayer Anki 外掛](./one-click-mining.md#install-the-asbplayer-anki-add-on)。下方說明的 AnkiConnect 代理伺服器是另一種選擇。
 :::
 
-## Run the server {#run-the-server}
+## 執行伺服器 {#run-the-server}
 
-1. Clone the <a href={project.urls.repo}>asbplayer repo</a>.
+1. 複製 <a href={project.urls.repo}>asbplayer 儲存庫</a>。
 
     <CodeBlock language="bash">{`git clone ${project.urls.repo}.git asbplayer`}</CodeBlock>
 
-2. If not already installed, install [Golang](https://go.dev/dl/).
-3. Run the server:
+2. 如果尚未安裝，請安裝 [Golang](https://go.dev/dl/)。
+3. 執行伺服器：
 
     ```
     cd asbplayer/scripts/web-socket-server
     go run .
     ```
 
-The proxy is very lightweight, so it's fine to leave it running in the background. On Windows, [RBTray](https://github.com/benbuck/rbtray) can be used to minimise it to the taskbar.
+代理伺服器非常輕量，因此讓它在背景執行沒有問題。在 Windows 上，可以使用 [RBTray](https://github.com/benbuck/rbtray) 將其最小化至工作列。
 
-## Connect asbplayer to the server {#connect-asbplayer-to-the-server}
+## 將 asbplayer 連線至伺服器 {#connect-asbplayer-to-the-server}
 
-Configure and enable asbplayer's WebSocket client from the <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>misc settings</a>. By default, asbplayer is already pointed at the WebSocket server's default IP address and port, and so in general all that's required is to enable the WebSocket client.
+從<a href={new URL('?view=settings#misc-settings', project.urls.app).href}>雜項設定</a>設定並啟用 asbplayer 的 WebSocket 用戶端。asbplayer 預設已經指向 WebSocket 伺服器的預設 IP 位址與連接埠，因此一般來說只需要啟用 WebSocket 用戶端即可。
 
-## One-click mining with the AnkiConnect proxy {#one-click-mining-with-the-ankiconnect-proxy}
+## 透過 AnkiConnect 代理伺服器進行一鍵挖掘 {#one-click-mining-with-the-ankiconnect-proxy}
 
-Follow the directions on [Yomitan's website](https://yomitan.wiki/) to install Yomitan and configure it with a dictionary for your target language.
+依照 [Yomitan 網站](https://yomitan.wiki/)上的說明安裝 Yomitan，並為你的目標語言設定字典。
 
-Then configure Yomitan:
+然後設定 Yomitan：
 
-- The AnkiConnect URL should point at the AnkiConnect proxy rather than AnkiConnect. The default proxy URL is <code>{webSocketHttpUrl}</code>.
-- Yomitan should be using the same **Note Type** as asbplayer.
+- AnkiConnect URL 應指向 AnkiConnect 代理伺服器，而非 AnkiConnect。預設代理伺服器 URL 為 <code>{webSocketHttpUrl}</code>。
+- Yomitan 應使用與 asbplayer 相同的**筆記類型**。
 
-Mining sentences using Yomitan will create cards with word definition, image, and audio already provided. A truly one-click mining flow can be achieved if the proxy's `POST_MINE_ACTION` is `2` (update last card). See the [server configuration](#server-configuration) for details.
+使用 Yomitan 挖掘句子時，建立的卡片會已經包含詞彙釋義、圖片與音訊。如果代理伺服器的 `POST_MINE_ACTION` 為 `2`（更新上一張卡片），就能實現真正的一鍵挖掘流程。詳情請參閱[伺服器設定](#server-configuration)。
 
-To always use asbplayer's subtitle text for the Sentence field, enable [**Always use subtitle text for sentence field**](../reference/settings.md#always-use-subtitle-text-for-sentence-field) under **Mining** settings. This replaces the sentence text supplied by Yomitan with the mined subtitle text from all tracks.
+若要一律使用 asbplayer 的字幕文字作為句子欄位，請在**挖掘**設定中啟用[**一律將字幕文字填入句子欄位**](../reference/settings.md#always-use-subtitle-text-for-sentence-field)。這會以所有軌道中挖掘的字幕文字取代 Yomitan 提供的句子文字。
 
-## API reference {#api-reference}
+## API 參考 {#api-reference}
 
-See the [technical reference](../reference/external-api.md#commands) for a description of supported commands that can be sent to asbplayer over the WebSocket connection.
+針對可透過 WebSocket 連線傳送給 asbplayer 的支援指令說明，請參閱[技術參考](../reference/external-api.md#commands)。
 
-## HTTP-based API {#http-based-api}
+## 以 HTTP 為基礎的 API {#http-based-api}
 
-The WebSocket server implements an HTTP-based API which triggers the documented [commands](../reference/external-api#external-api).
+WebSocket 伺服器實作了以 HTTP 為基礎的 API，可觸發已記錄的[指令](../reference/external-api#external-api)。
 
-- `POST asbplayer/load-subtitles` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>script</a>)
-- `POST asbplayer/mine-subtitle` (argument specified as JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>script</a>)
-- `POST asbplayer/seek` (optional `mediaId` in the request body) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>script</a>)
-- `GET asbplayer/bound-media` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>script</a>)
-- `GET asbplayer/subtitles` (optional `?mediaId=...&trackNumbers=0,1`) (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>script</a>)
-- `GET asbplayer/mining-history` (<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>script</a>)
+- `POST asbplayer/load-subtitles`（請求主體可選用 `mediaId`）（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/load-subtitles`}>指令碼</a>）
+- `POST asbplayer/mine-subtitle`（引數以 JSON `{ fields, postMineAction, mediaId?, noteId?, asbplayerCardId? }` 指定）（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mine-subtitle`}>指令碼</a>）
+- `POST asbplayer/seek`（請求主體可選用 `mediaId`）（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/seek`}>指令碼</a>）
+- `GET asbplayer/bound-media`（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/bound-media`}>指令碼</a>）
+- `GET asbplayer/subtitles`（可選用 `?mediaId=...&trackNumbers=0,1`）（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/subtitles`}>指令碼</a>）
+- `GET asbplayer/mining-history`（<a href={`${project.urls.repo}/blob/main/scripts/web-socket-server/cli/mining-history`}>指令碼</a>）
 
-## AnkiConnect proxy {#ankiconnect-proxy}
+## AnkiConnect 代理伺服器 {#ankiconnect-proxy}
 
-The WebSocket server also functions as an AnkiConnect proxy that allows `addNote` requests to be enriched with asbplayer-provided context, such as audio and screenshots.
+WebSocket 伺服器也扮演 AnkiConnect 代理伺服器的角色，讓 `addNote` 請求可以使用 asbplayer 提供的內容（例如音訊與截圖）充實卡片。
 
-The proxy passes through all AnkiConnect requests as-is except for `addNote`. The proxy's specific behavior in the case of `addNote` depends on the value of `POST_MINE_ACTION` in the configuration documented below.
+除 `addNote` 外，代理伺服器會原樣傳遞所有 AnkiConnect 請求。在 `addNote` 的情況下，代理伺服器的具體行為取決於下方說明的設定中的 `POST_MINE_ACTION` 值。
 
-## Server configuration {#server-configuration}
+## 伺服器設定 {#server-configuration}
 
-The server is configured with an `.env` file placed next to it in the same directory. Below is an example file with explanation.
+伺服器透過放在同目錄、與它相鄰的 `.env` 檔案進行設定。以下是附有說明的範例檔案。
 
 ```
-# Port that the proxy will listen on
+# 代理伺服器將監聽的連接埠
 PORT=8766
 
 # AnkiConnect URL
 ANKI_CONNECT_URL=http://127.0.0.1:8765
 
-# Action for asbplayer to take when the proxy receives an addNote request
-# 0 = 'None'
-# 1 = 'Open Anki dialog'
-# 2 = 'Update last card' (updates last card with asbplayer media AFTER passing through original addNote request)
-# 3 = 'Export card'
+# 代理伺服器收到 addNote 請求時 asbplayer 要執行的動作
+# 0 = '無'
+# 1 = '開啟 Anki 對話框'
+# 2 = '更新上一張卡片'（在傳遞原始 addNote 請求後，使用 asbplayer 媒體更新上一張卡片）
+# 3 = '匯出卡片'
 POST_MINE_ACTION=2
 ```
