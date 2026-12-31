@@ -212,7 +212,8 @@
         "hideSubtitlePlayer": "Piilota tekstityslista",
         "currentTimestamp": "Nykyisen aikaleima",
         "showBlurOverlay": "Show Blur Overlay",
-        "hideBlurOverlay": "Hide Blur Overlay"
+        "hideBlurOverlay": "Hide Blur Overlay",
+        "unloadVideo": "Poista Video"
     },
     "copyHistory": {
         "blank": "Tyhjä",
@@ -379,7 +380,7 @@
     },
     "landing": {
         "cta": "Vedä ja pudota tekstitys ja media tiedostot, tai <1>browse</1>.",
-        "extensionNotInstalled": "Asenna <1>laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
+        "extensionNotInstalled": "Asenna <1>Chrome-laajennus</1> synkronoidaksesi tekstitykset suoratoistovideon kanssa.",
         "extensionUpdateAvailable": "Laajennus <1>päivitys</1> on saatavilla.",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Ei tekstityksiä",
@@ -880,5 +881,8 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "subtitlePlayer": {
+        "multiSubtitleSelectHelp": "Napsauta, pidä ja vedä useiden tekstitysten louhintaan"
     }
 }

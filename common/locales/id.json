@@ -212,7 +212,8 @@
         "hideSubtitlePlayer": "Sembunyikan Daftar Takarir",
         "currentTimestamp": "Penanda Waktu Saat Ini",
         "showBlurOverlay": "Tampilkan Overlay Blur",
-        "hideBlurOverlay": "Sembunyikan Overlay Blur"
+        "hideBlurOverlay": "Sembunyikan Overlay Blur",
+        "unloadVideo": "Lepaskan Video"
     },
     "copyHistory": {
         "blank": "Kosong",
@@ -379,7 +380,7 @@
     },
     "landing": {
         "cta": "Seret dan letakkan berkas takarir dan media, atau <1>jelajahi</1>.",
-        "extensionNotInstalled": "Pasang <1>ekstensi</1> untuk menyinkronkan takarir dengan video streaming.",
+        "extensionNotInstalled": "Pasang <1>ekstensi Chrome</1> untuk menyinkronkan takarir dengan video streaming.",
         "extensionUpdateAvailable": "Tersedia <1>pembaruan</1> untuk ekstensi.",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Tidak ada takarir",
@@ -880,5 +881,8 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "subtitlePlayer": {
+        "multiSubtitleSelectHelp": "Klik, tahan, dan seret untuk menambang beberapa takarir sekaligus"
     }
 }

@@ -379,7 +379,7 @@
     },
     "landing": {
         "cta": "Untertitel und Medien hierher ziehen oder <1>suchen</1>",
-        "extensionNotInstalled": "Installiere die <1>Erweiterung</1>",
+        "extensionNotInstalled": "Installiere die <1>Chrome-Erweiterung</1>",
         "extensionUpdateAvailable": "Ein <1>Update</1> ist verfügbar",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "No subtitles",
