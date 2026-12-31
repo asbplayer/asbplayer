@@ -730,11 +730,15 @@ export class Anki {
         const exportableImage =
             this.settingsProvider.imageField && image && image.error === undefined ? image : undefined;
 
+        const customAnkiFields = this.settingsProvider.customAnkiFields;
+        const mappedCustomFieldValues = Object.entries(customFieldValues ?? {}).filter(([name]) =>
+            Object.hasOwn(customAnkiFields, name)
+        );
         const [encodedAudio, encodedImage, resolvedCustomFieldValues] = await Promise.all([
             this._encodeMedia(exportableAudio, 'audio'),
             this._encodeMedia(exportableImage, image?.extension === 'webm' ? 'clip' : 'image'),
             Promise.all(
-                Object.entries(customFieldValues ?? {}).map(async ([name, value]) => {
+                mappedCustomFieldValues.map(async ([name, value]) => {
                     const result: RenderedCustomField =
                         typeof value === 'string' ? { value, diagnostics: [], unresolved: [] } : await value.resolve();
                     return [name, result] as const;

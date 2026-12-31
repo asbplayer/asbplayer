@@ -16,6 +16,7 @@ import type {
 } from '@project/common/settings';
 import type { GenericParseType, GlobalState, OnlineSubtitleSourceConfig } from '@project/common/global-state';
 import type { FieldDiagnostic } from '@project/common/custom-field-template/diagnostics';
+import type { LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type {
     RectModel,
@@ -277,7 +278,7 @@ export interface CardExportedMessage extends Message, CardModel {
     readonly cardName: string;
     readonly isBulkExport?: boolean;
     readonly skippedDuplicate?: boolean;
-    readonly exportError?: string;
+    readonly exportError?: LocalizedErrorPayload<FieldDiagnostic>;
     readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
@@ -1011,19 +1012,9 @@ interface NotifyErrorMessageBase extends Message {
     readonly command: 'notify-error';
 }
 
-export type NotifyErrorMessage = NotifyErrorMessageBase &
-    (
-        | {
-              readonly message: string;
-              readonly locKey?: never;
-              readonly locParams?: never;
-          }
-        | {
-              readonly locKey: string;
-              readonly locParams: Readonly<Record<string, string>>;
-              readonly message?: never;
-          }
-    );
+export interface NotifyErrorMessage extends NotifyErrorMessageBase {
+    readonly error: LocalizedErrorPayload<FieldDiagnostic>;
+}
 
 export interface RequestMobileOverlayModelMessage extends Message {
     readonly command: 'request-mobile-overlay-model';

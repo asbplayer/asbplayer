@@ -15,8 +15,8 @@ import type { AnkiSettings, SettingsProvider } from '@project/common/settings';
 import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
 import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
-import { CustomFieldTemplateError } from '@project/common/custom-field-template';
-import { LocalizedError } from '@project/common/util/localized-error';
+import { errorToPayload } from '@project/common/util/localized-error-payload';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import { send, sendToTab } from '@project/extension/src/services/messaging';
 
@@ -139,7 +139,7 @@ export class CardPublisher {
                 return;
             }
             // If we're in the middle of a bulk export, a failure will hang the app.
-            // Signal an error and keep going to avoid this.
+            // Signal an error and keep going to avoid this. Failed exports omit warnings.
             const cardExportedCommand: ExtensionToVideoCommand<CardExportedMessage> = {
                 sender: 'asbplayer-extension-to-video',
                 message: {
@@ -148,8 +148,7 @@ export class CardPublisher {
                     cardName: '',
                     isBulkExport: true,
                     skippedDuplicate: false,
-                    exportError: e instanceof Error ? e.message : 'Unknown error',
-                    diagnostics: e instanceof CustomFieldTemplateError ? e.diagnostics : undefined,
+                    exportError: errorToPayload<FieldDiagnostic>(e),
                 },
                 src,
             };
@@ -240,21 +239,12 @@ export class CardPublisher {
     }
 
     private _notifyError(e: unknown, src: string | undefined, tabId: number) {
-        const notifyErrorMessage: NotifyErrorMessage =
-            e instanceof LocalizedError
-                ? {
-                      command: 'notify-error',
-                      locKey: e.locKey,
-                      locParams: e.locParams,
-                  }
-                : {
-                      command: 'notify-error',
-                      message: e instanceof Error ? e.message : typeof e === 'string' ? e : String(e),
-                  };
-
         const notifyErrorCommand: ExtensionToVideoCommand<NotifyErrorMessage> = {
             sender: 'asbplayer-extension-to-video',
-            message: notifyErrorMessage,
+            message: {
+                command: 'notify-error',
+                error: errorToPayload<FieldDiagnostic>(e),
+            },
             src,
         };
         sendToTab(tabId, notifyErrorCommand);

@@ -146,7 +146,11 @@ class FieldRenderState {
 }
 
 const signatureFor = (source: string, context: ExprContext, dependencies: readonly ContextDependency[]): string =>
-    JSON.stringify([source, dependencies.map((dependency) => dependencyValue(context, dependency))]);
+    JSON.stringify([
+        source,
+        dependencies.map((dependency) => dependencyValue(context, dependency)),
+        context.annotationsAvailable ?? null,
+    ]);
 
 // Null-prototype records keep user-defined field names such as `constructor`,
 // `toString`, and `__proto__` from colliding with inherited Object members.

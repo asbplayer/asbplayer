@@ -96,7 +96,7 @@ export const useMediaSources = ({
     const pickerErrorMessage = useMemo(() => {
         if (selectionError?.kind === 'selection') {
             return selectionError.error instanceof LocalizedError
-                ? t(selectionError.error.locKey, selectionError.error.locParams)
+                ? selectionError.error.localize(t)
                 : t('info.error', { message: selectionError.error.message });
         }
         if (selectionError?.kind === 'embedded' || discoveryError) return t('error.embeddedSubtitlesLoadFailed');

@@ -307,7 +307,7 @@ export type ContextValueName = keyof typeof contextValues;
  */
 export type ExprContext = { readonly [Name in ContextValueName]: string } & {
     readonly surroundingWindow: SurroundingSubtitles;
-    readonly annotationsAvailable?: boolean;
+    readonly annotationsAvailable: boolean;
 };
 
 export function buildExprContext(input: FieldTemplateContext): ExprContext {

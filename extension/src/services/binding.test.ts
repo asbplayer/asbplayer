@@ -3331,6 +3331,38 @@ describe('Binding playback mode integration', () => {
         binding.unbind();
     });
 
+    it('does not show per-card notifications for bulk card exports', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const modified = vi
+            .spyOn(binding.subtitleController.subtitleAnnotations, 'ankiCardWasModified')
+            .mockImplementation(() => undefined);
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'card-exported',
+                        isBulkExport: true,
+                        cardName: 'Note 1',
+                        subtitle: makeSubtitle({ text: 'cue' }),
+                        surroundingSubtitles: [],
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+
+        expect(notification).not.toHaveBeenCalled();
+        expect(modified).toHaveBeenCalled();
+        binding.unbind();
+    });
+
     it('shows notify-error diagnostics at error severity', async () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
@@ -3344,8 +3376,11 @@ describe('Binding playback mode integration', () => {
                     src: binding.registeredVideoSrc,
                     message: {
                         command: 'notify-error',
-                        locKey: 'info.error',
-                        locParams: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+                        error: {
+                            kind: 'localized',
+                            locKey: 'info.error',
+                            locParams: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+                        },
                     },
                 },
                 {},
@@ -3365,7 +3400,7 @@ describe('Binding playback mode integration', () => {
                 {
                     sender: 'asbplayer-extension-to-video',
                     src: binding.registeredVideoSrc,
-                    message: { command: 'notify-error', message: 'Plain error' },
+                    message: { command: 'notify-error', error: { kind: 'text', message: 'Plain error' } },
                 },
                 {},
                 () => undefined
@@ -3375,6 +3410,32 @@ describe('Binding playback mode integration', () => {
             severity: 'error',
             locKey: 'info.error',
             replacements: { message: 'Plain error' },
+        });
+
+        notification.mockClear();
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'notify-error',
+                        error: {
+                            kind: 'diagnostics',
+                            locKey: 'info.error',
+                            diagnostics: [{ field: 'Hint', severity: 'error', message: 'Bad template' }],
+                            message: 'Hint: Bad template',
+                        },
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Hint: Bad template' },
         });
         binding.unbind();
     });

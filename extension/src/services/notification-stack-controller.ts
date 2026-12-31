@@ -164,6 +164,9 @@ export class NotificationStackController {
             input.autoHideDuration === undefined
                 ? defaultNotificationAutoHideDurationMs[severity]
                 : input.autoHideDuration;
+        const existingIndex = this.entries.findIndex((candidate) => candidate.key === key);
+        const existing = existingIndex >= 0 ? this.entries[existingIndex] : undefined;
+        const pauseOnHover = input.pauseOnHover ?? existing?.pauseOnHover ?? false;
         const entry: Entry = {
             key,
             severity,
@@ -174,13 +177,12 @@ export class NotificationStackController {
             action: input.action,
             onDismiss: input.onDismiss,
             onTimeout: input.onTimeout,
-            pauseOnHover: input.pauseOnHover ?? false,
+            pauseOnHover,
             evictionExempt: input.evictionExempt ?? false,
             autoHideDuration,
-            hovered: false,
+            hovered: existing?.hovered === true && pauseOnHover,
         };
 
-        const existingIndex = this.entries.findIndex((candidate) => candidate.key === key);
         if (existingIndex >= 0) {
             this.clearTimer(this.entries[existingIndex]);
             this.entries[existingIndex] = entry;
@@ -206,7 +208,7 @@ export class NotificationStackController {
             }
         }
 
-        if (entry.autoHideDuration !== null) {
+        if (entry.autoHideDuration !== null && !entry.hovered) {
             this.scheduleTimer(entry, entry.autoHideDuration);
         }
         this.render();

@@ -421,7 +421,7 @@ function App({
 
             let text: string;
             if (message instanceof LocalizedError) {
-                text = t(message.locKey, message.locParams) ?? '<failed to localize error>';
+                text = message.localize(t) ?? '<failed to localize error>';
             } else if (message instanceof Error) {
                 text = message.message;
             } else if (typeof message === 'string') {
@@ -598,9 +598,7 @@ function App({
                 );
                 if (warnings.length > 0) {
                     notifications.push({
-                        message: formatFieldDiagnostics(warnings, (locKey, locParams) =>
-                            locParams === undefined ? t(locKey) : t(locKey, { ...locParams })
-                        ),
+                        message: formatFieldDiagnostics(warnings, t),
                         severity: 'warning',
                     });
                 }

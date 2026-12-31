@@ -365,6 +365,42 @@ describe('Alert', () => {
         expect(onNotificationClose).toHaveBeenCalledWith('timed', 'timeout');
     });
 
+    it('does not reset an unchanged keyed sibling timer when another notification updates', () => {
+        const notifications = (firstMessage: string) => [
+            { key: 'first', message: firstMessage, severity: 'info' as const, autoHideDuration: 3000 },
+            { key: 'second', message: 'Second', severity: 'info' as const, autoHideDuration: 3000 },
+        ];
+
+        renderNotifications(notifications('First'));
+        act(() => void vi.advanceTimersByTime(2000));
+        renderNotifications(notifications('First updated'));
+
+        act(() => void vi.advanceTimersByTime(1000));
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(container.querySelectorAll('[role="alert"]').length).toBe(1);
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe('First updated');
+    });
+
+    it('replaces a closing keyed alert when the same key is re-added before exit finishes', () => {
+        renderNotifications([{ key: 'notice', message: 'First', severity: 'info' }], undefined, {
+            closeOmittedKeyedNotifications: true,
+        });
+        renderNotifications([], undefined, { closeOmittedKeyedNotifications: true });
+
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+
+        renderNotifications([{ key: 'notice', message: 'Second', severity: 'info' }], undefined, {
+            closeOmittedKeyedNotifications: true,
+        });
+
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe('Second');
+
+        act(() => void vi.advanceTimersByTime(1000));
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe('Second');
+    });
+
     it('keeps closing keyed alerts in place during their exit animation', () => {
         renderNotifications(
             [

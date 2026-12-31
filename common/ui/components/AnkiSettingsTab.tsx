@@ -5,7 +5,7 @@ import DeckFieldTutorialBubble from '@project/common/ui/components/DeckFieldTuto
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import { Trans, useTranslation } from 'react-i18next';
 import AnkiSelect from '@project/common/ui/components/AnkiSelect';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TutorialBubble from '@project/common/ui/components/TutorialBubble';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -38,6 +38,33 @@ import { LocalizedError } from '@project/common/util/localized-error';
 
 const defaultDeckName = 'Sentences';
 const maskApiToken = (apiToken: string) => '•'.repeat(Array.from(apiToken).length);
+
+const collectCustomFieldTemplateErrors = (
+    fields: CustomAnkiFieldSettings,
+    cache: Map<string, readonly string[]>
+): Map<string, string> => {
+    const errors = new Map<string, string>();
+
+    for (const [name, field] of Object.entries(fields)) {
+        const template = field.template;
+
+        if (template === undefined || template.trim() === '') continue;
+
+        let templateErrors = cache.get(template);
+
+        if (templateErrors === undefined) {
+            const compiled = compileTemplateUncached(template);
+            templateErrors = compiled.ok ? [] : compiled.errors;
+            cache.set(template, templateErrors);
+        }
+
+        if (templateErrors.length > 0) {
+            errors.set(name, templateErrors[0] ?? 'Invalid template');
+        }
+    }
+
+    return errors;
+};
 
 const defaultNoteType = {
     modelName: 'Sentence Card',
@@ -164,6 +191,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [fieldNames, setFieldNames] = useState<string[]>();
     const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] = useState<{ name: string }>();
     const [testCardError, setTestCardError] = useState<string>();
+    const templateErrorCache = useRef(new Map<string, readonly string[]>());
     const handleCloseCustomFieldTemplate = useCallback(() => setCustomFieldTemplateDialogState(undefined), []);
     const handleOpenCustomFieldTemplate = useCallback((name: string) => {
         setCustomFieldTemplateDialogState({ name });
@@ -487,7 +515,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
             setTestCardError(undefined);
         } catch (error) {
             if (error instanceof LocalizedError) {
-                setTestCardError(t(error.locKey, error.locParams) ?? '<failed to localize error>');
+                setTestCardError(error.localize(t) ?? '<failed to localize error>');
             } else if (error instanceof Error) {
                 setTestCardError(error.message);
             } else {
@@ -497,21 +525,10 @@ const AnkiSettingsTab: React.FC<Props> = ({
     }, [tutorialStep, settings, isMobile, testCard, onTutorialStepChanged, t]);
 
     const ankiFieldModels = sortedAnkiFieldModels(settings);
-    const customFieldTemplateErrors = useMemo(() => {
-        const errors = new Map<string, string>();
-
-        for (const [name, field] of Object.entries(customAnkiFieldSettings)) {
-            const template = field.template;
-
-            if (template === undefined || template.trim() === '') continue;
-
-            const compiled = compileTemplateUncached(template);
-
-            if (!compiled.ok) errors.set(name, compiled.errors[0] ?? 'Invalid template');
-        }
-
-        return errors;
-    }, [customAnkiFieldSettings]);
+    const customFieldTemplateErrors = useMemo(
+        () => collectCustomFieldTemplateErrors(customAnkiFieldSettings, templateErrorCache.current),
+        [customAnkiFieldSettings]
+    );
     const ankiConnectApiKeyVisible = showAnkiConnectApiKey || !ankiConnectApiKey;
 
     return (

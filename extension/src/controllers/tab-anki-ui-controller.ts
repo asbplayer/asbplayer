@@ -256,9 +256,7 @@ export class TabAnkiUiController {
         if (warnings.length > 0) {
             this._viewportNotificationStack.notify({
                 severity: 'warning',
-                text: formatFieldDiagnostics(warnings, (locKey, locParams) =>
-                    locParams === undefined ? i18n.t(locKey) : i18n.t(locKey, { ...locParams })
-                ),
+                text: formatFieldDiagnostics(warnings, i18n.t),
             });
         }
     }

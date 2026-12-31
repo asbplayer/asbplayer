@@ -119,7 +119,7 @@ const fallbackCallSubject = (name: string, params: readonly hbs.AST.Expression[]
 
 class Renderer {
     private suppressedEffects = false;
-    private readonly warnings = new Set<string>();
+    private readonly diagnosticKeys = new Set<string>();
     private readonly lineStarts: readonly number[];
 
     constructor(
@@ -139,16 +139,25 @@ class Renderer {
         return this.suppressedEffects;
     }
 
+    private addDiagnostic(diagnostic: Diagnostic): void {
+        const key =
+            diagnostic.locKey !== undefined
+                ? JSON.stringify([
+                      diagnostic.severity,
+                      diagnostic.locKey,
+                      diagnostic.locParams ?? null,
+                      diagnostic.subject ?? null,
+                  ])
+                : JSON.stringify([diagnostic.severity, diagnostic.message]);
+
+        if (this.diagnosticKeys.has(key)) return;
+        this.diagnosticKeys.add(key);
+        this.diagnostics.push(diagnostic);
+    }
+
     private warn(content: WarningContent | string): void {
         const warning: WarningContent = typeof content === 'string' ? { message: content } : content;
-        const key =
-            warning.locKey !== undefined
-                ? JSON.stringify([warning.locKey, warning.locParams ?? null, warning.subject ?? null])
-                : warning.message;
-
-        if (this.warnings.has(key)) return;
-        this.warnings.add(key);
-        this.diagnostics.push({ severity: 'warning', ...warning });
+        this.addDiagnostic({ severity: 'warning', ...warning });
     }
 
     private readContext(name: string): string {
@@ -235,7 +244,7 @@ class Renderer {
                     if (preview.effectsSuppressed) {
                         if (this.markUnresolved(previewReferences)) return '';
                     } else {
-                        this.diagnostics.push(...previewDiagnostics);
+                        for (const diagnostic of previewDiagnostics) this.addDiagnostic(diagnostic);
                         return outputValue(
                             await this.callHelper(name, [normalizeParam(previewBody)], previewReferences, name)
                         );
@@ -266,14 +275,16 @@ class Renderer {
     }
 
     private markUnresolved(references: Iterable<ContextValueName>): boolean {
+        let hasUnresolved = false;
+
         for (const dependency of references) {
             if (this.readContext(dependency) === '') {
                 this.unresolved.add(dependency);
-                return true;
+                hasUnresolved = true;
             }
         }
 
-        return false;
+        return hasUnresolved;
     }
 
     private async resolveCondition(expression: hbs.AST.Expression | undefined): Promise<ExprValue> {
@@ -372,7 +383,7 @@ class Renderer {
             return value;
         } catch (e) {
             if (e instanceof OutputLimitError) throw e;
-            this.diagnostics.push({ severity: 'error', message: `Function "${name}" failed: ${errorMessage(e)}` });
+            this.addDiagnostic({ severity: 'error', message: `Function "${name}" failed: ${errorMessage(e)}` });
             if (memoized) this.cache.set(key, '');
             return '';
         }

@@ -4,9 +4,12 @@ import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { send } from '@project/extension/src/services/messaging';
-import { diagnosticMessage } from '@project/common/custom-field-template';
-import type { DiagnosticTranslator, FieldDiagnostic } from '@project/common/custom-field-template';
+import { diagnosticMessage, fieldDiagnosticErrorNotification } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import { errorToPayload } from '@project/common/util/localized-error-payload';
+import type { LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
 import i18n from 'i18next';
+import type { TFunction } from 'i18next';
 
 export interface BulkExportStartedPayload extends Message {
     command: 'bulk-export-started';
@@ -22,7 +25,7 @@ export const maxBulkWarningSummaryLength = 1000;
 
 export const formatBulkWarningSummary = (
     entries: Iterable<BulkWarningSummaryEntry>,
-    translate?: DiagnosticTranslator
+    translate?: TFunction
 ): string | undefined => {
     let summary = '';
 
@@ -49,6 +52,7 @@ export default class BulkExportController {
     private _queue: number[] = [];
     private _currentIndex = 0;
     private _inFlight = false;
+    private _copyAttempt = 0;
     private _warnings = new Map<string, BulkWarningSummaryEntry>();
     private _listener?: (
         message: any,
@@ -82,16 +86,15 @@ export default class BulkExportController {
                     return false;
                 }
 
-                this._addWarnings(exported.diagnostics);
-                this._inFlight = false;
-                this._currentIndex++;
-
                 if (exported.exportError) {
                     asbError('anki/export', 'Bulk export error:', exported.exportError);
-                    if (exported.diagnostics?.some((diagnostic) => diagnostic.severity === 'error')) {
-                        this._context.notification({ severity: 'error', text: exported.exportError });
-                    }
-                } else if (exported.skippedDuplicate) {
+                    this._failCurrentExport(exported.exportError);
+                    return false;
+                }
+
+                this._addWarnings(exported.diagnostics);
+
+                if (exported.skippedDuplicate) {
                     this._context.notification({
                         locKey: 'info.cardNotExported',
                         replacements: {
@@ -102,7 +105,7 @@ export default class BulkExportController {
                     this._notifyProgress();
                 }
 
-                this._sendNext();
+                this._advanceCurrentExport();
             }
 
             return false;
@@ -220,9 +223,7 @@ export default class BulkExportController {
     private _flushWarnings(): void {
         if (this._warnings.size === 0) return;
 
-        const text = formatBulkWarningSummary(this._warnings.values(), (locKey, locParams) =>
-            locParams === undefined ? i18n.t(locKey) : i18n.t(locKey, { ...locParams })
-        );
+        const text = formatBulkWarningSummary(this._warnings.values(), i18n.t);
         this._warnings.clear();
 
         if (text !== undefined) {
@@ -268,10 +269,32 @@ export default class BulkExportController {
         };
 
         this._inFlight = true;
+        const attempt = ++this._copyAttempt;
         // Use Binding public wrapper to trigger the record-and-forward flow
         this._context.copySubtitleForBulk(copyMsg).catch((error) => {
             asbError('anki/export', 'Bulk export subtitle copy failed:', error);
-            this._inFlight = false;
+            if (attempt !== this._copyAttempt || !this._exporting || this._cancelled) return;
+
+            this._failCurrentExport(errorToPayload<FieldDiagnostic>(error));
+        });
+    }
+
+    private _advanceCurrentExport(): void {
+        this._inFlight = false;
+        this._currentIndex++;
+        this._sendNext();
+    }
+
+    private _failCurrentExport(error: LocalizedErrorPayload<FieldDiagnostic>): void {
+        this._notifyExportError(error);
+        this._advanceCurrentExport();
+    }
+
+    private _notifyExportError(error: LocalizedErrorPayload<FieldDiagnostic>): void {
+        this._context.notification({
+            key: 'bulk-export-error',
+            severity: 'error',
+            ...fieldDiagnosticErrorNotification(error, i18n.t),
         });
     }
 

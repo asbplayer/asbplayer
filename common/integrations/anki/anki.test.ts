@@ -354,6 +354,36 @@ it('resolves lazy custom field values and diagnostics during export', async () =
     );
 });
 
+it('ignores stale unmapped custom field values before resolving or gating exports', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
+    const anki = new Anki(settings, fetcher);
+    const staleResolve = vi.fn(async () => ({
+        value: '',
+        diagnostics: [{ severity: 'error' as const, message: 'Bad stale template' }],
+        unresolved: [],
+    }));
+    const extraResolve = vi.fn(async () => ({
+        value: 'resolved note',
+        diagnostics: [],
+        unresolved: [],
+    }));
+
+    const outcome = await anki.export(
+        makeExportArguments({
+            customFieldValues: {
+                Stale: { resolve: staleResolve },
+                Extra: { resolve: extraResolve },
+            },
+        })
+    );
+
+    expect(outcome).toEqual({ result: 321, diagnostics: [] });
+    expect(staleResolve).not.toHaveBeenCalled();
+    expect(extraResolve).toHaveBeenCalledTimes(1);
+});
+
 it('rejects lazy custom field errors before any Anki write', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));

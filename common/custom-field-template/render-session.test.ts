@@ -159,6 +159,36 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
     expect(session.getSnapshot().fields).toEqual({ templated: valueResult('second') });
 });
 
+it('re-renders when annotation availability changes even if dependency values stay the same', async () => {
+    const calls: boolean[] = [];
+    behaviors.set('{{ word_gloss }}', {
+        dependencies: ['word_gloss'],
+        debounceMs: 0,
+        render: async (context) => {
+            const available = context.annotationsAvailable !== false;
+            calls.push(available);
+            return {
+                value: '',
+                diagnostics: available ? [] : [{ severity: 'warning', message: 'Requires annotations' }],
+                unresolved: [],
+            };
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word_gloss }}' }, { annotationsAvailable: false, word_gloss: '' });
+    await flush();
+    expect(session.getSnapshot().fields).toMatchObject({
+        templated: { diagnostics: [{ severity: 'warning', message: 'Requires annotations' }] },
+    });
+
+    show(session, { templated: '{{ word_gloss }}' }, { annotationsAvailable: true, word_gloss: '' });
+    await flush();
+
+    expect(calls).toEqual([false, true]);
+    expect(session.getSnapshot().fields).toEqual({ templated: emptyResult });
+});
+
 it('exposes unresolved values per field', async () => {
     behaviors.set('{{ prompt("x") }}', {
         dependencies: [],

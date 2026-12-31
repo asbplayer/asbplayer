@@ -8,6 +8,7 @@ const cacheKey = (source: string, context: ExprContext, dependencies: readonly C
     JSON.stringify([
         source,
         [...dependencies].sort().map((dependency) => [dependency, dependencyValue(context, dependency)]),
+        context.annotationsAvailable ?? null,
     ]);
 
 export class TemplateRenderCache {

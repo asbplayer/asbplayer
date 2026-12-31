@@ -57,12 +57,7 @@ export default function CustomField({
         unresolved !== undefined && unresolved.length > 0
             ? t('customField.requires', { values: unresolved.join(', ') })
             : undefined;
-    const diagnosticText =
-        diagnostic === undefined
-            ? undefined
-            : diagnosticMessage(diagnostic, (locKey, locParams) =>
-                  locParams === undefined ? t(locKey) : t(locKey, { ...locParams })
-              );
+    const diagnosticText = diagnostic === undefined ? undefined : diagnosticMessage(diagnostic, t);
 
     return (
         <TextField

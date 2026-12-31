@@ -283,7 +283,7 @@ export default function SidePanel({
             setAlertSeverity('error');
 
             if (message instanceof LocalizedError) {
-                setAlert(t(message.locKey, message.locParams) ?? '<failed to localize error>');
+                setAlert(message.localize(t) ?? '<failed to localize error>');
             } else if (message instanceof Error) {
                 setAlert(message.message);
             } else if (typeof message === 'string') {

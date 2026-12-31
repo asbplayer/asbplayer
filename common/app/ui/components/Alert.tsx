@@ -277,6 +277,18 @@ function deduplicateAlertNotifications(notifications: readonly AlertNotification
     return deduplicateByKey(notifications, (notification) => notification.key);
 }
 
+function alertNotificationValuesEqual(first: AlertNotificationValue, second: AlertNotificationValue): boolean {
+    return (
+        first.notificationKey === second.notificationKey &&
+        first.open === second.open &&
+        Object.is(first.children, second.children) &&
+        first.severity === second.severity &&
+        first.autoHideDuration === second.autoHideDuration &&
+        first.disableAutoHide === second.disableAutoHide &&
+        Object.is(first.action, second.action)
+    );
+}
+
 /**
  * Adds new notifications while removing older entries with matching keys. A keyed notification that remains at the
  * same position updates that stack entry in place so its position and exit animation are preserved. Keyed entries
@@ -307,7 +319,7 @@ function updateAlertNotificationStack({
     const currentByKey = new Map<string, Stack<AlertNotificationValue>>();
     for (const notification of current) {
         const key = notification.value.notificationKey;
-        if (key !== undefined) currentByKey.set(key, notification);
+        if (key !== undefined && notification.value.open) currentByKey.set(key, notification);
     }
 
     const incomingKeys = new Set<string>();
@@ -316,9 +328,11 @@ function updateAlertNotificationStack({
         if (key === undefined) return notification;
         incomingKeys.add(key);
         const currentNotification = currentByKey.get(key);
-        return currentNotification === undefined
-            ? notification
-            : { id: currentNotification.id, value: notification.value };
+        if (currentNotification === undefined) return notification;
+        if (alertNotificationValuesEqual(currentNotification.value, notification.value)) {
+            return currentNotification;
+        }
+        return { id: currentNotification.id, value: notification.value };
     });
 
     const closing: { index: number; entry: Stack<AlertNotificationValue> }[] = [];
@@ -339,7 +353,7 @@ function updateAlertNotificationStack({
             index,
             entry: {
                 id: notification.id,
-                value: { ...notification.value, notificationKey: undefined, open: false },
+                value: { ...notification.value, open: false },
             },
         });
     });

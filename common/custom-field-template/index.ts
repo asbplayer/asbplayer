@@ -30,7 +30,6 @@ export {
 export type {
     Diagnostic,
     DiagnosticSeverity,
-    DiagnosticTranslator,
     FieldDiagnostic,
 } from '@project/common/custom-field-template/diagnostics';
 export {
@@ -38,6 +37,11 @@ export {
     diagnosticMessage,
     formatFieldDiagnostics,
 } from '@project/common/custom-field-template/diagnostics';
+export {
+    fieldDiagnosticErrorNotification,
+    localizeFieldDiagnosticErrorPayload,
+} from '@project/common/custom-field-template/error-payload';
+export type { FieldDiagnosticErrorPayload } from '@project/common/custom-field-template/error-payload';
 export { fieldDiagnostics } from '@project/common/custom-field-template/field-diagnostics';
 export type { RenderedCustomField, RenderResult } from '@project/common/custom-field-template/render';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';

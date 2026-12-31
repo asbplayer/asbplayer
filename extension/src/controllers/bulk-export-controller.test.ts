@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type Binding from '@project/extension/src/services/binding';
 import BulkExportController, {
@@ -119,7 +120,7 @@ describe('BulkExportController warning diagnostics', () => {
                     count: 2,
                 },
             ],
-            () => 'Requires annotations. Open annotation settings.'
+            (() => 'Requires annotations. Open annotation settings.') as unknown as TFunction
         );
 
         expect(summary).toBe('Hint: word_gloss: Requires annotations. Open annotation settings. (x2)');
@@ -147,7 +148,86 @@ describe('BulkExportController warning diagnostics', () => {
         expect(summary!.endsWith('...')).toBe(true);
     });
 
-    it('caps repeated bulk error notifications through the notification stack', async () => {
+    it('ignores stale copy rejections after a new bulk export starts', async () => {
+        const { controller, context } = makeController([subtitle(0), subtitle(1)]);
+        let rejectFirst!: (error: Error) => void;
+        context.copySubtitleForBulk = vi
+            .fn()
+            .mockImplementationOnce(
+                () =>
+                    new Promise<void>((_resolve, reject) => {
+                        rejectFirst = reject;
+                    })
+            )
+            .mockResolvedValue(undefined);
+        await controller.start();
+        await controller.cancel();
+        await controller.start();
+
+        rejectFirst(new Error('stale copy failure'));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(context.copySubtitleForBulk).toHaveBeenCalledTimes(2);
+        expect(context.notification).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'bulk-export-error' }));
+        controller.unbind();
+    });
+
+    it('notifies on any bulk export error, even without error diagnostics', async () => {
+        const { controller, context } = makeController();
+        await controller.start();
+
+        emitExported({ exportError: { kind: 'text', message: 'Could not connect to AnkiConnect' } });
+
+        expect(context.notification).toHaveBeenCalledWith({
+            key: 'bulk-export-error',
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Could not connect to AnkiConnect' },
+        });
+        controller.unbind();
+    });
+
+    it('uses structured localization for bulk export errors when available', async () => {
+        const { controller, context } = makeController();
+        await controller.start();
+
+        emitExported({
+            exportError: {
+                kind: 'localized',
+                locKey: 'info.error',
+                locParams: { message: 'Context: Unknown function "prompt"' },
+            },
+        });
+
+        expect(context.notification).toHaveBeenCalledWith({
+            key: 'bulk-export-error',
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Context: Unknown function "prompt"' },
+        });
+        controller.unbind();
+    });
+
+    it('does not stall when copying a bulk subtitle fails', async () => {
+        const { controller, context } = makeController([subtitle(0), subtitle(1)]);
+        context.copySubtitleForBulk = vi
+            .fn()
+            .mockRejectedValueOnce(new Error('copy failed'))
+            .mockResolvedValue(undefined);
+        await controller.start();
+
+        await vi.waitFor(() => expect(context.copySubtitleForBulk).toHaveBeenCalledTimes(2));
+        expect(context.notification).toHaveBeenCalledWith({
+            key: 'bulk-export-error',
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'copy failed' },
+        });
+        controller.unbind();
+    });
+
+    it('coalesces repeated bulk error notifications through the notification stack', async () => {
         class RecordingView implements NotificationStackView {
             notifications: readonly NotificationViewEntry[] = [];
 
@@ -168,13 +248,48 @@ describe('BulkExportController warning diagnostics', () => {
 
         for (let index = 0; index < 4; ++index) {
             emitExported({
-                exportError: 'Custom field template error: Context: Unknown function "prompt"',
-                diagnostics: [{ field: 'Context', severity: 'error', message: 'Unknown function "prompt"' }],
+                exportError: {
+                    kind: 'diagnostics',
+                    locKey: 'info.error',
+                    diagnostics: [{ field: 'Context', severity: 'error', message: 'Unknown function "prompt"' }],
+                    message: 'Context: Unknown function "prompt"',
+                },
             });
             await Promise.resolve();
         }
 
-        expect(view.notifications).toHaveLength(3);
+        expect(view.notifications).toHaveLength(1);
+        expect(view.notifications[0]).toMatchObject({
+            key: 'bulk-export-error',
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Context: Unknown function "prompt"' },
+        });
+        controller.unbind();
+    });
+
+    it('omits warnings from failed bulk exports', async () => {
+        const { controller, context } = makeController();
+        await controller.start();
+
+        emitExported({
+            exportError: {
+                kind: 'diagnostics',
+                locKey: 'info.error',
+                diagnostics: [{ field: 'Hint', severity: 'error', message: 'Bad template' }],
+                message: 'Hint: Bad template',
+            },
+            diagnostics: [warning],
+        });
+        await controller.cancel();
+
+        expect(context.notification).toHaveBeenCalledWith({
+            key: 'bulk-export-error',
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Hint: Bad template' },
+        });
+        expect(context.notification).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'bulk-export-warnings' }));
         controller.unbind();
     });
 });

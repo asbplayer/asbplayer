@@ -189,6 +189,37 @@ describe('NotificationStackController', () => {
         expect(view.notifications).toEqual([]);
     });
 
+    it('keeps same-key updates paused while hovered', () => {
+        const onTimeout = vi.fn();
+        controller.notify({
+            key: 'resume',
+            text: 'Resume?',
+            autoHideDuration: 6000,
+            pauseOnHover: true,
+            onTimeout,
+        });
+        view.emit({ type: 'hover-enter', key: 'resume' });
+
+        controller.notify({
+            key: 'resume',
+            text: 'Resume updated?',
+            autoHideDuration: 6000,
+            pauseOnHover: true,
+            onTimeout,
+        });
+
+        vi.advanceTimersByTime(60_000);
+        expect(view.notifications).toMatchObject([{ key: 'resume', text: 'Resume updated?' }]);
+        expect(onTimeout).not.toHaveBeenCalled();
+
+        view.emit({ type: 'hover-leave', key: 'resume' });
+        vi.advanceTimersByTime(999);
+        expect(onTimeout).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(view.notifications).toEqual([]);
+    });
+
     it('does not pause entries that did not opt into hover pausing', () => {
         controller.notify({ key: 'info', text: 'Info' });
         view.emit({ type: 'hover-enter', key: 'info' });

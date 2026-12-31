@@ -152,7 +152,7 @@ import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
 import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-controller';
-import { formatFieldDiagnostics } from '@project/common/custom-field-template';
+import { fieldDiagnosticErrorNotification, formatFieldDiagnostics } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import type { NotificationUpdateAlertContent } from '@project/extension/src/services/notification-stack-controller';
 import type { NotificationSeverity } from '@project/common/app/ui/components/notification-stack';
@@ -509,9 +509,7 @@ export default class Binding {
 
         this.notification({
             severity: 'warning',
-            text: formatFieldDiagnostics(warnings, (locKey, locParams) =>
-                locParams === undefined ? i18n.t(locKey) : i18n.t(locKey, { ...locParams })
-            ),
+            text: formatFieldDiagnostics(warnings, i18n.t),
         });
     }
 
@@ -1273,11 +1271,16 @@ export default class Binding {
                             | CardSavedMessage;
 
                         const bulk = cardMessage.command === 'card-exported' && cardMessage.isBulkExport === true;
-                        this.notifyCardResult(
-                            cardMessage.command,
-                            cardMessage.cardName,
-                            cardMessage.command === 'card-saved' || bulk ? undefined : cardMessage.diagnostics
-                        );
+                        if (bulk) {
+                            // BulkExportController notifies progress already
+                            this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+                        } else {
+                            this.notifyCardResult(
+                                cardMessage.command,
+                                cardMessage.cardName,
+                                cardMessage.command === 'card-saved' ? undefined : cardMessage.diagnostics
+                            );
+                        }
 
                         this.ankiUiSavedState = {
                             ...cardMessage,
@@ -1324,19 +1327,10 @@ export default class Binding {
                     }
                     case 'notify-error': {
                         const notifyErrorMessage = request.message as NotifyErrorMessage;
-                        if (notifyErrorMessage.locKey !== undefined) {
-                            this.notification({
-                                severity: 'error',
-                                locKey: notifyErrorMessage.locKey,
-                                replacements: notifyErrorMessage.locParams,
-                            });
-                        } else {
-                            this.notification({
-                                severity: 'error',
-                                locKey: 'info.error',
-                                replacements: { message: notifyErrorMessage.message },
-                            });
-                        }
+                        this.notification({
+                            severity: 'error',
+                            ...fieldDiagnosticErrorNotification(notifyErrorMessage.error, i18n.t),
+                        });
                         break;
                     }
                     case 'recording-started':

@@ -216,7 +216,7 @@ export default function AnkiUi({ bridge }: Props) {
                 setAlertSeverity('error');
 
                 if (e instanceof LocalizedError) {
-                    setAlert(t(e.locKey, e.locParams) ?? '<failed to localize error>');
+                    setAlert(e.localize(t) ?? '<failed to localize error>');
                 } else if (e instanceof Error) {
                     setAlert(e.message);
                 } else {
