@@ -747,6 +747,133 @@ it('fetches and sniffs an extensionless source identified by sibling subtitle me
     }
 });
 
+it('verifies page-observed extensionless subtitles beyond the speculative limit in recency order', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const video = document.createElement('video');
+    document.body.append(video);
+    const originalFetch = window.fetch;
+    const metadataUrl = 'https://example.com/playback.json';
+    const koreanUrl = 'https://cdn.example/subtitles/korean';
+    const japaneseUrl = 'https://cdn.example/subtitles/japanese';
+    const englishUrls = Array.from({ length: 4 }, (_, index) => `https://cdn.example/subtitles/english-${index + 1}`);
+    const metadata = {
+        subtitles: [
+            ...englishUrls.map((url, index) => ({
+                label: `English ${index + 1}`,
+                language: 'en',
+                url,
+            })),
+            { label: 'Korean', language: 'ko', url: koreanUrl },
+            { label: 'Japanese', language: 'ja', url: japaneseUrl },
+        ],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url === metadataUrl) return jsonResponse(url, metadata);
+        return {
+            ok: true,
+            status: 200,
+            url,
+            headers: { get: () => 'text/vtt' },
+            clone() {
+                return this;
+            },
+            text: async () => 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n',
+        } as unknown as Response;
+    });
+    Object.defineProperty(window, 'fetch', { configurable: true, writable: true, value: fetchMock });
+    const discovery = new AggressiveGenericPageDiscovery();
+    const uninstall = discovery.install();
+
+    try {
+        await window.fetch(metadataUrl);
+        await expect(discovery.videoData(video)).resolves.toMatchObject({
+            subtitles: englishUrls.map((url) => expect.objectContaining({ url, language: 'en', extension: 'vtt' })),
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(5);
+
+        vi.setSystemTime(1_001_000);
+        await window.fetch(englishUrls[0]);
+        vi.setSystemTime(1_002_000);
+        await window.fetch(koreanUrl);
+        vi.setSystemTime(1_003_000);
+        await window.fetch(japaneseUrl);
+        vi.setSystemTime(1_040_000);
+        await window.fetch('https://cdn.example/thumbs.vtt');
+
+        const data = await discovery.videoData(video);
+        expect(data.subtitles?.slice(0, 3)).toEqual([
+            expect.objectContaining({ label: '日本語', language: 'ja', url: japaneseUrl, extension: 'vtt' }),
+            expect.objectContaining({ label: '한국어', language: 'ko', url: koreanUrl, extension: 'vtt' }),
+            expect.objectContaining({ label: 'English · 1', language: 'en', url: englishUrls[0], extension: 'vtt' }),
+        ]);
+        expect(fetchMock).toHaveBeenCalledTimes(9);
+
+        await discovery.videoData(video);
+        expect(fetchMock).toHaveBeenCalledTimes(9);
+    } finally {
+        uninstall();
+        if (originalFetch === undefined) delete (window as { fetch?: typeof fetch }).fetch;
+        else window.fetch = originalFetch;
+    }
+});
+
+it('verifies page-observed extensionless subtitles when metadata references exhaust the speculative limit', async () => {
+    const video = document.createElement('video');
+    document.body.append(video);
+    const originalFetch = window.fetch;
+    const metadataUrl = 'https://example.com/playback.json';
+    const koreanUrl = 'https://cdn.example/subtitles/korean';
+    const metadata = {
+        references: Array.from({ length: 4 }, (_, index) => ({
+            subtitleRef: `https://example.com/api/subtitles/${index}`,
+        })),
+        subtitles: [{ label: 'Korean', language: 'ko', url: koreanUrl }],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = input.toString();
+        if (url === metadataUrl) return jsonResponse(url, metadata);
+        if (url === koreanUrl) {
+            return {
+                ok: true,
+                status: 200,
+                url,
+                headers: { get: () => 'text/vtt' },
+                clone() {
+                    return this;
+                },
+                text: async () => 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n안녕하세요\n',
+            } as unknown as Response;
+        }
+        return jsonResponse(url, { page: { items: [] } });
+    });
+    Object.defineProperty(window, 'fetch', { configurable: true, writable: true, value: fetchMock });
+    const discovery = new AggressiveGenericPageDiscovery();
+    const uninstall = discovery.install();
+
+    try {
+        await window.fetch(metadataUrl);
+        await window.fetch(koreanUrl);
+
+        await expect(discovery.videoData(video)).resolves.toMatchObject({
+            subtitles: [
+                expect.objectContaining({
+                    label: '한국어',
+                    language: 'ko',
+                    url: koreanUrl,
+                    extension: 'vtt',
+                }),
+            ],
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(6);
+    } finally {
+        uninstall();
+        if (originalFetch === undefined) delete (window as { fetch?: typeof fetch }).fetch;
+        else window.fetch = originalFetch;
+    }
+});
+
 it('uses the newest body when the same intercepted resource is observed again', async () => {
     const video = document.createElement('video');
     document.body.append(video);

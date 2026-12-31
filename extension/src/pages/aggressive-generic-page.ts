@@ -269,6 +269,7 @@ interface ResourceRecord {
     url: string;
     page: string;
     observedAt: number;
+    capturedFromPage: boolean;
     kind?: ResourceKind;
     contentType?: string;
     body?: Promise<string | undefined>;
@@ -591,7 +592,14 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
                             ) {
                                 rememberPending(
                                     this.response.text().then((blobText: string) => {
-                                        observe(request.url, request.page, contentType ?? undefined, blobText);
+                                        observe(
+                                            request.url,
+                                            request.page,
+                                            contentType ?? undefined,
+                                            blobText,
+                                            undefined,
+                                            true
+                                        );
                                     })
                                 );
                             }
@@ -599,7 +607,7 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
                             return;
                         }
                         if (text !== undefined && text.length <= maximumCapturedBodyLength) {
-                            observe(request.url, request.page, contentType ?? undefined, text);
+                            observe(request.url, request.page, contentType ?? undefined, text, undefined, true);
                         }
                     },
                     { once: true }
@@ -791,18 +799,21 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
             }
         }
 
-        for (const candidate of Array.from(extensionlessTracks.values()).slice(
-            0,
-            maximumMetadataReferences - speculativeRequests
-        )) {
+        const pageRecordsByUrl = new Map(pageRecords.map((record) => [record.url, record]));
+        const verifiedExtensionlessUrls = new Set<string>();
+        const verifyExtensionlessTrack = async (
+            candidate: ExtensionlessSubtitleTrack,
+            matching: ResourceRecord | undefined
+        ) => {
+            if (verifiedExtensionlessUrls.has(candidate.url)) return;
+            verifiedExtensionlessUrls.add(candidate.url);
             try {
-                const matching = pageRecords.find((record) => record.url === candidate.url);
                 const text =
                     matching === undefined
                         ? await this.fetchText(candidate.url, maximumMetadataBodyLength)
                         : await this.resourceText(matching);
-                if (text === undefined) continue;
-                if (!text.trim() || looksLikeHtml(text) || looksLikeEncodedPayload(text)) continue;
+                if (text === undefined) return;
+                if (!text.trim() || looksLikeHtml(text) || looksLikeEncodedPayload(text)) return;
                 const extension =
                     subtitleExtensionFromText(text) ??
                     subtitleExtensionsByContentType[normalizedContentType(matching?.contentType) ?? ''];
@@ -819,6 +830,26 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
             } catch {
                 // Ignore unavailable or unsupported speculative subtitle resources.
             }
+        };
+
+        const observedExtensionlessTracks: Array<{
+            candidate: ExtensionlessSubtitleTrack;
+            record: ResourceRecord;
+        }> = [];
+        for (const candidate of extensionlessTracks.values()) {
+            const matching = pageRecordsByUrl.get(candidate.url);
+            if (matching !== undefined && matching.capturedFromPage && matching.body !== undefined) {
+                observedExtensionlessTracks.push({ candidate, record: matching });
+            }
+        }
+        observedExtensionlessTracks.sort((left, right) => right.record.observedAt - left.record.observedAt);
+        for (const { candidate, record } of observedExtensionlessTracks) {
+            await verifyExtensionlessTrack(candidate, record);
+        }
+
+        const remainingSpeculativeRequests = Math.max(0, maximumMetadataReferences - speculativeRequests);
+        for (const candidate of Array.from(extensionlessTracks.values()).slice(0, remainingSpeculativeRequests)) {
+            await verifyExtensionlessTrack(candidate, pageRecordsByUrl.get(candidate.url));
         }
 
         for (const { record, text } of directRecords) {
@@ -904,7 +935,7 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
         const body = responseTextWithinLimit(response, maximumCapturedBodyLength, responseObservationTimeoutMs).catch(
             () => undefined
         );
-        this.observe(url, page, contentType, undefined, body);
+        this.observe(url, page, contentType, undefined, body, true);
         return body.then((text) => {
             if (text !== undefined && isJsonContentType(contentType)) {
                 try {
@@ -921,13 +952,15 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
         page: string,
         contentType?: string,
         text?: string,
-        body?: Promise<string | undefined>
+        body?: Promise<string | undefined>,
+        capturedFromPage = false
     ) {
         const kind = kindFromResource(url, contentType, text);
         if (kind === undefined && body === undefined) return;
         const existing = this.records.find((record) => record.url === url && record.page === page);
         if (existing !== undefined) {
             existing.observedAt = Date.now();
+            existing.capturedFromPage = existing.capturedFromPage || capturedFromPage;
             existing.kind = kind ?? existing.kind;
             existing.contentType = contentType ?? existing.contentType;
             existing.body = body ?? (text === undefined ? existing.body : Promise.resolve(text));
@@ -937,6 +970,7 @@ export class AggressiveGenericPageDiscovery implements VideoDataProvider {
             url,
             page,
             observedAt: Date.now(),
+            capturedFromPage,
             kind,
             contentType,
             body: body ?? (text === undefined ? undefined : Promise.resolve(text)),
