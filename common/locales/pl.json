@@ -212,7 +212,8 @@
         "hideSubtitlePlayer": "Schowaj listę napisów",
         "currentTimestamp": "Bieżący znacznik czasu",
         "showBlurOverlay": "Pokaż panel rozmycia",
-        "hideBlurOverlay": "Ukryj panel rozmycia"
+        "hideBlurOverlay": "Ukryj panel rozmycia",
+        "unloadVideo": "Odłącz wideo"
     },
     "copyHistory": {
         "blank": "Puste",
@@ -379,7 +380,7 @@
     },
     "landing": {
         "cta": "Przenieś i upuść napisy i pliki medialne, lub <1>przeglądaj</1>.",
-        "extensionNotInstalled": "Zainstaluj <1>rozszerzenie</1> aby zsynchronizować napisy ze strumieniowanym wideo",
+        "extensionNotInstalled": "Zainstaluj <1>rozszerzenie Chrome</1> aby zsynchronizować napisy ze strumieniowanym wideo",
         "extensionUpdateAvailable": "Dostępna jest <1>aktualizacja</1> rozszerzenia.",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Brak napisów",
@@ -880,5 +881,8 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "subtitlePlayer": {
+        "multiSubtitleSelectHelp": "Kliknij, przytrzymaj i przeciągnij, aby wykopać więcej linii napisów"
     }
 }

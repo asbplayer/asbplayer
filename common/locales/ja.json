@@ -212,7 +212,8 @@
         "hideSubtitlePlayer": "字幕リストを非表示",
         "currentTimestamp": "タイムスタンプ",
         "showBlurOverlay": "ぼかしオーバーレイを表示",
-        "hideBlurOverlay": "ぼかしオーバーレイを非表示"
+        "hideBlurOverlay": "ぼかしオーバーレイを非表示",
+        "unloadVideo": "動画をアンロード"
     },
     "copyHistory": {
         "blank": "空白",
@@ -379,7 +380,7 @@
     },
     "landing": {
         "cta": "字幕やメディアファイルをドラッグ＆ドロップ、または<1>ファイルを選択</1>してください。",
-        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>拡張機能</1>をインストールしてください。",
+        "extensionNotInstalled": "Web上の動画と字幕を同期するために<1>Chrome 拡張機能</1>をインストールしてください。",
         "extensionUpdateAvailable": "拡張機能の<1>アップデート</1>を公開しました。",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "字幕はありません",
@@ -880,5 +881,8 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "subtitlePlayer": {
+        "multiSubtitleSelectHelp": "複数の字幕をマイニングするには、クリックし、押し続け、ドラッグしてください"
     }
 }

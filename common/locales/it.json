@@ -212,7 +212,8 @@
         "hideSubtitlePlayer": "Nascondi elenco sottotitoli",
         "currentTimestamp": "Marca temporale corrente",
         "showBlurOverlay": "Mostra sovrapposizione sfocata",
-        "hideBlurOverlay": "Nascondi sovrapposizione sfocata"
+        "hideBlurOverlay": "Nascondi sovrapposizione sfocata",
+        "unloadVideo": "Smonta video"
     },
     "copyHistory": {
         "blank": "Vuoto",
@@ -379,7 +380,7 @@
     },
     "landing": {
         "cta": "Trascina e rilascia file di sottotitoli e media, o <1>sfoglia</1>.",
-        "extensionNotInstalled": "Installa l'<1>estensione</1> per sincronizzare i sottotitoli con lo streaming video.",
+        "extensionNotInstalled": "Installa l'<1>estensione Chrome</1> per sincronizzare i sottotitoli con lo streaming video.",
         "extensionUpdateAvailable": "È disponibile un <1>aggiornamento</1> dell'estensione.",
         "mobileGuide": "See the <1>mobile guide</1> for tips on using and installing asbplayer as an app.",
         "noSubtitles": "Nessun sottotitolo",
@@ -880,5 +881,8 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "subtitlePlayer": {
+        "multiSubtitleSelectHelp": "Clicca, tieni premuto e trascina per estrarre più sottotitoli"
     }
 }
