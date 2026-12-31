@@ -2,8 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
-import type { AlertNotification } from '@project/common/app/ui/components/Alert';
+import Alert, { AlertItem, AlertStack } from '@project/common/app/ui/components/Alert';
 import MuiAlert from '@mui/material/Alert';
 
 vi.mock('react-i18next', () => ({
@@ -45,14 +44,11 @@ describe('Alert', () => {
     };
 
     const renderNotifications = (
-        notifications: readonly AlertNotification[],
-        onClose = () => {},
-        props: Partial<React.ComponentProps<typeof Alert>> = {}
+        notifications: { key?: string; message: string; severity: 'info' | 'warning'; autoHideDuration?: number }[],
+        onClose = () => {}
     ) => {
         act(() => {
-            root.render(
-                <Alert useAppLogo={true} open={true} onClose={onClose} notifications={notifications} {...props} />
-            );
+            root.render(<Alert useAppLogo={true} open={true} onClose={onClose} notifications={notifications} />);
         });
     };
 
@@ -149,29 +145,7 @@ describe('Alert', () => {
         expect(alerts[2]).toBe(previousAlerts[2]);
     });
 
-    it('keeps prior keyed notifications when later notification props omit them', () => {
-        renderNotifications([{ key: 'playback-rate', message: 'Playback rate: 1.1', severity: 'info' }]);
-        renderNotifications([{ key: 'playback-modes-summary', message: 'Playback modes: Normal', severity: 'info' }]);
-
-        const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-        expect(alerts.map((alert) => alert.textContent)).toEqual(['Playback modes: Normal', 'Playback rate: 1.1']);
-    });
-
-    it('preserves existing keyed alerts when a newer alert is prepended', () => {
-        renderNotifications([{ key: 'existing', message: 'Existing', severity: 'info' }]);
-        const previous = container.querySelector('[role="alert"]');
-
-        renderNotifications([
-            { key: 'new', message: 'New', severity: 'info' },
-            { key: 'existing', message: 'Existing', severity: 'info' },
-        ]);
-
-        const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-        expect(alerts.map((alert) => alert.textContent)).toEqual(['New', 'Existing']);
-        expect(alerts[1]).toBe(previous);
-    });
-
-    it('moves a keyed notification to the top while preserving its alert instance', () => {
+    it('moves a keyed notification to the top when it is not already at the top', () => {
         renderNotifications([
             { message: 'Repeat enabled', severity: 'info' },
             { key: 'playback-rate', message: 'Playback rate: 2.0', severity: 'info' },
@@ -183,7 +157,7 @@ describe('Alert', () => {
         const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
 
         expect(alerts.map((alert) => alert.textContent)).toEqual(['Playback rate: 1.0', 'Repeat enabled']);
-        expect(alerts[0]).toBe(previousAlerts[1]);
+        expect(alerts[0]).not.toBe(previousAlerts[1]);
         expect(alerts[1]).toBe(previousAlerts[0]);
     });
 
@@ -304,261 +278,49 @@ describe('Alert', () => {
         expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
     });
 
-    it('renders a notification action and reports per-notification close callbacks', () => {
-        const onNotificationClose = vi.fn();
+    it('renders AlertItem action and close button and scopes focus callbacks to the item', () => {
         const onClick = vi.fn();
+        const onClose = vi.fn();
+        const onFocus = vi.fn();
+        const onBlur = vi.fn();
         act(() => {
             root.render(
-                <Alert
-                    useAppLogo={true}
+                <AlertItem
                     open={true}
+                    severity="info"
+                    useAppLogo={true}
                     dismissible={true}
-                    disableAutoHide={true}
-                    onClose={() => {}}
-                    onNotificationClose={onNotificationClose}
-                    notifications={[
-                        {
-                            key: 'resume',
-                            message: 'Resume?',
-                            severity: 'info',
-                            action: <button onClick={onClick}>Resume now</button>,
-                        },
-                    ]}
-                />
+                    action={<button onClick={onClick}>Resume now</button>}
+                    onClose={onClose}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
+                >
+                    Resume?
+                </AlertItem>
             );
         });
 
         const buttons = Array.from(container.querySelectorAll('button'));
-        expect(buttons.map((button) => button.textContent)).toContain('Resume now');
-        buttons.find((button) => button.textContent === 'Resume now')!.click();
+        const actionButton = buttons.find((button) => button.textContent === 'Resume now')!;
+        const closeButton = buttons.find((button) => button.textContent !== 'Resume now')!;
+        expect(closeButton.getAttribute('aria-label')).toBe('action.close:');
+
+        actionButton.click();
         expect(onClick).toHaveBeenCalledTimes(1);
 
-        const closeButton = buttons.find((button) => button.textContent !== 'Resume now')!;
-        expect(closeButton).toBeDefined();
-        expect(closeButton.getAttribute('aria-label')).toBe('action.close:');
+        act(() => void actionButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        expect(onFocus).toHaveBeenCalledTimes(1);
+        act(
+            () =>
+                void actionButton.dispatchEvent(
+                    new FocusEvent('focusout', { bubbles: true, relatedTarget: closeButton })
+                )
+        );
+        expect(onBlur).not.toHaveBeenCalled();
+        act(() => void closeButton.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
+        expect(onBlur).toHaveBeenCalledTimes(1);
+
         act(() => closeButton.click());
-        expect(onNotificationClose).toHaveBeenCalledWith('resume', 'dismiss');
-    });
-
-    it('reports timeout closures with the notification close callback', () => {
-        const onNotificationClose = vi.fn();
-        act(() => {
-            root.render(
-                <Alert
-                    useAppLogo={true}
-                    open={true}
-                    onClose={() => {}}
-                    onNotificationClose={onNotificationClose}
-                    notifications={[
-                        {
-                            key: 'timed',
-                            message: 'Timed',
-                            severity: 'info',
-                            autoHideDuration: 100,
-                        },
-                    ]}
-                />
-            );
-        });
-
-        act(() => void vi.advanceTimersByTime(101));
-        expect(onNotificationClose).toHaveBeenCalledWith('timed', 'timeout');
-    });
-
-    it('does not reset an unchanged keyed sibling timer when another notification updates', () => {
-        const notifications = (firstMessage: string) => [
-            { key: 'first', message: firstMessage, severity: 'info' as const, autoHideDuration: 3000 },
-            { key: 'second', message: 'Second', severity: 'info' as const, autoHideDuration: 3000 },
-        ];
-
-        renderNotifications(notifications('First'));
-        act(() => void vi.advanceTimersByTime(2000));
-        renderNotifications(notifications('First updated'));
-
-        act(() => void vi.advanceTimersByTime(1000));
-        act(() => void vi.advanceTimersByTime(1000));
-        expect(container.querySelectorAll('[role="alert"]').length).toBe(1);
-        expect(container.querySelector('[role="alert"]')?.textContent).toBe('First updated');
-    });
-
-    it('replaces a closing keyed alert when the same key is re-added before exit finishes', () => {
-        renderNotifications([{ key: 'notice', message: 'First', severity: 'info' }], undefined, {
-            closeOmittedKeyedNotifications: true,
-        });
-        renderNotifications([], undefined, { closeOmittedKeyedNotifications: true });
-
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-
-        renderNotifications([{ key: 'notice', message: 'Second', severity: 'info' }], undefined, {
-            closeOmittedKeyedNotifications: true,
-        });
-
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-        expect(container.querySelector('[role="alert"]')?.textContent).toBe('Second');
-
-        act(() => void vi.advanceTimersByTime(1000));
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-        expect(container.querySelector('[role="alert"]')?.textContent).toBe('Second');
-    });
-
-    it('keeps closing keyed alerts in place during their exit animation', () => {
-        renderNotifications(
-            [
-                { key: 'first', message: 'First', severity: 'info' },
-                { key: 'second', message: 'Second', severity: 'info' },
-                { key: 'third', message: 'Third', severity: 'info' },
-            ],
-            undefined,
-            { closeOmittedKeyedNotifications: true }
-        );
-        const previousAlerts = Array.from(container.querySelectorAll('[role="alert"]'));
-
-        renderNotifications(
-            [
-                { key: 'first', message: 'First', severity: 'info' },
-                { key: 'third', message: 'Third', severity: 'info' },
-            ],
-            undefined,
-            { closeOmittedKeyedNotifications: true }
-        );
-
-        let alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-        expect(alerts.map((alert) => alert.textContent)).toEqual(['First', 'Second', 'Third']);
-        expect(alerts[0]).toBe(previousAlerts[0]);
-        expect(alerts[1]).toBe(previousAlerts[1]);
-        expect(alerts[2]).toBe(previousAlerts[2]);
-
-        act(() => void vi.advanceTimersByTime(1000));
-        alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-        expect(alerts.map((alert) => alert.textContent)).toEqual(['First', 'Third']);
-    });
-
-    it('removes keyed notifications omitted from the notifications prop while keeping unkeyed entries', () => {
-        renderNotifications(
-            [
-                { key: 'controlled', message: 'Controlled', severity: 'info' },
-                { message: 'Unkeyed', severity: 'info' },
-            ],
-            undefined,
-            { closeOmittedKeyedNotifications: true }
-        );
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(2);
-
-        renderNotifications([], undefined, { closeOmittedKeyedNotifications: true });
-        act(() => void vi.advanceTimersByTime(1000));
-        const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
-        expect(alerts).toHaveLength(1);
-        expect(alerts[0].textContent).toBe('Unkeyed');
-    });
-
-    it('calls per-notification hover callbacks with the notification key', () => {
-        const onMouseEnter = vi.fn();
-        const onMouseLeave = vi.fn();
-        renderNotifications([{ key: 'hover', message: 'Hover', severity: 'info' }], undefined, {
-            onMouseEnter,
-            onMouseLeave,
-        });
-        const alert = container.querySelector('[role="alert"]')!;
-        act(() => void alert.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-        expect(onMouseEnter).toHaveBeenCalledWith('hover');
-        act(() => void alert.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
-        expect(onMouseLeave).toHaveBeenCalledWith('hover');
-    });
-
-    it('calls per-notification focus callbacks only when focus enters or leaves the alert', () => {
-        const onFocus = vi.fn();
-        const onBlur = vi.fn();
-        renderNotifications(
-            [
-                {
-                    key: 'focus',
-                    message: <button>Focus me</button>,
-                    severity: 'info',
-                    action: <button>Act</button>,
-                },
-            ],
-            undefined,
-            { onFocus, onBlur }
-        );
-        const button = container.querySelector('button')!;
-
-        act(() => void button.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
-        expect(onFocus).toHaveBeenCalledWith('focus');
-
-        const otherButton = container.querySelectorAll('button')[1];
-        if (otherButton) {
-            act(
-                () =>
-                    void button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: otherButton }))
-            );
-            expect(onBlur).not.toHaveBeenCalled();
-        }
-
-        act(() => void button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
-        expect(onBlur).toHaveBeenCalledWith('focus');
-    });
-
-    it('replaces singleton children notifications on re-render without resetting the timer', () => {
-        const onClose = vi.fn();
-        const renderSingleton = () => {
-            act(() => {
-                root.render(
-                    <Alert useAppLogo={false} open={true} onClose={onClose}>
-                        <span>Singleton message</span>
-                    </Alert>
-                );
-            });
-        };
-
-        renderSingleton();
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-        act(() => void vi.advanceTimersByTime(2000));
-        renderSingleton();
-        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1);
-
-        act(() => void vi.advanceTimersByTime(1001));
-        act(() => void vi.advanceTimersByTime(1000));
         expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it('reports a closed notification only once', () => {
-        const onNotificationClose = vi.fn();
-        renderNotifications(
-            [
-                {
-                    key: 'once',
-                    message: 'Once',
-                    severity: 'info',
-                    autoHideDuration: 100,
-                    action: <button>Act</button>,
-                },
-            ],
-            undefined,
-            { dismissible: true, onNotificationClose }
-        );
-
-        act(() => void vi.advanceTimersByTime(101));
-        const closeButton = container.querySelector<HTMLButtonElement>('button[aria-label]');
-        expect(closeButton).not.toBeNull();
-        act(() => closeButton!.click());
-        expect(onNotificationClose).toHaveBeenCalledTimes(1);
-        expect(onNotificationClose).toHaveBeenCalledWith('once', 'timeout');
-    });
-
-    it('does not reset the auto-hide timer when callbacks change identity', () => {
-        const onNotificationClose = vi.fn();
-        const notification = {
-            key: 'stable',
-            message: 'Stable',
-            severity: 'info' as const,
-            autoHideDuration: 100,
-        };
-
-        const replacement = vi.fn();
-        renderNotifications([notification], undefined, { onNotificationClose });
-        act(() => void vi.advanceTimersByTime(60));
-        renderNotifications([notification], undefined, { onNotificationClose: replacement });
-        act(() => void vi.advanceTimersByTime(41));
-        expect(replacement).toHaveBeenCalledWith('stable', 'timeout');
     });
 });

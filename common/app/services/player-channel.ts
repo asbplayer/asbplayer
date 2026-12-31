@@ -2,6 +2,7 @@ import type {
     AudioConversionFailedFromVideoMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
+    AlertMessageNotification,
     AnkiSettingsToVideoMessage,
     AppBarToggleMessageToVideoMessage,
     AudioTrackModel,
@@ -84,7 +85,11 @@ export default class PlayerChannel {
     private subtitleSettingsCallbacks: ((subtitleSettings: SubtitleSettings) => void)[];
     private miscSettingsCallbacks: ((miscSettings: MiscSettings) => void)[];
     private ankiSettingsCallbacks: ((ankiSettings: AnkiSettings) => void)[];
-    private alertCallbacks: ((message: string, severity: string) => void)[];
+    private alertCallbacks: ((
+        message: string,
+        severity: string,
+        notifications?: readonly AlertMessageNotification[]
+    ) => void)[];
     private copyCallbacks: ((
         postMineAction: PostMineAction,
         subtitle?: SubtitleModel,
@@ -289,7 +294,7 @@ export default class PlayerChannel {
                     const alertMessage = event.data as AlertMessage;
 
                     for (const callback of this.alertCallbacks) {
-                        callback(alertMessage.message, alertMessage.severity);
+                        callback(alertMessage.message, alertMessage.severity, alertMessage.notifications);
                     }
                     break;
                 }
@@ -454,7 +459,9 @@ export default class PlayerChannel {
         return () => this._remove(callback, this.ankiSettingsCallbacks);
     }
 
-    onAlert(callback: (message: string, severity: string) => void) {
+    onAlert(
+        callback: (message: string, severity: string, notifications?: readonly AlertMessageNotification[]) => void
+    ) {
         this.alertCallbacks.push(callback);
         return () => this._remove(callback, this.alertCallbacks);
     }

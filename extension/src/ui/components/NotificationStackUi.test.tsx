@@ -2,8 +2,8 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NotificationStackEntry } from '@project/common';
 import NotificationStackUi from '@project/extension/src/ui/components/NotificationStackUi';
-import type { NotificationViewEntry } from '@project/extension/src/services/notification-stack-controller';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -50,7 +50,7 @@ describe('NotificationStackUi', () => {
     });
 
     const render = (
-        notifications: readonly NotificationViewEntry[],
+        notifications: readonly NotificationStackEntry[],
         overrides: Partial<React.ComponentProps<typeof NotificationStackUi>> = {}
     ) => {
         const props: React.ComponentProps<typeof NotificationStackUi> = {
@@ -154,6 +154,25 @@ describe('NotificationStackUi', () => {
         expect(props.onHoverEnd).toHaveBeenCalledWith('focus');
     });
 
+    it('keeps interaction active until both hover and focus have left', () => {
+        const props = render([{ key: 'both', severity: 'info', text: 'Both', action: { label: 'Act' } }]);
+        const alert = container.querySelector<HTMLElement>('[role="alert"]')!;
+        const button = alert.querySelector('button')!;
+
+        act(() => void alert.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+        expect(props.onHoverStart).toHaveBeenCalledTimes(1);
+
+        act(() => void button.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        expect(props.onHoverStart).toHaveBeenCalledTimes(1);
+
+        act(() => void alert.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
+        expect(props.onHoverEnd).not.toHaveBeenCalled();
+
+        act(() => void button.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
+        expect(props.onHoverEnd).toHaveBeenCalledTimes(1);
+        expect(props.onHoverEnd).toHaveBeenCalledWith('both');
+    });
+
     it('renders localized notification entries through the common Alert component', () => {
         render([
             {
@@ -170,5 +189,65 @@ describe('NotificationStackUi', () => {
         render([{ key: 'exported', severity: 'success', text: 'Exported' }]);
         const alert = container.querySelector<HTMLElement>('[role="alert"]');
         expect(alert?.classList.contains('MuiAlert-standardSuccess')).toBe(true);
+    });
+
+    it('keeps removed notifications in place during exit and replaces them if re-added before exit finishes', () => {
+        render([
+            { key: 'first', severity: 'info', text: 'First' },
+            { key: 'second', severity: 'info', text: 'Second' },
+            { key: 'third', severity: 'info', text: 'Third' },
+        ]);
+        const previousAlerts = Array.from(container.querySelectorAll('[role="alert"]'));
+
+        render([
+            { key: 'first', severity: 'info', text: 'First' },
+            { key: 'third', severity: 'info', text: 'Third' },
+        ]);
+
+        let alerts = Array.from(container.querySelectorAll('[role="alert"]'));
+        expect(alerts.map((alert) => alert.textContent)).toEqual(['First', 'Second', 'Third']);
+        expect(alerts[0]).toBe(previousAlerts[0]);
+        expect(alerts[1]).toBe(previousAlerts[1]);
+        expect(alerts[2]).toBe(previousAlerts[2]);
+
+        act(() => void vi.advanceTimersByTime(1000));
+        alerts = Array.from(container.querySelectorAll('[role="alert"]'));
+        expect(alerts.map((alert) => alert.textContent)).toEqual(['First', 'Third']);
+
+        render([]);
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(2);
+        render([{ key: 'first', severity: 'info', text: 'First again' }]);
+        act(() => void vi.advanceTimersByTime(1000));
+        alerts = Array.from(container.querySelectorAll('[role="alert"]'));
+        expect(alerts.map((alert) => alert.textContent)).toEqual(['First again']);
+    });
+
+    it('ignores hover, focus, action, and dismiss interactions on exiting notifications', () => {
+        const callbacks = {
+            onHoverStart: vi.fn(),
+            onHoverEnd: vi.fn(),
+            onAction: vi.fn(),
+            onDismiss: vi.fn(),
+        };
+        render([{ key: 'exiting', severity: 'info', text: 'Exiting', action: { label: 'Act' } }], callbacks);
+        render([], callbacks);
+
+        const alert = container.querySelector<HTMLElement>('[role="alert"]')!;
+        const buttons = Array.from(alert.querySelectorAll('button'));
+
+        act(() => void alert.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+        act(() => void buttons[0].dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        act(() => buttons[0].click());
+        act(() => buttons.at(-1)!.click());
+
+        expect(callbacks.onHoverStart).not.toHaveBeenCalled();
+        expect(callbacks.onAction).not.toHaveBeenCalled();
+        expect(callbacks.onDismiss).not.toHaveBeenCalled();
+
+        // Re-adding the same key starts fresh without stale hover/focus state.
+        render([{ key: 'exiting', severity: 'info', text: 'Back', action: { label: 'Act' } }], callbacks);
+        const revived = container.querySelector<HTMLElement>('[role="alert"]')!;
+        act(() => void revived.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+        expect(callbacks.onHoverStart).toHaveBeenCalledTimes(1);
     });
 });

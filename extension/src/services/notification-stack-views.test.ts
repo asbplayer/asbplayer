@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NotificationStackEvent } from '@project/common';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import {
     BindingNotificationStackView,
     ViewportNotificationStackView,
-} from '@project/extension/src/services/notification-stack-controller';
-import type { NotificationViewEvent } from '@project/extension/src/services/notification-stack-controller';
+} from '@project/extension/src/services/notification-stack-views';
 import { send } from '@project/extension/src/services/messaging';
 
 vi.mock('@project/extension/src/services/messaging', () => ({
@@ -90,7 +90,7 @@ describe('notification stack iframe views', () => {
     it('uses runtime messaging for binding stack model, events, resize, and fullscreen rehydration', () => {
         const video = videoWithRect();
         const overlay = overlayFor(video);
-        const onEvent = vi.fn<(event: NotificationViewEvent) => void>();
+        const onEvent = vi.fn<(event: NotificationStackEvent) => void>();
         const view = new BindingNotificationStackView(overlay, video);
         view.setEventHandler(onEvent);
         const refresh = vi.spyOn(overlay, 'refresh');
@@ -184,8 +184,12 @@ describe('notification stack iframe views', () => {
                 maxWidth: 500,
             });
 
+            const onReconnect = vi.fn();
+            view.setReconnectHandler(onReconnect);
+
             view.update([]);
             expect(overlay.containerElement).toBeUndefined();
+            expect(iframe?.style.opacity).toBe('0');
             expect(vi.mocked(send)).toHaveBeenLastCalledWith({
                 sender: 'asbplayer-notification-stack-host',
                 message: {
@@ -194,26 +198,47 @@ describe('notification stack iframe views', () => {
                 },
             });
 
+            vi.mocked(send).mockClear();
+            onEvent.mockClear();
             view.update([{ key: 'three', severity: 'error', text: 'Third' }]);
             expect(document.querySelector('.asbplayer-notification-frame')).toBe(iframe);
-            expect(vi.mocked(send)).toHaveBeenLastCalledWith({
-                sender: 'asbplayer-notification-stack-host',
-                message: {
-                    command: 'update-notification-stack-model',
-                    model: expect.objectContaining({
-                        stackId,
-                        notifications: [expect.objectContaining({ key: 'three', severity: 'error' })],
-                    }),
-                },
+            expect(iframe?.style.opacity).toBe('0');
+            expect(vi.mocked(send)).not.toHaveBeenCalled();
+
+            // Stale messages from a previous iframe load before rehydration are ignored.
+            dispatch({
+                sender: 'asbplayer-notification-stack-to-video',
+                message: { command: 'notification-stack-resize', stackId, width: 280, height: 60 },
             });
+            dispatch({
+                sender: 'asbplayer-notification-stack-to-video',
+                message: { command: 'notification-stack-event', stackId, event: { type: 'dismiss', key: 'three' } },
+            });
+            expect(iframe?.style.opacity).toBe('0');
+            expect(onEvent).not.toHaveBeenCalled();
+
+            const rehydrated = dispatch(request);
+            expect(onReconnect).toHaveBeenCalledTimes(1);
+            expect(rehydrated.response).toMatchObject({
+                stackId,
+                notifications: [expect.objectContaining({ key: 'three', severity: 'error' })],
+            });
+
+            dispatch({
+                sender: 'asbplayer-notification-stack-to-video',
+                message: { command: 'notification-stack-resize', stackId, width: 280, height: 60 },
+            });
+            expect(iframe?.style.opacity).toBe('1');
 
             view.setSuppressed(true);
             expect(overlay.containerElement).toBeUndefined();
+            expect(iframe?.style.opacity).toBe('0');
             view.update([{ key: 'four', severity: 'warning', text: 'Fourth' }]);
             expect(overlay.containerElement).toBeUndefined();
             view.setSuppressed(false);
             expect(overlay.containerElement).toBeDefined();
             expect(document.querySelector('.asbplayer-notification-frame')).toBe(iframe);
+            expect(iframe?.style.opacity).toBe('0');
         } finally {
             view.dispose();
             overlay.dispose();
@@ -223,7 +248,7 @@ describe('notification stack iframe views', () => {
     });
 
     it('positions the shared viewport stack iframe and uses runtime messaging with tight sizing', () => {
-        const onEvent = vi.fn<(event: NotificationViewEvent) => void>();
+        const onEvent = vi.fn<(event: NotificationStackEvent) => void>();
         const view = new ViewportNotificationStackView();
         view.setEventHandler(onEvent);
 
@@ -300,8 +325,14 @@ describe('notification stack iframe views', () => {
                 },
             });
 
+            // Fullscreen changes while hidden should not reparent the iframe until a notification appears.
+            fullscreenElement = null;
+            document.dispatchEvent(new Event('fullscreenchange'));
+            expect(iframe?.parentElement).toBe(fullscreenHost);
+
             view.update([{ key: 'tab:4', severity: 'info', text: 'Exported' }]);
             expect(iframe?.classList.contains('asbplayer-hide')).toBe(false);
+            expect(iframe?.parentElement).toBe(document.body);
         } finally {
             view.dispose();
         }

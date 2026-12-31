@@ -837,10 +837,16 @@ export interface ExtensionVersionMessage extends Message {
     browserFeatures?: BrowserFeatures;
 }
 
+export interface AlertMessageNotification {
+    readonly severity: string;
+    readonly message: string;
+}
+
 export interface AlertMessage extends Message {
     readonly command: 'alert';
     readonly severity: string;
     readonly message: string;
+    readonly notifications?: readonly AlertMessageNotification[];
 }
 
 export interface VideoSelectModeConfirmMessage extends Message {
@@ -1008,11 +1014,8 @@ export interface DownloadAudioMessage extends Message, CardModel {
     readonly command: 'download-audio';
 }
 
-interface NotifyErrorMessageBase extends Message {
+export interface NotifyErrorMessage extends Message {
     readonly command: 'notify-error';
-}
-
-export interface NotifyErrorMessage extends NotifyErrorMessageBase {
     readonly error: LocalizedErrorPayload<FieldDiagnostic>;
 }
 

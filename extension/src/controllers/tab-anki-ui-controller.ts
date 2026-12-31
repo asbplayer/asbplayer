@@ -25,7 +25,8 @@ import { ExtensionGlobalStateProvider } from '@project/extension/src/services/ex
 import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { send, request } from '@project/extension/src/services/messaging';
-import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
+import { i18nInit } from '@project/extension/src/services/i18n';
 import { formatFieldDiagnostics } from '@project/common/custom-field-template';
 import i18n from 'i18next';
 
@@ -96,13 +97,15 @@ export class TabAnkiUiController {
     }
 
     async updateSettings() {
-        const ankiDialogSettings = await this._settings.get([
+        const { language, ...ankiDialogSettings } = await this._settings.get([
+            'language',
             'themeType',
             'lastSelectedAnkiExportMode',
             ...ankiSettingsKeys,
         ]);
 
         if (this._frame.bound) {
+            await this._initI18n(language);
             void this._frame
                 .client()
                 .then(async (client) => {
@@ -120,7 +123,16 @@ export class TabAnkiUiController {
         }
     }
 
+    private async _initI18n(language: string) {
+        try {
+            await i18nInit(language);
+        } catch (error) {
+            asbError('anki/ui', 'Failed to initialize localization:', error);
+        }
+    }
+
     private async _client(language: string, ankiSettings: AnkiSettings) {
+        await this._initI18n(language);
         this._frame.fetchOptions = {
             allowedFetchUrl: ankiSettings.ankiConnectUrl,
         };
@@ -238,10 +250,10 @@ export class TabAnkiUiController {
     }
 
     private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
-        if (this._unbound) return;
+        if (this._unbound || exportedMessage.mode === 'gui') return;
         const warnings = exportedMessage.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
 
-        if (exportedMessage.mode !== 'gui' && exportedMessage.result) {
+        if (exportedMessage.result) {
             const locKey =
                 exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
                     ? 'info.updatedCard'

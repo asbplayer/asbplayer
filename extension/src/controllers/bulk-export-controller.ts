@@ -115,6 +115,14 @@ export default class BulkExportController {
     }
 
     unbind() {
+        this._copyAttempt++;
+        this._exporting = false;
+        this._cancelled = true;
+        this._inFlight = false;
+        this._queue = [];
+        this._currentIndex = 0;
+        this._warnings.clear();
+
         if (this._listener) {
             browser.runtime.onMessage.removeListener(this._listener);
             this._listener = undefined;
@@ -324,7 +332,7 @@ export default class BulkExportController {
             return;
         }
         const total = this._queue.length;
-        const current = Math.min(this._currentIndex, total);
+        const current = Math.min(this._currentIndex + 1, total);
         this._context.notification({
             key: 'bulk-export-progress',
             locKey: 'info.exportedCard',

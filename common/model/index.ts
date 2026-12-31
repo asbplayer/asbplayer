@@ -389,14 +389,14 @@ export interface MobileOverlayModel {
     overlayInstanceId?: string;
 }
 
-type NotificationStackSeverity = 'error' | 'warning' | 'info' | 'success';
+export type NotificationStackSeverity = 'error' | 'warning' | 'info' | 'success';
 
-interface NotificationStackUpdateAlert {
+export interface NotificationStackUpdateAlert {
     version: string;
     href: string;
 }
 
-interface NotificationStackEntry {
+export interface NotificationStackEntry {
     key: string;
     severity: NotificationStackSeverity;
     text?: string;

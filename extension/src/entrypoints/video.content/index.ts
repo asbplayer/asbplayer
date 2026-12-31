@@ -24,7 +24,7 @@ import { incrementallyFindShadowRoots, shadowRootHosts } from '@/services/shadow
 import { mediaSourceIdentity } from '@/pages/util';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 import { send, errorReply } from '@project/extension/src/services/messaging';
-import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
 import { shouldShowUpdateAlert } from '@project/extension/src/services/update-alert';
 
 import './video.css';
@@ -103,13 +103,14 @@ export default defineContentScript({
         const bind = async () => {
             const bindings: Binding[] = [];
             const viewportNotificationStack = new ViewportNotificationStack();
+            let disposed = false;
             let updateAlertChecked = false;
             const showUpdateAlertIfNeeded = () => {
-                if (updateAlertChecked) return;
+                if (disposed || updateAlertChecked) return;
                 updateAlertChecked = true;
                 void shouldShowUpdateAlert()
                     .then((shouldShow) => {
-                        if (!shouldShow) return;
+                        if (disposed || !shouldShow) return;
                         const version = browser.runtime.getManifest().version;
                         const releaseTag = project.releases.extension.releaseTag.replaceAll('{{version}}', version);
                         const href = `${project.urls.repo}/releases/tag/${encodeURIComponent(releaseTag)}`;
@@ -330,6 +331,7 @@ export default defineContentScript({
             browser.runtime.onMessage.addListener(messageListener);
 
             window.addEventListener('beforeunload', () => {
+                disposed = true;
                 for (const b of bindings) {
                     b.unbind();
                 }
@@ -347,6 +349,7 @@ export default defineContentScript({
                 frameInfoBroadcaster?.unbind();
                 unbindToggleSidePanel?.();
                 statisticsOverlayController?.unbind();
+                ankiUiController.unbind();
                 viewportNotificationStack.dispose();
                 browser.runtime.onMessage.removeListener(messageListener);
             });

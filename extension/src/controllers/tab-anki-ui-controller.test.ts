@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabAnkiUiController as TabAnkiUiControllerType } from '@project/extension/src/controllers/tab-anki-ui-controller';
 import type UiFrame from '@project/extension/src/services/ui-frame';
-import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import type { SettingsProvider } from '@project/common/settings';
 
@@ -12,6 +12,9 @@ const locale = {
     info: {
         exportedCard: 'Exported card: {{result}}',
         updatedCard: 'Updated card: {{result}}',
+    },
+    customField: {
+        requires: 'Requires {{values}}',
     },
 };
 
@@ -160,11 +163,11 @@ describe('TabAnkiUiController history export notifications', () => {
         controller.unbind();
     });
 
-    it('shows warnings even when the export has no result', async () => {
+    it('shows warnings even when a non-gui export has no result', async () => {
         const { controller } = await connect();
         messageListener!({
             command: 'exported',
-            mode: 'gui',
+            mode: 'default',
             diagnostics: [{ field: 'Hint', severity: 'warning', message: 'Requires: sentence' }],
         });
         expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
@@ -172,6 +175,54 @@ describe('TabAnkiUiController history export notifications', () => {
             text: 'Hint: Requires: sentence',
         });
         controller.unbind();
+    });
+
+    it('does not forward gui-mode warnings behind the open Anki modal', async () => {
+        const { controller } = await connect();
+        messageListener!({
+            command: 'exported',
+            mode: 'gui',
+            diagnostics: [{ field: 'Hint', severity: 'warning', message: 'Requires: sentence' }],
+        });
+        expect(viewportNotificationStack.notify).not.toHaveBeenCalled();
+        controller.unbind();
+    });
+
+    it('initializes i18n so localized diagnostic warnings render without a video binding', async () => {
+        const { controller } = await connect();
+        messageListener!({
+            command: 'exported',
+            mode: 'default',
+            diagnostics: [
+                {
+                    field: 'Hint',
+                    severity: 'warning',
+                    message: 'Requires: word',
+                    locKey: 'customField.requires',
+                    locParams: { values: 'word' },
+                },
+            ],
+        });
+        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
+            severity: 'warning',
+            text: 'Hint: Requires word',
+        });
+        controller.unbind();
+    });
+
+    it('skips i18n initialization on updateSettings when the frame is not bound', async () => {
+        const frame = makeFrame();
+        frame.bound = false;
+        const get = vi.fn(async () => ({ language: 'ja', themeType: 'dark' }));
+        const unboundSettings = { ...settings, get } as unknown as SettingsProvider;
+        const controller = new TabAnkiUiController(
+            unboundSettings,
+            viewportNotificationStack as unknown as ViewportNotificationStack,
+            frame as unknown as UiFrame
+        );
+
+        await controller.updateSettings();
+        expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 
     it('unbinds the frame without disposing shared notifications', async () => {

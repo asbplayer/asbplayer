@@ -155,4 +155,27 @@ describe('useNotificationStackModel', () => {
         expect(container.textContent).toContain('Second');
         expect(container.textContent).not.toContain('First');
     });
+
+    it('does not schedule a retry after unmount when an in-flight request rejects', async () => {
+        vi.useFakeTimers();
+        try {
+            let rejectInitial!: (error: Error) => void;
+            vi.mocked(request).mockReturnValueOnce(
+                new Promise<NotificationStackModel>((_resolve, reject) => {
+                    rejectInitial = reject;
+                })
+            );
+            await act(async () => root.render(<Harness />));
+            act(() => root.unmount());
+
+            await act(async () => {
+                rejectInitial(new Error('disconnected'));
+                await Promise.resolve();
+                await vi.advanceTimersByTimeAsync(2000);
+            });
+            expect(request).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

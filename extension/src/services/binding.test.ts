@@ -901,7 +901,10 @@ describe('Binding playback mode integration', () => {
             await flushPlaybackTiming();
             await stream.confirm([progressiveChoice]);
             await stream.append(assHeader + assDialogue('First', 1));
-            expect(lastResume()).toMatchObject({ text: 'info.resumePlaybackPrompt' });
+            expect(lastResume()).toMatchObject({
+                locKey: 'info.resumePlaybackPrompt',
+                replacements: { time: '01:03' },
+            });
             lastResume().action!.onAction();
             await stream.append(assDialogue('Later', 65));
             expect(binding.video.currentTime).toBe(63);
@@ -3279,7 +3282,8 @@ describe('Binding playback mode integration', () => {
             expect(input).toMatchObject({
                 key: 'resume-playback-position',
                 severity: 'info',
-                text: 'info.resumePlaybackPrompt',
+                locKey: 'info.resumePlaybackPrompt',
+                replacements: { time: '01:03' },
                 autoHideDuration: 6000,
                 pauseOnHover: true,
                 action: { label: 'info.resumePlaybackButton' },
@@ -3462,6 +3466,122 @@ describe('Binding playback mode integration', () => {
                 );
             }
             expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('unsuppresses binding notifications when notify-error arrives or restoreAfterScreenshot is called', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.notification({ text: 'notice' });
+            await binding._prepareScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            binding.restoreAfterScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+
+            await binding._prepareScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            for (const listener of runtimeListeners) {
+                listener(
+                    {
+                        sender: 'asbplayer-extension-to-video',
+                        src: binding.registeredVideoSrc,
+                        message: { command: 'notify-error', error: { kind: 'text', message: 'Screenshot failed' } },
+                    },
+                    {},
+                    () => undefined
+                );
+            }
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('resets recording state and screenshot suppression if play fails during _copySubtitle', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.recordMedia = true;
+            binding.notification({ text: 'notice' });
+            vi.spyOn(binding, 'seek').mockResolvedValue(undefined);
+            vi.spyOn(binding, 'play').mockRejectedValueOnce(new Error('play rejected'));
+
+            const subtitle = {
+                text: 'Line',
+                start: 1000,
+                end: 2000,
+                originalStart: 1000,
+                originalEnd: 2000,
+                track: 0,
+            };
+            await expect(
+                binding.copySubtitleForBulk({
+                    command: 'copy-subtitle',
+                    postMineAction: PostMineAction.exportCard,
+                    subtitle,
+                    surroundingSubtitles: [subtitle],
+                    isBulkExport: true,
+                })
+            ).rejects.toThrow('play rejected');
+
+            expect(binding.recordingMedia).toBe(false);
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('only refreshes annotations on successful non-duplicate bulk card exports', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const modified = vi.spyOn(binding.subtitleController.subtitleAnnotations, 'ankiCardWasModified');
+        const subtitle = {
+            text: 'Line',
+            start: 1000,
+            end: 2000,
+            originalStart: 1000,
+            originalEnd: 2000,
+            track: 0,
+        };
+        const emitCardExported = (extra: Record<string, unknown>) => {
+            for (const listener of runtimeListeners) {
+                listener(
+                    {
+                        sender: 'asbplayer-extension-to-video',
+                        src: binding.registeredVideoSrc,
+                        message: {
+                            command: 'card-exported',
+                            isBulkExport: true,
+                            cardName: 'Card',
+                            subtitle,
+                            surroundingSubtitles: [subtitle],
+                            subtitleFileName: 'test.srt',
+                            mediaTimestamp: 1000,
+                            ...extra,
+                        },
+                    },
+                    {},
+                    () => undefined
+                );
+            }
+        };
+
+        try {
+            emitCardExported({ exportError: { kind: 'text', message: 'Anki offline' } });
+            emitCardExported({ skippedDuplicate: true });
+            expect(modified).not.toHaveBeenCalled();
+
+            emitCardExported({});
+            expect(modified).toHaveBeenCalledTimes(1);
         } finally {
             binding.unbind();
         }

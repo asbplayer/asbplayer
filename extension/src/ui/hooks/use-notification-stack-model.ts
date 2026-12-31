@@ -51,6 +51,7 @@ export const useNotificationStackModel = () => {
                 if (cancelled) return;
                 await requestModel();
             } catch (e) {
+                if (cancelled || modelPublishedRef.current) return;
                 asbLog(
                     'notification-stack',
                     'Failed to request notification stack model, retrying in 1s. Message: ' +
@@ -76,11 +77,11 @@ export const useNotificationStackModel = () => {
         }
 
         const listener = (message: any) => {
-            if (message.sender !== 'asbplayer-video-to-notification-stack') {
+            if (message?.sender !== 'asbplayer-video-to-notification-stack') {
                 return;
             }
             const command = message as VideoToNotificationStackCommand<UpdateNotificationStackModelMessage>;
-            if (command.message.model.stackId !== stackId) {
+            if (command.message?.model?.stackId !== stackId) {
                 return;
             }
             modelPublishedRef.current = true;

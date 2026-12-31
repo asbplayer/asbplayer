@@ -71,9 +71,7 @@ export default class NotificationDialogController {
         if (isNewClient) {
             this._client.onMessage((message) => {
                 if (message.command === 'close') {
-                    this._context.subtitleController.forceHideSubtitles = false;
-                    this._context.mobileVideoOverlayController.forceHide = false;
-                    this._context.controlsController.show();
+                    this._context.restoreAfterScreenshot();
                     this.hide();
                     this.onClose?.();
                 }

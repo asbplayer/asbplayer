@@ -1,16 +1,16 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PaletteMode } from '@mui/material/styles';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import Button from '@mui/material/Button';
-import Alert from '@project/common/app/ui/components/Alert';
-import type { AlertNotification, AlertNotificationCloseReason } from '@project/common/app/ui/components/Alert';
+import type { NotificationStackEntry } from '@project/common';
+import { AlertItem } from '@project/common/app/ui/components/Alert';
 import { createTheme } from '@project/common/ui/theme';
-import type { NotificationViewEntry } from '@project/extension/src/services/notification-stack-controller';
 import UpdateAlertContent from '@project/extension/src/ui/components/UpdateAlertContent';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
     readonly themeType: PaletteMode;
-    readonly notifications: readonly NotificationViewEntry[];
+    readonly notifications: readonly NotificationStackEntry[];
     readonly anchor?: 'top' | 'bottom';
     readonly maxWidth?: number;
     readonly onDismiss: (key: string) => void;
@@ -18,6 +18,27 @@ interface Props {
     readonly onHoverStart: (key: string) => void;
     readonly onHoverEnd: (key: string) => void;
     readonly onResize: (width: number, height: number) => void;
+}
+
+interface DisplayedEntry {
+    readonly entry: NotificationStackEntry;
+    readonly open: boolean;
+}
+
+function reconcileDisplayedEntries(
+    current: readonly DisplayedEntry[],
+    incoming: readonly NotificationStackEntry[]
+): DisplayedEntry[] {
+    const incomingKeys = new Set(incoming.map((entry) => entry.key));
+    const result: DisplayedEntry[] = incoming.map((entry) => ({ entry, open: true }));
+
+    current.forEach((item, index) => {
+        if (!incomingKeys.has(item.entry.key)) {
+            result.splice(Math.min(index, result.length), 0, { entry: item.entry, open: false });
+        }
+    });
+
+    return result;
 }
 
 export default function NotificationStackUi({
@@ -31,11 +52,26 @@ export default function NotificationStackUi({
     onHoverEnd,
     onResize,
 }: Props) {
+    const { t } = useTranslation();
     const theme = useMemo(() => createTheme(themeType), [themeType]);
     const containerRef = useRef<HTMLDivElement>(null);
     const onResizeRef = useRef(onResize);
     onResizeRef.current = onResize;
     const lastSizeRef = useRef({ width: -1, height: -1 });
+    const [displayedEntries, setDisplayedEntries] = useState<DisplayedEntry[]>(() =>
+        notifications.map((entry) => ({ entry, open: true }))
+    );
+    const prevNotificationsRef = useRef(notifications);
+
+    useEffect(() => {
+        if (prevNotificationsRef.current === notifications) return;
+        prevNotificationsRef.current = notifications;
+        setDisplayedEntries((current) => reconcileDisplayedEntries(current, notifications));
+    }, [notifications]);
+
+    const removeExited = useCallback((key: string) => {
+        setDisplayedEntries((current) => current.filter((item) => item.entry.key !== key || item.open));
+    }, []);
 
     const reportSize = useCallback(() => {
         const container = containerRef.current;
@@ -55,46 +91,42 @@ export default function NotificationStackUi({
         const observer = new ResizeObserver(() => reportSize());
         observer.observe(container);
         return () => observer.disconnect();
-    }, [notifications, maxWidth, anchor, reportSize]);
+    }, [displayedEntries, maxWidth, anchor, reportSize]);
 
-    const handleHoverStart = useCallback(
-        (key?: string) => {
-            if (key !== undefined) onHoverStart(key);
+    const hoveredKeysRef = useRef(new Set<string>());
+    const focusedKeysRef = useRef(new Set<string>());
+
+    useEffect(() => {
+        const activeKeys = new Set(notifications.map((entry) => entry.key));
+        for (const key of hoveredKeysRef.current) {
+            if (!activeKeys.has(key)) hoveredKeysRef.current.delete(key);
+        }
+        for (const key of focusedKeysRef.current) {
+            if (!activeKeys.has(key)) focusedKeysRef.current.delete(key);
+        }
+    }, [notifications]);
+
+    const updateInteraction = useCallback(
+        (set: Set<string>, key: string, active: boolean) => {
+            const wasActive = hoveredKeysRef.current.has(key) || focusedKeysRef.current.has(key);
+            if (active) set.add(key);
+            else set.delete(key);
+            const isActive = hoveredKeysRef.current.has(key) || focusedKeysRef.current.has(key);
+            if (!wasActive && isActive) onHoverStart(key);
+            else if (wasActive && !isActive) onHoverEnd(key);
         },
-        [onHoverStart]
+        [onHoverStart, onHoverEnd]
     );
-    const handleHoverEnd = useCallback(
-        (key?: string) => {
-            if (key !== undefined) onHoverEnd(key);
-        },
-        [onHoverEnd]
-    );
-    const handleNotificationClose = useCallback(
-        (key: string | undefined, reason: AlertNotificationCloseReason) => {
-            if (key !== undefined && reason === 'dismiss') onDismiss(key);
-        },
-        [onDismiss]
-    );
-    const alertNotifications = useMemo<AlertNotification[]>(
-        () =>
-            notifications.map((entry) => ({
-                key: entry.key,
-                severity: entry.severity,
-                message: entry.updateAlert ? (
-                    <UpdateAlertContent version={entry.updateAlert.version} href={entry.updateAlert.href} />
-                ) : entry.locKey !== undefined ? (
-                    { locKey: entry.locKey, replacements: entry.replacements ?? {} }
-                ) : (
-                    (entry.text ?? '')
-                ),
-                action: entry.action ? (
-                    <Button color="inherit" size="small" onClick={() => onAction(entry.key)}>
-                        {entry.action.label}
-                    </Button>
-                ) : undefined,
-            })),
-        [notifications, onAction]
-    );
+
+    const renderContent = (entry: NotificationStackEntry) => {
+        if (entry.updateAlert) {
+            return <UpdateAlertContent version={entry.updateAlert.version} href={entry.updateAlert.href} />;
+        }
+        if (entry.locKey !== undefined) {
+            return t(entry.locKey, entry.replacements ?? {});
+        }
+        return entry.text ?? '';
+    };
 
     return (
         <ThemeProvider theme={theme}>
@@ -122,21 +154,46 @@ export default function NotificationStackUi({
                         pointerEvents: 'none',
                     }}
                 >
-                    <Alert
-                        inline
-                        open
-                        dismissible
-                        disableAutoHide
-                        closeOmittedKeyedNotifications
-                        useAppLogo
-                        notifications={alertNotifications}
-                        onNotificationClose={handleNotificationClose}
-                        onMouseEnter={handleHoverStart}
-                        onMouseLeave={handleHoverEnd}
-                        onFocus={handleHoverStart}
-                        onBlur={handleHoverEnd}
-                        onClose={() => {}}
-                    />
+                    {displayedEntries.map(({ entry, open }) => (
+                        <AlertItem
+                            key={entry.key}
+                            open={open}
+                            severity={entry.severity}
+                            useAppLogo
+                            dismissible
+                            action={
+                                entry.action ? (
+                                    <Button
+                                        color="inherit"
+                                        size="small"
+                                        onClick={() => {
+                                            if (open) onAction(entry.key);
+                                        }}
+                                    >
+                                        {entry.action.label}
+                                    </Button>
+                                ) : undefined
+                            }
+                            onClose={() => {
+                                if (open) onDismiss(entry.key);
+                            }}
+                            onExited={() => removeExited(entry.key)}
+                            onMouseEnter={() => {
+                                if (open) updateInteraction(hoveredKeysRef.current, entry.key, true);
+                            }}
+                            onMouseLeave={() => {
+                                if (open) updateInteraction(hoveredKeysRef.current, entry.key, false);
+                            }}
+                            onFocus={() => {
+                                if (open) updateInteraction(focusedKeysRef.current, entry.key, true);
+                            }}
+                            onBlur={() => {
+                                if (open) updateInteraction(focusedKeysRef.current, entry.key, false);
+                            }}
+                        >
+                            {renderContent(entry)}
+                        </AlertItem>
+                    ))}
                 </div>
             </div>
         </ThemeProvider>

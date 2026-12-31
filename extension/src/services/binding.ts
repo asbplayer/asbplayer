@@ -151,11 +151,10 @@ import type { PageBindingBehavior } from '@project/extension/src/services/bindin
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
-import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-views';
+import type { NotificationInput } from '@project/extension/src/services/notification-stack-controller';
 import { fieldDiagnosticErrorNotification, formatFieldDiagnostics } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
-import type { NotificationUpdateAlertContent } from '@project/extension/src/services/notification-stack-controller';
-import type { NotificationSeverity } from '@project/common/app/ui/components/notification-stack';
 
 enum RecordingState {
     requested,
@@ -537,45 +536,14 @@ export default class Binding {
         this.subtitleController.subtitleAnnotations.ankiCardWasModified();
     }
 
-    notification({
-        replacements,
-        locKey,
-        text,
-        autoHideDuration,
-        key,
-        severity,
-        updateAlert,
-        action,
-        onDismiss,
-        onTimeout,
-        pauseOnHover,
-    }: {
-        replacements?: { [key: string]: string };
-        locKey?: string;
-        text?: string;
-        autoHideDuration?: number | null;
-        key?: string;
-        severity?: NotificationSeverity;
-        updateAlert?: NotificationUpdateAlertContent;
-        action?: { label: string; onAction: () => void };
-        onDismiss?: () => void;
-        onTimeout?: () => void;
-        pauseOnHover?: boolean;
-    }): string | undefined {
-        if (!text && !locKey && !updateAlert) {
+    notification(input: Omit<NotificationInput, 'evictionExempt'>): string | undefined {
+        if (!input.text && !input.locKey && !input.updateAlert) {
             return undefined;
         }
 
         return this.bindingNotificationStack.notify({
-            key,
-            severity,
-            ...(text !== undefined ? { text } : locKey !== undefined ? { locKey, replacements } : {}),
-            updateAlert,
-            autoHideDuration,
-            action,
-            onDismiss,
-            onTimeout,
-            pauseOnHover,
+            ...input,
+            ...(input.text ? { locKey: undefined, replacements: undefined } : input.locKey ? { text: undefined } : {}),
         });
     }
 
@@ -722,13 +690,13 @@ export default class Binding {
                         return;
                     }
 
-                    const text = i18n.t('info.resumePlaybackPrompt', {
-                        time: timeDurationDisplay(position, position, false),
-                    });
                     this._resumeNotificationKey = this.notification({
                         key: 'resume-playback-position',
                         severity: 'info',
-                        text,
+                        locKey: 'info.resumePlaybackPrompt',
+                        replacements: {
+                            time: timeDurationDisplay(position, position, false),
+                        },
                         autoHideDuration: 6000,
                         pauseOnHover: true,
                         action: {
@@ -1273,7 +1241,9 @@ export default class Binding {
                         const bulk = cardMessage.command === 'card-exported' && cardMessage.isBulkExport === true;
                         if (bulk) {
                             // BulkExportController notifies progress already
-                            this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+                            if (!cardMessage.exportError && !cardMessage.skippedDuplicate) {
+                                this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+                            }
                         } else {
                             this.notifyCardResult(
                                 cardMessage.command,
@@ -1327,6 +1297,7 @@ export default class Binding {
                     }
                     case 'notify-error': {
                         const notifyErrorMessage = request.message as NotifyErrorMessage;
+                        this.bindingNotificationStack.setSuppressed(false);
                         this.notification({
                             severity: 'error',
                             ...fieldDiagnosticErrorNotification(notifyErrorMessage.error, i18n.t),
@@ -1385,7 +1356,7 @@ export default class Binding {
                         break;
                     case 'screenshot-taken': {
                         const screenshotTakenMessage = request.message as ScreenshotTakenMessage;
-                        this._restoreAfterScreenshot();
+                        this.restoreAfterScreenshot();
 
                         if (!this.recordingMedia && screenshotTakenMessage.ankiUiState) {
                             void this.ankiUiController.showAfterRetakingScreenshot(
@@ -1786,7 +1757,7 @@ export default class Binding {
 
         if (recordMedia && this.recordingMedia) {
             // In case recording state changed during the await above
-            if (this.cleanScreenshot) this._restoreAfterScreenshot();
+            if (this.cleanScreenshot) this.restoreAfterScreenshot();
             return;
         }
 
@@ -1800,15 +1771,21 @@ export default class Binding {
             this.recordingMediaStartedTimestamp = this.currentTimeMs;
             this.recordingMediaWithScreenshot = takeScreenshot;
 
-            // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
-            // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
-            if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
-                animatedWebpArmed = await this._armAnimatedWebpCapture();
-            }
+            try {
+                // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
+                // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
+                if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
+                    animatedWebpArmed = await this._armAnimatedWebpCapture();
+                }
 
-            const start = Math.max(0, subtitle.start - this.audioPaddingStart);
-            await this.seek(start);
-            await this.play();
+                const start = Math.max(0, subtitle.start - this.audioPaddingStart);
+                await this.seek(start);
+                await this.play();
+            } catch (error) {
+                this._resetRecordingState();
+                if (takeScreenshot && this.cleanScreenshot) this.restoreAfterScreenshot();
+                throw error;
+            }
         }
 
         if (this.alwaysUseSubtitleForSentence || !text || subtitle.text.includes(text.trim())) {
@@ -1900,7 +1877,13 @@ export default class Binding {
                 this.recordingCardId = cardId;
 
                 if (this.video.paused) {
-                    await this.play();
+                    try {
+                        await this.play();
+                    } catch (error) {
+                        this._resetRecordingState();
+                        if (this.takeScreenshot && this.cleanScreenshot) this.restoreAfterScreenshot();
+                        throw error;
+                    }
                 }
             }
 
@@ -1935,7 +1918,15 @@ export default class Binding {
         );
     }
 
-    private _restoreAfterScreenshot() {
+    private _resetRecordingState() {
+        this.recordingState = RecordingState.notRecording;
+        this.recordingPostMineAction = undefined;
+        this.recordingCardId = undefined;
+        this.recordingMediaStartedTimestamp = undefined;
+        this.recordingMediaWithScreenshot = false;
+    }
+
+    restoreAfterScreenshot() {
         this.controlsController.show();
         this.subtitleController.forceHideSubtitles = false;
         this.mobileVideoOverlayController.forceHide = false;
@@ -2300,7 +2291,7 @@ export default class Binding {
                 loadId: update.loadId,
                 error: update.error,
             });
-            this.notification({ locKey: 'info.error', replacements: { message: update.error } });
+            this.notification({ severity: 'error', locKey: 'info.error', replacements: { message: update.error } });
         }
         void this.mobileVideoOverlayController.updateModel();
         return true;

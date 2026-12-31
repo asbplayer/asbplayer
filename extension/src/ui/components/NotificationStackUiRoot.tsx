@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type {
+    NotificationStackEvent,
     NotificationStackEventMessage,
     NotificationStackResizeMessage,
     NotificationStackToVideoCommand,
@@ -10,7 +11,6 @@ import NotificationStackUi from '@project/extension/src/ui/components/Notificati
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { useNotificationStackModel } from '@project/extension/src/ui/hooks/use-notification-stack-model';
 import { useSettings } from '@project/extension/src/ui/hooks/use-settings';
-import type { NotificationViewEvent } from '@project/extension/src/services/notification-stack-controller';
 
 export default function NotificationStackUiRoot() {
     const { model, isActive } = useNotificationStackModel();
@@ -19,7 +19,7 @@ export default function NotificationStackUiRoot() {
     const stackId = model?.stackId ?? '';
 
     const sendEvent = useCallback(
-        (event: NotificationViewEvent) => {
+        (event: NotificationStackEvent) => {
             const command: NotificationStackToVideoCommand<NotificationStackEventMessage> = {
                 sender: 'asbplayer-notification-stack-to-video',
                 message: { command: 'notification-stack-event', stackId, event },

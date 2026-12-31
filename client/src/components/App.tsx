@@ -391,6 +391,7 @@ function App({
         open: boolean;
         notifications: readonly AlertNotification[];
     }>({ open: false, notifications: [] });
+    const alertBatchIdRef = useRef(0);
     const [lastError, setLastError] = useState<any>();
     const [jumpToSubtitle, setJumpToSubtitle] = useState<SubtitleModel>();
     const [rewindSubtitle, setRewindSubtitle] = useState<SubtitleModel>();
@@ -400,9 +401,11 @@ function App({
         (notifications: readonly { readonly message: string; readonly severity?: AlertColor }[]) => {
             if (notifications.length === 0) return;
 
+            const batchId = ++alertBatchIdRef.current;
             setAlertState({
                 open: true,
-                notifications: notifications.map((notification) => ({
+                notifications: notifications.map((notification, index) => ({
+                    key: `app-alert-${batchId}-${index}`,
                     message: notification.message,
                     severity: notification.severity,
                 })),
@@ -1596,10 +1599,13 @@ function App({
     useEffect(() => {
         if (!sources.videoFile || inVideoPlayer || !alertState.open) return;
 
-        for (const notification of alertState.notifications) {
-            if (typeof notification.message === 'string') {
-                videoChannelRef.current?.alert(notification.message, notification.severity ?? 'info');
-            }
+        const channelAlerts = alertState.notifications.flatMap((notification) =>
+            typeof notification.message === 'string'
+                ? [{ message: notification.message, severity: notification.severity ?? 'info' }]
+                : []
+        );
+        if (channelAlerts.length > 0) {
+            videoChannelRef.current?.alerts(channelAlerts);
         }
 
         setAlertState((current) => ({ ...current, open: false }));

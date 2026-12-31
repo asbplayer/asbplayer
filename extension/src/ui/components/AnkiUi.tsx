@@ -35,7 +35,7 @@ import Snackbar from '@mui/material/Snackbar';
 import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
-import { CustomFieldRenderSession } from '@project/common/custom-field-template';
+import { CustomFieldRenderSession, formatFieldDiagnostics } from '@project/common/custom-field-template';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
 import type { ExportParams } from '@project/common/integrations/anki';
@@ -192,11 +192,18 @@ export default function AnkiUi({ bridge }: Props) {
                     mode: params.mode,
                     result:
                         params.mode === 'gui' || result === undefined || result === null ? undefined : String(result),
-                    diagnostics: diagnostics.length > 0 ? diagnostics : undefined,
+                    diagnostics: params.mode === 'gui' || diagnostics.length === 0 ? undefined : diagnostics,
                 };
                 bridge.sendMessageFromServer(message);
 
-                if (params.mode !== 'gui') {
+                if (params.mode === 'gui') {
+                    const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === 'warning');
+                    if (warnings.length > 0) {
+                        setAlertSeverity('warning');
+                        setAlert(formatFieldDiagnostics(warnings, t));
+                        setAlertOpen(true);
+                    }
+                } else {
                     setOpen(false);
                     const resumeMessage: AnkiUiBridgeResumeMessage = {
                         command: 'resume',

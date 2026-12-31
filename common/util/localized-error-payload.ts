@@ -52,12 +52,3 @@ export const errorPayloadNotification = <Diagnostic extends LocalizedErrorDiagno
         }
     }
 };
-
-export const localizeErrorPayload = <Diagnostic extends LocalizedErrorDiagnostic>(
-    payload: LocalizedErrorPayload<Diagnostic>,
-    translate: TFunction,
-    formatDiagnostics: DiagnosticsFormatter<Diagnostic>
-): string => {
-    const { locKey, replacements } = errorPayloadNotification(payload, translate, formatDiagnostics);
-    return translate(locKey, replacements);
-};

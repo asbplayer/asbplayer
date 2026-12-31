@@ -5,11 +5,11 @@ import BulkExportController, {
     formatBulkWarningSummary,
     maxBulkWarningSummaryLength,
 } from '@project/extension/src/controllers/bulk-export-controller';
+import type { NotificationStackEntry } from '@project/common';
 import { NotificationStackController } from '@project/extension/src/services/notification-stack-controller';
 import type {
     NotificationStackView,
     NotificationInput,
-    NotificationViewEntry,
 } from '@project/extension/src/services/notification-stack-controller';
 
 const warning = { field: 'Context', severity: 'warning' as const, message: 'Requires: sentence' };
@@ -229,11 +229,11 @@ describe('BulkExportController warning diagnostics', () => {
 
     it('coalesces repeated bulk error notifications through the notification stack', async () => {
         class RecordingView implements NotificationStackView {
-            notifications: readonly NotificationViewEntry[] = [];
+            notifications: readonly NotificationStackEntry[] = [];
 
             setEventHandler(): void {}
 
-            update(notifications: readonly NotificationViewEntry[]): void {
+            update(notifications: readonly NotificationStackEntry[]): void {
                 this.notifications = notifications;
             }
 
@@ -291,5 +291,47 @@ describe('BulkExportController warning diagnostics', () => {
         });
         expect(context.notification).not.toHaveBeenCalledWith(expect.objectContaining({ key: 'bulk-export-warnings' }));
         controller.unbind();
+    });
+
+    it('reports 1-based bulk export progress through the final card', async () => {
+        const { controller, context } = makeController([subtitle(0), subtitle(1)]);
+        await controller.start();
+
+        emitExported({});
+        emitExported({});
+
+        expect(context.notification).toHaveBeenNthCalledWith(1, {
+            key: 'bulk-export-progress',
+            locKey: 'info.exportedCard',
+            replacements: { result: '1/2' },
+        });
+        expect(context.notification).toHaveBeenNthCalledWith(2, {
+            key: 'bulk-export-progress',
+            locKey: 'info.exportedCard',
+            replacements: { result: '2/2' },
+        });
+        controller.unbind();
+    });
+
+    it('aborts an active bulk export on unbind so late copy rejections do not advance the queue', async () => {
+        let rejectCopy!: (error: Error) => void;
+        const { controller, context } = makeController([subtitle(0), subtitle(1)]);
+        context.copySubtitleForBulk.mockImplementationOnce(
+            () =>
+                new Promise<undefined>((_resolve, reject) => {
+                    rejectCopy = reject;
+                })
+        );
+
+        await controller.start();
+        expect(context.copySubtitleForBulk).toHaveBeenCalledTimes(1);
+
+        controller.unbind();
+        rejectCopy(new Error('video detached'));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(context.copySubtitleForBulk).toHaveBeenCalledTimes(1);
+        expect(context.notification).not.toHaveBeenCalled();
     });
 });

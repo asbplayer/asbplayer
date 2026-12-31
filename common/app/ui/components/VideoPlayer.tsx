@@ -670,6 +670,7 @@ export default function VideoPlayer({
         open: false,
         notifications: [],
     });
+    const alertBatchIdRef = useRef(0);
     const [alertDisableAutoHide, setAlertDisableAutoHide] = useState<boolean>(false);
     const [pendingPlaybackPosition, setPendingPlaybackPosition] = useState<number>();
     const [resumeSubtitlesReady, setResumeSubtitlesReady] = useState(true);
@@ -1303,10 +1304,17 @@ export default function VideoPlayer({
             playbackEngine.subtitleOffsetChanged(offset, { notifyPlayer: true });
         });
         playerChannel.onPlaybackRate((playbackRate) => updatePlaybackRate(playbackRate, true));
-        playerChannel.onAlert((message, severity) => {
+        playerChannel.onAlert((message, severity, notifications) => {
+            const batch =
+                notifications !== undefined && notifications.length > 0 ? notifications : [{ message, severity }];
+            const batchId = ++alertBatchIdRef.current;
             setAlert({
                 open: true,
-                notifications: [{ message, severity: severity as AlertNotification['severity'] }],
+                notifications: batch.map((notification, index) => ({
+                    key: `channel-alert-${batchId}-${index}`,
+                    message: notification.message,
+                    severity: notification.severity as AlertNotification['severity'],
+                })),
             });
         });
 

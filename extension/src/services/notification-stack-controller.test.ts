@@ -1,21 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotificationStackController } from '@project/extension/src/services/notification-stack-controller';
-import type {
-    NotificationStackView,
-    NotificationViewEvent,
-    NotificationViewEntry,
+import type { NotificationStackEntry, NotificationStackEvent } from '@project/common';
+import {
+    defaultNotificationAutoHideDurationMs,
+    NotificationStackController,
 } from '@project/extension/src/services/notification-stack-controller';
+import type { NotificationStackView } from '@project/extension/src/services/notification-stack-controller';
 
 class FakeNotificationView implements NotificationStackView {
-    handler?: (event: NotificationViewEvent) => void;
-    states: NotificationViewEntry[][] = [];
+    handler?: (event: NotificationStackEvent) => void;
+    reconnectHandler?: () => void;
+    states: NotificationStackEntry[][] = [];
     disposed = false;
 
-    setEventHandler(handler: (event: NotificationViewEvent) => void): void {
+    setEventHandler(handler: (event: NotificationStackEvent) => void): void {
         this.handler = handler;
     }
 
-    update(notifications: readonly NotificationViewEntry[]): void {
+    setReconnectHandler(handler: () => void): void {
+        this.reconnectHandler = handler;
+    }
+
+    update(notifications: readonly NotificationStackEntry[]): void {
         this.states.push([...notifications]);
     }
 
@@ -23,12 +28,16 @@ class FakeNotificationView implements NotificationStackView {
         this.disposed = true;
     }
 
-    get notifications(): NotificationViewEntry[] {
+    get notifications(): NotificationStackEntry[] {
         return this.states[this.states.length - 1] ?? [];
     }
 
-    emit(event: NotificationViewEvent): void {
+    emit(event: NotificationStackEvent): void {
         this.handler?.(event);
+    }
+
+    reconnect(): void {
+        this.reconnectHandler?.();
     }
 }
 
@@ -71,6 +80,15 @@ describe('NotificationStackController', () => {
         controller.notify({ key: 'error-4', text: 'Error 4', severity: 'error' });
 
         expect(view.notifications.map((entry) => entry.key)).toEqual(['error-4', 'error-3', 'error-2']);
+    });
+
+    it('prefers evicting transient auto-dismissible entries before persistent errors', () => {
+        controller.notify({ key: 'error-1', text: 'Export failed', severity: 'error' });
+        controller.notify({ key: 'info-1', text: 'Info 1' });
+        controller.notify({ key: 'info-2', text: 'Info 2' });
+        controller.notify({ key: 'info-3', text: 'Info 3' });
+
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['info-3', 'info-2', 'error-1']);
     });
 
     it('keeps action and explicitly exempt entries when evicting', () => {
@@ -244,6 +262,47 @@ describe('NotificationStackController', () => {
         });
     });
 
+    it('preserves evictionExempt across same-key updates when omitted', () => {
+        controller.notify({ key: 'exempt', text: 'Update 1', autoHideDuration: null, evictionExempt: true });
+        controller.notify({ key: 'exempt', text: 'Update 2', autoHideDuration: null });
+        controller.notify({ key: 'one', text: 'One' });
+        controller.notify({ key: 'two', text: 'Two' });
+        controller.notify({ key: 'three', text: 'Three' });
+
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['three', 'two', 'exempt']);
+    });
+
+    it('clears hovered state and restarts auto-hide timers when the view reconnects', () => {
+        const onTimeout = vi.fn();
+        controller.notify({
+            key: 'resume',
+            text: 'Resume?',
+            autoHideDuration: 6000,
+            pauseOnHover: true,
+            onTimeout,
+        });
+
+        view.emit({ type: 'hover-enter', key: 'resume' });
+        vi.advanceTimersByTime(60_000);
+        expect(onTimeout).not.toHaveBeenCalled();
+
+        view.reconnect();
+        vi.advanceTimersByTime(5999);
+        expect(onTimeout).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(onTimeout).toHaveBeenCalledTimes(1);
+        expect(view.notifications).toEqual([]);
+    });
+
+    it('defines persistent error default duration and timed info/warning defaults', () => {
+        expect(defaultNotificationAutoHideDurationMs).toEqual({
+            info: 3000,
+            success: 3000,
+            warning: 5000,
+            error: null,
+        });
+    });
+
     it('clears entries silently and disposes cleanly', () => {
         const onDismiss = vi.fn();
         controller.notify({ key: 'resume', text: 'Resume', autoHideDuration: null, onDismiss });
@@ -256,5 +315,17 @@ describe('NotificationStackController', () => {
         expect(view.disposed).toBe(true);
         vi.advanceTimersByTime(60_000);
         expect(view.notifications.map((entry) => entry.key)).toEqual(['gone']);
+
+        const updatesBefore = view.states.length;
+        const onTimeout = vi.fn();
+        controller.notify({ key: 'late', text: 'Late', onTimeout });
+        controller.refreshView();
+        controller.clearEntry('late');
+        view.emit({ type: 'dismiss', key: 'late' });
+        view.reconnect();
+        vi.advanceTimersByTime(60_000);
+
+        expect(view.states).toHaveLength(updatesBefore);
+        expect(onTimeout).not.toHaveBeenCalled();
     });
 });

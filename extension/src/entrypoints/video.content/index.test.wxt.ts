@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import contentScript from '@/entrypoints/video.content';
-import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-controller';
+import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
 
 describe('video content script update alert', () => {
     const triggerMessage = (request: any) =>
