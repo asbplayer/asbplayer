@@ -72,6 +72,12 @@ Le « bouton de mining » <NoteAddIcon/> désigne le bouton le plus à gauche de
 
 Définit l’état de lecture souhaité après le déclenchement d’une action de mining.
 
+| Paramètre | Comportement |
+| --- | --- |
+| Conserver l’état précédent (comme avant le minage) | Restaure l’état de lecture antérieur au début du minage (par défaut) |
+| Toujours jouer | Reprend la lecture une fois le minage terminé |
+| Toujours mettre en pause | Maintient la lecture en pause une fois le minage terminé |
+
 ### Copier les sous-titres extraits dans le presse-papiers {#copy-mined-subtitles-to-clipboard}
 
 Lorsque cette option est activée, le sous-titre cible est copié dans le presse-papiers à chaque déclenchement d’une action de mining.
@@ -996,6 +1002,11 @@ Les segments correspondant à la regex ci-dessus sont remplacés par la valeur d
 ### HTML des sous-titres {#subtitle-html}
 
 Détermine comment traiter le HTML présent dans les fichiers de sous-titres.
+
+| Paramètre | Comportement |
+| --- | --- |
+| Retirer | Supprime les balises HTML du texte des sous-titres (par défaut) |
+| Rendu | Effectue le rendu des balises HTML présentes dans le texte des sous-titres |
 
 ### Détecter et afficher les ruby {#detect-and-display-ruby}
 

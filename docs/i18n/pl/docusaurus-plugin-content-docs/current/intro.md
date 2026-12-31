@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Automatyczna pauza**: automatyczne zatrzymywanie na początku lub końcu każdego napisu.
     - **Powtarzanie**: automatyczne powtarzanie napisów bez końca lub określoną liczbę razy.
 - **Korzystać z konfigurowalnych [przepisów](./guides/recipes.md)**, aby tworzyć i importować ustawienia immersji wykorzystujące rozbudowane funkcje odtwarzania asbplayera.
+- **Integrować się z zewnętrznymi rozszerzeniami przeglądarki** przez [zewnętrzne API](./reference/external-api.md) rozszerzenia.
 - **Dodawać adnotacje do napisów** za pomocą narzędzi takich jak [Yomitan](https://yomitan.wiki/)
     - **Stylizację słów** (kolor, podkreślenie, obramowanie itp.) zależną od ich statusu (niezebrane/nieznane/w trakcie nauki itp.), synchronizowanego z Anki lub WaniKani albo śledzonego lokalnie w asbplayerze.
     - **Adnotacje odczytu** wyświetlane nad każdym słowem lub zależnie od jego statusu.

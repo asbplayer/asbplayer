@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Automatische Pause**: Pausiert automatisch am Anfang oder Ende jedes Untertitels.
     - **Wiederholen**: Wiederholt Untertitel automatisch unbegrenzt oder eine festgelegte Anzahl von Malen.
 - Mit anpassbaren [Rezepten](./guides/recipes.md) Immersionsvorgaben erstellen und importieren, die die umfangreichen Wiedergabefunktionen von asbplayer nutzen.
+- **Mit externen Browsererweiterungen integrieren** – über die [externe API](./reference/external-api.md) der Erweiterung.
 - Untertitel mithilfe von Tools wie [Yomitan](https://yomitan.wiki/) **annotieren**:
     - **Wortgestaltung** (Farbe, Unterstreichung, Umriss usw.) anhand des Wortstatus (nicht erfasst, unbekannt, im Lernprozess usw.), synchronisiert mit Anki und WaniKani und/oder lokal in asbplayer gespeichert.
     - **Lesehilfen**: Lesungen über jedem Wort oder abhängig vom Status anzeigen.

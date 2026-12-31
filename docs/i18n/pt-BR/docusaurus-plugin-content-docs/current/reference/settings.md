@@ -72,6 +72,12 @@ Etiquetas padrão incluídas em cada cartão.
 
 Configura o estado de reprodução desejado após acionar uma ação de mineração.
 
+| Configuração | Comportamento |
+| --- | --- |
+| Manter o estado anterior (como antes da mineração) | Restaura o estado de reprodução anterior ao início da mineração (padrão) |
+| Sempre reproduzir | Retoma a reprodução quando a mineração termina |
+| Sempre pausar | Mantém a reprodução pausada quando a mineração termina |
+
 ### Copiar legendas mineradas para a área de transferência {#copy-mined-subtitles-to-clipboard}
 
 Quando ativada, copia a legenda selecionada para a área de transferência sempre que uma ação de mineração é acionada.
@@ -996,6 +1002,11 @@ Os trechos correspondentes à expressão regular acima são substituídos pelo v
 ### HTML das legendas {#subtitle-html}
 
 Como tratar o HTML presente nos arquivos de legenda.
+
+| Configuração | Comportamento |
+| --- | --- |
+| Remover | Remove as tags HTML do texto da legenda (padrão) |
+| Renderizar | Renderiza as tags HTML presentes no texto da legenda |
 
 ### Detectar e exibir ruby {#detect-and-display-ruby}
 

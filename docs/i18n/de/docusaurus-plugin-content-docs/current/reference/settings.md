@@ -72,6 +72,12 @@ Standard-Tags, die jeder Karte hinzugefügt werden.
 
 Legt den gewünschten Wiedergabezustand nach dem Auslösen einer Mining-Aktion fest.
 
+| Einstellung | Verhalten |
+| --- | --- |
+| Vorherigen Status beibehalten (wie vor dem Mining) | Stellt den Wiedergabezustand wie vor Beginn des Minings wieder her (Standard) |
+| Immer wiedergeben | Setzt die Wiedergabe nach Abschluss des Minings fort |
+| Immer pausieren | Lässt die Wiedergabe nach Abschluss des Minings pausiert |
+
 ### Ausgewertete Untertitel in die Zwischenablage kopieren {#copy-mined-subtitles-to-clipboard}
 
 Wenn diese Option aktiviert ist, wird der Zieluntertitel bei jeder ausgelösten Mining-Aktion in die Zwischenablage kopiert.
@@ -996,6 +1002,11 @@ Teilzeichenfolgen, die dem obigen Regex entsprechen, werden durch den Wert diese
 ### Untertitel-HTML {#subtitle-html}
 
 Legt fest, wie HTML in Untertiteldateien behandelt wird.
+
+| Einstellung | Verhalten |
+| --- | --- |
+| Entfernen | Entfernt HTML-Tags aus dem Untertiteltext (Standard) |
+| Rendern | Rendert im Untertiteltext enthaltene HTML-Tags |
 
 ### Ruby erkennen und anzeigen {#detect-and-display-ruby}
 

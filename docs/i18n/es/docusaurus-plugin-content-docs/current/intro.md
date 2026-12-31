@@ -20,6 +20,7 @@ import project from '@site/src/project';
     * **Pausa automática**: pausa automáticamente al principio o al final de cada subtítulo.
     * **Repetición**: repite los subtítulos automáticamente de forma indefinida o un número determinado de veces.
 * **Usar [recetas](./guides/recipes.md) personalizables** para crear e importar ajustes preestablecidos de inmersión con las completas funciones de reproducción de asbplayer.
+* **Integrarse con extensiones externas del navegador** mediante la [API externa](./reference/external-api.md) de la extensión.
 * **Anotar subtítulos** con herramientas como [Yomitan](https://yomitan.wiki/):
     * **Estilo de palabras** (color, subrayado, contorno, etc.) según su estado (sin recopilar, desconocido, en aprendizaje, etc.), sincronizado desde Anki o WaniKani, o guardado localmente en asbplayer.
     * **Anotaciones de lectura** para mostrar la lectura encima de cada palabra o según su estado.

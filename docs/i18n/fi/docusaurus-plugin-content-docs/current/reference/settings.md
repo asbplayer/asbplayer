@@ -72,6 +72,12 @@ Jokaisen kortin mukana lisättävät oletustunnisteet.
 
 Määrittää halutun toistotilan louhintatoiminnon jälkeen.
 
+| Asetus | Toiminta |
+| --- | --- |
+| Pidä edellinen tila (kuten ennen louhintaa) | Palauttaa louhintaa edeltävän toistotilan (oletus) |
+| Toista aina | Jatkaa toistoa louhinnan päätyttyä |
+| Pysäytä aina | Pitää toiston pysäytettynä louhinnan päätyttyä |
+
 ### Kopioi louhitut tekstitykset leikepöydälle {#copy-mined-subtitles-to-clipboard}
 
 Kun tämä on käytössä, kohdetekstitys kopioidaan leikepöydälle aina louhintatoiminnon yhteydessä.
@@ -996,6 +1002,11 @@ Yllä olevaan Regexiin vastaavat merkkijonon osat korvataan tämän asetuksen ar
 ### Tekstityksen HTML {#subtitle-html}
 
 Määrittää, miten tekstitystiedostoissa esiintyvää HTML-koodia käsitellään.
+
+| Asetus | Toiminta |
+| --- | --- |
+| Poista | Poistaa HTML-tunnisteet tekstitystekstistä (oletus) |
+| Renderöi | Renderöi tekstitystekstissä olevat HTML-tunnisteet |
 
 ### Tunnista ja näytä Ruby-merkinnät {#detect-and-display-ruby}
 

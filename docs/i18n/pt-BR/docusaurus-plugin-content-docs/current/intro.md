@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Pausa automática**: pause automaticamente no início ou no fim de cada legenda.
     - **Repetir**: repita as legendas automaticamente por tempo indeterminado ou por um número definido de vezes.
 - **Use [receitas](./guides/recipes.md) personalizáveis** para criar e importar predefinições de imersão com os recursos de reprodução do asbplayer.
+- **Integre-se com extensões externas de navegador** por meio da [API externa](./reference/external-api.md) da extensão.
 - **Anote as legendas** com a ajuda de ferramentas como o [Yomitan](https://yomitan.wiki/)
     - **Estilização de palavras** (cor, sublinhado, contorno etc.) com base no estado da palavra (não coletada, desconhecida, em aprendizado etc.), sincronizado do Anki e do WaniKani e/ou registrado localmente no asbplayer.
     - **Anotação de leitura** para exibir a leitura acima de cada palavra ou com base no estado.

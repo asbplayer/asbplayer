@@ -72,6 +72,12 @@ Tag bawaan yang disertakan pada setiap kartu.
 
 Mengatur status pemutaran yang diinginkan setelah tindakan penambangan dijalankan.
 
+| Pengaturan | Tindakan |
+| --- | --- |
+| Pertahankan status sebelumnya (seperti sebelum penambangan) | Memulihkan status pemutaran sebelum penambangan dimulai (bawaan) |
+| Selalu putar | Melanjutkan pemutaran setelah penambangan selesai |
+| Selalu jeda | Membiarkan pemutaran tetap dijeda setelah penambangan selesai |
+
 ### Salin takarir yang ditambang ke papan klip {#copy-mined-subtitles-to-clipboard}
 
 Jika diaktifkan, takarir sasaran akan disalin ke papan klip setiap kali tindakan penambangan dijalankan.
@@ -996,6 +1002,11 @@ Subteks yang cocok dengan regex di atas akan diganti dengan nilai pengaturan ini
 ### HTML takarir {#subtitle-html}
 
 Mengatur cara menangani HTML dalam berkas takarir.
+
+| Pengaturan | Tindakan |
+| --- | --- |
+| Hapus | Menghapus tag HTML dari teks takarir (bawaan) |
+| Tampilkan | Menampilkan tag HTML yang ada dalam teks takarir |
 
 ### Deteksi dan tampilkan Ruby {#detect-and-display-ruby}
 
