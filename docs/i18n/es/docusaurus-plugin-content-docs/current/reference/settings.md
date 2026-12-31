@@ -72,6 +72,12 @@ El «botón de minado» <NoteAddIcon/> es el botón situado más a la izquierda 
 
 Configura el estado de reproducción deseado después de activar una acción de minado.
 
+| Ajuste | Comportamiento |
+| --- | --- |
+| Mantener estado anterior (como antes de minar) | Restaura el estado de reproducción anterior al inicio del minado (predeterminado) |
+| Siempre reproducir | Reanuda la reproducción cuando termina el minado |
+| Siempre pausar | Mantiene la reproducción en pausa cuando termina el minado |
+
 ### Copiar subtítulos minados al portapapeles {#copy-mined-subtitles-to-clipboard}
 
 Si está activado, copia el subtítulo seleccionado al portapapeles cada vez que se activa una acción de minado.
@@ -996,6 +1002,11 @@ Las subcadenas que coinciden con la expresión regular anterior se reemplazan co
 ### HTML de subtítulos {#subtitle-html}
 
 Cómo se procesa el HTML que aparece en los archivos de subtítulos.
+
+| Ajuste | Comportamiento |
+| --- | --- |
+| Eliminar | Elimina las etiquetas HTML del texto de los subtítulos (predeterminado) |
+| Procesar | Procesa las etiquetas HTML presentes en el texto de los subtítulos |
 
 ### Detectar y mostrar ruby {#detect-and-display-ruby}
 

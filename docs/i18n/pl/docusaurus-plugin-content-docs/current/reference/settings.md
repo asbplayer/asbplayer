@@ -72,6 +72,12 @@ Domyślne tagi dodawane do każdej karty.
 
 Określa żądany stan odtwarzania po uruchomieniu czynności kopania.
 
+| Ustawienie | Działanie |
+| --- | --- |
+| Zachowaj poprzedni stan (przed kopaniem) | Przywraca stan odtwarzania sprzed rozpoczęcia kopania (domyślnie) |
+| Zawsze odtwarzaj | Wznawia odtwarzanie po zakończeniu kopania |
+| Zawsze pauzuj | Utrzymuje pauzę odtwarzania po zakończeniu kopania |
+
 ### Kopiowanie napisów do schowka podczas kopania {#copy-mined-subtitles-to-clipboard}
 
 Po włączeniu tej opcji wybrany napis jest kopiowany do schowka przy każdym uruchomieniu czynności kopania.
@@ -996,6 +1002,11 @@ Fragmenty pasujące do powyższego wyrażenia regularnego zostaną zastąpione w
 ### HTML w napisach {#subtitle-html}
 
 Określa sposób obsługi kodu HTML występującego w plikach z napisami.
+
+| Ustawienie | Działanie |
+| --- | --- |
+| Usuń | Usuwa znaczniki HTML z tekstu napisów (domyślnie) |
+| Renderuj | Renderuje znaczniki HTML obecne w tekście napisów |
 
 ### Wykrywaj i wyświetlaj ruby {#detect-and-display-ruby}
 

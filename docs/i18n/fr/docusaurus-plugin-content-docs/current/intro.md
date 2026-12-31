@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Pause automatique** : mettre automatiquement la lecture en pause au début ou à la fin de chaque sous-titre.
     - **Répétition** : répéter automatiquement les sous-titres indéfiniment ou un nombre de fois défini.
 - **Utiliser des [recettes](./guides/recipes.md) personnalisables** pour créer et importer des préréglages d’immersion avec les nombreuses fonctions de lecture d’asbplayer.
+- **Intégrer des extensions de navigateur externes** via l’[API externe](./reference/external-api.md) de l’extension.
 - **Annoter les sous-titres** avec des outils tels que [Yomitan](https://yomitan.wiki/)
     - **Mise en forme des mots** (couleur, soulignement, contour, etc.) selon leur statut (non collecté, inconnu, en cours d’apprentissage, etc.), synchronisé depuis Anki ou WaniKani et/ou suivi localement dans asbplayer.
     - **Annotation de lecture** affichant la lecture au-dessus de chaque mot ou selon son statut.

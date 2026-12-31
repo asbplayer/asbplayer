@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **自動暫停**：在每句字幕的開頭或結尾自動暫停。
     - **重複**：自動無限重複或依指定次數重複字幕。
 - **使用可自訂的[方案](./guides/recipes.md)**，搭配 asbplayer 豐富的播放功能建立並匯入沉浸式學習預設。
+- **透過擴充功能的[外部 API](./reference/external-api.md) 與外部瀏覽器擴充功能整合**。
 - **搭配 [Yomitan](https://yomitan.wiki/) 等工具標註字幕**
     - 依詞彙狀態（未收集／未知／學習中等）設定**詞彙樣式**（顏色／底線／外框等）；狀態可從 Anki、WaniKani 同步，和／或在 asbplayer 本機追蹤。
     - **讀音標註**：在每個詞彙上方顯示讀音，或依狀態顯示。

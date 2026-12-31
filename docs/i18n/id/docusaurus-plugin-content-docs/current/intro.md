@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Jeda otomatis**: Jeda otomatis di awal atau akhir setiap takarir.
     - **Ulangi**: Ulangi takarir secara otomatis tanpa batas atau sejumlah tertentu.
 - **Menggunakan [resep](./guides/recipes.md) yang dapat disesuaikan** untuk membuat dan mengimpor prasetel imersi dengan fitur pemutaran asbplayer yang lengkap.
+- **Terintegrasi dengan ekstensi peramban eksternal** melalui [API eksternal](./reference/external-api.md) ekstensi.
 - **Memberi anotasi pada takarir** dengan bantuan alat seperti [Yomitan](https://yomitan.wiki/):
     - **Gaya kata** (warna, garis bawah, kerangka, dan sebagainya) berdasarkan status kata (belum dikumpulkan/tidak diketahui/sedang dipelajari, dan sebagainya) yang disinkronkan dari Anki, WaniKani, dan/atau dilacak secara lokal di asbplayer.
     - **Anotasi bacaan** untuk menampilkan bacaan di atas setiap kata atau berdasarkan statusnya.

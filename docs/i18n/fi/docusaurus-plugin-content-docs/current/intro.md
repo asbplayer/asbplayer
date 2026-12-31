@@ -20,6 +20,7 @@ import project from '@site/src/project';
     - **Automaattipysäytys**: pysäytä toisto automaattisesti jokaisen tekstityksen alussa tai lopussa.
     - **Toisto**: toista tekstitykset automaattisesti rajattomasti tai määritetyn määrän kertoja.
 - **Luoda ja tuoda mukautettavia [reseptejä](./guides/recipes.md)**, jotka hyödyntävät asbplayerin monipuolisia toistotoimintoja.
+- **Integroitua ulkoisiin selainlaajennuksiin** laajennuksen [ulkoisen API:n](./reference/external-api.md) kautta.
 - **Annotoida tekstityksiä** esimerkiksi [Yomitan](https://yomitan.wiki/)-työkalulla:
     - **Sanojen tyylitys** (väri, alleviivaus, ääriviiva jne.) sanan tilan perusteella (ei kerätty, tuntematon, opettelussa jne.). Tiedot synkronoidaan Ankista, WaniKanista ja/tai tallennetaan paikallisesti asbplayeriin.
     - **Lukutapa-annotointi**, joka näyttää kunkin sanan lukutavan tai määräytyy sanan tilan mukaan.

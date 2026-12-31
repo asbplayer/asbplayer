@@ -72,6 +72,12 @@ Il «pulsante di estrazione» <NoteAddIcon/> è il pulsante più a sinistra nell
 
 Configura lo stato di riproduzione desiderato dopo un’azione di estrazione.
 
+| Impostazione | Comportamento |
+| --- | --- |
+| Mantieni lo stato precedente (come prima dell’estrazione) | Ripristina lo stato di riproduzione precedente all’avvio dell’estrazione (predefinito) |
+| Riproduci sempre | Riprende la riproduzione al termine dell’estrazione |
+| Metti sempre in pausa | Mantiene la riproduzione in pausa al termine dell’estrazione |
+
 ### Copiare negli appunti i sottotitoli estratti {#copy-mined-subtitles-to-clipboard}
 
 Se attiva, copia negli appunti il sottotitolo selezionato ogni volta che viene avviata un’azione di estrazione.
@@ -996,6 +1002,11 @@ Le parti di testo che corrispondono alla regex qui sopra vengono sostituite con 
 ### HTML dei sottotitoli {#subtitle-html}
 
 Determina come gestire l’HTML presente nei file dei sottotitoli.
+
+| Impostazione | Comportamento |
+| --- | --- |
+| Rimuovi | Rimuove i tag HTML dal testo dei sottotitoli (predefinito) |
+| Visualizza | Visualizza i tag HTML presenti nel testo dei sottotitoli |
 
 ### Rilevare e mostrare il ruby {#detect-and-display-ruby}
 
