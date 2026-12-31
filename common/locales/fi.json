@@ -90,6 +90,7 @@
         "image": "Kuva",
         "imageCaptureFailed": "Kuvan tallentaminen epäonnistui",
         "imageFileLinkLost": "Kuvan linkki menetetty sivun uudelleenlatauksen vuoksi",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Avaa Ankilla",
         "rerecord": "Ennätys uudelleen",
         "rerecordAndApplySelection": "Tallenna valittu aikaväli",

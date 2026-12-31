@@ -100,7 +100,7 @@ const fmp4MimeTypeForMatroskaVideo = (codecId: string, codecPrivate?: Uint8Array
     }
 
     if (normalized === 'V_MPEGH/ISO/HEVC') {
-        if (!codecPrivate || codecPrivate.length < hvccMinProfileHeaderBytes || codecPrivate[0] !== hvccVersion) return;
+        if (!isValidHvccWithParameterSets(codecPrivate)) return;
         return formatHevcFmp4MimeType(codecPrivate.subarray(1, hvccMinProfileHeaderBytes));
     }
 

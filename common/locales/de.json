@@ -90,6 +90,7 @@
         "image": "Bild",
         "imageCaptureFailed": "Bildaufnahme fehlgeschlagen",
         "imageFileLinkLost": "Bilddatei verloren aufgrund Seitenneuladens",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "In Anki öffnen",
         "rerecord": "Neuaufnahme",
         "rerecordAndApplySelection": "Ausgewählten Zeitbereich aufnehmen",

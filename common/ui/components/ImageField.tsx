@@ -65,9 +65,10 @@ interface Props {
     onCopyImageToClipboard: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
     image: MediaFragment;
     copyEnabled: boolean;
+    helperText?: string;
 }
 
-export default function ImageField({ image, onViewImage, onCopyImageToClipboard, copyEnabled }: Props) {
+export default function ImageField({ image, onViewImage, onCopyImageToClipboard, copyEnabled, helperText }: Props) {
     const { t } = useTranslation();
     const { dataUrl, width, height } = useImageData({ image, smoothTransition: false });
     const classes = useStyles({ dataUrl });
@@ -83,7 +84,7 @@ export default function ImageField({ image, onViewImage, onCopyImageToClipboard,
                 fullWidth
                 value={image.name}
                 label={t('ankiDialog.image')}
-                helperText={imageHelperText}
+                helperText={imageHelperText ?? helperText}
                 disabled={!imageAvailable}
                 slotProps={{
                     input: {

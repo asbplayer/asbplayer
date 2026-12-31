@@ -275,3 +275,47 @@ it('cancels and disposes in-flight remux renders', async () => {
     await flushAsync();
     expect(disposeVideoElementMock).toHaveBeenCalledWith(lateTempVideo);
 });
+
+it('cancels and cleans up temp video when remuxed screenshot is cancelled during seek', async () => {
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
+    const disposeVideoElementMock = disposeVideoElement as MockedFunction<typeof disposeVideoElement>;
+    const tempVideo = new MockVideoElement();
+    tempVideo.duration = 4;
+    createVideoElementMock.mockResolvedValue(tempVideo as unknown as HTMLVideoElement);
+    mockCanvasCreation();
+
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:remux-seek-cancel');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const remuxVideoGop = vi.fn(async () => ({
+        blob: new Blob(['mp4'], { type: 'video/mp4' }),
+        startMs: 10_000,
+    }));
+
+    const sourceId = 'jpeg-remux-seek-cancel';
+    const remuxedFile: FileModel = {
+        id: sourceId,
+        name: 'episode.mkv',
+        blobUrl: 'blob:episode',
+        ffmpegVideoTrackIndex: 0,
+    };
+    registerFfmpegMediaSource(sourceId, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio: vi.fn(),
+        remuxVideoGop,
+    });
+
+    const shot = new JpegFileMediaFragmentData(remuxedFile, 12_000, 0, 0, false);
+    const renderPromise = shot.dataUrl();
+    await flushAsync();
+    await flushAsync();
+    expect(tempVideo.currentTime).toBeCloseTo(2.0, 4);
+    expect(tempVideo.listenerCount('seeked')).toBe(1);
+
+    // Cancel while waiting for the temp video to finish seeking.
+    shot.atTimestamp(14_000);
+    await expect(renderPromise).rejects.toBeInstanceOf(CancelledMediaFragmentDataRenderingError);
+    expect(tempVideo.listenerCount('seeked')).toBe(0);
+    expect(tempVideo.listenerCount('error')).toBe(0);
+    expect(disposeVideoElementMock).toHaveBeenCalledWith(tempVideo);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:remux-seek-cancel');
+});

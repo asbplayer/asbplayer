@@ -90,6 +90,7 @@
         "image": "Gambar",
         "imageCaptureFailed": "Gagal mengambil gambar",
         "imageFileLinkLost": "Tautan berkas gambar hilang karena halaman dimuat ulang",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Buka di Anki",
         "rerecord": "Rekam Ulang",
         "rerecordAndApplySelection": "Rekam rentang waktu yang dipilih",

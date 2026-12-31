@@ -90,6 +90,7 @@
         "image": "画像",
         "imageCaptureFailed": "画像キャプチャに失敗しました",
         "imageFileLinkLost": "ブラウザページを更新したため、画像ファイルの参照先が失われました",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Anki で開く",
         "rerecord": "再録音",
         "rerecordAndApplySelection": "選択した時間範囲を録音",

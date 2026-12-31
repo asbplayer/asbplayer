@@ -24,10 +24,17 @@ afterEach(() => {
 
 const avcCHigh8Bit = new Uint8Array([0x01, 0x64, 0x00, 0x28, 0xff, 0xe1]);
 const avcCHigh10Bit = new Uint8Array([0x01, 0x6e, 0x00, 0x28, 0xff, 0xe1]);
-// HEVC Main 10 (profile_idc=2, compat bit 2 = 0x20000000 -> reversed 0x4, L150, constraints 0x90)
-const hvcCMain10L150 = new Uint8Array([0x01, 0x02, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 150]);
-// HEVC Main 10 High tier L5.1 (tier=1 -> 0x20 | 0x02 = 0x22, level=153)
-const hvcCMain10H153 = new Uint8Array([0x01, 0x22, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 153]);
+// Full 23-byte+ hvcC record for HEVC Main 10 L5.0 with 1 parameter-set array (numOfArrays=1).
+const hvcCMain10L150 = new Uint8Array([
+    0x01, 0x02, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 150, 0xf0, 0x00, 0xfc, 0xfd, 0xfa, 0xfa,
+    0x00, 0x00, 0x0f, 0x01,
+]);
+// HEVC Main 10 High tier L5.1 (tier=1 -> 0x20 | 0x02 = 0x22, level=153) with 1 parameter-set array.
+const hvcCMain10H153 = new Uint8Array([
+    0x01, 0x22, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 153, 0xf0, 0x00, 0xfc, 0xfd, 0xfa, 0xfa,
+    0x00, 0x00, 0x0f, 0x01,
+]);
+const emptyArraysHvccMain10L150 = new Uint8Array([...hvcCMain10L150.subarray(0, 22), 0x00]);
 // AV1 Main profile=0, level=8, tier=M, 10-bit
 const av1C10Bit = new Uint8Array([0x81, 0x08, 0x40, 0x00]);
 // AV1 Main profile=0 with twelve_bit=1 bit set (invalid outside profile 2 -> must remain 10-bit)
@@ -74,6 +81,8 @@ describe('Matroska videoRequiresRemux', () => {
         ['V_MPEG4/ISO/AVC', undefined],
         ['V_MPEG4/ISO/AVC', new Uint8Array([0x02, 0x64, 0x00, 0x28])],
         ['V_MPEGH/ISO/HEVC', new Uint8Array(5)],
+        ['V_MPEGH/ISO/HEVC', hvcCMain10L150.subarray(0, 13)],
+        ['V_MPEGH/ISO/HEVC', emptyArraysHvccMain10L150],
         ['V_MPEGH/ISO/HEVC', new Uint8Array([0x02, ...hvcCMain10L150.subarray(1)])],
         ['V_AV1', new Uint8Array([0x82, 0x08, 0x40, 0x00])],
     ])('skips uncopyable codec or invalid CodecPrivate (%s)', async (codecId, codecPrivate) => {
@@ -118,13 +127,6 @@ describe('Matroska videoRequiresRemux', () => {
     });
 });
 
-// Full 23-byte+ hvcC record for HEVC Main 10 L5.0 with 1 parameter-set array (numOfArrays=1).
-const fullHvccMain10L150 = new Uint8Array([
-    0x01, 0x02, 0x20, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 150, 0xf0, 0x00, 0xfc, 0xfd, 0xfa, 0xfa,
-    0x00, 0x00, 0x0f, 0x01,
-]);
-const emptyArraysHvccMain10L150 = new Uint8Array([...fullHvccMain10L150.subarray(0, 22), 0x00]);
-
 const mp4WithVideo = (format: string, childBoxes: Uint8Array[] = []) => {
     const sampleEntry = box(format, new Uint8Array(78), ...childBoxes);
     const stsd = box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), sampleEntry);
@@ -144,7 +146,7 @@ describe('hev1 MP4 videoRequiresRemux', () => {
         vi.stubGlobal('MediaSource', undefined);
         vi.stubGlobal('ManagedMediaSource', { isTypeSupported });
 
-        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', fullHvccMain10L150)])]);
+        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', hvcCMain10L150)])]);
         expect(await videoRequiresRemux(blob, signal())).toEqual({
             trackIndex: 0,
             codec: 'hevc',
@@ -154,7 +156,7 @@ describe('hev1 MP4 videoRequiresRemux', () => {
     });
 
     it('skips remuxing hev1 MP4 when the browser plays hev1 natively or rejects hvc1', async () => {
-        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', fullHvccMain10L150)])]);
+        const blob = new Blob([mp4WithVideo('hev1', [box('hvcC', hvcCMain10L150)])]);
         const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
         vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
 
@@ -169,7 +171,7 @@ describe('hev1 MP4 videoRequiresRemux', () => {
         stubSafariRemux();
 
         const emptyHvcc = new Blob([mp4WithVideo('hev1', [box('hvcC', emptyArraysHvccMain10L150)])]);
-        const nativeHvc1 = new Blob([mp4WithVideo('hvc1', [box('hvcC', fullHvccMain10L150)])]);
+        const nativeHvc1 = new Blob([mp4WithVideo('hvc1', [box('hvcC', hvcCMain10L150)])]);
         const nativeAvc1 = new Blob([mp4WithVideo('avc1')]);
 
         expect(await videoRequiresRemux(emptyHvcc, signal())).toBeUndefined();

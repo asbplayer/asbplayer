@@ -90,6 +90,7 @@
         "image": "이미지",
         "imageCaptureFailed": "이미지 캡처 실패",
         "imageFileLinkLost": "페이지 새로고침으로 인한 이미지 파일 링크 유실",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Anki에서 열기",
         "rerecord": "다시 녹화",
         "rerecordAndApplySelection": "선택한 시간 범위 녹음하기",

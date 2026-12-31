@@ -90,6 +90,7 @@
         "image": "Изображение",
         "imageCaptureFailed": "Ошибка копирования изображения",
         "imageFileLinkLost": "Ссылка на файл изображения потеряна из-за перезагрузки страницы",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Открыть в Anki",
         "rerecord": "Перезаписать",
         "rerecordAndApplySelection": "Перезаписать текущий отрезок",

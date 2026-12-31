@@ -41,34 +41,41 @@ export const useVideoLoadNotifications = ({
     const extendConversionRef = useRef<() => void>(undefined);
     // Fold the initial audio conversionId into the active remux notice so remux failure does not
     // flash a stale audio banner, while later manual audio track switches still show a new notice.
-    const absorbedAudioRef = useRef<{
-        video: HTMLVideoElement | undefined;
-        source: string;
-        remuxId?: number;
-        audioId?: number;
-    }>({ video, source });
-    if (absorbedAudioRef.current.video !== video || absorbedAudioRef.current.source !== source) {
-        absorbedAudioRef.current = { video, source };
-    }
-    const absorbed = absorbedAudioRef.current;
+    const [absorbedAudio, setAbsorbedAudio] = useState<{
+        readonly video: HTMLVideoElement | undefined;
+        readonly source: string;
+        readonly remuxId: number;
+        readonly audioId?: number;
+    }>();
+    const remuxId = remux.state === 'on-demand' ? remux.remuxId : undefined;
+    const conversionId = conversion.state === 'on-demand' ? conversion.conversionId : undefined;
+    const matchingAbsorbed =
+        absorbedAudio?.video === video && absorbedAudio?.source === source ? absorbedAudio : undefined;
     let noticeKey: string | undefined;
-    if (remux.state === 'on-demand') {
-        if (absorbed.remuxId !== remux.remuxId) {
-            absorbed.remuxId = remux.remuxId;
-            absorbed.audioId = undefined;
-        }
-        if (conversion.state === 'on-demand') {
-            absorbed.audioId ??= conversion.conversionId;
-            noticeKey =
-                absorbed.audioId === conversion.conversionId
-                    ? `remux:${remux.remuxId}`
-                    : `audio:${conversion.conversionId}`;
-        } else {
-            noticeKey = `remux:${remux.remuxId}`;
-        }
-    } else if (conversion.state === 'on-demand' && absorbed.audioId !== conversion.conversionId) {
-        noticeKey = `audio:${conversion.conversionId}`;
+    if (remuxId !== undefined) {
+        const absorbedForRemux = matchingAbsorbed?.remuxId === remuxId ? matchingAbsorbed.audioId : undefined;
+        noticeKey =
+            conversionId !== undefined && absorbedForRemux !== undefined && absorbedForRemux !== conversionId
+                ? `audio:${conversionId}`
+                : `remux:${remuxId}`;
+    } else if (conversionId !== undefined && matchingAbsorbed?.audioId !== conversionId) {
+        noticeKey = `audio:${conversionId}`;
     }
+
+    useEffect(() => {
+        setAbsorbedAudio((current) => {
+            if (current && (current.video !== video || current.source !== source)) {
+                return remuxId !== undefined ? { video, source, remuxId, audioId: conversionId } : undefined;
+            }
+            if (remuxId === undefined) return current;
+            if (current?.remuxId === remuxId) {
+                return current.audioId === undefined && conversionId !== undefined
+                    ? { video, source, remuxId, audioId: conversionId }
+                    : current;
+            }
+            return { video, source, remuxId, audioId: conversionId };
+        });
+    }, [video, source, remuxId, conversionId]);
 
     useEffect(() => {
         if (!video || !source || !noticeKey) {

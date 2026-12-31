@@ -580,6 +580,11 @@ it.each([
     '_asb_audio_stream_seek',
     '_asb_audio_stream_close',
     '_asb_clip_audio',
+    '_asb_video_remux_open',
+    '_asb_video_remux_read',
+    '_asb_video_remux_seek',
+    '_asb_video_remux_close',
+    '_asb_video_remux_gop',
 ] as const)('rejects a runtime missing %s during bridge initialization', (name) => {
     const module = nativeModule(() => 1);
     Reflect.deleteProperty(module, name);

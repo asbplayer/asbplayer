@@ -61,7 +61,7 @@ class TestWorker implements FfmpegWorker {
                     ffmpegLicense: '',
                     libraries: [],
                     linkedLibraries: [],
-                    operations: ['inspect', 'streamAudio', 'clipAudio'],
+                    operations: ['inspect', 'streamAudio', 'clipAudio', 'remuxVideo'],
                 },
             };
         }

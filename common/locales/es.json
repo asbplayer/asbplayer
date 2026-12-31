@@ -90,6 +90,7 @@
         "image": "Imagen",
         "imageCaptureFailed": "Fallo en la captura de imagen",
         "imageFileLinkLost": "Se perdió el link a la imagen al recargar la página",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Abrir en Anki",
         "rerecord": "Regrabar",
         "rerecordAndApplySelection": "Grabar rango de tiempo seleccionado",

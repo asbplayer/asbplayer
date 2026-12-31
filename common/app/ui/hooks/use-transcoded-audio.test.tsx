@@ -234,3 +234,22 @@ it('keeps the live stream when confirming the default track under requireExterna
     expect(state()).toBe('on-demand');
     expect(output().getAttribute('data-conversion-id')).toBe(initialConversionId);
 });
+
+it('fails loudly when requireExternalAudio finds an audio track but audio MSE playback is unsupported', async () => {
+    const host = new TestHost();
+    host.supportsAudioPlayback = () => false;
+
+    await render(file('remux-no-audio-mse', ['mp4a']), host, undefined, undefined, true);
+    await waitForState('failed');
+    expect(output().getAttribute('data-required')).toBe('true');
+    expect(output().textContent).toBe('AAC');
+
+    // Truly silent video-only files stay idle without error.
+    await render(file('remux-silent', []), host, undefined, undefined, true);
+    await waitForState('idle');
+    expect(output().getAttribute('data-required')).toBe('false');
+
+    // Non-remuxed playback stays idle when audio MSE playback is unsupported.
+    await render(file('native-no-audio-mse', ['ac-3']), host, undefined, undefined, false);
+    await waitForState('idle');
+});

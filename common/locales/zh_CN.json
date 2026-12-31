@@ -90,6 +90,7 @@
         "image": "Image",
         "imageCaptureFailed": "截图失败",
         "imageFileLinkLost": "页面已刷新，图片文件链接已失效",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "在 Anki 中打开",
         "rerecord": "重新录音",
         "rerecordAndApplySelection": "录制选中时间段",

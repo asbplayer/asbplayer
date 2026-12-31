@@ -750,9 +750,10 @@ describe('createMediaSourceWindow', () => {
 });
 
 describe('combinedBufferedRange', () => {
-    it('returns the single active stream range or the overlapping minimum when multiple streams are active', () => {
+    it('returns the single active stream range or the non-empty overlap across all active streams', () => {
         expect(combinedBufferedRange([])).toBeUndefined();
         expect(combinedBufferedRange([{ startMs: 0, endMs: 10_000 }])).toEqual({ startMs: 0, endMs: 10_000 });
+        expect(combinedBufferedRange([{ startMs: 5_000, endMs: 5_000 }])).toBeUndefined();
         expect(combinedBufferedRange([undefined])).toBeUndefined();
         expect(combinedBufferedRange([undefined, undefined])).toBeUndefined();
         expect(
@@ -767,12 +768,12 @@ describe('combinedBufferedRange', () => {
                 { startMs: 0, endMs: 8_000 },
             ])
         ).toEqual({ startMs: 2_000, endMs: 8_000 });
-        expect(combinedBufferedRange([{ startMs: 0, endMs: 30_000 }, undefined])).toEqual({ startMs: 0, endMs: 0 });
+        expect(combinedBufferedRange([{ startMs: 0, endMs: 30_000 }, undefined])).toBeUndefined();
         expect(
             combinedBufferedRange([
                 { startMs: 0, endMs: 10_000 },
                 { startMs: 60_000, endMs: 70_000 },
             ])
-        ).toEqual({ startMs: 60_000, endMs: 60_000 });
+        ).toBeUndefined();
     });
 });

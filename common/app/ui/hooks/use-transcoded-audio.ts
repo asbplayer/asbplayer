@@ -80,8 +80,12 @@ export const useTranscodedAudio = ({
                 if (!track && !requireExternalAudio) track = await audioTrackRequiringTranscode(videoFile.file, signal);
                 if (signal.aborted) return;
                 required = track !== undefined;
-                if (!track || !host.supportsAudioPlayback()) {
+                if (!track) {
                     update({ state: 'idle' });
+                    return;
+                }
+                if (!host.supportsAudioPlayback()) {
+                    update(requireExternalAudio ? { state: 'failed' } : { state: 'idle' });
                     return;
                 }
 

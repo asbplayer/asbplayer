@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import React, { act } from 'react';
+import React, { StrictMode, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { AudioConversion } from '@project/common/audio-transcode';
@@ -369,5 +369,40 @@ it('shows one conversion notice window for remuxed video, ignores initial audio 
 
     // If remux fails while its initial absorbed audio conversion is still active, no stale audio banner flashes.
     await render({ remux: { state: 'failed' }, conversionState: 'on-demand', conversionId: 1 });
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});
+
+it('handles remux notice absorption cleanly under React StrictMode double-renders', async () => {
+    readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    const remux: RemuxedVideoPayload = {
+        state: 'on-demand',
+        remuxId: 1,
+        source: { id: 'episode', file: new File(['mkv'], 'episode.mkv') },
+        trackIndex: 0,
+        mimeType: 'video/mp4; codecs="avc1.640028"',
+    };
+    const renderStrict = async (props = {}) => {
+        await act(async () =>
+            root.render(
+                <StrictMode>
+                    <Harness {...props} />
+                </StrictMode>
+            )
+        );
+    };
+
+    await renderStrict({ remux, conversionState: 'on-demand', conversionId: 1 });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    // Switching audio tracks during remux still shows a fresh notice under StrictMode.
+    await renderStrict({ remux, conversionState: 'on-demand', conversionId: 2 });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(5_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+
+    // Remux failure while initial absorbed audio is active still suppresses a stale audio banner.
+    await renderStrict({ remux: { state: 'failed' }, conversionState: 'on-demand', conversionId: 1 });
     expect(notices()).toEqual({ loading: false, conversion: false });
 });

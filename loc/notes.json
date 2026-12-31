@@ -39,6 +39,7 @@
         "ankiDialog.foundNoDuplicateNote": "When the user types a word into the card creator's \"word\" field, asbplayer will check the user's existing Anki card deck for a card that already has that word. If NO card exists with the given word, this text is displayed. \"Field\" is a technical term that refers to the name of a particular field in the Anki flashcard.",
         "ankiDialog.image": "Field label for the \"image\" input field of the card creator. ",
         "ankiDialog.imageFileLinkLost": "File link, or \"file reference.\" \"Page reload\" in the context of the browser.",
+        "ankiDialog.videoClipUnsupported": "Helper text shown under the image field when the user enabled video clips, but the loaded video format requires browser adaptation and falls back to a still screenshot.",
         "ankiDialog.openInAnki": "Button that opens  Anki's card creator with the contents of asbplayer's card creator.",
         "ankiDialog.rerecord": "Button to re-record audio.",
         "ankiDialog.resetSlider": "Button to reset the time-interval selector to it's initial state.",

@@ -90,6 +90,7 @@
         "image": "Obraz",
         "imageCaptureFailed": "Przechwytywanie obrazu nie powiodło się",
         "imageFileLinkLost": "Link do pliku obrazu utracony przez przeładowanie strony",
+        "videoClipUnsupported": "Video clips are unavailable for this video format. Using a screenshot instead.",
         "openInAnki": "Otwórz w Anki",
         "rerecord": "Nagraj ponownie",
         "rerecordAndApplySelection": "Zapisz wybrany zakres czasu",
