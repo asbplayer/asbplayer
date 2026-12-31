@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { compileTemplate } from '@project/common/custom-field-template';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import type { ExprFunction } from '@project/common/custom-field-template/functions';
-import { MAX_OUTPUT_LENGTH } from '@project/common/custom-field-template/render';
+import { MAX_OUTPUT_LENGTH, renderParsedTemplate } from '@project/common/custom-field-template/render';
+import { parse } from '@project/common/custom-field-template/handlebars';
 import { compileTemplateUncached } from '@project/common/custom-field-template/template';
 import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
@@ -240,6 +241,173 @@ describe('output limit', () => {
         expect(result.value).toBe('');
         expect(result.diagnostics).toEqual([
             { severity: 'error', message: `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters` },
+        ]);
+    });
+});
+
+describe('render warnings', () => {
+    it('warns when a surrounding subtitle offset is invalid or out of range', async () => {
+        const context = exprContext({
+            surroundingWindow: { subtitles: [subtitle('only', 0, 10)], cueIndex: 0 },
+        });
+
+        const outOfRange = await render('{{ surrounding_subtitle 5 }}', context);
+        expect(outOfRange.value).toBe('');
+        expect(outOfRange.diagnostics).toEqual([
+            { severity: 'warning', message: 'Surrounding subtitle offset 5 is out of range' },
+        ]);
+
+        const nonNumeric = await render('{{ surrounding_subtitle "x" }}', context);
+        expect(nonNumeric.value).toBe('');
+        expect(nonNumeric.diagnostics).toEqual([
+            { severity: 'warning', message: 'Surrounding subtitle offset must be an integer' },
+        ]);
+    });
+
+    it('warns when annotation-backed values or helpers are used without annotations', async () => {
+        const context = exprContext({
+            annotationsAvailable: false,
+            word_reading: '',
+            subtitle_furigana: '',
+            surroundingWindow: { subtitles: [subtitle('next', 0, 10)], cueIndex: 0 },
+        });
+
+        const result = await render(
+            '{{ word_reading }} {{ subtitle_furigana }} {{ surrounding_subtitle_furigana 0 }}',
+            context
+        );
+
+        expect(result.value).toBe('');
+        expect(result.diagnostics).toEqual([
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "word_reading"',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'word_reading',
+            },
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "subtitle_furigana"',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'subtitle_furigana',
+            },
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "surrounding_subtitle_furigana 0"',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'surrounding_subtitle_furigana 0',
+            },
+        ]);
+    });
+
+    it('does not warn for surrounding furigana when the target cue has tokenization', async () => {
+        const context = exprContext({
+            annotationsAvailable: false,
+            surroundingWindow: {
+                subtitles: [
+                    subtitle('next', 0, 10, {
+                        tokenization: {
+                            tokens: [{ pos: [0, 1], states: [], readings: [{ pos: [0, 1], reading: 'つぎ' }] }],
+                        },
+                    }),
+                ],
+                cueIndex: 0,
+            },
+        });
+
+        const result = await render('{{ surrounding_subtitle_furigana 0 }}', context);
+
+        expect(result.value).toBe('<ruby>n<rt>つぎ</rt></ruby>ext');
+        expect(result.diagnostics).toEqual([]);
+    });
+
+    it('warns for any function that requires annotations', async () => {
+        const annotated: ExprFunction = {
+            minArgs: 0,
+            maxArgs: 0,
+            requiresAnnotations: true,
+            call: () => '',
+        };
+        const compiled = compileTemplateUncached('{{ annotated }}', { ...expressionFunctions, annotated });
+
+        if (!compiled.ok) throw new Error(compiled.errors.join('; '));
+
+        const result = await compiled.template.render(exprContext({ annotationsAvailable: false }));
+
+        expect(result.value).toBe('');
+        expect(result.diagnostics).toEqual([
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "annotated"',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'annotated',
+            },
+        ]);
+    });
+
+    it('preserves the original template expression as the warning subject', async () => {
+        const context = exprContext({
+            annotationsAvailable: false,
+            surroundingWindow: {
+                subtitles: [subtitle('now', 0, 10), subtitle('next', 20, 30)],
+                cueIndex: 0,
+            },
+        });
+        const source = '{{\n  surrounding_subtitle_furigana   "1"\n}}';
+
+        const result = await render(source, context);
+
+        expect(result.diagnostics).toEqual([
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "surrounding_subtitle_furigana   "1""',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'surrounding_subtitle_furigana   "1"',
+            },
+        ]);
+    });
+
+    it('preserves the original text of nested subexpressions', async () => {
+        const context = exprContext({
+            annotationsAvailable: false,
+            surroundingWindow: {
+                subtitles: [subtitle('now', 0, 10), subtitle('next', 20, 30)],
+                cueIndex: 0,
+            },
+        });
+
+        const result = await render('{{ format "%s" (surrounding_subtitle_furigana "1") }}', context);
+
+        expect(result.diagnostics).toEqual([
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "surrounding_subtitle_furigana "1""',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'surrounding_subtitle_furigana "1"',
+            },
+        ]);
+    });
+
+    it('falls back to a reconstructed subject without template source', async () => {
+        const annotated: ExprFunction = {
+            minArgs: 1,
+            maxArgs: 1,
+            requiresAnnotations: true,
+            call: () => '',
+        };
+        const result = await renderParsedTemplate(
+            parse('{{ annotated "a b" }}'),
+            exprContext({ annotationsAvailable: false }),
+            { ...expressionFunctions, annotated }
+        );
+
+        expect(result.diagnostics).toEqual([
+            {
+                severity: 'warning',
+                message: 'Annotations are unavailable for "annotated("a b")"',
+                locKey: 'customField.requiresAnnotationsSettings',
+                subject: 'annotated("a b")',
+            },
         ]);
     });
 });

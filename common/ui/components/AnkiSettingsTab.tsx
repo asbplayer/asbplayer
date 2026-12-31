@@ -829,7 +829,11 @@ const AnkiSettingsTab: React.FC<Props> = ({
                         </Button>
                     </TutorialBubble>
                 )}
-                {testCardError !== undefined && <FormHelperText error>{testCardError}</FormHelperText>}
+                {testCardError !== undefined && (
+                    <FormHelperText error sx={{ whiteSpace: 'pre-line' }}>
+                        {testCardError}
+                    </FormHelperText>
+                )}
             </Stack>
         </>
     );

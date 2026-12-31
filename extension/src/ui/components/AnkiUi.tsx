@@ -389,6 +389,7 @@ export default function AnkiUi({ bridge }: Props) {
                         onClose={() => setAlertOpen(false)}
                         severity={alertSeverity}
                         icon={<LogoIcon fontSize="small" />}
+                        sx={{ '& .MuiAlert-message': { whiteSpace: 'pre-line' } }}
                     >
                         {alert}
                     </Alert>

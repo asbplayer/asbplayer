@@ -105,6 +105,35 @@ describe('BulkExportController warning diagnostics', () => {
         controller.unbind();
     });
 
+    it('localizes warnings and keeps their original template subject', () => {
+        const summary = formatBulkWarningSummary(
+            [
+                {
+                    diagnostic: {
+                        field: 'Hint',
+                        severity: 'warning',
+                        message: 'Annotations are unavailable for "word_gloss"',
+                        locKey: 'customField.requiresAnnotationsSettings',
+                        subject: 'word_gloss',
+                    },
+                    count: 2,
+                },
+            ],
+            () => 'Requires annotations. Open annotation settings.'
+        );
+
+        expect(summary).toBe('Hint: word_gloss: Requires annotations. Open annotation settings. (x2)');
+    });
+
+    it('joins distinct warnings with newlines', () => {
+        const summary = formatBulkWarningSummary([
+            { diagnostic: { field: 'Hint', severity: 'warning', message: 'First' }, count: 1 },
+            { diagnostic: { field: 'Extra', severity: 'warning', message: 'Second' }, count: 2 },
+        ]);
+
+        expect(summary).toBe('Hint: First\nExtra: Second (x2)');
+    });
+
     it('caps the formatted warning summary length', () => {
         const summary = formatBulkWarningSummary(
             Array.from({ length: 30 }, (_, index) => ({

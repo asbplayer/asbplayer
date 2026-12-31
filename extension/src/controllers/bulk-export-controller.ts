@@ -4,7 +4,8 @@ import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { send } from '@project/extension/src/services/messaging';
-import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import { diagnosticMessage } from '@project/common/custom-field-template';
+import type { DiagnosticTranslator, FieldDiagnostic } from '@project/common/custom-field-template';
 import i18n from 'i18next';
 
 export interface BulkExportStartedPayload extends Message {
@@ -21,17 +22,14 @@ export const maxBulkWarningSummaryLength = 1000;
 
 export const formatBulkWarningSummary = (
     entries: Iterable<BulkWarningSummaryEntry>,
-    formatRequirements?: (values: readonly string[]) => string
+    translate?: DiagnosticTranslator
 ): string | undefined => {
     let summary = '';
 
     for (const { diagnostic, count } of entries) {
-        const message =
-            diagnostic.requirements !== undefined && formatRequirements !== undefined
-                ? formatRequirements(diagnostic.requirements)
-                : diagnostic.message;
+        const message = diagnosticMessage(diagnostic, translate);
         const fragment = `${diagnostic.field}: ${message}${count > 1 ? ` (x${count})` : ''}`;
-        const candidate = summary ? `${summary}; ${fragment}` : fragment;
+        const candidate = summary ? `${summary}\n${fragment}` : fragment;
 
         if (candidate.length > maxBulkWarningSummaryLength) {
             summary = `${candidate.slice(0, maxBulkWarningSummaryLength - 3)}...`;
@@ -202,7 +200,13 @@ export default class BulkExportController {
         for (const diagnostic of diagnostics ?? []) {
             if (diagnostic.severity !== 'warning') continue;
 
-            const key = `${diagnostic.field}\u0000${diagnostic.message}`;
+            const key = JSON.stringify([
+                diagnostic.field,
+                diagnostic.locKey ?? null,
+                diagnostic.locParams ?? null,
+                diagnostic.subject ?? null,
+                diagnostic.message,
+            ]);
             const existing = this._warnings.get(key);
 
             if (existing) {
@@ -216,8 +220,8 @@ export default class BulkExportController {
     private _flushWarnings(): void {
         if (this._warnings.size === 0) return;
 
-        const text = formatBulkWarningSummary(this._warnings.values(), (values) =>
-            i18n.t('customField.requires', { values: values.join(', ') })
+        const text = formatBulkWarningSummary(this._warnings.values(), (locKey, locParams) =>
+            locParams === undefined ? i18n.t(locKey) : i18n.t(locKey, { ...locParams })
         );
         this._warnings.clear();
 

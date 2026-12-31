@@ -36,6 +36,8 @@ describe('fieldDiagnostics', () => {
                 severity: 'warning',
                 message: 'Requires: card_word, card_sentence',
                 requirements: ['card_word', 'card_sentence'],
+                locKey: 'customField.requires',
+                locParams: { values: 'card_word, card_sentence' },
             },
         ]);
     });
@@ -46,17 +48,39 @@ describe('fieldDiagnostics', () => {
             { field: 'Extra', severity: 'error' as const, message: 'Error message' },
         ];
 
-        expect(formatFieldDiagnostics(diagnostics)).toBe('Hint: Warning message; Extra: Error message');
+        expect(formatFieldDiagnostics(diagnostics)).toBe('Hint: Warning message\nExtra: Error message');
         expect(
             formatFieldDiagnostics(
-                [{ field: 'Extra', severity: 'warning', message: 'fallback', requirements: ['card_word'] }],
-                (values) => `Translated: ${values.join(', ')}`
+                [
+                    {
+                        field: 'Extra',
+                        severity: 'warning',
+                        message: 'fallback',
+                        locKey: 'customField.requires',
+                        locParams: { values: 'card_word' },
+                    },
+                ],
+                (key, params) => (key === 'customField.requires' ? `Translated: ${params?.values}` : key)
             )
         ).toBe('Extra: Translated: card_word');
+        expect(
+            formatFieldDiagnostics(
+                [
+                    {
+                        field: 'Hint',
+                        severity: 'warning',
+                        message: 'Annotations are unavailable for "word_gloss"',
+                        locKey: 'customField.requiresAnnotationsSettings',
+                        subject: 'word_gloss',
+                    },
+                ],
+                () => 'Requires annotations. Open annotation settings.'
+            )
+        ).toBe('Hint: word_gloss: Requires annotations. Open annotation settings.');
         const error = new CustomFieldTemplateError(diagnostics);
         expect(error).toBeInstanceOf(LocalizedError);
         expect(error.locKey).toBe('info.error');
-        expect(error.locParams).toEqual({ message: 'Hint: Warning message; Extra: Error message' });
-        expect(error.message).toBe('Hint: Warning message; Extra: Error message');
+        expect(error.locParams).toEqual({ message: 'Hint: Warning message\nExtra: Error message' });
+        expect(error.message).toBe('Hint: Warning message\nExtra: Error message');
     });
 });

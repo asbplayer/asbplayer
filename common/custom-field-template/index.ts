@@ -30,9 +30,14 @@ export {
 export type {
     Diagnostic,
     DiagnosticSeverity,
+    DiagnosticTranslator,
     FieldDiagnostic,
 } from '@project/common/custom-field-template/diagnostics';
-export { CustomFieldTemplateError, formatFieldDiagnostics } from '@project/common/custom-field-template/diagnostics';
+export {
+    CustomFieldTemplateError,
+    diagnosticMessage,
+    formatFieldDiagnostics,
+} from '@project/common/custom-field-template/diagnostics';
 export { fieldDiagnostics } from '@project/common/custom-field-template/field-diagnostics';
 export type { RenderedCustomField, RenderResult } from '@project/common/custom-field-template/render';
 export { TemplateRenderCache } from '@project/common/custom-field-template/cache';

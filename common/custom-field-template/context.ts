@@ -307,6 +307,7 @@ export type ContextValueName = keyof typeof contextValues;
  */
 export type ExprContext = { readonly [Name in ContextValueName]: string } & {
     readonly surroundingWindow: SurroundingSubtitles;
+    readonly annotationsAvailable?: boolean;
 };
 
 export function buildExprContext(input: FieldTemplateContext): ExprContext {
@@ -333,7 +334,10 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
         return computed;
     };
 
-    const context: Record<string, unknown> = { surroundingWindow: surrounding };
+    const context: Record<string, unknown> = {
+        surroundingWindow: surrounding,
+        annotationsAvailable: subtitle.tokenization !== undefined,
+    };
 
     for (const name of Object.keys(contextValues) as ContextValueName[]) {
         Object.defineProperty(context, name, {

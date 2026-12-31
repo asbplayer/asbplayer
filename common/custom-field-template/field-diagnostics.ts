@@ -13,11 +13,14 @@ export const fieldDiagnostics = (fields: FieldMap<RenderedCustomField>): FieldDi
         for (const diagnostic of result.diagnostics) diagnostics.push({ field, ...diagnostic });
 
         if (result.unresolved.length > 0) {
+            const values = result.unresolved.join(', ');
             diagnostics.push({
                 field,
                 severity: 'warning',
-                message: `Requires: ${result.unresolved.join(', ')}`,
+                message: `Requires: ${values}`,
                 requirements: result.unresolved,
+                locKey: 'customField.requires',
+                locParams: { values },
             });
         }
     }

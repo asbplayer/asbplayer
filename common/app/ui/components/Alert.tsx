@@ -249,6 +249,7 @@ function AlertItem({
                     onMouseLeave={onMouseLeave === undefined ? undefined : () => onMouseLeave(notificationKey)}
                     action={alertAction}
                     style={{ pointerEvents: 'auto' }}
+                    sx={{ '& .MuiAlert-message': { whiteSpace: 'pre-line' } }}
                 >
                     {children}
                 </MuiAlert>

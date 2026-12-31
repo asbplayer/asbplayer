@@ -509,8 +509,8 @@ export default class Binding {
 
         this.notification({
             severity: 'warning',
-            text: formatFieldDiagnostics(warnings, (values) =>
-                i18n.t('customField.requires', { values: values.join(', ') })
+            text: formatFieldDiagnostics(warnings, (locKey, locParams) =>
+                locParams === undefined ? i18n.t(locKey) : i18n.t(locKey, { ...locParams })
             ),
         });
     }

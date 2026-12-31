@@ -17,11 +17,19 @@ export interface ExprFunction {
     /** Requirements beyond the arguments. */
     readonly requirements?: readonly ContextDependency[];
     readonly requiresAnnotations?: boolean;
+    /** Overrides the card-level annotation availability check for this helper. */
+    readonly annotationsAvailable?: (args: readonly ExprValue[], context: ExprContext) => boolean;
     readonly debounceMs?: number;
     /** Skip the call when any value its arguments reference is empty. */
     readonly requiresResolvedArguments?: boolean;
     /** Has side effects, so history views must not run it automatically. */
     readonly effectful?: boolean;
+    /**
+     * Helper-specific warning for invalid runtime state. Missing-annotation warnings
+     * are emitted separately for functions with `requiresAnnotations`; do not return
+     * them here or the renderer will report both.
+     */
+    readonly warning?: (args: readonly ExprValue[], context: ExprContext) => string | undefined;
 }
 
 export type FunctionRegistry = Readonly<Record<string, ExprFunction>>;
@@ -51,6 +59,30 @@ const surroundingValue = (surrounding: SurroundingSubtitles, argument: string, f
     if (cue === undefined) return '';
 
     return furigana ? furiganaHtml(cue.text, cue.tokenization) : cue.text;
+};
+
+const surroundingWarning = (surrounding: SurroundingSubtitles, argument: string): string | undefined => {
+    if (!/^-?\d+$/.test(argument) || !Number.isSafeInteger(Number(argument))) {
+        return 'Surrounding subtitle offset must be an integer';
+    }
+
+    if (surrounding.cueIndex === -1) return 'Surrounding subtitle is unavailable';
+
+    const offset = Number(argument);
+    const cue = surrounding.subtitles[surrounding.cueIndex + offset];
+
+    if (cue === undefined) return `Surrounding subtitle offset ${offset} is out of range`;
+
+    return undefined;
+};
+
+const surroundingFuriganaAnnotationsAvailable = (surrounding: SurroundingSubtitles, argument: string): boolean => {
+    if (!/^-?\d+$/.test(argument) || !Number.isSafeInteger(Number(argument)) || surrounding.cueIndex === -1) {
+        return true;
+    }
+
+    const cue = surrounding.subtitles[surrounding.cueIndex + Number(argument)];
+    return cue === undefined || cue.tokenization !== undefined;
 };
 
 const text = (value: ExprValue): string => String(value);
@@ -129,12 +161,16 @@ export const expressionFunctions: Readonly<Record<string, ExprFunction>> = {
         ...exactlyOne('offset'),
         requirements: ['surrounding'],
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), false),
+        warning: ([index], context) => surroundingWarning(context.surroundingWindow, text(index)),
     },
     surrounding_subtitle_furigana: {
         ...exactlyOne('offset'),
         requirements: ['surrounding'],
         requiresAnnotations: true,
+        annotationsAvailable: ([index], context) =>
+            surroundingFuriganaAnnotationsAvailable(context.surroundingWindow, text(index)),
         call: ([index], context) => surroundingValue(context.surroundingWindow, text(index), true),
+        warning: ([index], context) => surroundingWarning(context.surroundingWindow, text(index)),
     },
 };
 

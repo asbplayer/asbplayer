@@ -598,8 +598,8 @@ function App({
                 );
                 if (warnings.length > 0) {
                     notifications.push({
-                        message: formatFieldDiagnostics(warnings, (values) =>
-                            t('customField.requires', { values: values.join(', ') })
+                        message: formatFieldDiagnostics(warnings, (locKey, locParams) =>
+                            locParams === undefined ? t(locKey) : t(locKey, { ...locParams })
                         ),
                         severity: 'warning',
                     });

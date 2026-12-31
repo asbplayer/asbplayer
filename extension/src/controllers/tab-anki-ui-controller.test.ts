@@ -155,7 +155,7 @@ describe('TabAnkiUiController history export notifications', () => {
         });
         expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(2, {
             severity: 'warning',
-            text: 'Hint: Requires: sentence; Extra: Template skipped an empty value',
+            text: 'Hint: Requires: sentence\nExtra: Template skipped an empty value',
         });
         controller.unbind();
     });

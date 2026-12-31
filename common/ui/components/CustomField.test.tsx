@@ -139,6 +139,23 @@ describe('CustomField', () => {
         expect(helperText?.classList.contains('Mui-error')).toBe(true);
     });
 
+    it('localizes a warning with its original template subject', () => {
+        const { helperText } = renderField({
+            text: '',
+            diagnostics: [
+                {
+                    severity: 'warning',
+                    message: 'Annotations are unavailable for "word_gloss"',
+                    locKey: 'customField.requiresAnnotationsSettings',
+                    subject: 'word_gloss',
+                },
+            ],
+        });
+
+        expect(helperText?.textContent).toBe('word_gloss: customField.requiresAnnotationsSettings');
+        expect(helperText?.classList.contains('Mui-error')).toBe(false);
+    });
+
     it('shows warnings without marking the field as an error', () => {
         const { helperText } = renderField({
             text: '',

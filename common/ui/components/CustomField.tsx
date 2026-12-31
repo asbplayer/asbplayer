@@ -7,6 +7,7 @@ import UndoIcon from '@mui/icons-material/Undo';
 import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import Tooltip from '@mui/material/Tooltip';
+import { diagnosticMessage } from '@project/common/custom-field-template';
 import type { Diagnostic } from '@project/common/custom-field-template';
 
 interface Props {
@@ -56,6 +57,12 @@ export default function CustomField({
         unresolved !== undefined && unresolved.length > 0
             ? t('customField.requires', { values: unresolved.join(', ') })
             : undefined;
+    const diagnosticText =
+        diagnostic === undefined
+            ? undefined
+            : diagnosticMessage(diagnostic, (locKey, locParams) =>
+                  locParams === undefined ? t(locKey) : t(locKey, { ...locParams })
+              );
 
     return (
         <TextField
@@ -68,7 +75,7 @@ export default function CustomField({
             label={name}
             value={value}
             error={hasError}
-            helperText={diagnostic?.message ?? unresolvedHelperText}
+            helperText={diagnosticText ?? unresolvedHelperText}
             onChange={(e) => {
                 if (overridden) {
                     onOverrideChange?.(e.target.value);
@@ -78,6 +85,7 @@ export default function CustomField({
                 onTextChange(name, e.target.value);
             }}
             slotProps={{
+                formHelperText: { sx: { whiteSpace: 'pre-line' } },
                 htmlInput: { readOnly: templated && !overridden },
                 input: {
                     endAdornment: templated ? (

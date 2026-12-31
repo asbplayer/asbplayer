@@ -446,7 +446,7 @@ export function compileTemplateUncached(
             dependencies,
             debounceMs,
             hasEffects,
-            render: (context) => renderParsedTemplate(program, context, functions),
+            render: (context) => renderParsedTemplate(program, context, functions, source),
         },
     };
 }
