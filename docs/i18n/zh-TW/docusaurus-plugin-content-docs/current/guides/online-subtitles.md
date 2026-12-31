@@ -4,58 +4,58 @@ sidebar_position: 11
 
 import project from '@site/src/project';
 
-# Online subtitles {#online-subtitles}
+# 線上字幕 {#online-subtitles}
 
-Instead of hunting for subtitle files by hand, you can search for them and load them straight from asbplayer. Subtitles are provided by [Jimaku](https://jimaku.cc), a community subtitle site mostly covering anime and Japanese drama.
+你不必再手動尋找字幕檔案，可以直接從 asbplayer 搜尋並載入它們。字幕由 [Jimaku](https://jimaku.cc) 提供，這是一個以動畫與日劇為主的社群字幕網站。
 
-## Usage {#usage}
+## 用法 {#usage}
 
-1. Open the side panel on a page with a video, then click **Load Subtitles**.
-2. Click **Search online subtitles** (also available from the subtitle track dropdown).
-3. The search term is pre-filled from the page title. Adjust it if needed, pick **Anime** or **Drama**, and search.
-4. Click a search result to see its subtitle files, then click a file to load it.
+1. 在含有影片的頁面上開啟側邊欄，然後點擊**載入字幕**。
+2. 點擊**搜尋線上字幕**（也可以從字幕軌道下拉選單中使用）。
+3. 搜尋關鍵字會依頁面標題預先填入。視需要調整，選擇**動畫**或**戲劇**，然後搜尋。
+4. 點擊搜尋結果以查看其字幕檔案，然後點擊檔案即可載入。
 
-Only `.srt` and `.ass` files are listed. Works you opened recently show up under **Recent** so you can skip the search next time.
+只會列出 `.srt` 與 `.ass` 檔案。你最近開啟過的作品會顯示在**最近**下方，下次就能跳過搜尋。
 
-## Getting a Jimaku API key {#api-key}
+## 取得 Jimaku API 金鑰 {#api-key}
 
-Jimaku requires an API key to search and download.
+Jimaku 需要 API 金鑰才能搜尋與下載。
 
-1. Create an account at [jimaku.cc](https://jimaku.cc) and log in.
-2. Open your [account page](https://jimaku.cc/account) and generate an API key.
-3. Paste the key into the **Jimaku API key** field in the search dialog.
+1. 在 [jimaku.cc](https://jimaku.cc) 建立帳號並登入。
+2. 開啟你的[帳號頁面](https://jimaku.cc/account)並產生 API 金鑰。
+3. 將金鑰貼入搜尋對話框中的 **Jimaku API 金鑰**欄位。
 
-The key is saved automatically, so you only need to do this once. It is hidden by default; use the eye icon to show it.
+金鑰會自動儲存，因此只需做一次。它預設為隱藏；使用眼睛圖示即可顯示。
 
-## Automatic episode detection {#episode-detection}
+## 自動偵測集數 {#episode-detection}
 
-For series, asbplayer tries to read the episode number from the page title (for example `S01E05`, `EP05`, or `第5話`/`第五集`). If one is found:
+對於影集，asbplayer 會嘗試從頁面標題讀取集數（例如 `S01E05`、`EP05` 或 `第5話`／`第五集`）。如果找到集數：
 
-- the episode marker is removed from the search term, so you search for the series name only;
-- the file list is filtered to that episode, shown as an **EP N** chip. Click the chip's ✕ to see all files.
+- 集數標記會從搜尋關鍵字中移除，因此你只會以影集名稱搜尋；
+- 檔案清單會篩選至該集數，並顯示為 **EP N** 標籤。點擊標籤的 ✕ 可查看所有檔案。
 
-If the chosen episode has no usable subtitle files, the full list is shown instead.
+如果所選集數沒有可用的字幕檔案，則會改為顯示完整清單。
 
-### Custom episode regex {#episode-regex}
+### 自訂集數正規表示式 {#episode-regex}
 
-Some websites use title formats that the built-in rules don't recognize, so no episode is detected and you see every file in the series. A custom regex teaches asbplayer how to read the episode on those sites.
+有些網站使用的標題格式不在內建規則的辨識範圍內，因此偵測不到集數，你會看到該影集的所有檔案。自訂正規表示式可以教 asbplayer 如何在這些網站讀取集數。
 
-Once you've opened a series, click the gear icon next to the file list header to show the **Custom episode regex** field. The gear is highlighted while a regex is set.
+開啟影集後，點擊檔案清單標題旁的齒輪圖示以顯示**自訂集數正規表示式**欄位。設定正規表示式時，齒輪會保持突顯。
 
-- **Capture group 1** must be the episode number (arabic or kanji numerals both work).
-- Your regex is tried first. If it is empty, invalid, or doesn't match, the built-in rules are used as usual, so it can only add coverage.
-- Press **Enter** to re-filter the current series. The search term picks up the change the next time you open the dialog.
+- **第 1 個擷取群組**必須是集數（阿拉伯數字或漢字數字皆可）。
+- 會先嘗試你的正規表示式。如果它是空的、無效或不符合，則照常使用內建規則，因此它只會增加支援範圍。
+- 按下**Enter** 重新篩選目前的影集。搜尋關鍵字會在你下次開啟對話框時套用變更。
 
 :::tip
-The built-in rules were only tested on the few websites the feature's author uses. If a site's title format isn't recognized, please <a href={`${project.urls.repo}/issues`}>open an issue</a> with an example page title (or a PR on `common/subtitle-sources/jimaku-episode-patterns.ts`) so the built-in rules can be extended.
+內建規則只在功能作者使用的少數網站上測試過。如果某個網站的標題格式無法辨識，請附上範例頁面標題<a href={`${project.urls.repo}/issues`}>建立 issue</a>（或在 `common/subtitle-sources/jimaku-episode-patterns.ts` 上提出 PR），以便擴充內建規則。
 :::
 
-For example, if a site titles its pages `Some Show - Chapter 07 | SiteName`, use:
+例如，如果某個網站的頁面標題為 `Some Show - Chapter 07 | SiteName`，請使用：
 
 ```
 Chapter (\d+)
 ```
 
-## Acknowledgements {#jimaku-acknowledgements}
+## 致謝 {#jimaku-acknowledgements}
 
-Huge thanks to [Rapptz](https://github.com/Rapptz), who built and maintains [Jimaku](https://github.com/Rapptz/jimaku) and provides the API that makes this feature possible. If you find it useful, please consider supporting the site and uploading your own subtitles.
+非常感謝 [Rapptz](https://github.com/Rapptz)，他建立並維護 [Jimaku](https://github.com/Rapptz/jimaku)，並提供讓這項功能得以實現的 API。如果你覺得實用，請考慮支持該網站並上傳自己的字幕。

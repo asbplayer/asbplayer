@@ -6,21 +6,21 @@ import project from '@site/src/project';
 
 import CodeBlock from '@theme/CodeBlock'; // Empty fenced code blocks lose their title and copy button; CodeBlock preserves both.
 
-# Subtitle text filtering {#subtitle-text-filtering}
+# 字幕文字篩選 {#subtitle-text-filtering}
 
-If you'd like to filter out specific instances subtitle text, one way to do so is by using a regular expression (regex). asbplayer can match any sequence following a specified regex pattern and remove the matches.
+如果你想篩選字幕文字中的特定內容，其中一種方式是使用正規表示式（regex）。asbplayer 可以比對符合指定正規表示式模式的所有字串序列並移除相符內容。
 
-## Configure the regex filter {#configure-the-regex-filter}
+## 設定正規表示式篩選器 {#configure-the-regex-filter}
 
-Under the <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>misc</a> section in asbplayer settings, locate the "Subtitle regex filter" textbox. Enter an appropriate regex to filter desired content.
-You can replace filtered content similarly by entering a string into the "Subtitle regex filter text replacement" textbox. Leaving this blank will simply remove the content.
+在 asbplayer 設定的<a href={new URL('?view=settings#misc-settings', project.urls.app).href}>雜項</a>區段中，找到「字幕正規表示式篩選器」文字方塊。輸入適當的正規表示式以篩選想要的內容。
+你也可以在「字幕正規表示式篩選取代文字」文字方塊中輸入字串，類似地取代篩選內容。留空則只會移除內容。
 
-### Remove speaker names {#remove-speaker-names}
+### 移除說話者名稱 {#remove-speaker-names}
 
-Remove names enclosed by parenthesis to indicate speakers (e.g. "**（山田）**　元気ですか？")
+移除用括號包住、用來表示說話者的名稱（例如「**（山田）**　元気ですか？」）
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 ([\(（]([^\(\)（）]|(([\(（][^\(\)（）]+[\)）])))+[\)）])
@@ -32,14 +32,14 @@ Remove names enclosed by parenthesis to indicate speakers (e.g. "**（山田）*
 
 </details>
 
-### Preserve Japanese readings {#preserve-japanese-readings}
+### 保留日文讀音 {#preserve-japanese-readings}
 
-Remove parenthesized names or descriptions while keeping Japanese readings immediately after Japanese text. For example, `（山田）漢字(かんじ)を読む。` becomes `漢字(かんじ)を読む。`. Both `(かんじ)` and `（かんじ）` are preserved when immediately preceded by a character in the kanji, hiragana, or katakana ranges shown in the regex.
+移除括號中的名稱或說明，同時保留緊接在日文文字後的日文讀音。例如，`（山田）漢字(かんじ)を読む。` 會變成 `漢字(かんじ)を読む。`。當 `(かんじ)` 與 `（かんじ）` 緊接在正規表示式中所示漢字、平假名或片假名範圍的字元後方時，兩者都會被保留。
 
-This is a heuristic: it also keeps descriptions immediately after Japanese text, such as `こんにちは（笑）`, and removes readings separated from their base text by a space. It does not handle nested parentheses. Leave "Subtitle regex filter text replacement" blank.
+這是一種啟發式方法：它也會保留緊接在日文文字後的說明，例如 `こんにちは（笑）`，並移除與基礎文字相隔一個空格的讀音。它不處理巢狀括號。請將「字幕正規表示式篩選取代文字」留空。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 (?<![一-龯ぁ-ゟ゠-ヿ])[\(（][^\)）]*[\)）]
@@ -51,14 +51,14 @@ This is a heuristic: it also keeps descriptions immediately after Japanese text,
 
 </details>
 
-### Merge subtitle lines {#merge-subtitle-lines}
+### 合併字幕行 {#merge-subtitle-lines}
 
-Some subtitles are split in several lines and this regex forces them into a single line. For this filter to work, you must also put `$1 $2` in the "Subtitle regex filter text replacement" field.
+有些字幕會分成好幾行，這個正規表示式會強制將它們合併成一行。若要讓此篩選器運作，你也必須在「字幕正規表示式篩選取代文字」欄位放入 `$1 $2`。
 
-When combining this pattern with others, keep it last so a more specific alternative can match first at the same position. Alternatives do not run as separate filtering passes. Every match uses the same replacement text, and adding capturing groups in other alternatives changes the numbers needed in `$1 $2`.
+將此模式與其他模式組合時，請把它放在最後，讓更特定的替代模式能先在同一位置符合。替代模式不會作為獨立的篩選回合執行。每次符合都使用相同的取代文字，而在其他替代模式中加入擷取群組會改變 `$1 $2` 所需的編號。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 (.*)\n+(?!-)(.*)
@@ -70,12 +70,12 @@ $1 $2
 
 </details>
 
-### Remove newlines {#remove-newlines}
+### 移除換行符號 {#remove-newlines}
 
-Remove all newline characters without inserting spaces. For example, two lines containing `こんにちは` and `世界` become `こんにちは世界`. Leave "Subtitle regex filter text replacement" blank. To insert a space between lines instead, use the [merge subtitle lines example](#merge-subtitle-lines).
+移除所有換行字元而不插入空格。例如，包含 `こんにちは` 與 `世界` 的兩行會變成 `こんにちは世界`。請將「字幕正規表示式篩選取代文字」留空。若要在行與行之間插入空格，請改用[合併字幕行範例](#merge-subtitle-lines)。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 \n
@@ -87,12 +87,12 @@ Remove all newline characters without inserting spaces. For example, two lines c
 
 </details>
 
-### Remove bracketed descriptions {#remove-bracketed-descriptions}
+### 移除方括號中的說明 {#remove-bracketed-descriptions}
 
-Remove indications enclosed by square brackets that sound or music that is playing (e.g. "**\[PLAYFUL MUSIC]**" or "**\-[GASPS]**")
+移除用方括號包住、表示正在播放的聲音或音樂的說明（例如「**\[PLAYFUL MUSIC]**」或「**\-[GASPS]**」）
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 -?\[.*\]
@@ -104,12 +104,12 @@ Remove indications enclosed by square brackets that sound or music that is playi
 
 </details>
 
-### Remove uppercase descriptions {#remove-uppercase-descriptions}
+### 移除全大寫說明 {#remove-uppercase-descriptions}
 
-As an alternative to the above, filter out descriptions written in capital letters, but without the square brackets (e.g. "**PLAYFUL MUSIC**"). If your language has additional letters with diacritics, you feel free to add them to this list.
+作為上述方法的替代方案，篩選以大寫字母書寫但沒有方括號的說明（例如「**PLAYFUL MUSIC**」）。如果你的語言有額外的變音符號字母，歡迎將它們加入此清單。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 ^[\-\(\)\.\s\p{Lu}]+$
@@ -121,12 +121,12 @@ As an alternative to the above, filter out descriptions written in capital lette
 
 </details>
 
-### Remove music symbols {#remove-music-symbols}
+### 移除音樂符號 {#remove-music-symbols}
 
-Any combination of symbols on their own that represent playing music (e.g. `♪♬♪`)
+移除單獨出現、任何表示播放音樂的符號組合（例如 `♪♬♪`）
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 [♪♬#～〜]+
@@ -138,12 +138,12 @@ Any combination of symbols on their own that represent playing music (e.g. `♪�
 
 </details>
 
-### Remove sound effect cues {#remove-sound-effect-cues}
+### 移除音效提示 {#remove-sound-effect-cues}
 
-Remove subtitle cues consisting entirely of a bracketed description or music symbols, such as `[THUNDER RUMBLING]`, `-[GASPS]`, or `♪♬♪`. The `^` and `$` anchors require the entire subtitle text to match, so dialogue such as `Hello [GASPS]` or `♪ Hello ♪` is kept. Leave "Subtitle regex filter text replacement" blank.
+移除完全由方括號說明或音樂符號組成的字幕提示，例如 `[THUNDER RUMBLING]`、`-[GASPS]` 或 `♪♬♪`。`^` 與 `$` 錨點要求整個字幕文字都符合，因此 `Hello [GASPS]` 或 `♪ Hello ♪` 這類對話會被保留。請將「字幕正規表示式篩選取代文字」留空。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 ^-?\[.+\]$|^[♪♬#～〜]+$
@@ -155,12 +155,12 @@ Remove subtitle cues consisting entirely of a bracketed description or music sym
 
 </details>
 
-### Remove left-to-right marks {#remove-left-to-right-marks}
+### 移除由左至右標記 {#remove-left-to-right-marks}
 
-Remove U+200E, the invisible left-to-right mark (LRM). For example, text containing `Hello`, an LRM, and `world` becomes `Helloworld`. Enter the literal escape `\u200E` in the regex field and leave "Subtitle regex filter text replacement" blank.
+移除 U+200E，即不可見的由左至右標記（LRM）。例如，包含 `Hello`、一個 LRM 與 `world` 的文字會變成 `Helloworld`。在正規表示式欄位輸入常值跳脫字元 `\u200E`，並將「字幕正規表示式篩選取代文字」留空。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 \u200E
@@ -172,12 +172,12 @@ Remove U+200E, the invisible left-to-right mark (LRM). For example, text contain
 
 </details>
 
-### Remove bidirectional controls {#remove-bidi-controls}
+### 移除雙向控制字元 {#remove-bidi-controls}
 
-Remove all Unicode bidirectional control characters, including the left-to-right mark (U+200E), right-to-left mark (U+200F), and embedding, override, and isolate controls. Leave "Subtitle regex filter text replacement" blank. These characters can affect the display order of right-to-left or mixed-direction text, so use this filter only when you want to remove them.
+移除所有 Unicode 雙向控制字元，包括由左至右標記（U+200E）、由右至左標記（U+200F），以及嵌入、覆寫與隔離控制字元。請將「字幕正規表示式篩選取代文字」留空。這些字元會影響由右至左或混合方向文字的顯示順序，因此僅在你想要移除它們時使用此篩選器。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 \p{Bidi_Control}
@@ -189,18 +189,18 @@ Remove all Unicode bidirectional control characters, including the left-to-right
 
 </details>
 
-### Combining regexes {#combining-regexes}
+### 組合正規表示式 {#combining-regexes}
 
-Regular expressions can be combined with the character `|` (no spaces needed inbetween). E.g., if you want to use the two regexes from the list above, you can use `-?\[.*\]|[♪♬#～〜]+`. You can combine as many regexes as you wish this way.
+正規表示式可以使用 `|` 字元組合（中間不需要空格）。例如，如果你想使用上述清單中的兩個正規表示式，可以使用 `-?\[.*\]|[♪♬#～〜]+`。你可以用這種方式任意組合正規表示式。
 
-### Remove parenthesized text and newlines {#remove-parenthesized-text-and-newlines}
+### 移除括號文字與換行符號 {#remove-parenthesized-text-and-newlines}
 
-To remove parenthesized text and all newlines together, use:
+若要同時移除括號文字與所有換行符號，請使用：
 
-Leave "Subtitle regex filter text replacement" blank. For example, `（山田）こんにちは` followed by a newline and `世界` becomes `こんにちは世界`. This removes both ASCII and full-width parentheses and their contents, including Japanese readings, and joins lines without adding spaces. It does not handle nested parentheses; use the [speaker names example](#remove-speaker-names) for those.
+請將「字幕正規表示式篩選取代文字」留空。例如，`（山田）こんにちは` 後接一個換行符號與 `世界`，會變成 `こんにちは世界`。這會移除 ASCII 與全形括號及其內容（包括日文讀音），並在不插入空格的情況下合併行。它不處理巢狀括號；遇到巢狀括號時請使用[說話者名稱範例](#remove-speaker-names)。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 [\(（][^\)）]*[\)）]|\n
@@ -212,14 +212,14 @@ Leave "Subtitle regex filter text replacement" blank. For example, `（山田）
 
 </details>
 
-### Combine all removal filters {#combine-all-removal-filters}
+### 組合所有移除篩選器 {#combine-all-removal-filters}
 
-To also remove bidi controls, parenthesized speaker names (including nested parentheses), bracketed descriptions, and music symbols, use:
+若要同時移除雙向控制字元、括號中的說話者名稱（包括巢狀括號）、方括號中的說明與音樂符號，請使用：
 
-Leave "Subtitle regex filter text replacement" blank. This combines the removal examples above and joins lines without adding spaces. It removes Japanese readings too; use the [reading-preserving example](#preserve-japanese-readings) if you want to keep them.
+請將「字幕正規表示式篩選取代文字」留空。這會組合上述移除範例，並在不插入空格的情況下合併行。它也會移除日文讀音；如果想保留讀音，請使用[保留讀音的範例](#preserve-japanese-readings)。
 
 <details>
-<summary>Use this filter</summary>
+<summary>使用此篩選器</summary>
 
 ```text title="Subtitle regex filter"
 \p{Bidi_Control}|([\(（]([^\(\)（）]|(([\(（][^\(\)（）]+[\)）])))+[\)）])|-?\[.*\]|[♪♬#～〜]+|\n
@@ -231,14 +231,14 @@ Leave "Subtitle regex filter text replacement" blank. This combines the removal 
 
 </details>
 
-## Invisible characters and blank subtitles {#invisible-characters}
+## 不可見字元與空白字幕 {#invisible-characters}
 
-An apparently empty subtitle can contain invisible characters such as an LRM. asbplayer drops text cues containing only whitespace, control characters, or default-ignorable Unicode characters after parsing and filtering. Direction marks within meaningful text are preserved unless your regex explicitly removes them.
+表面上看來空白的字幕可能包含不可見字元，例如 LRM。asbplayer 會在解析與篩選後，捨棄只包含空白、控制字元或預設可忽略 Unicode 字元的文字提示。有意義文字中的方向標記會保留，除非你的正規表示式明確移除它們。
 
-Invisible characters at the beginning or end of a cue can prevent an anchored pattern such as `^\[.+\]$` from matching. If the pattern does not match, asbplayer retries it without surrounding whitespace and invisible controls, but only drops the cue if that retry leaves no meaningful text. For example, `[THUNDER]` followed by an LRM is removed with this pattern and an empty replacement. The retry preserves the original cue when its replacement would contain meaningful text.
+提示開頭或結尾的不可見字元可能會使 `^\[.+\]$` 這類錨定模式無法符合。如果模式不符合，asbplayer 會在移除前後空白與不可見控制字元後重試，但只有在重試後仍沒有有意義文字時才會捨棄該提示。例如，`[THUNDER]` 後接一個 LRM 會以此模式與空取代文字移除。如果取代後仍會包含有意義文字，重試會保留原始提示。
 
-When combining an anchored pattern with a bidi-removal alternative, remember that replacements happen in one pass. For example, `^\[.+\]$|\u200E` applied to `[THUNDER]` followed by an LRM removes the LRM, but does not retry the bracketed description afterward. To remove both in the same pass, use the unanchored `\[.+\]|\p{Bidi_Control}` with an empty replacement. This also removes bracketed descriptions within dialogue.
+將錨定模式與雙向字元移除替代模式組合時，請記得取代只在一個回合中進行。例如，`^\[.+\]$|\u200E` 套用至後接一個 LRM 的 `[THUNDER]` 時，會移除 LRM，但不會在之後重試方括號說明。若要在同一回合移除兩者，請使用未錨定的 `\[.+\]|\p{Bidi_Control}` 與空取代文字。這樣也會移除對話中的方括號說明。
 
-## Learn {#learn}
+## 學習 {#learn}
 
-Learn how to write and test custom regular expressions at [Regex Learn - Playground](https://regexlearn.com/playground).
+在 [Regex Learn - Playground](https://regexlearn.com/playground) 學習如何撰寫與測試自訂正規表示式。

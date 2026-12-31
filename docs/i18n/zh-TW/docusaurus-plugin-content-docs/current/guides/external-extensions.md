@@ -4,25 +4,25 @@ sidebar_position: 9.5
 
 import project from '@site/src/project';
 
-# External extensions {#external-extensions}
+# 外部擴充功能 {#external-extensions}
 
-As of v1.23, asbplayer exposes a way for other browser extensions to communicate with it. Any extension that connects to asbplayer via [browser.runtime.connect](https://developer.chrome.com/docs/extensions/reference/api/runtime#method-connect), and receives user approval, can issue [commands](../reference/external-api.md) through the connection.
+自 v1.23 起，asbplayer 提供了讓其他瀏覽器擴充功能與它通訊的方式。任何透過 [browser.runtime.connect](https://developer.chrome.com/docs/extensions/reference/api/runtime#method-connect) 連線至 asbplayer 並取得使用者同意的擴充功能，都可以透過該連線發出[指令](../reference/external-api.md)。
 
-A template implementation of an extension that integrates with asbplayer in this way is provided <a href={`${project.urls.externalExtensionTemplateRepo}`}>here</a>.
+以這種方式與 asbplayer 整合的擴充功能範本實作位於<a href={`${project.urls.externalExtensionTemplateRepo}`}>此處</a>。
 
-A list of external extensions that integrate with asbplayer is [here](../compatibility.md#external-extensions).
+與 asbplayer 整合的外部擴充功能清單請見[此處](../compatibility.md#external-extensions)。
 
-## Connecting and obtaining user approval
+## 連線並取得使用者同意
 
-Any extension wishing to communicate with asbplayer must first connect using code like below. asbplayer's extension ID can be obtained from the browser's extension manager (on Chrome `chrome://extensions`, on Firefox `about:addons`).
+任何想要與 asbplayer 通訊的擴充功能都必須先使用類似下方的程式碼連線。asbplayer 的擴充功能 ID 可以從瀏覽器的擴充功能管理員取得（Chrome 為 `chrome://extensions`，Firefox 為 `about:addons`）。
 
 ```typescript
 const port = browser.runtime.connect(<asbplayer extension ID>, {
-    name: 'asbplayer-external-v1', // Must match this string exactly
+    name: 'asbplayer-external-v1', // 必須與此字串完全一致
 });
 ```
 
-Request approval with `initialize`, which answers immediately with the current state.
+使用 `initialize` 請求同意，它會立即以目前狀態回應。
 
 ```typescript
 port.postMessage({
@@ -30,13 +30,13 @@ port.postMessage({
     id: crypto.randomUUID(),
     method: 'initialize',
     params: {
-        name: 'external-extension-name', // Self-reported name
-        version: '1.2.3', // Self-reported version
+        name: 'external-extension-name', // 自行回報的名稱
+        version: '1.2.3', // 自行回報的版本
     },
 });
 ```
 
-If the extension is not approved, asbplayer registers the connection as pending, prompts the user, and responds:
+如果擴充功能尚未獲得同意，asbplayer 會將連線註冊為待處理、提示使用者，並回應：
 
 ```json
 {
@@ -46,7 +46,7 @@ If the extension is not approved, asbplayer registers the connection as pending,
 }
 ```
 
-Poll `approval-state` to see if the user has approved the connection request.
+輪詢 `approval-state` 以查看使用者是否已同意連線請求。
 
 ```json
 {
@@ -57,9 +57,9 @@ Poll `approval-state` to see if the user has approved the connection request.
 }
 ```
 
-Once approved, `approval-state` will return `{ "state": "approved" }` and the connection can issue commands. If denied, `approval-state` returns `{ "state": "denied" }` once. asbplayer then closes the port. Once denied, the requesting extension cannot request approval for 24 hours.
+一旦獲得同意，`approval-state` 會回傳 `{ "state": "approved" }`，連線便可發出指令。如果遭到拒絕，`approval-state` 會回傳一次 `{ "state": "denied" }`，接著 asbplayer 會關閉連接埠。一旦遭到拒絕，請求的擴充功能在 24 小時內無法再次請求同意。
 
-Commands can be issued as [documented](../reference/external-api.md). For example:
+指令可以依照[文件所述](../reference/external-api.md)發出。例如：
 
 ```typescript
 port.postMessage({
@@ -70,4 +70,4 @@ port.postMessage({
 });
 ```
 
-asbplayer answers with `{ jsonrpc, id, result }` on success or `{ jsonrpc, id, error }` on failure.
+成功時 asbplayer 會回應 `{ jsonrpc, id, result }`，失敗時則回應 `{ jsonrpc, id, error }`。

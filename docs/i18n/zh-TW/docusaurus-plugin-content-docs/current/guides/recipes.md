@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1.5
-title: Recipes
+title: 方案
 ---
 
 import project from '@site/src/project';
@@ -67,41 +67,41 @@ export const unfamiliarWordRepeatSettings = {
   subtitleTriggerEndOffset: 0,
 };
 
-# Recipes
+# 方案
 
-Recipes combine playback modes and playback settings so you can switch between learning activities. Choose a recipe in **Settings > Playback**, beside the playback modes in the player controls, or in the mobile overlay. Choose **Disabled** to return to your underlying settings. Your saved playback settings, remembered playback rate, and remembered modes are preserved while a recipe is active.
+方案會組合播放模式與播放設定，讓你能在各種學習活動之間切換。可以在**設定 > 播放**、播放器控制項的播放模式旁，或行動版懸浮介面中選擇方案。選擇**已停用**可回到你的基礎設定。方案啟用期間，你儲存的播放設定、記住的播放速度與記住的模式都會保留。
 
-## Create and edit a recipe
+## 建立與編輯方案
 
-Select **Edit Recipe** in the Playback tab. If a recipe is selected, you start with that recipe; otherwise you start with your current playback settings. Choose the playback modes and change the settings you want to include. These changes stay in a draft and do not affect playback until saved.
+在播放分頁中選擇**編輯方案**。如果已選取方案，你會從該方案開始；否則會從目前的播放設定開始。選擇播放模式並變更你想包含的設定。這些變更會留在草稿中，儲存後才會影響播放。
 
-Select **Save Recipe** to review the settings and enter a name of up to 100 characters. You can remove individual settings from the preview; omitted settings use your underlying settings. Playback modes are always specified as a complete combination.
+選擇**儲存方案**以檢視設定並輸入最多 100 個字元的名稱。你可以在預覽中移除個別設定；略過的設定會使用你的基礎設定。播放模式一律以完整組合指定。
 
-When editing an existing recipe, leaving its name untouched updates it. Typing in the name field creates a new recipe, even if you return to the original name. Select **Cancel** to discard the draft.
+編輯現有方案時，不變更名稱即會更新該方案。在名稱欄位中輸入內容會建立新方案，即使之後改回原名稱也一樣。選擇**取消**可捨棄草稿。
 
-## Import and share
+## 匯入與分享
 
-Select **Import Recipe**, paste the recipe's JSON, review its settings, and confirm. You can change its name and remove settings before importing. Imported recipes are appended to your list and selected. Unknown settings and invalid setting values are ignored. The name and playback modes must be valid.
+選擇**匯入方案**，貼上方案的 JSON，檢視其設定並確認。你可以在匯入前變更名稱與移除設定。匯入的方案會附加至你的清單並被選取。未知的設定與無效的設定值會被忽略。名稱與播放模式必須有效。
 
-You can also open an import link. It opens the web app with the Playback tab and import preview ready; the recipe takes effect after you confirm the import.
+你也可以開啟匯入連結。它會開啟網頁應用程式，並準備好播放分頁與匯入預覽；確認匯入後方案才會生效。
 
-Open a recipe's preview icon in the dropdown to copy its JSON or share its import URL. The same preview lets you delete the recipe with confirmation. Move recipes with the up/down buttons or drag them in the dropdown. Selection follows a recipe when it moves; deleting the selected recipe disables recipes.
+開啟下拉選單中方案的預覽圖示，即可複製其 JSON 或分享匯入 URL。同一個預覽也可以經確認後刪除方案。使用上／下按鈕或在下拉選單中拖曳即可移動方案。方案移動後選取狀態會跟著移動；刪除選取的方案會停用方案功能。
 
-## Keyboard shortcuts
+## 鍵盤快捷鍵
 
-Configure **Cycle through recipes forward**, **Cycle through recipes backwards**, and **Toggle recipe #1** through **#10** under **Keyboard Shortcuts > Playback**. Toggling the active recipe disables recipes. Cycling follows the list order and includes **Disabled**. Playback setting and mode shortcuts show a notification while a recipe is active; edit or disable the recipe to change those settings.
+在**鍵盤快捷鍵 > 播放**中設定**切換到下一個方案**、**切換到上一個方案**，以及**切換方案 #1** 至 **#10**。切換目前啟用的方案會停用方案功能。循環會依清單順序並包含**已停用**。方案啟用期間，播放設定與模式快捷鍵會顯示通知；若要變更那些設定，請編輯或停用方案。
 
-## Common recipes
+## 常用方案
 
-These contain some useful preset recipes for common learning activities. If you have any that you want to share or need a missing feature to create the perfect recipe, you can request them on <a href={project.urls.discord}>Discord</a> or on <a href={`${project.urls.repo}/issues/new/choose`}>GitHub</a>.
+以下是一些適用於常見學習活動的實用預設方案。如果你有想分享的方案，或需要某項缺少的功能來建立理想方案，可以在 <a href={project.urls.discord}>Discord</a> 或 <a href={`${project.urls.repo}/issues/new/choose`}>GitHub</a> 上提出。
 
-### Normal mode
+### 正常模式
 
-Use your usual playback settings without an automatic learning mode. We recommend keeping your non-recipe settings as plain as possible so that `Disabled` maps to normal playback behavior.
+使用你平常的播放設定，不啟用自動學習模式。建議盡可能簡化方案以外的設定，讓 `Disabled` 對應到正常播放行為。
 
-### Dialogue focus
+### 對話聚焦
 
-Focus on dialogue by combining condensed playback with fast-forward. Skip gaps using a 5-second minimum skip interval and fast-forward remaining qualifying gaps at 3× with a 1-second minimum interval. Keep 150 ms of context on either side of each gap, with dialogue at your underlying playback speed.
+結合精簡播放與快轉模式來專注於對話。以 5 秒的最短略過間隔跳過空白，並以 3× 速度快轉其餘符合條件的空白，最短間隔為 1 秒。在每段空白前後各保留 150 毫秒的上下文，對話則以你的基礎播放速度播放。
 
 <RecipePreset
   recipe={{
@@ -113,9 +113,9 @@ Focus on dialogue by combining condensed playback with fast-forward. Skip gaps u
   }}
 />
 
-### Gap fast-forward
+### 空白快轉
 
-Watch the entire video while fast-forwarding qualifying gaps at 3× with a 1-second minimum interval. Keep 150 ms of context on either side of each gap, with dialogue at your underlying playback speed.
+觀看整部影片，同時以 3× 速度快轉符合條件的空白，最短間隔為 1 秒。在每段空白前後各保留 150 毫秒的上下文，對話則以你的基礎播放速度播放。
 
 <RecipePreset
   recipe={{
@@ -127,9 +127,9 @@ Watch the entire video while fast-forwarding qualifying gaps at 3× with a 1-sec
   }}
 />
 
-### Reading mode
+### 閱讀模式
 
-Pause at the start of each subtitle to read and look up words, then resume manually to hear the audio with subtitles visible. Hovering over subtitles during playback also pauses the video; moving away resumes it.
+在每句字幕開頭暫停以閱讀與查詞，然後手動繼續播放，在字幕可見時聽音訊。播放期間將滑鼠懸停在字幕上也會暫停影片；移開後則會繼續播放。
 
 <RecipePreset
   gapVariants
@@ -148,9 +148,9 @@ Pause at the start of each subtitle to read and look up words, then resume manua
   }}
 />
 
-### Listening mode
+### 聆聽模式
 
-Listen without subtitles, then pause automatically at the end of each subtitle to reveal the text and check your understanding. Resume manually when ready.
+不看字幕聆聽，然後在每句字幕結尾自動暫停以顯示文字並確認理解。準備好後手動繼續播放。
 
 <RecipePreset
   gapVariants
@@ -168,9 +168,9 @@ Listen without subtitles, then pause automatically at the end of each subtitle t
   }}
 />
 
-### Audio only
+### 僅音訊
 
-Listen continuously with subtitles hidden during playback. Manually pause to reveal the current subtitle when you need help.
+播放時隱藏字幕並持續聆聽。需要協助時手動暫停以顯示目前字幕。
 
 <RecipePreset
   gapVariants
@@ -184,9 +184,9 @@ Listen continuously with subtitles hidden during playback. Manually pause to rev
   }}
 />
 
-### Intensive listening
+### 密集聆聽
 
-Listen to each subtitle three times, with a 1-second pause after each pass. Subtitles stay hidden for the first two passes and appear on the final replay to check your understanding. Playback resumes automatically after each pause, customize the 1s pause duration as needed.
+每句字幕聆聽三次，每次播放後暫停 1 秒。前兩次播放時字幕保持隱藏，最後一次重播時才顯示字幕以確認理解。每次暫停後會自動繼續播放；可依需要自訂 1 秒的暫停時間。
 
 <RecipePreset
   gapVariants
@@ -208,11 +208,11 @@ Listen to each subtitle three times, with a 1-second pause after each pass. Subt
   }}
 />
 
-### Primed listening
+### 預讀聆聽
 
-Pause at the start of each subtitle to read it in your native language, let it disappear, then listen to the audio without subtitles. Reading time is 80 ms per character, with a minimum of 1 second and a maximum of 6 seconds. After the text disappears, playback stays paused for another 500 ms before resuming automatically. You can adjust these timings when editing the recipe.
+在每句字幕開頭暫停，用母語閱讀字幕，等字幕消失後，再不靠字幕聆聽音訊。閱讀時間為每字元 80 毫秒，最短 1 秒、最長 6 秒。文字消失後會再保持暫停 500 毫秒，然後自動繼續播放。編輯方案時可以調整這些時間。
 
-Choose the tracks used to calculate reading time under **Subtitle tracks affected by playback modes and keyboard shortcuts**.
+在**受播放模式和鍵盤快捷鍵影響的字幕軌道**中選擇用於計算閱讀時間的軌道。
 
 <RecipePreset
   gapVariants
@@ -234,9 +234,9 @@ Choose the tracks used to calculate reading time under **Subtitle tracks affecte
   }}
 />
 
-### Read aloud
+### 朗讀
 
-Read each subtitle aloud before hearing the original audio, then compare your pronunciation and rhythm. Playback pauses at the start with subtitles visible and resumes automatically after 80 ms per character, bounded to 1–6 seconds. Each subtitle repeats once. Adjust the pause timings to give yourself enough speaking time.
+先大聲朗讀每句字幕，再聆聽原始音訊，比較你的發音與節奏。播放會在開頭暫停並顯示字幕，然後依每字元 80 毫秒自動繼續播放，時間限制在 1–6 秒。每句字幕重複一次。請調整暫停時間，給自己足夠的朗讀時間。
 
 <RecipePreset
   gapVariants
@@ -260,9 +260,9 @@ Read each subtitle aloud before hearing the original audio, then compare your pr
   }}
 />
 
-### Shadowing
+### 跟讀
 
-Speak alongside or slightly behind the original audio, matching its rhythm and pronunciation with subtitles visible. Each subtitle repeats once, with a 1-second pause at the end of each pass before playback resumes automatically.
+在字幕可見時，與原始音訊同時或稍微落後地說話，配合其節奏與發音。每句字幕重複一次，每次播放結尾暫停 1 秒後自動繼續播放。
 
 <RecipePreset
   gapVariants
@@ -284,9 +284,9 @@ Speak alongside or slightly behind the original audio, matching its rhythm and p
   }}
 />
 
-### Recall
+### 回想
 
-Listen to the audio, then reproduce the line aloud from memory during the automatic pause at its end. Subtitles stay hidden during playback and automatic pauses. Speaking time is 80 ms per character, bounded to 1–6 seconds, and each subtitle repeats once. Adjust the pause timings as needed; manually pause during a replay to reveal the text when you need help.
+聆聽音訊，然後在句尾的自動暫停期間憑記憶大聲重述句子。播放與自動暫停期間字幕保持隱藏。說話時間為每字元 80 毫秒，限制在 1–6 秒，且每句字幕重複一次。依需要調整暫停時間；需要協助時，可在重播期間手動暫停以顯示文字。
 
 <RecipePreset
   gapVariants
@@ -309,15 +309,15 @@ Listen to the audio, then reproduce the line aloud from memory during the automa
   }}
 />
 
-## Annotation Recipes
+## 標註方案
 
-These presets require [Annotation](./annotation.md) to be enabled as they use its data. If you have any that you want to share or need a missing feature to create the perfect recipe, you can request them on <a href={project.urls.discord}>Discord</a> or on <a href={`${project.urls.repo}/issues/new/choose`}>GitHub</a>.
+這些預設需要啟用[標註](./annotation.md)，因為它們會使用標註資料。如果你有想分享的方案，或需要某項缺少的功能來建立理想方案，可以在 <a href={project.urls.discord}>Discord</a> 或 <a href={`${project.urls.repo}/issues/new/choose`}>GitHub</a> 上提出。
 
-Load your target-language subtitles as **Track 1**. These presets use that track for playback and word selection. **Unfamiliar** means **Uncollected** or **Unknown**. Other annotation display preferences, such as readings and colors, use your underlying settings.
+將你的目標語言字幕載入為**軌道 1**。這些預設會使用該軌道進行播放與詞彙選取。**不熟悉**是指**未收集**或**未知**。其他標註顯示偏好（例如讀音與顏色）則使用你的基礎設定。
 
-### Unfamiliar-word rescue
+### 不熟悉詞彙救援
 
-Watch with subtitles visible. When a line contains an unfamiliar word, pause for 1 second at its end, then replay it once. Other lines continue uninterrupted. The first unfamiliar word is selected during the pause for lookup. Adjust the pause duration if you need more time.
+字幕可見地觀看。當一行包含不熟悉的詞彙時，在該句結尾暫停 1 秒，然後重播一次。其他行則不中斷地繼續播放。暫停期間會選取第一個不熟悉的詞彙以供查詞。如果需要更多時間，請調整暫停時長。
 
 <RecipePreset
   gapVariants
@@ -334,11 +334,11 @@ Watch with subtitles visible. When a line contains an unfamiliar word, pause for
   }}
 />
 
-### i+1 mining
+### i+1 挖掘
 
-Focus on subtitles containing exactly one Uncollected token. Condensed playback skips between qualifying lines, and playback pauses at each line's end until you resume manually, selecting the Uncollected token for inspection or mining.
+專注於恰好包含一個未收集詞元的字幕。精簡播放會在符合條件的行之間跳過，播放會在每行結尾暫停直到你手動繼續，並選取未收集的詞元以供檢視或挖掘。
 
-This finds i+1 candidates rather than guaranteeing that every other word is known: a line can also contain Unknown words, and repeated occurrences of the same Uncollected word count separately. Mining remains a manual action.
+這會找出 i+1 候選，而非保證其他每個詞彙都是已知：一行也可能包含未知詞彙，而且同一個未收集詞彙重複出現也會分開計算。挖掘仍然是手動動作。
 
 <RecipePreset
   recipe={{
@@ -362,9 +362,9 @@ This finds i+1 candidates rather than guaranteeing that every other word is know
   }}
 />
 
-### Unfamiliar-word hints
+### 不熟悉詞彙提示
 
-Listen with unfamiliar words visible and familiar words hidden. Lines containing unfamiliar words pause for 1 second at their end, revealing the full text, then replay once with the hints restored. The first unfamiliar word is selected during the pause for lookup. Lines with no unfamiliar words have no caption when fully tokenized.
+在不熟悉詞彙可見、熟悉詞彙隱藏的情況下聆聽。包含不熟悉詞彙的行會在結尾暫停 1 秒，顯示完整文字，然後在提示還原後重播一次。暫停期間會選取第一個不熟悉的詞彙以供查詞。完全分詞後沒有不熟悉詞彙的行不會顯示字幕。
 
 <RecipePreset
   gapVariants
@@ -386,9 +386,9 @@ Listen with unfamiliar words visible and familiar words hidden. Lines containing
   }}
 />
 
-### Unfamiliar-word cloze
+### 不熟悉詞彙填空
 
-Read the familiar parts of each subtitle while unfamiliar words remain hidden, and try supplying the missing words from the audio and context. Lines containing unfamiliar words pause for 1 second at their end to reveal the full text, then replay once with the gaps restored. Ignored words remain visible.
+閱讀每句字幕中熟悉的部分，同時不熟悉的詞彙保持隱藏，並嘗試從音訊與上下文補上缺少的詞彙。包含不熟悉詞彙的行會在結尾暫停 1 秒以顯示完整文字，然後在空缺還原後重播一次。已忽略的詞彙會保持可見。
 
 <RecipePreset
   gapVariants
@@ -410,11 +410,11 @@ Read the familiar parts of each subtitle while unfamiliar words remain hidden, a
   }}
 />
 
-### Adaptive listening pace
+### 自適應聆聽速度
 
-Play dialogue at 1× when its estimated comprehension is 60% or lower, increasing gradually to 1.8× at 100%. Condensed playback skips gaps using a 1-second minimum interval, keeping 150 ms of context on either side. Qualifying gaps that remain play at 1.8×.
+當對話的估計理解度為 60% 或更低時以 1× 播放，並逐漸提升至理解度 100% 時的 1.8×。精簡播放會以 1 秒的最短間隔跳過空白，前後各保留 150 毫秒的上下文。其餘符合條件的空白會以 1.8× 播放。
 
-Adjust the base and fast-forward speeds when editing the recipe, keeping the fast-forward speed higher than the base speed.
+編輯方案時可調整基礎速度與快轉速度，請讓快轉速度保持高於基礎速度。
 
 <RecipePreset
   recipe={{

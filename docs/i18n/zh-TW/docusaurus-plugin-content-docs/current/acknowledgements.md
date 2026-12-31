@@ -4,13 +4,13 @@ sidebar_position: 7
 
 import project from '@site/src/project';
 
-# Acknowledgements {#acknowledgements}
+# 致謝 {#acknowledgements}
 
-asbplayer would not be what it is today without the community around it. We thank all the people who have used and benefited from asbplayer, who have advocated for it, suggested features, reported bugs, and made contributions.
+沒有社群的陪伴，asbplayer 不會有今天的樣貌。我們感謝所有使用並受惠於 asbplayer 的人，感謝為它發聲、提出功能建議、回報錯誤以及做出貢獻的人。
 
-We epecially acknowledge the wonderful humans below.
+我們尤其感謝以下這些美好的人們。
 
-## Contributors {#contributors}
+## 貢獻者 {#contributors}
 
 [@Renji-XD](https://www.github.com/Renji-XD),
 [@MatiasIslaA](https://www.github.com/MatiasIslaA),
@@ -82,30 +82,30 @@ We epecially acknowledge the wonderful humans below.
 [@a-mcmasters](https://github.com/a-mcmasters),
 [@phallander](https://github.com/phallander)
 
-## Translators {#translators}
+## 翻譯者 {#translators}
 
-**Mana Tsutsumi** (Japanese, initial translation),
-**kasader** (Japanese),
-**Kai Böse** (German),
-**Triline**, **[@nekorushi](https://github.com/nekorushi)** (Polish),
-**NeverWinterSwor** (Simplified Chinese),
-**[@AkihaZhang](https://github.com/AkihaZhang)** (Simplified Chinese),
-**senorli** (Simplified Chinese),
-**Yagxter**, **[@chatterine](https://github.com/chatterine)** (Brazilian Portuguese),
-**Leo Gonzalez** (Spanish),
-**[@NovaKing007](https://github.com/NovaKing007)** (Spanish),
-**Yuri ([@ganqqwerty](https://github.com/ganqqwerty))** (Russian),
-**Kellen (kputuhuk)** (Russian),
-**Vladislav Kochetkov (vakochetkov)** (Russian),
-**[@825i](https://github.com/825i)** (Finnish),
-**[@Jaybird1291](https://github.com/jaybird1291)** (French),
-**Tigerbabe aka Gyaru Jinsei Juku** (Korean),
-**[@yaaacha](https://github.com/yaaacha)** (Indonesian),
-**[@NeriSal](https://github.com/nerisal)** (Italian)
+**Mana Tsutsumi**（日文，初始翻譯）、
+**kasader**（日文）、
+**Kai Böse**（德文）、
+**Triline**、**[@nekorushi](https://github.com/nekorushi)**（波蘭文）、
+**NeverWinterSwor**（簡體中文）、
+**[@AkihaZhang](https://github.com/AkihaZhang)**（簡體中文）、
+**senorli**（簡體中文）、
+**Yagxter**、**[@chatterine](https://github.com/chatterine)**（巴西葡萄牙文）、
+**Leo Gonzalez**（西班牙文）、
+**[@NovaKing007](https://github.com/NovaKing007)**（西班牙文）、
+**Yuri ([@ganqqwerty](https://github.com/ganqqwerty))**（俄文）、
+**Kellen (kputuhuk)**（俄文）、
+**Vladislav Kochetkov (vakochetkov)**（俄文）、
+**[@825i](https://github.com/825i)**（芬蘭文）、
+**[@Jaybird1291](https://github.com/jaybird1291)**（法文）、
+**Tigerbabe aka Gyaru Jinsei Juku**（韓文）、
+**[@yaaacha](https://github.com/yaaacha)**（印尼文）、
+**[@NeriSal](https://github.com/nerisal)**（義大利文）
 
-If you are a non-English native, and would like to help translate asbplayer, join the [Crowdin project](https://crowdin.com/project/asbplayer). If your language isn't there, feel free to create an issue on the <a href={`${project.urls.repo}/issues`}>issues page</a>.
+如果你不是英語母語者，而且想要協助翻譯 asbplayer，歡迎加入 [Crowdin 專案](https://crowdin.com/project/asbplayer)。如果你的語言不在清單中，歡迎在 <a href={`${project.urls.repo}/issues`}>issues 頁面</a> 建立 issue。
 
-## Sponsors {#sponsors}
+## 贊助者 {#sponsors}
 
 [@vivekchoksi](https://www.github.com/vivekchoksi),
 [@nzarbayezid](https://www.github.com/nzarbayezid),
@@ -156,10 +156,10 @@ marcman3001,
 shiki,
 kansha-gratitude
 
-and those who have donated privately.
+以及所有私下捐款的人。
 
-## Media credits {#media-credits}
+## 媒體授權 {#media-credits}
 
-The demo video used throughout the documentation is an excerpt from [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm) by Bill Hammack (engineerguy) licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+文件中使用的示範影片節錄自 [The Engineering of the Drinking Bird](https://commons.wikimedia.org/wiki/File:The_Engineering_of_the_Drinking_Bird.webm)，作者為 Bill Hammack（engineerguy），依 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 授權。
 
-The Anki logo in the mining guide is from [apps.ankiweb.net](https://apps.ankiweb.net/), © Ankitects Pty Ltd.
+挖掘指南中的 Anki 標誌來自 [apps.ankiweb.net](https://apps.ankiweb.net/)，© Ankitects Pty Ltd.

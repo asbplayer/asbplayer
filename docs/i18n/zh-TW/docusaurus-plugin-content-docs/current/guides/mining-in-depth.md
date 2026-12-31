@@ -7,105 +7,105 @@ import Screenshot from '@site/src/components/Screenshot';
 import AnkiDialogMap from '@site/src/components/AnkiDialogMap';
 import ImageIcon from '@site/src/components/ImageIcon';
 
-# Mining in-depth {#mining-in-depth}
+# 深入挖掘 {#mining-in-depth}
 
-Sentence mining can be accomplished in a variety of ways, according to your needs and preferences, using asbplayer.
+使用 asbplayer 時，可以依照你的需求與偏好，透過各種方式進行句子挖掘。
 
-## Opening the Anki Export Dialog {#opening-the-anki-export-dialog}
+## 開啟 Anki 匯出對話框 {#opening-the-anki-export-dialog}
 
-There are multiple ways to open the **Anki Export Dialog**:
+開啟 **Anki 匯出對話框**的方式有好幾種：
 
-1. **Mine Subtitle** <NoteAddIcon /> button that can be found in the **Subtitle List** of the **Side Panel** or on the website.
+1. **側邊欄**或網站上**字幕清單**中的**挖掘字幕** <NoteAddIcon /> 按鈕。
 
     <Screenshot
         src="/img/generated/panel-subtitle-list.png"
-        alt="A subtitle row in the side panel's list with its Mine Subtitle button hovered"
+        alt="側邊欄清單中的一行字幕，其挖掘字幕按鈕處於懸停狀態"
         width={400}
         style={{ marginTop: 8 }}
     />
 
-2. **Mine Subtitle** <NoteAddIcon /> button in the **Overlay UI** on streaming videos or on the mobile website.
+2. 串流影片或行動版網站上**懸浮介面**中的**挖掘字幕** <NoteAddIcon /> 按鈕。
 
     <Screenshot
         src="/img/generated/overlay-mine-button.png"
-        alt="The video overlay with the Mine Subtitle button hovered"
+        alt="影片懸浮介面，其中挖掘字幕按鈕處於懸停狀態"
         width={434}
         style={{ marginTop: 8 }}
     />
 
-3. The **mine current subtitle and open Anki dialog** [Mining keyboard shortcut](../reference/settings.md#mining-keyboard-shortcuts) - `Ctrl + Shift + X` by default.
-4. Right-click → asbplayer → **Mine Subtitle** on streaming video.
+3. **挖掘目前字幕並開啟 Anki 對話框**的[挖掘鍵盤快捷鍵](../reference/settings.md#mining-keyboard-shortcuts) - 預設為 `Ctrl + Shift + X`。
+4. 在串流影片上按右鍵 → asbplayer → **挖掘字幕**。
 
     <Screenshot
         src="/img/asbplayer-right-click-mine.png"
-        alt="The asbplayer extension's right-click menu with the 'mine subtitle' command selected."
+        alt="asbplayer 擴充功能的右鍵選單，已選取「挖掘字幕」指令。"
         width={434}
         style={{ marginTop: 8 }}
     />
 
 :::info
-Methods #1 and #2 will open the dialog only if the [mining button default action](../reference/settings#mining-button-default-action) is set to "Show Anki dialog."  
+方法 #1 與 #2 只有在[挖掘按鈕預設操作](../reference/settings#mining-button-default-action)設為「顯示 Anki 對話框」時才會開啟對話框。
 :::
 
 :::info
-When an _empty_ subtitle track is loaded, and audio recording is enabled, all of the above actions will start recording audio the first time they are triggered, and open the Anki dialog the second time they are triggered.
+載入*空白*字幕軌道且啟用錄音時，上述所有動作第一次觸發會開始錄音，第二次觸發則會開啟 Anki 對話框。
 :::
 
-## Adjusting cards {#adjusting-cards}
+## 調整卡片 {#adjusting-cards}
 
-Prior to being exported, cards can be adjusted from the dialog. Select a part of the dialog below to jump to its description.
+匯出前，可以在對話框中調整卡片。選取下方對話框中的區塊以跳至對應說明。
 
 <AnkiDialogMap />
 
-### Selected time range {#selected-time-range}
+### 選取的時間範圍 {#selected-time-range}
 
-A **slider** at the bottom of the dialog can be used to change the selected time range.
+對話框底部的**滑桿**可用於變更選取的時間範圍。
 
-- The **Sentence Field** will be automatically updated to match the selected time range, if it has not been manually edited already.
-- For local files, the audio clip will also be automatically updated.
-- For streaming video, the audio clip can be re-recorded with the selected time range.
+- 如果尚未手動編輯，**句子欄位**會自動更新以符合選取的時間範圍。
+- 對於本機檔案，音訊片段也會自動更新。
+- 對於串流影片，可以使用選取的時間範圍重新錄製音訊片段。
 
-### Audio field {#audio-field}
+### 音訊欄位 {#audio-field}
 
-The **Audio Field** displays the recorded audio clip and provides three action buttons:
+**音訊欄位**會顯示錄製的音訊片段，並提供三個動作按鈕：
 
-- **Play/Pause** — preview the audio clip directly in the dialog.
-- **Re-record** — re-record the audio using the currently selected time range (streaming video only; shown when a re-record callback is available).
-- **Download** — download the audio clip as a file to your device.
+- **播放／暫停** — 直接在對話框中預覽音訊片段。
+- **重新錄音** — 使用目前選取的時間範圍重新錄製音訊（僅限串流影片；當可用的重新錄音回呼函式存在時顯示）。
+- **下載** — 將音訊片段作為檔案下載至你的裝置。
 
-### Text fields {#text-fields}
+### 文字欄位 {#text-fields}
 
-Any of the text fields - sentence, definition, word, custom fields, source, URL, tags - can be edited. Typically, a separate dictionary app is used to fill out the definition field.
+任何文字欄位 — 句子、釋義、單字、自訂欄位、來源、URL、標籤 — 都可以編輯。通常會使用獨立的字典應用程式填入釋義欄位。
 
-### Image field {#image-field}
+### 圖片欄位 {#image-field}
 
-For local files, clicking the **Preview Button** <ImageIcon /> on the **Image Field** can be used to change the video timestamp from which the screenshot is extracted.
+對於本機檔案，點擊**圖片欄位**上的**預覽按鈕** <ImageIcon /> 可以變更擷取截圖的影片時間點。
 
-## Exporting cards {#exporting-cards}
+## 匯出卡片 {#exporting-cards}
 
-Use the buttons at the bottom of the dialog to finally export the card. There are three types of export:
+使用對話框底部的按鈕匯出卡片。匯出方式分為三種：
 
-1. **Export**: simply export a card with the dialog content.
-2. **Update last card**: update the last card in your Anki deck with the dialog content.
-3. **Open in Anki**: opens Anki's card creator prefilled with the dialog content.
+1. **匯出**：直接使用對話框內容匯出卡片。
+2. **更新上一張卡片**：使用對話框內容更新 Anki 牌組中的上一張卡片。
+3. **在 Anki 中開啟**：開啟 Anki 的製卡工具，並預先填入對話框內容。
 
-## Dialog-less mining flows {#dialog-less-mining-flows}
+## 無對話框挖掘流程 {#dialog-less-mining-flows}
 
-Dialog-less mining flows that both include a word definition and skip the Anki dialog entirely can be achieved when asbplayer is used in combination with a dictionary app that also integrates with Anki. Currently, the most popular dictionary app that does this is [Yomitan](https://yomitan.wiki/).
+當 asbplayer 與同樣整合 Anki 的字典應用程式搭配使用時，可以實現同時包含詞彙釋義並完全跳過 Anki 對話框的無對話框挖掘流程。目前最受歡迎、具備此功能的字典應用程式是 [Yomitan](https://yomitan.wiki/)。
 
-### Update last card {#update-last-card}
+### 更新上一張卡片 {#update-last-card}
 
-A dialog-less mining flow with Yomitan looks like this:
+搭配 Yomitan 的無對話框挖掘流程如下：
 
-1. Using Yomitan, highlight the word inside the subtitles that you would like to mine.
-2. Use Yomitan's card-creation button to create a card.
-3. Immediately use asbplayer's **update last card** [Mining keyboard shortcut](../reference/settings.md#mining-keyboard-shortcuts) - `Ctrl + Shift + U` - to update the card with asbplayer-supplied content.
+1. 使用 Yomitan 在字幕中突顯你想挖掘的詞彙。
+2. 使用 Yomitan 的製卡按鈕建立卡片。
+3. 立即使用 asbplayer 的**更新上一張卡片**[挖掘鍵盤快捷鍵](../reference/settings.md#mining-keyboard-shortcuts) - `Ctrl + Shift + U` - 以 asbplayer 提供的內容更新卡片。
 
-The disadvantage of this flow is that skipping the dialog means skipping the opportunity to modify the card. However, there are ways to work around this:
+此流程的缺點是跳過對話框也等於失去修改卡片的機會。不過，有幾種變通方式：
 
-- Instead of directly updating the last card at the final step, you can always use `Ctrl + Shift + X` instead to open the dialog, adjust the card, and finally **update last card** using the dialog GUI. With this method you still go through the dialog, but retain the benefit of Yomitan's automatically-supplied word definition.
-- The **Anki Export Dialog** can always be opened _after_ card creation with the **manually take screenshot** [Mining keyboard shortcut](../reference/settings.md#mining-keyboard-shortcuts) - `Ctrl + Shift + V` by default.
+- 最後一步不直接更新上一張卡片，而改用 `Ctrl + Shift + X` 開啟對話框、調整卡片，然後在對話框介面中**更新上一張卡片**。這樣仍然會經過對話框，但能保有 Yomitan 自動提供詞彙釋義的好處。
+- 建立卡片*之後*，隨時可以使用**手動截圖**[挖掘鍵盤快捷鍵](../reference/settings.md#mining-keyboard-shortcuts) - 預設為 `Ctrl + Shift + V` - 開啟 **Anki 匯出對話框**。
 
-### One click {#one-click}
+### 一鍵挖掘 {#one-click}
 
-See the [one-click mining](./one-click-mining.md) guide.
+請參閱[一鍵挖掘](./one-click-mining.md)指南。

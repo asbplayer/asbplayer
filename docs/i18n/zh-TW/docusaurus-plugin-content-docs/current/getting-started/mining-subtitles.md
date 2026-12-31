@@ -10,30 +10,30 @@ import Screenshot from '@site/src/components/Screenshot';
 import SpotlightScreenshot from '@site/src/components/SpotlightScreenshot';
 import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.json';
 
-# Mining subtitles {#mining-subtitles}
+# 挖掘字幕 {#mining-subtitles}
 
-**Sentence mining** is the act of creating flashcards out of sentences. asbplayer allows you to create high-quality sentence flashcards by combining video, audio, and subtitles into a single card. asbplayer integrates with **Anki**, a popular flashcard application.
+**句子挖掘**是指從句子製作記憶卡片的行為。asbplayer 讓你結合影片、音訊與字幕，將它們整合成一張高品質的句子記憶卡片。asbplayer 可與熱門記憶卡片應用程式 **Anki** 整合。
 
-## Setup Anki {#setup-anki}
+## 設定 Anki {#setup-anki}
 
-1. Install [Anki](https://apps.ankiweb.net/).
-2. Add [AnkiConnect](https://ankiweb.net/shared/info/2055492159) to Anki.
-3. If mining from video files, add <code>{appOrigin}</code> to the `webCorsOriginList` in AnkiConnect's settings:
+1. 安裝 [Anki](https://apps.ankiweb.net/)。
+2. 為 Anki 新增 [AnkiConnect](https://ankiweb.net/shared/info/2055492159)。
+3. 如果從影片檔案挖掘，請在 AnkiConnect 設定的 `webCorsOriginList` 中新增 <code>{appOrigin}</code>：
 
    <CodeBlock language="json">{JSON.stringify({
      webCorsOriginList: ['http://localhost', appOrigin],
    }, null, 2)}</CodeBlock>
 
    :::warning
-   AnkiConnect's settings use JSON format: each entry in `webCorsOriginList` except the last must end with a comma (`,`), and the last entry must not have a trailing comma.
+   AnkiConnect 的設定使用 JSON 格式：`webCorsOriginList` 中的每個項目除了最後一個以外都必須以逗號（`,`）結尾，且最後一個項目不得有逗號。
    :::
 
-4. Add a **Deck**.
-5. Add a **Note Type**.
-   We encourage you to create your own note type or use a pre-made one. But if you'd like to just get started follow the steps below to create a basic note type:
-   1. Click Tools → Manage Note Types.
-   2. Add a "Basic" note type.
-   3. Configure **Fields**:
+4. 新增一個**牌組**。
+5. 新增一個**筆記類型**。
+   建議你建立自己的筆記類型，或使用現成的筆記類型。但如果你想快速開始，可以依照下列步驟建立基本的筆記類型：
+   1. 點擊工具 → 管理筆記類型。
+   2. 新增一個「基本」筆記類型。
+   3. 設定**欄位**：
       - Sentence
       - Word
       - Definition
@@ -41,12 +41,12 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
       - Audio
       - Source
       - URL
-   4. Configure **Card**:
-      - Front:
+   4. 設定**卡片**：
+      - 正面：
         ```
         {{Sentence}}
         ```
-      - Back:
+      - 背面：
         ```
         {{FrontSide}}
         <hr id=answer>
@@ -63,46 +63,46 @@ import miningPlayerSpotlight from '@site/src/generated/mining-player-spotlight.j
         {{URL}}
         ```
 
-## Configure asbplayer {#configure-asbplayer}
+## 設定 asbplayer {#configure-asbplayer}
 
-1. Open <a href={new URL('?view=settings', project.urls.app).href}>asbplayer's settings</a>.
-2. Set [**AnkiConnect URL**](../reference/settings.md#ankiconnect-url) to match `webBindAddress` and `webBindPort` in AnkiConnect's config (defaults to <code>{ankiConnectUrl}</code>), and set [**AnkiConnect API Key**](../reference/settings.md#ankiconnect-api-key) if `apiKey` is configured.
-3. Select the **Deck** and **Note Type** you just created.
-4. For each of the **Sentence**, **Definition**, **Word**, **Audio**, **Image**, **Source**, and **URL** fields, select the corresponding field in the note type.
+1. 開啟 <a href={new URL('?view=settings', project.urls.app).href}>asbplayer 的設定</a>。
+2. 將 [**AnkiConnect URL**](../reference/settings.md#ankiconnect-url) 設為與 AnkiConnect 設定中的 `webBindAddress` 和 `webBindPort` 一致（預設為 <code>{ankiConnectUrl}</code>），如果設定了 `apiKey`，也請設定 [**AnkiConnect API 金鑰**](../reference/settings.md#ankiconnect-api-key)。
+3. 選取你剛剛建立的**牌組**與**筆記類型**。
+4. 為**句子**、**釋義**、**單字**、**音訊**、**圖片**、**來源**與 **URL** 欄位，分別選取筆記類型中對應的欄位。
 
-## Install a dictionary app {#install-a-dictionary-app}
+## 安裝字典應用程式 {#install-a-dictionary-app}
 
-asbplayer does not have a built-in dictionary. We recommend installing a dictionary app to make it easy to fill out the **Definition** field of cards. Below are a couple popular ones:
+asbplayer 沒有內建字典。我們建議安裝字典應用程式，以方便填入卡片的**釋義**欄位。以下是幾個常見的選擇：
 
-- [Yomitan](https://yomitan.wiki/) is a browser extension that allows you to lookup words by hovering over them. It was originally made for Japanese, but is beginning to support other languages as well.
-- [VocabSieve](https://docs.freelanguagetools.org/) is a standalone language-learning app with support for European languages.
+- [Yomitan](https://yomitan.wiki/) 是一款瀏覽器擴充功能，讓你將滑鼠懸停在詞彙上即可查詞。它原本是為日文設計，現在也開始支援其他語言。
+- [VocabSieve](https://docs.freelanguagetools.org/) 是一款獨立的語言學習應用程式，支援歐洲語言。
 
-## Mine subtitles {#mine-subtitles}
+## 挖掘字幕 {#mine-subtitles}
 
-1. [Load subtitles](./loading-subtitles.md) onto any video source.
-2. Click the **Mine Subtitle** <NoteAddIcon /> button.
+1. 為任何影片來源[載入字幕](./loading-subtitles.md)。
+2. 點擊**挖掘字幕** <NoteAddIcon /> 按鈕。
 
 <div style={{ marginBottom: 24 }}>
     <SpotlightScreenshot
         src="/img/generated/mining-player.png"
-        alt="The asbplayer player in theater mode with a subtitle row's Mine button highlighted"
+        alt="處於劇院模式的 asbplayer 播放器，其中一行字幕的挖掘按鈕被突顯"
         width={640}
         spotlight={miningPlayerSpotlight}
     />
 </div>
 
-3. Fill out the dialog that appears and click **Export**.
+3. 填寫出現的對話框並點擊**匯出**。
 
 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32 }}>
     <Screenshot
         src="/img/generated/mining-dialog.png"
-        alt="The Anki export dialog with the mined sentence, definition, image thumbnail, and audio"
+        alt="Anki 匯出對話框，顯示挖掘的句子、釋義、圖片縮圖與音訊"
         width={400}
     />
     <div style={{ position: 'relative', display: 'inline-block' }}>
         <Screenshot
             src="/img/generated/anki-card.png"
-            alt="The resulting Anki card showing the sentence, definition, image, audio, source, and URL"
+            alt="產生的 Anki 卡片，顯示句子、釋義、圖片、音訊、來源與 URL"
             width={400}
         />
         <img

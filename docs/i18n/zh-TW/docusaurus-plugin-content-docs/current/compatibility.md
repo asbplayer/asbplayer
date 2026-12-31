@@ -4,54 +4,54 @@ sidebar_position: 7
 
 import project from '@site/src/project';
 
-# Compatibility {#compatibility}
+# 相容性 {#compatibility}
 
-## Website {#website}
+## 網站 {#website}
 
-### Browsers and audio/video formats {#browsers-and-media-formats}
+### 瀏覽器與音訊／影片格式 {#browsers-and-media-formats}
 
-| Browser                     | `mp4` container | `mkv` container | `avi` container |                                        H.264                                         |                                      H.265/HEVC                                      | Dolby Digital / Digital Plus (AC-3 / E-AC-3) | DTS / Dolby TrueHD / MLP |
+| 瀏覽器                     | `mp4` 容器 | `mkv` 容器 | `avi` 容器 |                                        H.264                                         |                                      H.265/HEVC                                      | Dolby Digital / Digital Plus (AC-3 / E-AC-3) | DTS / Dolby TrueHD / MLP |
 | --------------------------- | :-------------: | :-------------: | :-------------: | :----------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------: | :------------------------------------------: | :----------------------: |
-| **Chromium-based browsers** |        ✓        |        ✓        |                 |                                          ✓                                           |         [Depends on platform/decoder](https://www.chromium.org/audio-video/)         |                  ✓ (FFmpeg)                  |        ✓ (FFmpeg)        |
-| **Firefox**                 |        ✓        |        ✓        |                 | [Depends on OS codecs](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) | [Depends on OS codecs](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) |                  ✓ (FFmpeg)                  |        ✓ (FFmpeg)        |
+| **Chromium 瀏覽器** |        ✓        |        ✓        |                 |                                          ✓                                           |         [取決於平台／解碼器](https://www.chromium.org/audio-video/)         |                  ✓ (FFmpeg)                  |        ✓ (FFmpeg)        |
+| **Firefox**                 |        ✓        |        ✓        |                 | [取決於作業系統編解碼器](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) | [取決於作業系統編解碼器](https://support.mozilla.org/en-US/kb/audio-and-video-firefox) |                  ✓ (FFmpeg)                  |        ✓ (FFmpeg)        |
 | **Safari**                  |        ✓        |                 |                 |                                          ✓                                           |                                          ✓                                           |                      ✓                       |        ✓ (FFmpeg)        |
 
-For the items in the matrix marked with `✓ (FFmpeg)`, asbplayer automatically converts the audio to a playable format. Supported browsers can start playback while conversion continues, with seeking limited to the available audio; others wait for conversion to finish. The <a href={`${project.urls.repo}/blob/main/ffmpeg/README.md`}>FFmpeg library compiled for asbplayer</a> is downloaded on first use and cached for offline use.
+對於矩陣中標示 `✓ (FFmpeg)` 的項目，asbplayer 會自動將音訊轉換成可播放的格式。支援的瀏覽器可以在轉換進行時開始播放，但只能在已轉換的音訊範圍內跳轉；其他瀏覽器則會等待轉換完成。為 asbplayer 編譯的 <a href={`${project.urls.repo}/blob/main/ffmpeg/README.md`}>FFmpeg 程式庫</a>會在首次使用時下載，並快取供離線使用。
 
-## Extension {#extension}
+## 擴充功能 {#extension}
 
-### Browsers and features {#browsers-and-features}
+### 瀏覽器與功能 {#browsers-and-features}
 
-|                                  | Screenshots | Animated WebP (non-DRM) | Audio Recording (non-DRM) | Audio Recording (DRM) | Side Panel | WebSocket Interface |
+|                                  | 截圖 | 動態 WebP（非 DRM） | 音訊錄製（非 DRM） | 音訊錄製（DRM） | 側邊欄 | WebSocket 介面 |
 | -------------------------------- | :---------: | :---------------------: | :-----------------------: | :-------------------: | :--------: | :-----------------: |
-| **Most Chromium-based browsers** |      ✓      |            ✓            |             ✓             |           ✓           |     ✓      |          ✓          |
+| **大多數 Chromium 瀏覽器** |      ✓      |            ✓            |             ✓             |           ✓           |     ✓      |          ✓          |
 | **Firefox**                      |      ✓      |                         |             ✓             |                       |     ✓      |          ✓          |
-| **Firefox for Android**          |             |                         |             ✓             |                       |            |                     |
+| **Android 版 Firefox**          |             |                         |             ✓             |                       |            |                     |
 | **Kiwi Browser (Android)**       |             |                         |             ✓             |           ✓           |            |                     |
 | **Edge Canary (Android)**        |      ✓      |                         |                           |                       |            |                     |
 
-### Streaming services and subtitle detection {#streaming-services-and-subtitle-detection}
+### 串流服務與字幕偵測 {#streaming-services-and-subtitle-detection}
 
 :::tip
-For streaming services not listed below, asbplayer can attempt a best-effort generic subtitle detection which works for ~85% of websites.
+對於下方未列出的串流服務，asbplayer 可以嘗試盡力而為的通用字幕偵測，適用於約 85% 的網站。
 
-You can always request a dedicated parser for any website, even if the generic parser detects subtitles, through an <a href={`${project.urls.repo}/issues`}>issue</a> or submit your own implementation in a <a href={`${project.urls.repo}/pulls`}>PR</a> on GitHub.
+即使通用解析器能偵測到字幕，你仍可透過 <a href={`${project.urls.repo}/issues`}>issue</a> 要求為任何網站提供專用解析器，或在 GitHub 上透過 <a href={`${project.urls.repo}/pulls`}>PR</a> 提交自己的實作。
 :::
 
 :::note
-Ads, pre-roll promos or trailers, and other inserted clips can throw off subtitle timing on streaming services that stitch them into the same video stream. If subtitles drift out of sync after an ad or pre-roll, adjust the [subtitle timing](./guides/subtitle-timing.md) manually or refresh the page.
+廣告、片頭宣傳或預告片，以及其他插入的片段，可能會使將這些內容串接進同一影片串流的串流服務出現字幕時間偏差。如果廣告或片頭後字幕失去同步，請手動調整[字幕時間](./guides/subtitle-timing.md)或重新整理頁面。
 :::
 
-| Service            |                                          Compatibility                                           | Notes                                                                                                                                                                                                          |
+| 服務            |                                          相容性                                           | 備註                                                                                                                                                                                                          |
 | ------------------ | :----------------------------------------------------------------------------------------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Amazon Prime       |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Bandai Channel     |                                                ✓                                                 |                                                                                                                                                                                                                |
-| BiliBili           |                                                ✓                                                 | Mainland subtitles may require login. Wait for subtitles to appear in the player before opening asbplayer's subtitle selector; a VPN may delay loading, and opening the selector too early may show no tracks. |
+| BiliBili           |                                                ✓                                                 | 中國大陸的字幕可能需要登入。請等字幕出現在播放器中後再開啟 asbplayer 的字幕選擇器；VPN 可能會延遲載入，太早開啟選擇器可能看不到任何軌道。 |
 | Crunchyroll        |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Disney Plus        |                                                ✓                                                 |                                                                                                                                                                                                                |
 | DRTVStart          |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Dreaming           |                                                ✓                                                 |                                                                                                                                                                                                                |
-| Emby/Jellyfin      |                                                ✓                                                 | Configure custom domains from the page-specific settings.                                                                                                                                                      |
+| Emby/Jellyfin      |                                                ✓                                                 | 從頁面專屬設定中設定自訂網域。                                                                                                                                                      |
 | HBO Max            |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Hulu               |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Hulu JP            |                                                ✓                                                 |                                                                                                                                                                                                                |
@@ -62,8 +62,8 @@ Ads, pre-roll promos or trailers, and other inserted clips can throw off subtitl
 | NPO Start          |                                                ✓                                                 |                                                                                                                                                                                                                |
 | NRK TV             |                                                ✓                                                 |                                                                                                                                                                                                                |
 | OK Ru              |                                                ✓                                                 |                                                                                                                                                                                                                |
-| osnplus            | Compatibility with osnplus is currently unknown. Reach out if you have more information on this. |                                                                                                                                                                                                                |
-| Plex               |                                                ✓                                                 | Supports external subtitles. As for embedded subtitles, first select them from Plex UI to make them selectable from asbplayer. Configure custom domains from the page-specific settings.                       |
+| osnplus            | 目前不確定 osnplus 的相容性。如果你有更多相關資訊，歡迎與我們聯繫。 |                                                                                                                                                                                                                |
+| Plex               |                                                ✓                                                 | 支援外部字幕。至於內嵌字幕，請先在 Plex UI 中選取，才能在 asbplayer 中選取。從頁面專屬設定中設定自訂網域。                       |
 | Rakuten Viki       |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Rutube             |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Stremio            |                                                ✓                                                 |                                                                                                                                                                                                                |
@@ -75,11 +75,11 @@ Ads, pre-roll promos or trailers, and other inserted clips can throw off subtitl
 | VK Video           |                                                ✓                                                 |                                                                                                                                                                                                                |
 | Yle Areena         |                                                ✓                                                 |                                                                                                                                                                                                                |
 | YouTube            |                                                ✓                                                 |                                                                                                                                                                                                                |
-| All Other Websites |                    Best-effort generic subtitle detection with ~85% efficacy.                    | Configure generic subtitle detection and per-site video/auto-sync options under [Streaming video > Pages > All Other Sites](./reference/settings.md#all-other-sites).                                          |
+| 所有其他網站 |                    盡力而為的通用字幕偵測，有效率約 85%。                    | 在[串流影片 > 頁面 > 所有其他網站](./reference/settings.md#all-other-sites)設定通用字幕偵測與各網站影片／自動同步選項。                                          |
 
-### External extensions {#external-extensions}
+### 外部擴充功能 {#external-extensions}
 
-The following are browser extensions that integrate with the asbplayer extension via its [extension-extension API](guides/external-extensions.md).
+以下是透過[擴充功能對擴充功能 API](guides/external-extensions.md)與 asbplayer 擴充功能整合的瀏覽器擴充功能。
 
 - [Jiten Reader](https://jiten.moe/reader)
-    - (Jiten+, Firefox only) Loads transcribed YouTube subtitles into asbplayer.
+    - （Jiten+，僅限 Firefox）將轉錄的 YouTube 字幕載入 asbplayer。
