@@ -15,11 +15,14 @@
 extern "C" {
 #include <libavcodec/packet.h>
 #include <libavformat/avformat.h>
+#include <libavutil/avstring.h>
 }
 
 namespace asb::detail {
 
 inline constexpr double maximum_duration_seconds = 1e9;
+inline constexpr double start_of_stream_epsilon_seconds = 0.001;
+inline constexpr int64_t mpegts_probe_size_bytes = 16 * 1024 * 1024;
 
 inline bool valid_input_size(double input_size) {
     return std::isfinite(input_size) && input_size > 0 && input_size <= javascript_max_safe_integer &&
@@ -37,6 +40,39 @@ inline double sanitize_json_seconds(double seconds) {
 inline bool is_playback_video(const AVStream* stream) {
     return stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
            !(stream->disposition & AV_DISPOSITION_ATTACHED_PIC);
+}
+
+inline bool is_mpegts_format(const AVFormatContext* format) {
+    return format != nullptr && format->iformat != nullptr && format->iformat->name != nullptr &&
+           av_match_name("mpegts", format->iformat->name) != 0;
+}
+
+inline void configure_mpegts_probe(AVFormatContext* format) {
+    if (is_mpegts_format(format) && format->probesize < mpegts_probe_size_bytes) {
+        format->probesize = mpegts_probe_size_bytes;
+    }
+}
+
+/**
+ * Resolves the shared MPEG-TS timeline origin in AV_TIME_BASE microseconds across video, audio,
+ * and subtitle operations. Prefers `format->start_time` (including negative values) and falls back
+ * to the earliest playback video/audio stream start_time so sparse subtitle streams cannot skew it.
+ */
+inline int64_t resolve_mpegts_origin_us(const AVFormatContext* format) {
+    if (format == nullptr) return AV_NOPTS_VALUE;
+    if (format->start_time != AV_NOPTS_VALUE) return format->start_time;
+    int64_t min_start_us = AV_NOPTS_VALUE;
+    for (unsigned index = 0; index < format->nb_streams; ++index) {
+        const AVStream* stream = format->streams[index];
+        if (!is_playback_video(stream) && stream->codecpar->codec_type != AVMEDIA_TYPE_AUDIO) continue;
+        if (stream->start_time == AV_NOPTS_VALUE || stream->time_base.num <= 0 || stream->time_base.den <= 0) {
+            continue;
+        }
+        const int64_t start_us = av_rescale_q(stream->start_time, stream->time_base, AV_TIME_BASE_Q);
+        if (start_us == AV_NOPTS_VALUE) continue;
+        min_start_us = min_start_us == AV_NOPTS_VALUE ? start_us : std::min(min_start_us, start_us);
+    }
+    return min_start_us;
 }
 
 struct StreamOutputSink {

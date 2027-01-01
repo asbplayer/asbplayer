@@ -7,7 +7,7 @@ import { embeddedSubtitleId } from '@project/common/embedded-subtitles/subtitle-
 import { EmbeddedSubtitles } from '@project/common/embedded-subtitles/embedded-subtitles';
 import { embeddedSubtitleProducer } from '@project/common/embedded-subtitles/embedded-subtitle-producer';
 import type { EmbeddedSubtitleTrack } from '@project/common/media-probe/subtitle-probe';
-import { probeAudioTracks, videoRequiresRemux } from '@project/common/media-probe';
+import { audioTrackRequiringTranscode, probeAudioTracks, videoRequiresRemux } from '@project/common/media-probe';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
 import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
 import { FileSession } from '@project/common/app/services/file-session';
@@ -796,10 +796,11 @@ export class MediaSourcesController {
         this.discovery = entry;
         const { signal } = controller;
         this.updatePicker({ discovering: true, discoveryError: false });
-        const [subtitles, audio, remuxTarget] = await Promise.allSettled([
+        const [subtitles, audio, remuxTarget, audioTarget] = await Promise.allSettled([
             needsSubtitleProbe ? this.embeddedSubtitles.discover(video, signal) : cachedSubtitles,
             cachedAudio ?? probeAudioTracks(video.file, signal),
             videoRequiresRemux(video.file, signal),
+            audioTrackRequiringTranscode(video.file, signal),
         ]);
         if (signal.aborted || this.discovery !== entry) return;
         this.discovery = undefined;
@@ -812,10 +813,15 @@ export class MediaSourcesController {
         if (remuxTarget.status === 'rejected') {
             asbWarn('media/probe', 'Could not determine video remux requirement:', remuxTarget.reason);
         }
+        if (audioTarget.status === 'rejected') {
+            asbWarn('media/probe', 'Could not determine audio transcode requirement:', audioTarget.reason);
+        }
         const embeddedTracks = subtitles.status === 'fulfilled' ? subtitles.value : undefined;
         const audioTracks = audio.status === 'fulfilled' ? audio.value : undefined;
-        const requireAudioTrackSelection =
-            remuxTarget.status === 'fulfilled' && Boolean(remuxTarget.value) && (audioTracks?.length ?? 0) > 1;
+        const replacesPrimarySource =
+            (remuxTarget.status === 'fulfilled' && Boolean(remuxTarget.value)) ||
+            (audioTarget.status === 'fulfilled' && Boolean(audioTarget.value?.replacesMediaSource));
+        const requireAudioTrackSelection = replacesPrimarySource && (audioTracks?.length ?? 0) > 1;
         this.updatePicker({
             embeddedTracks,
             audioTracks,

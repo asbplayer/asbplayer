@@ -57,12 +57,87 @@ const takeOutput = () => {
     return combined;
 };
 
-const verifyStreamCase = async ({ name, inputPath, expectedCodecName, expectedTag }) => {
+const videoPidOf = async (filePath) => {
+    const probe = await ffprobeJson(filePath);
+    const stream = probe.streams.find((candidate) => candidate.codec_type === 'video');
+    const pid = Number(stream?.id);
+    assert.ok(Number.isInteger(pid) && pid > 0, `${filePath}: expected valid MPEG-TS video PID, got ${stream?.id}`);
+    return pid;
+};
+
+const crc32Mpeg = (bytes) => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+        crc ^= byte << 24;
+        for (let bit = 0; bit < 8; ++bit) {
+            crc = crc & 0x80000000 ? ((crc << 1) ^ 0x04c11db7) >>> 0 : (crc << 1) >>> 0;
+        }
+    }
+    return crc >>> 0;
+};
+
+const buildMultiProgramPatPacket = (programs, cc) => {
+    const entries = programs.map(({ programNumber, pmtPid }) =>
+        Buffer.from([(programNumber >> 8) & 0xff, programNumber & 0xff, 0xe0 | ((pmtPid >> 8) & 0x1f), pmtPid & 0xff])
+    );
+    const body = Buffer.concat([Buffer.from([0x00, 0x01, 0xc1, 0x00, 0x00]), ...entries]);
+    const sectionLength = body.length + 4;
+    const withoutCrc = Buffer.concat([
+        Buffer.from([0x00, 0xb0 | ((sectionLength >> 8) & 0x0f), sectionLength & 0xff]),
+        body,
+    ]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32Mpeg(withoutCrc), 0);
+    const payload = Buffer.concat([Buffer.from([0x00]), withoutCrc, crc]);
+    const packet = Buffer.alloc(188, 0xff);
+    packet[0] = 0x47;
+    packet[1] = 0x40;
+    packet[2] = 0x00;
+    packet[3] = 0x10 | (cc & 0x0f);
+    payload.copy(packet, 4);
+    return packet;
+};
+
+const combineTwoProgramTs = (prog1Bytes, prog2Bytes, prog1PmtPid, prog2PmtPid) => {
+    const splitPackets = (bytes) => {
+        const packets = [];
+        for (let offset = 0; offset + 188 <= bytes.length; offset += 188) {
+            const pkt = bytes.subarray(offset, offset + 188);
+            const pid = ((pkt[1] & 0x1f) << 8) | pkt[2];
+            if (pid === 0x0000 || pid === 0x0011) continue;
+            packets.push(pkt);
+        }
+        return packets;
+    };
+    const p1 = splitPackets(prog1Bytes);
+    const p2 = splitPackets(prog2Bytes);
+    const firstPmt1 = p1.find((pkt) => (((pkt[1] & 0x1f) << 8) | pkt[2]) === prog1PmtPid);
+    const firstPmt2 = p2.find((pkt) => (((pkt[1] & 0x1f) << 8) | pkt[2]) === prog2PmtPid);
+    assert.ok(firstPmt1 && firstPmt2, 'Expected PMT packets in both single-program TS inputs');
+
+    const programs = [
+        { programNumber: 1, pmtPid: prog1PmtPid },
+        { programNumber: 2, pmtPid: prog2PmtPid },
+    ];
+    let patCc = 0;
+    // Emit Program 2's PMT before Program 1's PMT so FFmpeg registers Program 2 at stream ordinal 0
+    // while PAT lists Program 1 first.
+    const out = [buildMultiProgramPatPacket(programs, patCc++), firstPmt2, firstPmt1];
+    const maxLen = Math.max(p1.length, p2.length);
+    for (let i = 0; i < maxLen; ++i) {
+        if (i > 0 && i % 200 === 0) out.push(buildMultiProgramPatPacket(programs, patCc++));
+        if (i < p2.length) out.push(p2[i]);
+        if (i < p1.length) out.push(p1[i]);
+    }
+    return Buffer.concat(out);
+};
+
+const verifyStreamCase = async ({ name, inputPath, trackIndex = 0, expectedCodecName, expectedTag }) => {
     const inputBytes = await readFile(inputPath);
     activeInput = inputBytes;
     outputChunks = [];
 
-    const openPtr = module._asb_video_remux_open(inputBytes.byteLength, 0);
+    const openPtr = module._asb_video_remux_open(inputBytes.byteLength, trackIndex);
     assert.ok(openPtr, `${name}: open failed: ${module.UTF8ToString(module._asb_last_error())}`);
     const openInfo = JSON.parse(module.UTF8ToString(openPtr));
     try {
@@ -157,7 +232,7 @@ const verifyStreamCase = async ({ name, inputPath, expectedCodecName, expectedTa
 
     // Standalone 1-GOP screenshot remux at 4.5s (should be zero-based standalone MP4 with start ~4.0)
     outputChunks = [];
-    const gopPtr = module._asb_video_remux_gop(inputBytes.byteLength, 0, 4.5);
+    const gopPtr = module._asb_video_remux_gop(inputBytes.byteLength, trackIndex, 4.5);
     assert.ok(gopPtr, `${name}: remux_gop failed: ${module.UTF8ToString(module._asb_last_error())}`);
     const gopInfo = JSON.parse(module.UTF8ToString(gopPtr));
     const gopBytes = takeOutput();
@@ -234,7 +309,110 @@ try {
         expectedTag: 'hvc1',
     });
 
-    // 3. HEVC Main 10 hev1 MP4 with repeated in-band headers + B-frames + audio -> strict hvc1 fMP4
+    // 3. H.264 MPEG-TS (.ts) with B-frames + audio (tests Annex B -> AVCC and default 1.4s TS start_time)
+    const h264Ts = resolve(workspace, 'h264-bframes.ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=8',
+        '-c:v',
+        'libx264',
+        '-g',
+        '50',
+        '-keyint_min',
+        '50',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-f',
+        'mpegts',
+        h264Ts,
+    ]);
+    await verifyStreamCase({
+        name: 'h264-ts',
+        inputPath: h264Ts,
+        trackIndex: await videoPidOf(h264Ts),
+        expectedCodecName: 'h264',
+        expectedTag: 'avc1',
+    });
+
+    // 4. H.264 Blu-ray M2TS (.m2ts, 192-byte BDAV packets + 600s PTS offset)
+    const h264M2ts = resolve(workspace, 'h264-bluray.m2ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=8',
+        '-c:v',
+        'libx264',
+        '-g',
+        '50',
+        '-keyint_min',
+        '50',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'ac3',
+        '-f',
+        'mpegts',
+        '-mpegts_m2ts_mode',
+        '1',
+        '-output_ts_offset',
+        '600',
+        h264M2ts,
+    ]);
+    await verifyStreamCase({
+        name: 'h264-m2ts',
+        inputPath: h264M2ts,
+        trackIndex: await videoPidOf(h264M2ts),
+        expectedCodecName: 'h264',
+        expectedTag: 'avc1',
+    });
+
+    // 5. HEVC Main 10 MPEG-TS (.ts, Annex B -> hvc1 extradata + seeking + 1-GOP)
+    const hevcTs = resolve(workspace, 'hevc-main10.ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=8',
+        '-c:v',
+        'libx265',
+        '-x265-params',
+        'keyint=50:min-keyint=50:scenecut=0:bframes=2:log-level=error',
+        '-pix_fmt',
+        'yuv420p10le',
+        '-f',
+        'mpegts',
+        hevcTs,
+    ]);
+    await verifyStreamCase({
+        name: 'hevc-ts',
+        inputPath: hevcTs,
+        trackIndex: await videoPidOf(hevcTs),
+        expectedCodecName: 'hevc',
+        expectedTag: 'hvc1',
+    });
+
+    // 6. HEVC Main 10 hev1 MP4 with repeated in-band headers + B-frames + audio -> strict hvc1 fMP4
     const hevcHev1Mp4 = resolve(workspace, 'hevc-hev1-repeat.mp4');
     await runFfmpeg([
         '-f',
@@ -302,7 +480,161 @@ try {
         'remuxed hvc1 output must strip in-band VPS/SPS/PPS'
     );
 
-    process.stdout.write('WASM video remux runtime tests passed (MKV + hev1 MP4 -> H.264/HEVC hvc1 + seeks + 1-GOP)\n');
+    // 7. Long-GOP B-frame M2TS: verifies backward seek into GOP 0 never skips frame 0 (DTS < container start_time)
+    // and mid-GOP seeks land on the latest keyframe <= target rather than overshooting by multiple GOPs.
+    const longGopM2ts = resolve(workspace, 'h264-long-gop-bframes.m2ts');
+    await runFfmpeg([
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=320x180:rate=25:duration=20',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=440:duration=20',
+        '-c:v',
+        'libx264',
+        '-g',
+        '125',
+        '-keyint_min',
+        '125',
+        '-sc_threshold',
+        '0',
+        '-bf',
+        '2',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'ac3',
+        '-f',
+        'mpegts',
+        '-mpegts_m2ts_mode',
+        '1',
+        '-output_ts_offset',
+        '600',
+        longGopM2ts,
+    ]);
+    {
+        const inputBytes = await readFile(longGopM2ts);
+        const videoPid = await videoPidOf(longGopM2ts);
+        activeInput = inputBytes;
+        outputChunks = [];
+        const openPtr = module._asb_video_remux_open(inputBytes.byteLength, videoPid);
+        assert.ok(openPtr, `long-gop-m2ts: open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const openInfo = JSON.parse(module.UTF8ToString(openPtr));
+        try {
+            takeOutput();
+            // Seek to 12.5s (inside GOP 2: [10s..15s]); must land on GOP 2, not GOP 0 or GOP 1.
+            assert.equal(module._asb_video_remux_seek(openInfo.handle, 12.5), 0);
+            const midPtr = module._asb_video_remux_read(openInfo.handle);
+            assert.ok(midPtr, 'long-gop-m2ts: mid read failed');
+            const midInfo = JSON.parse(module.UTF8ToString(midPtr));
+            takeOutput();
+            assert.ok(
+                midInfo.start >= 9.5 && midInfo.start <= 10.5 && midInfo.end >= 14.5,
+                `long-gop-m2ts: seek(12.5s) should cover GOP [10..15], got ${JSON.stringify(midInfo)}`
+            );
+
+            // Seek backward near the start (0.5s and 0.0s, inside GOP 0: [0s..5s]); must return GOP 0, never GOP 1 [5..10].
+            for (const nearStart of [0.5, 0.0]) {
+                assert.equal(module._asb_video_remux_seek(openInfo.handle, nearStart), 0);
+                const ptr = module._asb_video_remux_read(openInfo.handle);
+                assert.ok(ptr, `long-gop-m2ts: near-start read (${nearStart}s) failed`);
+                const info = JSON.parse(module.UTF8ToString(ptr));
+                takeOutput();
+                assert.ok(
+                    info.start < 0.25 && info.end >= 4.5,
+                    `long-gop-m2ts: seek(${nearStart}s) should return GOP 0 [0..5], got ${JSON.stringify(info)}`
+                );
+            }
+        } finally {
+            module._asb_video_remux_close(openInfo.handle);
+        }
+    }
+
+    // 8. Multi-program MPEG-TS where Program 2's PMT precedes Program 1's PMT: verify PID selection picks
+    // Program 1's video stream (320x180 on PID 0x0101) rather than FFmpeg's ordinal stream 0 (160x90 on PID 0x0201).
+    {
+        const prog1Ts = resolve(workspace, 'multi-prog1.ts');
+        const prog2Ts = resolve(workspace, 'multi-prog2.ts');
+        await runFfmpeg([
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc2=size=320x180:rate=25:duration=4',
+            '-c:v',
+            'libx264',
+            '-g',
+            '25',
+            '-pix_fmt',
+            'yuv420p',
+            '-mpegts_service_id',
+            '1',
+            '-mpegts_pmt_start_pid',
+            '0x0100',
+            '-mpegts_start_pid',
+            '0x0101',
+            '-f',
+            'mpegts',
+            prog1Ts,
+        ]);
+        await runFfmpeg([
+            '-f',
+            'lavfi',
+            '-i',
+            'testsrc2=size=160x90:rate=25:duration=4',
+            '-c:v',
+            'libx264',
+            '-g',
+            '25',
+            '-pix_fmt',
+            'yuv420p',
+            '-mpegts_service_id',
+            '2',
+            '-mpegts_pmt_start_pid',
+            '0x0200',
+            '-mpegts_start_pid',
+            '0x0201',
+            '-f',
+            'mpegts',
+            prog2Ts,
+        ]);
+        const multiBytes = combineTwoProgramTs(await readFile(prog1Ts), await readFile(prog2Ts), 0x0100, 0x0200);
+        const multiPath = resolve(workspace, 'multi-program.ts');
+        await writeFile(multiPath, multiBytes);
+        const multiProbe = await ffprobeJson(multiPath);
+        const videoStreams = multiProbe.streams.filter((stream) => stream.codec_type === 'video');
+        assert.equal(videoStreams.length, 2, 'multi-program fixture must expose 2 video streams');
+        assert.equal(Number(videoStreams[0].id), 0x0201, 'Program 2 video should appear first in FFmpeg stream order');
+
+        activeInput = multiBytes;
+        outputChunks = [];
+        assert.equal(
+            module._asb_video_remux_open(multiBytes.byteLength, 0),
+            0,
+            'multi-program TS must reject ordinal 0 instead of PID'
+        );
+        const openPtr = module._asb_video_remux_open(multiBytes.byteLength, 0x0101);
+        assert.ok(openPtr, `multi-program open failed: ${module.UTF8ToString(module._asb_last_error())}`);
+        const openInfo = JSON.parse(module.UTF8ToString(openPtr));
+        try {
+            const initBytes = takeOutput();
+            const readPtr = module._asb_video_remux_read(openInfo.handle);
+            assert.ok(readPtr, 'multi-program read failed');
+            const fragBytes = takeOutput();
+            const outPath = resolve(workspace, 'multi-program-out.mp4');
+            await writeFile(outPath, Buffer.concat([initBytes, fragBytes]));
+            const outProbe = await ffprobeJson(outPath);
+            assert.equal(outProbe.streams[0].width, 320, 'PID 0x0101 must select Program 1 (320x180)');
+            assert.equal(outProbe.streams[0].height, 180);
+        } finally {
+            module._asb_video_remux_close(openInfo.handle);
+        }
+    }
+
+    process.stdout.write(
+        'WASM video remux runtime tests passed (MKV + MPEG-TS + M2TS + multi-program TS PID + hev1 MP4 -> H.264/HEVC hvc1 + seeks + 1-GOP)\n'
+    );
 } finally {
     await rm(workspace, { recursive: true, force: true });
 }

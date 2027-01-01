@@ -675,7 +675,7 @@ export default function VideoDataSyncDialog({
                                             {audioTracks.length > 1 && !requireAudioTrackSelection && (
                                                 <MenuItem value="">{t('settings.defaultProfile')}</MenuItem>
                                             )}
-                                            {audioTracks.map((track) => (
+                                            {audioTracks.map((track, index) => (
                                                 <MenuItem
                                                     key={track.trackIndex}
                                                     value={track.trackIndex}
@@ -689,7 +689,7 @@ export default function VideoDataSyncDialog({
                                                         genericSubtitleDisplayLabel(track.title, track.language, ''),
                                                         audioCodecDisplayName(track.codec),
                                                         t('settings.subtitleTrackChoice', {
-                                                            trackNumber: track.trackIndex + 1,
+                                                            trackNumber: index + 1,
                                                         }),
                                                     ]
                                                         .filter(Boolean)

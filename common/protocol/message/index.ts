@@ -488,6 +488,11 @@ export interface FfmpegAudioClip {
 export type TranscodedAudioPayload = {
     /** The original track must not be recorded, even if conversion is unavailable or fails. */
     readonly required: boolean;
+    /**
+     * True when the transcoded audio stream replaces the primary `<video>` element's `src`
+     * (audio-only containers the browser cannot play natively, such as `.ogg`/`.opus` on Safari).
+     */
+    readonly replacesMediaSource?: boolean;
     readonly codecName?: string;
     /** FFmpeg capture selection for the active audio track (transcoded or native). */
     readonly ffmpegClip?: FfmpegAudioClip;

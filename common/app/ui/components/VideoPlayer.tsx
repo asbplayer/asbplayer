@@ -430,6 +430,8 @@ export interface VideoPlayerAnkiDialogRequest {
     readonly timestamp: number;
 }
 
+type PrimaryVideoSourceMode = 'remux' | 'transcoded-audio' | 'awaiting-replacement' | 'native';
+
 interface Props {
     settings: AsbplayerSettings;
     settingsProvider: SettingsProvider;
@@ -441,7 +443,7 @@ interface Props {
     artworkUrl: string;
     channel: string;
     popOut: boolean;
-    remux: boolean;
+    replaceMediaSource: boolean;
     miningContext: MiningContext;
     ankiDialogOpen: boolean;
     seekRequest?: SeekRequest;
@@ -494,7 +496,7 @@ export default function VideoPlayer({
     artworkUrl,
     channel,
     popOut,
-    remux,
+    replaceMediaSource,
     miningContext,
     ankiDialogOpen,
     seekRequest,
@@ -521,7 +523,6 @@ export default function VideoPlayer({
         required: false,
         state: 'idle',
     });
-    const transcodedAudioInUse = usesConvertedAudio(transcodedAudio.state);
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
     const [audioBufferedRange, setAudioBufferedRange] = useState<MediaTimeRange>();
@@ -548,7 +549,14 @@ export default function VideoPlayer({
     const [remuxedVideo, setRemuxedVideo] = useState<RemuxedVideoPayload>({ state: 'idle' });
     const remuxedVideoRef = useRef(remuxedVideo);
     remuxedVideoRef.current = remuxedVideo;
-    const remuxedVideoInUse = remux || remuxedVideo.state === 'on-demand';
+    let primaryVideoSourceMode: PrimaryVideoSourceMode;
+    if (remuxedVideo.state === 'on-demand') primaryVideoSourceMode = 'remux';
+    else if (transcodedAudio.replacesMediaSource) primaryVideoSourceMode = 'transcoded-audio';
+    else if (replaceMediaSource) primaryVideoSourceMode = 'awaiting-replacement';
+    else primaryVideoSourceMode = 'native';
+    const primaryTranscodedAudio = primaryVideoSourceMode === 'transcoded-audio';
+    const externalAudioInUse = usesConvertedAudio(transcodedAudio.state) && !primaryTranscodedAudio;
+    const replacedVideoSource = primaryVideoSourceMode !== 'native';
     const videoStreamRequest = useMemo(
         () =>
             remuxedVideo.state === 'on-demand'
@@ -600,13 +608,20 @@ export default function VideoPlayer({
     );
     const audioFile = useMediaSourceWindow({
         request: audioStreamRequest,
-        element: externalAudio,
+        element: primaryTranscodedAudio ? video : externalAudio,
         hostKey: audioTranscodeHost,
         logCategory: 'audio/streaming',
         getBufferPlan,
         onBuffered: setAudioBufferedRange,
         onError: handleAudioStreamError,
     });
+    const videoSrcByMode: Record<PrimaryVideoSourceMode, string | undefined> = {
+        remux: remuxedVideoUrl,
+        'transcoded-audio': audioFile,
+        'awaiting-replacement': undefined,
+        native: videoFile,
+    };
+    const videoSrc = videoSrcByMode[primaryVideoSourceMode];
     const activeBufferedRanges: (MediaTimeRange | undefined)[] = [];
     if (transcodedAudio.state === 'on-demand') activeBufferedRanges.push(audioBufferedRange);
     if (remuxedVideo.state === 'on-demand') activeBufferedRanges.push(videoBufferedRange);
@@ -625,8 +640,8 @@ export default function VideoPlayer({
     }, [playerChannel, bufferedStartMs, bufferedEndMs]);
     const externalAudioState = {
         element: externalAudio,
-        source: audioFile,
-        active: transcodedAudioInUse,
+        source: primaryTranscodedAudio ? undefined : audioFile,
+        active: externalAudioInUse,
         onError: () => {
             if (transcodedAudio.state === 'on-demand') {
                 playerChannel.audioConversionFailed(transcodedAudio.conversionId);
@@ -1215,7 +1230,15 @@ export default function VideoPlayer({
 
     useEffect(() => {
         if (video) playbackEngineRef.current?.externalAudioChanged(externalAudioStateRef.current);
-    }, [audioFile, transcodedAudio.state, transcodedAudio.conversionId, externalAudio, playerChannel, video]);
+    }, [
+        audioFile,
+        transcodedAudio.state,
+        transcodedAudio.conversionId,
+        transcodedAudio.replacesMediaSource,
+        externalAudio,
+        playerChannel,
+        video,
+    ]);
 
     useEffect(() => {
         if (profileRef.current === profile) return;
@@ -1304,7 +1327,7 @@ export default function VideoPlayer({
                 });
             }
             transcodedAudioRef.current = audio;
-            if (audio.state === 'pending') {
+            if (audio.state === 'pending' && !audio.replacesMediaSource) {
                 // The play command that closes the picker can arrive before React commits the new source.
                 playbackEngineRef.current?.externalAudioChanged({
                     ...externalAudioStateRef.current,
@@ -1443,6 +1466,8 @@ export default function VideoPlayer({
         [canSeek, lengthMs, clock, playerChannel]
     );
 
+    const canPreviewThumbnails = !replacedVideoSource && Boolean(videoWidth && videoHeight);
+
     const handleSeekPreview = useCallback(
         (progress: number): string | undefined => {
             if (!canSeek() || !Number.isFinite(lengthMs)) {
@@ -1468,6 +1493,10 @@ export default function VideoPlayer({
             isGeneratingRef.current = true;
 
             const onSeeked = () => {
+                if (video.videoWidth <= 0 || video.videoHeight <= 0) {
+                    isGeneratingRef.current = false;
+                    return;
+                }
                 const canvas = document.createElement('canvas');
                 canvas.width = video.videoWidth * 0.7;
                 canvas.height = video.videoHeight * 0.7;
@@ -1493,7 +1522,7 @@ export default function VideoPlayer({
 
         if (!videoPreview) return;
 
-        if (settings.thumbnailPreview && !remuxedVideoInUse) {
+        if (settings.thumbnailPreview && canPreviewThumbnails) {
             videoPreview.src = videoFile;
             videoPreview.load();
         } else {
@@ -1501,7 +1530,7 @@ export default function VideoPlayer({
             videoPreview.removeAttribute('src');
             videoPreview.load();
         }
-    }, [settings.thumbnailPreview, videoFile, hiddenVideoReady, remuxedVideoInUse]);
+    }, [settings.thumbnailPreview, videoFile, hiddenVideoReady, canPreviewThumbnails]);
 
     const handleSeekByTimestamp = useCallback(
         (timestampMs: number) => {
@@ -2887,7 +2916,7 @@ export default function VideoPlayer({
                     .filter(Boolean)
                     .join(' ')}
                 ref={videoRefCallback}
-                src={remuxedVideoInUse ? remuxedVideoUrl : videoFile}
+                src={videoSrc}
                 onMouseOver={handleVideoMouseOver}
             />
             {/* iOS defers loading <video> until play() and blocks programmatic muted priming when Auto-Play Video Previews is off (plus muted priming interferes with converted audio), so show a Play button until frame 0 loads. */}
@@ -2915,13 +2944,11 @@ export default function VideoPlayer({
                 </div>
             )}
             {/* this audio replaces the video's own audio track when the browser can't decode it */}
-            {transcodedAudioInUse && (
-                <audio preload="auto" style={{ display: 'none' }} ref={externalAudioRefCallback} />
-            )}
+            {externalAudioInUse && <audio preload="auto" style={{ display: 'none' }} ref={externalAudioRefCallback} />}
             {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
             {blurOverlayVisible && <BlurOverlay anchorRef={containerRef} containerRef={videoRef} />}
             {/* this video is for getting the seek preview below */}
-            {miscSettings.thumbnailPreview && !remuxedVideoInUse && (
+            {miscSettings.thumbnailPreview && canPreviewThumbnails && (
                 <video
                     src={videoFile}
                     muted
@@ -2930,9 +2957,7 @@ export default function VideoPlayer({
                     style={{ position: 'absolute', left: '-9999px' }}
                     ref={(node) => {
                         hiddenVideoRef.current = node;
-                        if (node) {
-                            setHiddenVideoReady(true);
-                        }
+                        setHiddenVideoReady(Boolean(node));
                     }}
                 />
             )}
@@ -2980,7 +3005,7 @@ export default function VideoPlayer({
                 popOutEnabled={!isMobile}
                 playModeEnabled={!isMobile && hasSubtitles}
                 playModes={playModes}
-                previewEnabled={settings.thumbnailPreview && !remuxedVideoInUse}
+                previewEnabled={settings.thumbnailPreview && canPreviewThumbnails}
                 hideSubtitlePlayerToggleEnabled={hideSubtitlePlayerToggleEnabled}
                 subtitlePlayerHidden={subtitlePlayerHidden}
                 subtitlePlayerStacked={stackedPortrait}
