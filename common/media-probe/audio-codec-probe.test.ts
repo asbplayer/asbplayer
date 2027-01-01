@@ -903,6 +903,15 @@ describe('audio track discovery', () => {
         );
         expect(await probeAudioTracks(blobOf(stream), signal())).toEqual([{ trackIndex: 0x0102, codec: 'aac' }]);
     });
+
+    it('maps ISO-BMFF alaw and ulaw sample entries to pcm', async () => {
+        const bytes = metadataBox('moov', mp4Track('soun', 'alaw'), mp4Track('soun', 'ulaw'));
+        expect(await probeAudioTracks(blobOf(bytes), signal())).toMatchObject([
+            { trackIndex: 0, codec: 'pcm' },
+            { trackIndex: 1, codec: 'pcm' },
+        ]);
+    });
+
     it('reports supported vs unsupported FFmpeg audio codecs', () => {
         expect(isFfmpegAudioCodecSupported('aac')).toBe(true);
         expect(isFfmpegAudioCodecSupported('opus')).toBe(true);

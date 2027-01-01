@@ -458,7 +458,6 @@ interface MinedRecord {
     videoFileUrl: string;
     videoFileName: string;
     selectedAudioTrack: string | undefined;
-    playbackRate: number;
     subtitle: SubtitleModel;
     surroundingSubtitles: SubtitleModel[];
     timestamp: number;
@@ -1941,7 +1940,6 @@ export default function VideoPlayer({
             videoFileUrl: string,
             videoFileName: string,
             selectedAudioTrack: string | undefined,
-            playbackRate: number,
             subtitle: SubtitleModel,
             surroundingSubtitles: SubtitleModel[],
             cardTextFieldValues: CardTextFieldValues,
@@ -1997,7 +1995,6 @@ export default function VideoPlayer({
                             name: videoFileName ?? '',
                             blobUrl: videoFileUrl,
                             audioTrack: selectedAudioTrack,
-                            playbackRate,
                             ffmpegAudioTrackIndex: ffmpegClip?.trackIndex,
                             ffmpegVideoTrackIndex: remuxedVideo.trackIndex,
                             audioUnavailable: miningAudio.required && !ffmpegClip ? true : undefined,
@@ -2012,7 +2009,6 @@ export default function VideoPlayer({
                     videoFileUrl,
                     videoFileName: videoFileName ?? '',
                     selectedAudioTrack,
-                    playbackRate,
                     subtitle,
                     surroundingSubtitles,
                     timestamp,
@@ -2063,7 +2059,6 @@ export default function VideoPlayer({
                 videoFile,
                 videoFileName ?? '',
                 selectedAudioTrack,
-                video.playbackRate,
                 subtitle,
                 surroundingSubtitles,
                 cardTextFieldValues ?? {},
@@ -2154,7 +2149,6 @@ export default function VideoPlayer({
                         videoFile,
                         videoFileName ?? '',
                         selectedAudioTrack,
-                        video.playbackRate,
                         currentSubtitle,
                         surroundingSubtitles,
                         cardTextFieldValues ?? {},
@@ -2278,7 +2272,6 @@ export default function VideoPlayer({
             lastMinedRecord.videoFileUrl,
             lastMinedRecord.videoFileName,
             lastMinedRecord.selectedAudioTrack,
-            lastMinedRecord.playbackRate,
             lastMinedRecord.subtitle,
             lastMinedRecord.surroundingSubtitles,
             {},

@@ -25,7 +25,7 @@ it('extracts on-demand FFmpeg audio clips directly without captureStream and sup
         blobUrl: 'blob:episode',
         ffmpegAudioTrackIndex: 0,
     };
-    const clip = AudioClip.fromFile(file, 10_000, 14_000, 1, false);
+    const clip = AudioClip.fromFile(file, 10_000, 14_000, false);
     expect(clip.extension).toBe('webm');
     expect(clip.error).toBeUndefined();
 
@@ -41,7 +41,6 @@ it('extracts on-demand FFmpeg audio clips directly without captureStream and sup
         { id: 'audio-clip-test-missing', name: 'episode.mkv', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
         0,
         1_000,
-        1,
         false
     );
     expect(lostClip.error).toBe(AudioErrorCode.fileLinkLost);
@@ -158,7 +157,6 @@ it('aborts in-flight FFmpeg clip extraction on stop() without marking a capture 
         { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
         1_000,
         3_000,
-        1,
         false
     );
     const onError = vi.fn();
@@ -190,7 +188,6 @@ it('clears failed extraction cache so transient FFmpeg failures can be retried',
         { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
         1_000,
         3_000,
-        1,
         false
     );
     await expect(clip.blob()).rejects.toThrow('Transient worker error');
@@ -268,7 +265,6 @@ it('does not kill a newer play() when an earlier play() promise settles late', a
             { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
             0,
             1_000,
-            1,
             false
         );
         const firstPlay = clip.play();
@@ -304,7 +300,6 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
             { id, name: 'episode.mp4', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
             1_000,
             4_000,
-            1,
             false
         );
         expect(ffmpegClip.error).toBeUndefined();
@@ -313,7 +308,7 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
         // Without an FFmpeg audio track and without MediaRecorder Opus, FileAudioData must not throw synchronously.
         expect(supportsNativeAudioRecording()).toBe(false);
         addBlobUrl('blob:live-song');
-        const unrecordable = AudioClip.fromFile({ name: 'song.mp3', blobUrl: 'blob:live-song' }, 0, 1_000, 1, false);
+        const unrecordable = AudioClip.fromFile({ name: 'song.mp3', blobUrl: 'blob:live-song' }, 0, 1_000, false);
         expect(unrecordable.error).toBe(AudioErrorCode.captureFailed);
         await expect(unrecordable.blob()).rejects.toThrow();
     } finally {

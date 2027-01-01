@@ -496,6 +496,7 @@
         "preCacheSubtitleDomHelperText": "启用后，asbplayer 会在屏幕外预先渲染字幕元素并在显示时复用，方便外部脚本在字幕显示前持续修改字幕内容。",
         "recordingBind": "录制中",
         "recordWithAudioPlayback": "录制本地视频音频时同时播放声音",
+        "useFfmpegForAudioCapture": "Use FFmpeg to capture audio from local video",
         "rememberSubtitleOffset": "记住字幕偏移",
         "sentenceField": "Sentence Field (all tracks)",
         "streamingVideo": "流媒体视频",

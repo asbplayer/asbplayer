@@ -201,6 +201,7 @@ export const defaultSettings: AsbplayerSettings = {
         jumpToPreviousTokenState0: { keys: '' },
     },
     recordWithAudioPlayback: true,
+    useFfmpegForAudioCapture: false,
     preferMp3: true,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,

@@ -215,6 +215,7 @@ export default class Binding {
     private readonly _videoSrcChangesIndicateNewVideo: boolean;
 
     private _recordingState: RecordingState = RecordingState.notRecording;
+    private _preRecordingPlaybackRate?: number;
     recordingPostMineAction?: PostMineAction;
     recordingCardId?: string;
     wasPlayingBeforeRecordingMedia?: boolean;
@@ -357,6 +358,7 @@ export default class Binding {
     }
 
     set recordingState(recordingState: RecordingState) {
+        const wasRecording = this.recordingMedia;
         if (this._recordingState !== recordingState) {
             asbTrace('playback/binding', 'Recording state changed', {
                 previousState: this._recordingState,
@@ -364,7 +366,16 @@ export default class Binding {
             });
         }
         this._recordingState = recordingState;
-        this.playbackEngine.playbackModesSuppressedChanged(this.recordingMedia);
+        const isRecording = this.recordingMedia;
+        this.playbackEngine.playbackModesSuppressedChanged(isRecording);
+        if (isRecording && !wasRecording && !this._synced) {
+            this._preRecordingPlaybackRate = this.video.playbackRate;
+            if (this.video.playbackRate !== 1) this.video.playbackRate = 1;
+        } else if (!isRecording && this._preRecordingPlaybackRate !== undefined) {
+            const previousRate = this._preRecordingPlaybackRate;
+            this._preRecordingPlaybackRate = undefined;
+            if (!this._synced && this.video.playbackRate !== previousRate) this.video.playbackRate = previousRate;
+        }
     }
 
     get synced() {
@@ -1236,15 +1247,13 @@ export default class Binding {
                     case 'recording-started':
                         this.recordingState = RecordingState.started;
                         break;
-                    case 'recording-finished':
-                        this.recordingState = RecordingState.notRecording;
-                        this.recordingPostMineAction = undefined;
-                        this.recordingCardId = undefined;
-                        this.recordingMediaStartedTimestamp = undefined;
+                    case 'recording-finished': {
+                        const wasPlaying = this.wasPlayingBeforeRecordingMedia;
+                        this._resetRecordingState();
 
                         switch (this.postMinePlayback) {
                             case PostMinePlayback.remember:
-                                if (!this.wasPlayingBeforeRecordingMedia) {
+                                if (!wasPlaying) {
                                     this.pause();
                                 } else if (!this.video.paused) {
                                     this.mobileVideoOverlayController.hide();
@@ -1259,6 +1268,7 @@ export default class Binding {
                                 break;
                         }
                         break;
+                    }
                     case 'show-anki-ui': {
                         const showAnkiUiMessage = request.message as ShowAnkiUiMessage;
                         void this.ankiUiController.show(this, showAnkiUiMessage);
@@ -1285,9 +1295,7 @@ export default class Binding {
                         break;
                     case 'screenshot-taken': {
                         const screenshotTakenMessage = request.message as ScreenshotTakenMessage;
-                        this.controlsController.show();
-                        this.subtitleController.forceHideSubtitles = false;
-                        this.mobileVideoOverlayController.forceHide = false;
+                        this._restoreScreenshotUi();
 
                         if (!this.recordingMedia && screenshotTakenMessage.ankiUiState) {
                             void this.ankiUiController.showAfterRetakingScreenshot(
@@ -1704,15 +1712,21 @@ export default class Binding {
             this.recordingMediaStartedTimestamp = this.currentTimeMs;
             this.recordingMediaWithScreenshot = takeScreenshot;
 
-            // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
-            // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
-            if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
-                animatedWebpArmed = await this._armAnimatedWebpCapture();
-            }
+            try {
+                // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
+                // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
+                if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
+                    animatedWebpArmed = await this._armAnimatedWebpCapture();
+                }
 
-            const start = Math.max(0, subtitle.start - this.audioPaddingStart);
-            await this.seek(start);
-            await this.play();
+                const start = Math.max(0, subtitle.start - this.audioPaddingStart);
+                await this.seek(start);
+                await this.play();
+            } catch (error) {
+                this._resetRecordingState();
+                if (takeScreenshot) this._restoreScreenshotUi();
+                throw error;
+            }
         }
 
         if (this.alwaysUseSubtitleForSentence || !text || subtitle.text.includes(text.trim())) {
@@ -1803,7 +1817,13 @@ export default class Binding {
                 this.recordingCardId = cardId;
 
                 if (this.video.paused) {
-                    await this.play();
+                    try {
+                        await this.play();
+                    } catch (error) {
+                        this._resetRecordingState();
+                        if (this.takeScreenshot) this._restoreScreenshotUi();
+                        throw error;
+                    }
                 }
             }
 
@@ -1847,6 +1867,21 @@ export default class Binding {
         }
     }
 
+    private _restoreScreenshotUi() {
+        this.controlsController.show();
+        this.subtitleController.forceHideSubtitles = false;
+        this.mobileVideoOverlayController.forceHide = false;
+    }
+
+    private _resetRecordingState() {
+        this.recordingState = RecordingState.notRecording;
+        this.recordingPostMineAction = undefined;
+        this.recordingCardId = undefined;
+        this.recordingMediaStartedTimestamp = undefined;
+        this.wasPlayingBeforeRecordingMedia = undefined;
+        this.recordingMediaWithScreenshot = false;
+    }
+
     async rerecord(start: number, end: number, uiState: AnkiUiSavedState) {
         if (this.recordingMedia) {
             return;
@@ -1858,10 +1893,15 @@ export default class Binding {
         this.recordingPostMineAction = PostMineAction.showAnkiDialog;
         this.recordingState = RecordingState.requested;
         this.recordingMediaStartedTimestamp = this.currentTimeMs;
-        const rerecordSeekTargetMs = Math.max(0, start - audioPaddingStart);
-        await this.seek(rerecordSeekTargetMs);
+        try {
+            const rerecordSeekTargetMs = Math.max(0, start - audioPaddingStart);
+            await this.seek(rerecordSeekTargetMs);
 
-        await this.play();
+            await this.play();
+        } catch (error) {
+            this._resetRecordingState();
+            throw error;
+        }
 
         const command: VideoToExtensionCommand<RerecordMediaMessage> = {
             sender: 'asbplayer-video',

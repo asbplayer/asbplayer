@@ -42,7 +42,6 @@ class CopyHistoryDatabase extends Dexie {
                             const file: FileModel = {
                                 name: item.videoFileName || item.audioFileName,
                                 blobUrl: '',
-                                playbackRate: item.filePlaybackRate,
                                 audioTrack: item.audioTrack,
                             };
                             item.file = file;
