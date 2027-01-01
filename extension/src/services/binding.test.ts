@@ -2231,30 +2231,36 @@ describe('Binding playback mode integration', () => {
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         binding.togglePlayMode(PlayMode.fastForward);
 
-        expect(notification).toHaveBeenNthCalledWith(1, {
-            key: 'playback-modes-summary',
-            text: 'settings.playbackModes: controls.fastForwardMode',
-        });
-        expect(notification).toHaveBeenNthCalledWith(2, {
-            key: 'playback-mode-transition',
-            text: 'info.enabledFastForwardPlayback',
-        });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.fastForwardMode',
+            },
+            {
+                key: 'playback-mode-transition',
+                text: 'info.enabledFastForwardPlayback',
+            },
+        ]);
 
-        notification.mockClear();
+        notifications.mockClear();
         binding.togglePlayMode(PlayMode.normal);
 
-        expect(notification).toHaveBeenNthCalledWith(1, {
-            key: 'playback-modes-summary',
-            text: 'settings.playbackModes: controls.normalMode',
-        });
-        expect(notification).toHaveBeenNthCalledWith(2, {
-            key: 'playback-mode-transition',
-            text: 'info.disabledFastForwardPlayback',
-        });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.normalMode',
+            },
+            {
+                key: 'playback-mode-transition',
+                text: 'info.disabledFastForwardPlayback',
+            },
+        ]);
         binding.unbind();
     });
 
@@ -3000,15 +3006,17 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledWith({
-            key: 'playback-modes-summary',
-            text: 'settings.playbackModes: controls.fastForwardMode',
-            autoHideDuration: 6000,
-        });
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.fastForwardMode',
+                autoHideDuration: 6000,
+            },
+        ]);
         binding.unbind();
     });
 
@@ -3022,18 +3030,21 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(3);
-        expect(notification.mock.calls[0][0]).toEqual({
-            key: 'subtitle-load',
-            text: 'subtitles.srt',
-        });
-        expect(notification.mock.calls[1][0]).toMatchObject({ autoHideDuration: 6000 });
-        expect(notification.mock.calls[1][0].text).toMatch(/^\+375 ms \| /);
-        expect(notification.mock.calls[2][0]).toEqual({
+        expect(notifications).toHaveBeenCalledTimes(2);
+        expect(notifications.mock.calls[0][0]).toEqual([
+            {
+                key: 'subtitle-load',
+                text: 'subtitles.srt',
+            },
+        ]);
+        expect(notifications.mock.calls[1][0]).toHaveLength(2);
+        expect(notifications.mock.calls[1][0][0]).toMatchObject({ autoHideDuration: 6000 });
+        expect(notifications.mock.calls[1][0][0].text).toMatch(/^\+375 ms \| /);
+        expect(notifications.mock.calls[1][0][1]).toEqual({
             key: 'playback-modes-summary',
             text: 'settings.playbackModes: controls.fastForwardMode',
             autoHideDuration: 6000,
@@ -3046,25 +3057,29 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(2);
-        expect(notification.mock.calls[0][0]).toEqual({
-            key: 'subtitle-load',
-            text: 'subtitles.srt',
-        });
-        expect(notification.mock.calls[1][0]).toEqual({
-            text: expect.stringContaining('+375 ms'),
-            autoHideDuration: 6000,
-        });
-        expect(notification.mock.calls[1][0].text).toMatch(/^\+375 ms \| /);
+        expect(notifications).toHaveBeenCalledTimes(2);
+        expect(notifications.mock.calls[0][0]).toEqual([
+            {
+                key: 'subtitle-load',
+                text: 'subtitles.srt',
+            },
+        ]);
+        expect(notifications.mock.calls[1][0]).toEqual([
+            {
+                text: expect.stringContaining('+375 ms'),
+                autoHideDuration: 6000,
+            },
+        ]);
+        expect(notifications.mock.calls[1][0][0].text).toMatch(/^\+375 ms \| /);
 
-        notification.mockClear();
+        notifications.mockClear();
         sendSubtitles(binding, [makeSubtitle({ index: 1 })]);
-        expect(notification).toHaveBeenCalledTimes(1);
-        expect(notification.mock.calls[0][0]).toMatchObject({ key: 'subtitle-load' });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications.mock.calls[0][0]).toEqual([expect.objectContaining({ key: 'subtitle-load' })]);
         binding.unbind();
     });
 
@@ -3073,11 +3088,11 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledWith({ text: '+375 ms', autoHideDuration: 6000 });
+        expect(notifications).toHaveBeenCalledWith([{ text: '+375 ms', autoHideDuration: 6000 }]);
         binding.unbind();
     });
 
@@ -3329,21 +3344,24 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         binding.notifyCardResult('card-exported', 'Note 1', [
             { field: 'Hint', severity: 'warning', message: 'Requires: sentence' },
         ]);
 
-        expect(notification).toHaveBeenNthCalledWith(1, {
-            severity: 'success',
-            locKey: 'info.exportedCard',
-            replacements: { result: 'Note 1' },
-        });
-        expect(notification).toHaveBeenNthCalledWith(2, {
-            severity: 'warning',
-            text: 'Hint: Requires: sentence',
-        });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                severity: 'success',
+                locKey: 'info.exportedCard',
+                replacements: { result: 'Note 1' },
+            },
+            {
+                severity: 'warning',
+                text: 'Hint: Requires: sentence',
+            },
+        ]);
         binding.unbind();
     });
 
@@ -3351,7 +3369,7 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
         const modified = vi
             .spyOn(binding.subtitleController.subtitleAnnotations, 'ankiCardWasModified')
             .mockImplementation(() => undefined);
@@ -3374,7 +3392,7 @@ describe('Binding playback mode integration', () => {
             );
         }
 
-        expect(notification).not.toHaveBeenCalled();
+        expect(notifications).not.toHaveBeenCalled();
         expect(modified).toHaveBeenCalled();
         binding.unbind();
     });

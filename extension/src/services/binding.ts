@@ -493,13 +493,13 @@ export default class Binding {
         notifications: readonly PlaybackModeNotificationText[],
         autoHideDuration?: number
     ): void {
-        for (const notification of notifications) {
-            this.notification({
+        this.notifications(
+            notifications.map((notification) => ({
                 key: notification.key,
                 text: typeof notification.text === 'string' ? notification.text : notification.text(i18n.t),
                 ...(autoHideDuration === undefined ? {} : { autoHideDuration }),
-            });
-        }
+            }))
+        );
     }
 
     subtitleFileName(track: number = 0) {
@@ -507,9 +507,7 @@ export default class Binding {
     }
 
     notifyAnkiExport({ mode, result, diagnostics }: AnkiExportNotificationInput) {
-        for (const notification of ankiExportNotifications({ mode, result, diagnostics }, i18n.t)) {
-            this.notification(notification);
-        }
+        this.notifications(ankiExportNotifications({ mode, result, diagnostics }, i18n.t));
 
         if (mode !== 'gui' && result !== undefined && result !== null && String(result) !== '') {
             this.subtitleController.subtitleAnnotations.ankiCardWasModified();
@@ -539,14 +537,26 @@ export default class Binding {
     }
 
     notification(input: Omit<NotificationInput, 'evictionExempt'>): string | undefined {
-        if (!input.text && !input.locKey && !input.updateAlert) {
-            return undefined;
+        return this.notifications([input])[0];
+    }
+
+    notifications(inputs: readonly Omit<NotificationInput, 'evictionExempt'>[]): string[] {
+        const normalized = inputs
+            .filter((input) => Boolean(input.text || input.locKey || input.updateAlert))
+            .map((input) => ({
+                ...input,
+                ...(input.text
+                    ? { locKey: undefined, replacements: undefined }
+                    : input.locKey
+                      ? { text: undefined }
+                      : {}),
+            }));
+
+        if (normalized.length === 0) {
+            return [];
         }
 
-        return this.bindingNotificationStack.notify({
-            ...input,
-            ...(input.text ? { locKey: undefined, replacements: undefined } : input.locKey ? { text: undefined } : {}),
-        });
+        return this.bindingNotificationStack.notifyAll(normalized);
     }
 
     private get _imageCaptureParams(): ImageCaptureParams {
@@ -761,13 +771,14 @@ export default class Binding {
                     if (this.subtitleController.subtitles.length > 0) {
                         this._notifySubtitleOffset(settings.subtitleOffset);
                     }
+                    const notifications: Omit<NotificationInput, 'evictionExempt'>[] = [];
                     const offsetAndRate = settings.notifications.offsetAndRate.map((notification) =>
                         notification.type === 'message'
                             ? notification.message
                             : i18n.t(notification.notification.locKey, notification.notification.replacements)
                     );
                     if (offsetAndRate.length > 0) {
-                        this.notification({
+                        notifications.push({
                             text: offsetAndRate.join(playbackModeNotificationJoin),
                             autoHideDuration: settings.autoHideDuration,
                         });
@@ -776,15 +787,22 @@ export default class Binding {
                         settings.playbackModeTransition,
                         { includeTransition: false }
                     );
-                    this._notifyPlaybackModeNotifications(playbackModeNotifications, settings.autoHideDuration);
+                    notifications.push(
+                        ...playbackModeNotifications.map((notification) => ({
+                            key: notification.key,
+                            text: typeof notification.text === 'string' ? notification.text : notification.text(i18n.t),
+                            autoHideDuration: settings.autoHideDuration,
+                        }))
+                    );
                     if (settings.recipeName !== null) {
                         const notification = formatRecipeNotification(settings.recipeName);
-                        this.notification({
+                        notifications.push({
                             key: notification.key,
                             text: notification.text(i18n.t),
                             autoHideDuration: settings.autoHideDuration,
                         });
                     }
+                    this.notifications(notifications);
                 },
                 onError: (error) => asbError('video/binding', 'Playback plan update failed', error),
             },

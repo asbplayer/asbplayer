@@ -277,6 +277,10 @@ export class BindingNotificationStack {
         return this.controller.notify(input);
     }
 
+    notifyAll(inputs: readonly NotificationInput[]): string[] {
+        return this.controller.notifyAll(inputs);
+    }
+
     clearEntry(key: string): void {
         this.controller.clearEntry(key);
     }
@@ -426,6 +430,10 @@ export class ViewportNotificationStack {
 
     notify(input: NotificationInput): string {
         return this.controller.notify(input);
+    }
+
+    notifyAll(inputs: readonly NotificationInput[]): string[] {
+        return this.controller.notifyAll(inputs);
     }
 
     dispose(): void {

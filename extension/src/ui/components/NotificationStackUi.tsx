@@ -145,7 +145,7 @@ export default function NotificationStackUi({
                     className={`asbplayer-notification-stack-root asbplayer-notification-stack-${anchor}`}
                     style={{
                         display: 'inline-flex',
-                        flexDirection: anchor === 'bottom' ? 'column-reverse' : 'column',
+                        flexDirection: 'column',
                         alignItems: 'center',
                         flexShrink: 0,
                         gap: 8,

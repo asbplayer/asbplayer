@@ -20,7 +20,7 @@ const locale = {
 
 describe('TabAnkiUiController history export notifications', () => {
     let messageListener: ((message: any) => void) | undefined;
-    let viewportNotificationStack: Pick<ViewportNotificationStack, 'notify' | 'dispose'>;
+    let viewportNotificationStack: Pick<ViewportNotificationStack, 'notify' | 'notifyAll' | 'dispose'>;
     const originalFetch = globalThis.fetch;
 
     beforeAll(async () => {
@@ -69,7 +69,7 @@ describe('TabAnkiUiController history export notifications', () => {
 
     beforeEach(() => {
         messageListener = undefined;
-        viewportNotificationStack = { notify: vi.fn(() => 'key'), dispose: vi.fn() };
+        viewportNotificationStack = { notify: vi.fn(() => 'key'), notifyAll: vi.fn(() => []), dispose: vi.fn() };
         globalThis.fetch = vi.fn(async () => ({ json: async () => locale }) as Response);
     });
 
@@ -104,26 +104,30 @@ describe('TabAnkiUiController history export notifications', () => {
     it('forwards non-gui history exports to the shared viewport stack', async () => {
         const { controller } = await connect();
         messageListener!({ command: 'exported', mode: 'export', result: 'Note 1' });
-        await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(viewportNotificationStack.notifyAll).toHaveBeenCalledTimes(1));
 
-        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'success',
-            locKey: 'info.exportedCard',
-            replacements: { result: 'Note 1' },
-        });
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([
+            {
+                severity: 'success',
+                locKey: 'info.exportedCard',
+                replacements: { result: 'Note 1' },
+            },
+        ]);
         controller.unbind();
     });
 
     it('maps update export modes to the updated-card key', async () => {
         const { controller } = await connect();
         messageListener!({ command: 'exported', mode: 'updateSpecific', result: 'Note 2' });
-        await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(viewportNotificationStack.notifyAll).toHaveBeenCalledTimes(1));
 
-        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'success',
-            locKey: 'info.updatedCard',
-            replacements: { result: 'Note 2' },
-        });
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([
+            {
+                severity: 'success',
+                locKey: 'info.updatedCard',
+                replacements: { result: 'Note 2' },
+            },
+        ]);
         controller.unbind();
     });
 
@@ -133,7 +137,8 @@ describe('TabAnkiUiController history export notifications', () => {
         messageListener!({ command: 'exported', mode: 'export', result: undefined });
         await Promise.resolve();
         await Promise.resolve();
-        expect(viewportNotificationStack.notify).not.toHaveBeenCalled();
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledTimes(1);
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([]);
         controller.unbind();
     });
 
@@ -149,17 +154,19 @@ describe('TabAnkiUiController history export notifications', () => {
             result: 'Note 1',
             diagnostics,
         });
-        await vi.waitFor(() => expect(viewportNotificationStack.notify).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(viewportNotificationStack.notifyAll).toHaveBeenCalledTimes(1));
 
-        expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(1, {
-            severity: 'success',
-            locKey: 'info.exportedCard',
-            replacements: { result: 'Note 1' },
-        });
-        expect(viewportNotificationStack.notify).toHaveBeenNthCalledWith(2, {
-            severity: 'warning',
-            text: 'Hint: Requires: sentence\nExtra: Template skipped an empty value',
-        });
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([
+            {
+                severity: 'success',
+                locKey: 'info.exportedCard',
+                replacements: { result: 'Note 1' },
+            },
+            {
+                severity: 'warning',
+                text: 'Hint: Requires: sentence\nExtra: Template skipped an empty value',
+            },
+        ]);
         controller.unbind();
     });
 
@@ -170,10 +177,12 @@ describe('TabAnkiUiController history export notifications', () => {
             mode: 'default',
             diagnostics: [{ field: 'Hint', severity: 'warning', message: 'Requires: sentence' }],
         });
-        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'warning',
-            text: 'Hint: Requires: sentence',
-        });
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([
+            {
+                severity: 'warning',
+                text: 'Hint: Requires: sentence',
+            },
+        ]);
         controller.unbind();
     });
 
@@ -184,7 +193,7 @@ describe('TabAnkiUiController history export notifications', () => {
             mode: 'gui',
             diagnostics: [{ field: 'Hint', severity: 'warning', message: 'Requires: sentence' }],
         });
-        expect(viewportNotificationStack.notify).not.toHaveBeenCalled();
+        expect(viewportNotificationStack.notifyAll).not.toHaveBeenCalled();
         controller.unbind();
     });
 
@@ -203,10 +212,12 @@ describe('TabAnkiUiController history export notifications', () => {
                 },
             ],
         });
-        expect(viewportNotificationStack.notify).toHaveBeenCalledWith({
-            severity: 'warning',
-            text: 'Hint: Requires word',
-        });
+        expect(viewportNotificationStack.notifyAll).toHaveBeenCalledWith([
+            {
+                severity: 'warning',
+                text: 'Hint: Requires word',
+            },
+        ]);
         controller.unbind();
     });
 

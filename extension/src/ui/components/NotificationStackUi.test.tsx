@@ -136,6 +136,11 @@ describe('NotificationStackUi', () => {
         stack.getBoundingClientRect = () => ({ width: 321.2, height: 77.8 }) as DOMRect;
         for (const callback of resizeCallbacks) callback();
         expect(vi.mocked(props.onResize)).toHaveBeenLastCalledWith(322, 78);
+
+        render([{ key: 'one', severity: 'info', text: 'One' }], { anchor: 'bottom' });
+        const bottomStack = container.querySelector<HTMLElement>('.asbplayer-notification-stack-root')!;
+        expect(bottomStack.style.flexDirection).toBe('column');
+        expect(bottomStack.parentElement?.style.alignItems).toBe('flex-end');
     });
 
     it('reports focus changes as hover events for keyboard users', () => {

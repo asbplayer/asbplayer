@@ -252,9 +252,7 @@ export class TabAnkiUiController {
     private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
         if (this._unbound || exportedMessage.mode === 'gui') return;
 
-        for (const notification of ankiExportNotifications(exportedMessage, i18n.t)) {
-            this._viewportNotificationStack.notify(notification);
-        }
+        this._viewportNotificationStack.notifyAll(ankiExportNotifications(exportedMessage, i18n.t));
     }
 
     unbind() {

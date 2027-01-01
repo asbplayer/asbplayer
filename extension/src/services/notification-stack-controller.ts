@@ -84,41 +84,59 @@ export class NotificationStackController {
     }
 
     notify(input: NotificationInput): string {
-        const key = input.key ?? `notification-${this.nextId++}`;
-        if (this.disposed) return key;
-        const severity = input.severity ?? 'info';
-        const autoHideDuration =
-            input.autoHideDuration === undefined
-                ? defaultNotificationAutoHideDurationMs[severity]
-                : input.autoHideDuration;
-        const existing = this.stack.findByKey(key)?.value;
-        const pauseOnHover = input.pauseOnHover ?? existing?.pauseOnHover ?? false;
-        const entry: Entry = {
-            key,
-            severity,
-            text: input.text,
-            locKey: input.locKey,
-            replacements: input.replacements,
-            updateAlert: input.updateAlert,
-            action: input.action,
-            onDismiss: input.onDismiss,
-            onTimeout: input.onTimeout,
-            pauseOnHover,
-            evictionExempt: input.evictionExempt ?? existing?.evictionExempt ?? false,
-            autoHideDuration,
-            hovered: existing?.hovered === true && pauseOnHover,
-        };
+        return this.notifyAll([input])[0];
+    }
 
-        const { stack, replaced, evicted } = this.stack.push(entry);
+    notifyAll(inputs: readonly NotificationInput[]): string[] {
+        if (inputs.length === 0) return [];
+        const keys = inputs.map((input) => input.key ?? `notification-${this.nextId++}`);
+        if (this.disposed) return keys;
+
+        const entries: Entry[] = [];
+        const batchExisting = new Map<string, Entry>();
+        for (let i = 0; i < inputs.length; i++) {
+            const input = inputs[i];
+            const key = keys[i];
+            const severity = input.severity ?? 'info';
+            const autoHideDuration =
+                input.autoHideDuration === undefined
+                    ? defaultNotificationAutoHideDurationMs[severity]
+                    : input.autoHideDuration;
+            const existing = batchExisting.get(key) ?? this.stack.findByKey(key)?.value;
+            const pauseOnHover = input.pauseOnHover ?? existing?.pauseOnHover ?? false;
+            const entry: Entry = {
+                key,
+                severity,
+                text: input.text,
+                locKey: input.locKey,
+                replacements: input.replacements,
+                updateAlert: input.updateAlert,
+                action: input.action,
+                onDismiss: input.onDismiss,
+                onTimeout: input.onTimeout,
+                pauseOnHover,
+                evictionExempt: input.evictionExempt ?? existing?.evictionExempt ?? false,
+                autoHideDuration,
+                hovered: existing?.hovered === true && pauseOnHover,
+            };
+            batchExisting.set(key, entry);
+            entries.push(entry);
+        }
+
+        const { stack, replaced, evicted } = this.stack.pushAll(entries);
         this.stack = stack;
         for (const removed of replaced) this.clearTimer(removed);
         for (const removed of evicted) this.clearTimer(removed);
 
-        if (entry.autoHideDuration !== null && !entry.hovered) {
-            this.scheduleTimer(entry, entry.autoHideDuration);
+        const pushedSet = new Set(entries);
+        for (const { value: entry } of this.stack.items) {
+            if (!pushedSet.has(entry)) continue;
+            if (entry.autoHideDuration !== null && !entry.hovered) {
+                this.scheduleTimer(entry, entry.autoHideDuration);
+            }
         }
         this.render();
-        return key;
+        return keys;
     }
 
     private dismiss(key: string): void {

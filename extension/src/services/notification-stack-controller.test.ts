@@ -328,4 +328,39 @@ describe('NotificationStackController', () => {
         expect(view.states).toHaveLength(updatesBefore);
         expect(onTimeout).not.toHaveBeenCalled();
     });
+
+    it('prepends notifyAll batches in array order in a single render and schedules timers cleanly', () => {
+        controller.notify({ key: 'x', text: 'X' });
+        controller.notify({ key: 'y', text: 'Y' });
+        const rendersBefore = view.states.length;
+
+        const onTimeoutDuplicate = vi.fn();
+        const onTimeoutWinner = vi.fn();
+        controller.notifyAll([
+            { key: 'a', text: 'A first', autoHideDuration: 1000, onTimeout: onTimeoutDuplicate },
+            { key: 'b', text: 'B', autoHideDuration: 2000 },
+            { key: 'a', text: 'A second', autoHideDuration: 3000, onTimeout: onTimeoutWinner },
+        ]);
+
+        // Single render for the entire batch
+        expect(view.states).toHaveLength(rendersBefore + 1);
+        // [A, B] prepended ahead of [Y, X], capped at 3 -> [A, B, Y]
+        expect(view.notifications.map((entry) => [entry.key, entry.text])).toEqual([
+            ['a', 'A second'],
+            ['b', 'B'],
+            ['y', 'Y'],
+        ]);
+
+        // Deduplicated-away duplicate's timer must not fire
+        vi.advanceTimersByTime(1000);
+        expect(onTimeoutDuplicate).not.toHaveBeenCalled();
+        expect(onTimeoutWinner).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['a', 'y']);
+
+        vi.advanceTimersByTime(1000);
+        expect(onTimeoutWinner).toHaveBeenCalledTimes(1);
+        expect(view.notifications).toEqual([]);
+    });
 });
