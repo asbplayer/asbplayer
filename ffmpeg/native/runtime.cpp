@@ -1,5 +1,5 @@
 #include "asb_ffmpeg.h"
-#include "audio_transcoder.hpp"
+#include "audio_stream.hpp"
 #include "error.hpp"
 #include "runtime_info.hpp"
 #include "subtitles.hpp"
@@ -54,9 +54,30 @@ extern "C" const char* asb_runtime_info_json(void) noexcept {
 
 extern "C" const char* asb_last_error(void) noexcept { return asb::detail::last_error.c_str(); }
 
-extern "C" double asb_transcode_audio(double input_size, uint32_t track_index) noexcept {
+extern "C" const char* asb_audio_stream_open(double input_size, uint32_t track_index) noexcept {
     av_log_set_callback(ffmpeg_diagnostic);
-    return asb::detail::transcode_audio(input_size, track_index);
+    return asb::detail::audio_stream_open(input_size, track_index);
+}
+
+extern "C" const char* asb_audio_stream_read(uint32_t handle) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::audio_stream_read(handle);
+}
+
+extern "C" int asb_audio_stream_seek(uint32_t handle, double target_seconds) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::audio_stream_seek(handle, target_seconds);
+}
+
+extern "C" void asb_audio_stream_close(uint32_t handle) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    asb::detail::audio_stream_close(handle);
+}
+
+extern "C" double asb_clip_audio(double input_size, uint32_t track_index, double start_seconds,
+                                 double end_seconds) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::clip_audio(input_size, track_index, start_seconds, end_seconds);
 }
 
 extern "C" const char* asb_extract_subtitles(double input_size, const uint32_t* track_keys, size_t count) noexcept {

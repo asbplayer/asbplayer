@@ -11,14 +11,18 @@ export default class Mp3Encoder {
             const reader = new FileReader();
             reader.onload = async (e) => {
                 try {
-                    const audioContext = new AudioContext();
-
                     if (e.target === null) {
                         reject(new Error('Could not obtain buffer to encode'));
                         return;
                     }
 
-                    const audioBuffer = await audioContext.decodeAudioData(e.target.result as ArrayBuffer);
+                    const audioContext = new AudioContext();
+                    let audioBuffer: AudioBuffer;
+                    try {
+                        audioBuffer = await audioContext.decodeAudioData(e.target.result as ArrayBuffer);
+                    } finally {
+                        void audioContext.close();
+                    }
                     const channels: Float32Array[] = [];
 
                     for (let i = 0; i < audioBuffer.numberOfChannels; ++i) {

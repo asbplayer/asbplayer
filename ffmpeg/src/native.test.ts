@@ -10,7 +10,11 @@ const nativeModule = (run: (module: NativeModule) => number): NativeModule => {
         UTF8ToString: () => 'Native decoder failed',
         _asb_runtime_info_json: () => 0,
         _asb_last_error: () => 0,
-        _asb_transcode_audio: () => run(module),
+        _asb_audio_stream_open: () => 0,
+        _asb_audio_stream_read: () => 0,
+        _asb_audio_stream_seek: () => 0,
+        _asb_audio_stream_close: () => {},
+        _asb_clip_audio: () => run(module),
         _asb_extract_subtitles: () => 0,
         _malloc: () => 0,
         _free: () => {},
@@ -103,9 +107,11 @@ it.each([-1, 1.5, NaN, Infinity, 0x100000000, 0x100000001])(
             throw new Error('Invalid track indexes must not reach native code');
         });
         expect(() =>
-            NativeBridge.create(module).transcodeAudio(
+            NativeBridge.create(module).clipAudio(
                 input,
                 trackIndex,
+                0,
+                1,
                 () => {},
                 () => {}
             )
@@ -226,9 +232,11 @@ it('buffers recent diagnostics, folds repeats, and bounds both message count and
         return 1;
     });
     expect(
-        NativeBridge.create(module).transcodeAudio(
+        NativeBridge.create(module).clipAudio(
             input,
             0,
+            0,
+            1,
             () => {},
             (report) => reports.push(report)
         )
@@ -255,8 +263,8 @@ it('keeps diagnostics separate between conversions and ignores a throwing sink o
         reports.push(report);
         throw new Error('Logging failed');
     };
-    expect(bridge.transcodeAudio(input, 0, () => {}, onDiagnostics)).toBe(1);
-    expect(bridge.transcodeAudio(input, 0, () => {}, onDiagnostics)).toBe(1);
+    expect(bridge.clipAudio(input, 0, 0, 1, () => {}, onDiagnostics)).toBe(1);
+    expect(bridge.clipAudio(input, 0, 0, 1, () => {}, onDiagnostics)).toBe(1);
     expect(reports[0].messages).toHaveLength(1);
     expect(reports[1]).toEqual({ messages: [], omittedMessages: 0 });
 });
@@ -270,9 +278,11 @@ it.each(['return error', 'trap'])('preserves diagnostics and the original %s whe
     });
     const reports: FfmpegDiagnostics[] = [];
     const convert = () =>
-        NativeBridge.create(module).transcodeAudio(
+        NativeBridge.create(module).clipAudio(
             input,
             0,
+            0,
+            1,
             () => {},
             (report) => {
                 reports.push(report);
@@ -289,4 +299,143 @@ it.each(['return error', 'trap'])('preserves diagnostics and the original %s whe
     expect(module.asbDiagnostic).toBeUndefined();
     expect(module.asbReadInput).toBeUndefined();
     expect(module.asbWriteOutput).toBeUndefined();
+});
+
+it('streams audio open, read, seek, and close with close-time diagnostics', () => {
+    const reports: FfmpegDiagnostics[] = [];
+    const chunks: number[][] = [];
+    const module = nativeModule(() => 1);
+    let currentJson = '';
+    module.UTF8ToString = () => currentJson;
+    module._asb_audio_stream_open = (size, trackIndex) => {
+        expect(size).toBe(input.size);
+        expect(trackIndex).toBe(1);
+        module.asbWriteOutput!(7, 0, 2);
+        currentJson = JSON.stringify({ handle: 7, duration: 12.5 });
+        return 1;
+    };
+    module._asb_audio_stream_read = (handle) => {
+        expect(handle).toBe(7);
+        module.asbWriteOutput!(7, 0, 3);
+        currentJson = JSON.stringify({ start: 0, end: 2.0, eof: false });
+        return 1;
+    };
+    module._asb_audio_stream_seek = (handle, targetSeconds) => {
+        expect(handle).toBe(7);
+        expect(targetSeconds).toBe(4.5);
+        return 0;
+    };
+    module._asb_audio_stream_close = (handle) => {
+        expect(handle).toBe(7);
+        module.asbDiagnostic!('runtime', 'warning', 'Tolerated 1 audio decoder errors');
+    };
+    const bridge = NativeBridge.create(module);
+    const info = bridge.openAudioStream(
+        input,
+        1,
+        (chunk) => chunks.push([...new Uint8Array(chunk)]),
+        (report) => reports.push(report)
+    );
+    expect(info).toEqual({ handle: 7, duration: 12.5 });
+    const chunk = bridge.readAudioStream(
+        7,
+        input,
+        (bytes) => chunks.push([...new Uint8Array(bytes)]),
+        (report) => reports.push(report)
+    );
+    expect(chunk).toEqual({ start: 0, end: 2.0, eof: false });
+    bridge.seekAudioStream(7, input, 4.5, (report) => reports.push(report));
+    bridge.closeAudioStream(7, (report) => reports.push(report));
+    expect(chunks).toEqual([
+        [1, 2],
+        [1, 2, 3],
+    ]);
+    expect(reports.at(-1)).toEqual({
+        messages: [
+            { source: 'runtime', level: 'warning', message: 'Tolerated 1 audio decoder errors', occurrences: 1 },
+        ],
+        omittedMessages: 0,
+    });
+    expect(module.asbDiagnostic).toBeUndefined();
+});
+
+it.each([0, -1, 1.5, NaN, 0x100000000])('rejects invalid audio stream handle %s', (handle) => {
+    const bridge = NativeBridge.create(nativeModule(() => 1));
+    expect(() =>
+        bridge.readAudioStream(
+            handle,
+            input,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid audio stream handle');
+    expect(() => bridge.seekAudioStream(handle, input, 0, () => {})).toThrow('Invalid audio stream handle');
+});
+
+it('validates audio seek target and clip bounds before invoking native code', () => {
+    const module = nativeModule(() => {
+        throw new Error('Invalid bounds must not reach native code');
+    });
+    const bridge = NativeBridge.create(module);
+    expect(() => bridge.seekAudioStream(1, input, -1, () => {})).toThrow('Invalid audio seek target');
+    expect(() => bridge.seekAudioStream(1, input, Infinity, () => {})).toThrow('Invalid audio seek target');
+    expect(() =>
+        bridge.clipAudio(
+            input,
+            0,
+            5,
+            5,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid audio clip bounds');
+    expect(() =>
+        bridge.clipAudio(
+            input,
+            0,
+            -1,
+            2,
+            () => {},
+            () => {}
+        )
+    ).toThrow('Invalid audio clip bounds');
+});
+
+it('rejects empty clip output even when native returns a positive duration', () => {
+    const bridge = NativeBridge.create(nativeModule(() => 2.5));
+    expect(() =>
+        bridge.clipAudio(
+            input,
+            0,
+            0,
+            2.5,
+            () => {},
+            () => {}
+        )
+    ).toThrow('FFmpeg produced an empty audio clip');
+});
+
+it('counts clipAudio bytes before onChunk transfers/detaches the ArrayBuffer', () => {
+    const module = nativeModule(() => 1);
+    module._asb_clip_audio = () => {
+        module.asbWriteOutput!(0, 0, 4);
+        return 2.5;
+    };
+    const bridge = NativeBridge.create(module);
+    const detach = (chunk: ArrayBuffer) => {
+        structuredClone(chunk, { transfer: [chunk] });
+    };
+    expect(bridge.clipAudio(input, 0, 0, 2.5, detach, () => {})).toBe(2.5);
+});
+
+it.each([
+    '_asb_audio_stream_open',
+    '_asb_audio_stream_read',
+    '_asb_audio_stream_seek',
+    '_asb_audio_stream_close',
+    '_asb_clip_audio',
+] as const)('rejects a runtime missing %s during bridge initialization', (name) => {
+    const module = nativeModule(() => 1);
+    Reflect.deleteProperty(module, name);
+    expect(() => NativeBridge.create(module)).toThrow(`Native export ${name} is missing`);
 });

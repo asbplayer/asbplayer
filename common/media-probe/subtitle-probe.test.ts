@@ -12,7 +12,9 @@ const tracksForDiscovery = () => element('1654ae6b', mkvTrack(2, 'A_AAC'), mkvTr
 it('discovers both audio and subtitles when only the end of the Matroska Segment is missing', async () => {
     const bytes = concat(element('1a45dfa3'), element('18538067', tracksForDiscovery(), element('ec', utf8('tail'))));
     const truncated = new Blob([bytes.subarray(0, -1)]);
-    expect(await probeAudioTracks(truncated)).toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
+    expect(await probeAudioTracks(truncated, new AbortController().signal)).toMatchObject([
+        { trackIndex: 0, codec: 'aac' },
+    ]);
     expect(await probeSubtitleTracks(truncated, new AbortController().signal)).toMatchObject([
         { trackIndex: 0, codec: 'subrip' },
     ]);
@@ -30,7 +32,7 @@ it('follows the Matroska SeekHead to tracks after an unknown-length Cluster', as
         element('18538067', seekHead(seekHead(0).length + cluster.length), cluster, tracksForDiscovery())
     );
     const file = new Blob([bytes]);
-    expect(await probeAudioTracks(file)).toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
+    expect(await probeAudioTracks(file, new AbortController().signal)).toMatchObject([{ trackIndex: 0, codec: 'aac' }]);
     expect(await probeSubtitleTracks(file, new AbortController().signal)).toMatchObject([
         { trackIndex: 0, codec: 'subrip' },
     ]);

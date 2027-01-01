@@ -29,21 +29,12 @@
         "container": "emscripten/emsdk@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b",
         "platform": "linux/amd64"
     },
-    "nativeLibraries": [
-        "libavutil",
-        "libavcodec",
-        "libavformat",
-        "libswresample"
-    ],
+    "nativeLibraries": ["libavutil", "libavcodec", "libavformat", "libswresample"],
     "limits": {
         "initialMemoryBytes": 16777216,
         "maximumMemoryBytes": 1073741824,
         "stackBytes": 1048576,
-        "maximumWasmBytes": 2000000
+        "maximumWasmBytes": 3000000
     },
-    "implementedOperations": [
-        "inspect",
-        "transcodeAudio",
-        "extractSubtitles"
-    ]
+    "implementedOperations": ["inspect", "streamAudio", "clipAudio", "extractSubtitles"]
 }

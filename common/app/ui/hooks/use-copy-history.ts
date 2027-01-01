@@ -10,23 +10,10 @@ export const useCopyHistory = (miningHistoryStorageLimit: number, copyHistoryRep
         [copyHistoryRepository, miningHistoryStorageLimit]
     );
     const activeScope = useRef<object | undefined>(undefined);
-    const pending = useRef(new Map<symbol, { item: CopyHistoryItem; committed: boolean }>());
-    const [pendingCopyHistoryItems, setPendingCopyHistoryItems] = useState<CopyHistoryItem[]>([]);
-    const updatePending = useCallback(() => {
-        setPendingCopyHistoryItems([...pending.current.values()].map(({ item }) => item));
+    const updateCopyHistoryItems = useCallback((items: CopyHistoryItem[]) => {
+        ++version.current;
+        setCopyHistoryItems(items);
     }, []);
-    const updateCopyHistoryItems = useCallback(
-        (items: CopyHistoryItem[]) => {
-            ++version.current;
-            setCopyHistoryItems(items);
-            // A successful snapshot takes over ownership from completed saves, including pruned items.
-            for (const [key, save] of pending.current) {
-                if (save.committed) pending.current.delete(key);
-            }
-            updatePending();
-        },
-        [updatePending]
-    );
 
     const refreshCopyHistory = useCallback(async () => {
         if (activeScope.current !== scope) return;
@@ -59,23 +46,10 @@ export const useCopyHistory = (miningHistoryStorageLimit: number, copyHistoryRep
 
     const saveCopyHistoryItem = useCallback(
         async (item: CopyHistoryItem) => {
-            const key = Symbol();
-            const save = { item, committed: false };
-            pending.current.set(key, save);
-            updatePending();
-            try {
-                await copyHistoryRepository.save(item);
-                save.committed = true;
-                await refreshCopyHistory();
-            } catch (error) {
-                if (!save.committed) {
-                    pending.current.delete(key);
-                    updatePending();
-                }
-                throw error;
-            }
+            await copyHistoryRepository.save(item);
+            await refreshCopyHistory();
         },
-        [copyHistoryRepository, refreshCopyHistory, updatePending]
+        [copyHistoryRepository, refreshCopyHistory]
     );
 
     const deleteAllCopyHistoryItems = useCallback(async () => {
@@ -85,7 +59,6 @@ export const useCopyHistory = (miningHistoryStorageLimit: number, copyHistoryRep
 
     return {
         copyHistoryItems,
-        pendingCopyHistoryItems,
         refreshCopyHistory,
         deleteCopyHistoryItem,
         deleteAllCopyHistoryItems,

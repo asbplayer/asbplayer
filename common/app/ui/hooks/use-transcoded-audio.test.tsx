@@ -3,9 +3,8 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { FileWithId } from '@project/common/file-selector';
-import { TestHost, webmHeader } from '@project/common/audio-transcode/test-host';
+import { TestHost } from '@project/common/audio-transcode/test-host';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
-import Alert from '@project/common/app/ui/components/Alert';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -31,22 +30,11 @@ const Harness = ({
             <output
                 data-state={conversion.state}
                 data-conversion-id={conversion.conversionId}
-                data-bytes={conversion.blob?.size}
-                data-complete={conversion.state === 'ready'}
+                data-track-index={conversion.trackIndex}
                 data-required={conversion.required}
-                data-error={conversion.error === undefined ? undefined : String(conversion.error)}
             >
                 {conversion.codecName}
             </output>
-            <Alert
-                open={conversion.state === 'failed'}
-                useAppLogo={false}
-                dismissible
-                disableAutoHide
-                onClose={() => {}}
-            >
-                Conversion failed
-            </Alert>
             <button data-fail onClick={() => reportFailure(conversion.conversionId)}>
                 Fail
             </button>
@@ -59,8 +47,7 @@ const Harness = ({
 
 let container: HTMLDivElement;
 let root: Root;
-let nextUrl = 0;
-// Only the track header is needed to exercise the real codec probe.
+
 const box = (type: string, ...parts: Uint8Array[]) => {
     const bytes = new Uint8Array(8 + parts.reduce((size, part) => size + part.length, 0));
     new DataView(bytes.buffer).setUint32(0, bytes.length);
@@ -75,24 +62,31 @@ const box = (type: string, ...parts: Uint8Array[]) => {
     }
     return bytes;
 };
-const audioHeader = box(
-    'moov',
+
+const mp4WithAudio = (...formats: string[]) =>
     box(
-        'trak',
-        box(
-            'mdia',
-            box('hdlr', new Uint8Array(8), new Uint8Array([115, 111, 117, 110])), // soun
-            box('minf', box('stbl', box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), box('ac-3'))))
+        'moov',
+        ...formats.map((format) =>
+            box(
+                'trak',
+                box(
+                    'mdia',
+                    box('hdlr', new Uint8Array(8), new Uint8Array([115, 111, 117, 110])),
+                    box('minf', box('stbl', box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), box(format))))
+                )
+            )
         )
-    )
-);
-const file = (id: string): FileWithId => ({
+    );
+
+const file = (id: string, formats = ['ac-3']): FileWithId => ({
     id,
-    file: new File([audioHeader], `${id}.mp4`),
+    file: new File([mp4WithAudio(...formats)], `${id}.mp4`),
 });
-const state = () => container.querySelector('output')!.getAttribute('data-state');
+
+const output = () => container.querySelector('output')!;
+const state = () => output().getAttribute('data-state');
 const render = async (
-    file: FileWithId | undefined,
+    f: FileWithId | undefined,
     host: TestHost,
     audioTrackIndex?: number,
     previousConversionId?: number
@@ -100,16 +94,13 @@ const render = async (
     await act(async () =>
         root.render(
             <Harness
-                file={file}
+                file={f}
                 host={host}
                 audioTrackIndex={audioTrackIndex}
                 previousConversionId={previousConversionId}
             />
         )
     );
-};
-const click = async (selector: string) => {
-    await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
 };
 const waitForState = async (expected: string) => {
     const deadline = Date.now() + 2000;
@@ -121,44 +112,7 @@ const waitForState = async (expected: string) => {
     expect(state()).toBe(expected);
 };
 
-const waitForRequirement = async () => {
-    const deadline = Date.now() + 2000;
-    while (container.querySelector('output')!.getAttribute('data-required') !== 'true' && Date.now() < deadline) {
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 5));
-        });
-    }
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
-};
-
-const waitForWorker = async (host: TestHost, index = 0) => {
-    const deadline = Date.now() + 2000;
-    while (host.workers.length <= index && Date.now() < deadline) {
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 5));
-        });
-    }
-    expect(host.workers.length).toBeGreaterThan(index);
-    await host.workers[index].started;
-};
-
-const waitForComplete = async () => {
-    const deadline = Date.now() + 2000;
-    while (container.querySelector('output')?.getAttribute('data-complete') !== 'true' && Date.now() < deadline) {
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 5));
-        });
-    }
-    expect(container.querySelector('output')!.getAttribute('data-complete')).toBe('true');
-};
-
 beforeAll(() => {
-    // jsdom predates this standard AbortSignal method.
-    if (AbortSignal.prototype.throwIfAborted === undefined) {
-        AbortSignal.prototype.throwIfAborted = function () {
-            if (this.aborted) throw this.reason;
-        };
-    }
     if (Blob.prototype.arrayBuffer === undefined) {
         Blob.prototype.arrayBuffer = function () {
             return new Promise((resolve, reject) => {
@@ -170,190 +124,95 @@ beforeAll(() => {
         };
     }
 });
+
 beforeEach(() => {
-    container = document.createElement('div');
-    document.body.append(container);
-    root = createRoot(container);
-    // Browser codec support and Blob URLs are the external boundaries.
+    root = createRoot((container = document.createElement('div')));
     vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
         mime === 'video/mp4' ? 'probably' : ''
     );
-    URL.createObjectURL = vi.fn(() => `blob:converted-${++nextUrl}`);
-    URL.revokeObjectURL = vi.fn();
 });
+
 afterEach(async () => {
     await act(async () => root.unmount());
-    container.remove();
     vi.restoreAllMocks();
 });
 
-it('starts converting an undecodable track automatically and reports its codec', async () => {
+it('transitions to on-demand for unsupported source audio and returns to idle on unload', async () => {
     const host = new TestHost();
-    host.autoComplete = false;
-    await render(file('a'), host);
-    await waitForState('transcoding');
-    expect(container.querySelector('output')!.textContent).toBe('AC-3');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
-    await waitForWorker(host);
-    expect(host.workers).toHaveLength(1);
-    await act(async () => host.workers[0].complete());
-    await waitForComplete();
-});
+    await render(file('ac3'), host);
+    await waitForState('on-demand');
 
-it('retains complete audio for mining and clears it when the file changes', async () => {
-    const host = new TestHost();
-    await render(file('a'), host);
-    await waitForState('ready');
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBe(String(webmHeader.length + 3));
-    await waitForComplete();
-    expect(host.workers[0].active).toBe(false);
+    expect(output().getAttribute('data-track-index')).toBe('0');
+    expect(output().textContent).toBe('AC-3');
+    expect(output().getAttribute('data-required')).toBe('true');
+
     await render(undefined, host);
     expect(state()).toBe('idle');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('false');
-    expect(container.querySelector('output')!.textContent).toBe('');
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBeNull();
 });
 
-it('makes the prefix available while conversion remains incomplete', async () => {
+it('transitions through pending to on-demand for an explicit audio track choice', async () => {
     const host = new TestHost();
-    host.autoComplete = false;
-    await render(file('a'), host);
-    await waitForWorker(host);
-    await act(async () => host.workers[0].chunk(new Uint8Array([4, 5]).buffer));
-    expect(state()).toBe('transcoding');
-    expect(container.querySelector('output')!.getAttribute('data-complete')).toBe('false');
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBe(String(webmHeader.length + 2));
-    expect(host.workers[0].active).toBe(true);
-    await act(async () => host.workers[0].complete());
-    await waitForComplete();
+    const multi = file('multi', ['mp4a', 'Opus']);
+    await render(multi, host, 1);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe('1');
+    expect(output().textContent).toBe('OPUS');
 });
 
-it.each(['file change', 'unmount'])('terminates a native conversion on %s', async (action) => {
+it('ignores stale playback failures and marks the current conversion failed', async () => {
     const host = new TestHost();
-    host.autoComplete = false;
-    await render(file('a'), host);
-    await waitForWorker(host);
-    if (action === 'file change') {
-        await render(file('b'), host);
-    } else {
-        await act(async () => root.unmount());
-        root = createRoot(container);
-    }
-    expect(host.workers[0].active).toBe(false);
-    await act(async () => host.workers[0].complete());
-    expect(container.querySelector('output')?.getAttribute('data-bytes')).toBeFalsy();
-    if (action === 'file change') {
-        // The new file's conversion starts on its own with a fresh session.
-        await waitForWorker(host, 1);
-        expect(state()).toBe('transcoding');
-    }
-});
+    const first = file('first');
+    await render(first, host);
+    await waitForState('on-demand');
+    const firstId = Number(output().getAttribute('data-conversion-id'));
 
-it('retains the conversion requirement without starting a worker when WebM Opus is unsupported', async () => {
-    const host = new TestHost();
-    host.supportsAudioPlayback = () => false;
-    await render(file('a'), host);
-    await waitForRequirement();
-    expect(state()).toBe('idle');
-    expect(container.querySelector('output')!.textContent).toBe('AC-3');
-    expect(host.workers).toHaveLength(0);
-});
+    await render(file('second'), host, undefined, firstId);
+    await waitForState('on-demand');
 
-it('reports a runtime download failure instead of silently disabling conversion', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const host = new TestHost();
-    host.prepareError = new TypeError('Failed to fetch');
-    await render(file('a'), host);
-    await waitForState('failed');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
-    expect(container.querySelector('output')!.getAttribute('data-error')).toContain('Failed to fetch');
-    expect(host.workers).toHaveLength(0);
-});
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-fail-stale]')!.click());
+    expect(state()).toBe('on-demand');
 
-it('terminates conversion when streamed playback fails and retains the failure', async () => {
-    const host = new TestHost();
-    host.autoComplete = false;
-    await render(file('a'), host);
-    await waitForWorker(host);
-    await click('[data-fail]');
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-fail]')!.click());
     expect(state()).toBe('failed');
-    expect(host.workers[0].active).toBe(false);
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBeNull();
-    expect(container.querySelector('output')!.getAttribute('data-error')).toContain('Playback failed');
 });
 
-it('dismisses the notice without clearing the failure and shows a new failure for the next file', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+it('keeps the live stream when confirming the auto-selected track and still switches tracks cleanly', async () => {
     const host = new TestHost();
-    host.error = 'Invalid media';
-    await render(file('a'), host);
-    await waitForState('failed');
-    expect(container.querySelector('output')!.getAttribute('data-error')).toContain('Invalid media');
-    await click('[aria-label="Close"]');
-    await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
-    });
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const multi = file('multi-confirm', ['ac-3', 'ec-3']);
+
+    await render(multi, host);
+    await waitForState('on-demand');
+    const initialConversionId = output().getAttribute('data-conversion-id');
+    expect(output().getAttribute('data-track-index')).toBe('0');
+
+    // Confirming the default track (undefined -> 0) reuses the active stream without tearing down or reopening.
+    await render(multi, host, 0);
+    expect(state()).toBe('on-demand');
+    expect(output().getAttribute('data-conversion-id')).toBe(initialConversionId);
+
+    // Switching to another track opens a new stream.
+    await render(multi, host, 1);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe('1');
+    expect(output().getAttribute('data-conversion-id')).not.toBe(initialConversionId);
+
+    // Switching back to track 0 opens a new stream for track 0.
+    const secondConversionId = output().getAttribute('data-conversion-id');
+    await render(multi, host, 0);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe('0');
+    expect(output().getAttribute('data-conversion-id')).not.toBe(secondConversionId);
+});
+
+it('stays failed if playback fails after confirming the auto-selected track', async () => {
+    const host = new TestHost();
+    const multi = file('multi-fail', ['ac-3', 'ec-3']);
+
+    await render(multi, host);
+    await waitForState('on-demand');
+    await render(multi, host, 0);
+    expect(state()).toBe('on-demand');
+
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-fail]')!.click());
     expect(state()).toBe('failed');
-    expect(container.querySelector('output')!.getAttribute('data-error')).toContain('Invalid media');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
-    expect(host.workers).toHaveLength(1);
-    await render(file('b'), host);
-    await waitForWorker(host, 1);
-    await waitForState('failed');
-    expect(container.querySelector('[role="alert"]')).not.toBeNull();
-});
-
-it('always transcodes an explicit supported track and cancels it when switching or returning to default', async () => {
-    const host = new TestHost();
-    host.autoComplete = false;
-    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
-    const audioTrack = (codec: string) =>
-        box(
-            'trak',
-            box(
-                'mdia',
-                box('hdlr', new Uint8Array(8), new Uint8Array([115, 111, 117, 110])),
-                box('minf', box('stbl', box('stsd', new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1]), box(codec))))
-            )
-        );
-    const source = { id: 'multi', file: new File([box('moov', audioTrack('mp4a'), audioTrack('Opus'))], 'multi.mp4') };
-    await render(source, host, 0);
-    await waitForWorker(host);
-    expect(host.workers[0].pending).toMatchObject({ operation: 'transcodeAudio', trackIndex: 0 });
-    const firstConversionId = container.querySelector('output')!.getAttribute('data-conversion-id');
-    expect(firstConversionId).toBeTruthy();
-    await render(source, host, 1, Number(firstConversionId));
-    await waitForWorker(host, 1);
-    expect(host.workers[0].active).toBe(false);
-    expect(host.workers[1].pending).toMatchObject({ operation: 'transcodeAudio', trackIndex: 1 });
-    const secondConversionId = container.querySelector('output')!.getAttribute('data-conversion-id');
-    expect(secondConversionId).toBeTruthy();
-    expect(secondConversionId).not.toBe(firstConversionId);
-    await click('[data-fail-stale]');
-    expect(state()).toBe('transcoding');
-    expect(host.workers[1].active).toBe(true);
-    await render(source, host);
-    expect(host.workers[1].active).toBe(false);
-    await waitForState('idle');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('false');
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBeNull();
-});
-
-it('requires selected audio while metadata is still loading so mining cannot use the original track', async () => {
-    const source = file('pending');
-    source.file.slice = () => ({ arrayBuffer: () => new Promise<ArrayBuffer>(() => {}) }) as Blob;
-    await render(source, new TestHost(), 0);
-    expect(state()).toBe('pending');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('true');
-    expect(container.querySelector('output')!.getAttribute('data-bytes')).toBeNull();
-});
-
-it('falls back to browser audio when the saved track is missing and the remaining track is playable', async () => {
-    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably');
-    const host = new TestHost();
-    await render(file('replacement'), host, 1);
-    await waitForState('idle');
-    expect(container.querySelector('output')!.getAttribute('data-required')).toBe('false');
-    expect(host.workers).toHaveLength(0);
 });

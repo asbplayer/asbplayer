@@ -11,7 +11,7 @@ import type {
     AudioTrackSelectedToVideoMessage,
     TranscodedAudioPayload,
     TranscodedAudioToVideoMessage,
-    AudioBufferedFromVideoMessage,
+    MediaBufferedFromVideoMessage,
     CardTextFieldValues,
     CopyMessage,
     CopyToVideoMessage,
@@ -57,6 +57,7 @@ import type {
     TokenStatus,
 } from '@project/common/settings';
 import type { VideoProtocol } from '@project/common/app/services/video-protocol';
+import type { MediaTimeRange } from '@project/common/playback/media/media';
 
 export default class VideoChannel {
     private readonly protocol: VideoProtocol;
@@ -111,7 +112,8 @@ export default class VideoChannel {
     onTokenSelectionFocus: (() => void) | null = null;
     audioTracks?: AudioTrackModel[];
     private audioConversionFailedCallbacks: ((conversionId: number) => void)[] = [];
-    audioSeekableRange?: { readonly start: number; readonly end: number };
+    private mediaBufferedCallbacks: ((range: MediaTimeRange | undefined) => void)[] = [];
+    mediaBufferedRange?: MediaTimeRange;
     private latestTranscodedAudio?: TranscodedAudioToVideoMessage;
     selectedAudioTrack?: string;
     playModes: Set<PlayMode>;
@@ -183,8 +185,9 @@ export default class VideoChannel {
                     if (this.latestTranscodedAudio) this.protocol.postMessage(this.latestTranscodedAudio);
                     break;
                 }
-                case 'audioBuffered': {
-                    this.audioSeekableRange = (event.data as AudioBufferedFromVideoMessage).range;
+                case 'mediaBuffered': {
+                    this.mediaBufferedRange = (event.data as MediaBufferedFromVideoMessage).range;
+                    for (const callback of this.mediaBufferedCallbacks) callback(this.mediaBufferedRange);
                     break;
                 }
                 case 'readyState': {
@@ -587,6 +590,11 @@ export default class VideoChannel {
         return () => this._remove(callback, this.audioConversionFailedCallbacks);
     }
 
+    onMediaBuffered(callback: (range: MediaTimeRange | undefined) => void) {
+        this.mediaBufferedCallbacks.push(callback);
+        return () => this._remove(callback, this.mediaBufferedCallbacks);
+    }
+
     transcodedAudio(payload: TranscodedAudioPayload) {
         const message: TranscodedAudioToVideoMessage = { command: 'transcodedAudio', ...payload };
         this.latestTranscodedAudio = message;
@@ -931,12 +939,13 @@ export default class VideoChannel {
     close() {
         this._isReady = false;
         this._firstFrameLoaded = false;
-        this.audioSeekableRange = undefined;
+        this.mediaBufferedRange = undefined;
         this.duration = 0;
         this.protocol.postMessage({ command: 'close' });
         this.protocol.close();
         this.readyCallbacks = [];
         this.audioConversionFailedCallbacks = [];
+        this.mediaBufferedCallbacks = [];
         this.latestTranscodedAudio = undefined;
         this.playCallbacks = [];
         this.pauseCallbacks = [];

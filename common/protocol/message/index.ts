@@ -49,6 +49,7 @@ import type {
     DictionaryTokenRecord,
     DictionaryRecordUpdateInput,
 } from '@project/common/dictionary-db/dictionary-db';
+import type { MediaTimeRange } from '@project/common/playback/media/media';
 
 export interface Message {
     readonly command: string;
@@ -473,16 +474,41 @@ export interface AudioTrackSelectedToVideoMessage extends Message {
     readonly id: string;
 }
 
-/** Live conversion lifecycle and latest immutable encoded prefix shared with the playback document. */
+export interface FfmpegSourcePayload {
+    readonly id: string;
+    readonly file: File;
+}
+
+export interface FfmpegAudioClip {
+    readonly source: FfmpegSourcePayload;
+    readonly trackIndex: number;
+}
+
+/** Live conversion lifecycle shared with the playback document. */
 export type TranscodedAudioPayload = {
     /** The original track must not be recorded, even if conversion is unavailable or fails. */
     readonly required: boolean;
     readonly codecName?: string;
+    /** On-demand FFmpeg clip source registered for the active audio track (transcoded or native). */
+    readonly ffmpegClip?: FfmpegAudioClip;
 } & (
-    | { readonly state: 'idle' | 'pending' | 'failed'; readonly conversionId?: never; readonly audio?: never }
-    | { readonly state: 'transcoding'; readonly conversionId: number; readonly audio?: Blob }
-    | { readonly state: 'ready'; readonly conversionId: number; readonly audio: Blob }
+    | {
+          readonly state: 'idle' | 'pending' | 'failed';
+          readonly conversionId?: never;
+          readonly file?: never;
+          readonly trackIndex?: never;
+      }
+    | {
+          readonly state: 'on-demand';
+          readonly conversionId: number;
+          readonly file: File;
+          readonly trackIndex: number;
+      }
 );
+
+export interface RequestTranscodedAudioFromVideoMessage extends Message {
+    readonly command: 'requestTranscodedAudio';
+}
 
 export interface AudioConversionFailedFromVideoMessage extends Message {
     readonly command: 'audioConversionFailed';
@@ -494,10 +520,10 @@ export type TranscodedAudioToVideoMessage = Message &
         readonly command: 'transcodedAudio';
     };
 
-export interface AudioBufferedFromVideoMessage extends Message {
-    readonly command: 'audioBuffered';
-    /** Milliseconds; undefined removes streaming seek limits after completion or detach. */
-    readonly range: { readonly start: number; readonly end: number } | undefined;
+export interface MediaBufferedFromVideoMessage extends Message {
+    readonly command: 'mediaBuffered';
+    /** Milliseconds; undefined clears the buffered range indicator on detach or reset. */
+    readonly range: MediaTimeRange | undefined;
 }
 
 export interface ToggleSubtitleTrackInListFromVideoMessage extends Message {

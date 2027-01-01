@@ -28,6 +28,46 @@ export const subtitleOutputFormats: ReadonlySet<SubtitleOutputFormat> = new Set(
     Object.values(ffmpegSubtitleFormats).map(({ extension }) => extension)
 );
 
+/** Stream handle and total duration in seconds, matching the native ABI. */
+export type MediaStreamInfo = {
+    readonly handle: number;
+    readonly duration: number;
+};
+
+/** Stream chunk bounds in seconds, matching the native ABI. */
+export type MediaStreamChunkInfo = {
+    readonly start: number;
+    readonly end: number;
+    readonly eof: boolean;
+};
+
+export const isMediaStreamInfo = (value: unknown): value is MediaStreamInfo => {
+    if (typeof value !== 'object' || value === null) return false;
+    const info = value as Record<string, unknown>;
+    return (
+        typeof info.handle === 'number' &&
+        Number.isInteger(info.handle) &&
+        info.handle > 0 &&
+        typeof info.duration === 'number' &&
+        Number.isFinite(info.duration) &&
+        info.duration >= 0
+    );
+};
+
+export const isMediaStreamChunkInfo = (value: unknown): value is MediaStreamChunkInfo => {
+    if (typeof value !== 'object' || value === null) return false;
+    const chunk = value as Record<string, unknown>;
+    return (
+        typeof chunk.start === 'number' &&
+        Number.isFinite(chunk.start) &&
+        chunk.start >= 0 &&
+        typeof chunk.end === 'number' &&
+        Number.isFinite(chunk.end) &&
+        chunk.end >= 0 &&
+        typeof chunk.eof === 'boolean'
+    );
+};
+
 export type FfmpegLibraryInfo = {
     name: string;
     version: number;
@@ -91,9 +131,29 @@ export type WorkerRequest = RequestBase &
         | { operation: 'inspect' }
         | { operation: 'extractSubtitles'; input: Blob; trackKeys: number[] }
         | {
-              operation: 'transcodeAudio';
+              operation: 'openAudioStream';
               input: Blob;
               trackIndex: number;
+          }
+        | {
+              operation: 'readAudioStream';
+              handle: number;
+          }
+        | {
+              operation: 'seekAudioStream';
+              handle: number;
+              targetSeconds: number;
+          }
+        | {
+              operation: 'closeAudioStream';
+              handle: number;
+          }
+        | {
+              operation: 'clipAudio';
+              input: Blob;
+              trackIndex: number;
+              startSeconds: number;
+              endSeconds: number;
           }
     );
 

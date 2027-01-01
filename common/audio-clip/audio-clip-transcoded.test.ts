@@ -1,308 +1,319 @@
-/** @vitest-environment node */
-import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
-import AudioClip from '@project/common/audio-clip/audio-clip';
+import { afterEach, expect, it, vi } from 'vitest';
+import AudioClip, { audioModelFromCard, supportsNativeAudioRecording } from '@project/common/audio-clip/audio-clip';
 import type { CardModel, FileModel } from '@project/common';
 import { AudioErrorCode } from '@project/common/model';
-import { createBlobUrl, isActiveBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
-import { webmHeader } from '@project/common/audio-transcode/test-host';
-import { finalizeWebmAudio } from '@project/common/audio-transcode/webm-audio';
+import { addBlobUrl } from '@project/common/util/blob-url';
+import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
 
-// Metadata is real WebM; only browser recording APIs are replaced in these Node tests.
-const cluster = (timestamp: number) => {
-    const bytes = new Uint8Array([
-        0x1f, 0x43, 0xb6, 0x75, 0x8f, 0xe7, 0x84, 0, 0, 0, 0, 0xa3, 0x87, 0x81, 0, 40, 0x80, 1, 2, 3,
-    ]);
-    new DataView(bytes.buffer).setUint32(7, timestamp);
-    return bytes;
-};
-const prefix = (timestamp = 1000) => new Blob([webmHeader, cluster(timestamp)], { type: 'audio/webm' });
-const sources: string[] = [];
-const fileFor = (audio?: Blob, complete = false): FileModel => {
-    const transcodedAudio = AudioClip.createTranscodedAudioSource({ audio, complete, required: true });
-    if (transcodedAudio?.blobUrl) sources.push(transcodedAudio.blobUrl);
-    return { name: 'video.mkv', blobUrl: 'blob:original-dolby', transcodedAudio };
-};
-const cardFor = (file: FileModel): CardModel => ({
-    file,
-    subtitle: { text: 'line', start: 500, end: 1000, originalStart: 500, originalEnd: 1000, track: 0 },
-    surroundingSubtitles: [],
-    subtitleFileName: 'video.srt',
-    mediaTimestamp: 500,
-});
-
-const originalGlobals = Object.getOwnPropertyDescriptors(globalThis);
-afterAll(() => {
-    for (const name of ['Audio', 'HTMLMediaElement', 'MediaStream', 'MediaRecorder']) {
-        const original = originalGlobals[name];
-        if (original) Object.defineProperty(globalThis, name, original);
-        else Reflect.deleteProperty(globalThis, name);
-    }
-});
-
-let createdAudio: Promise<TestAudio>;
-let audioCreated: (audio: TestAudio) => void;
-class TestAudio {
-    src = '';
-    currentTime = 0;
-    playbackRate = 1;
-    audioTracks = [
-        { id: 'default', enabled: true },
-        { id: 'selected', enabled: false },
-    ];
-    seeking = false;
-    readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
-    duration = 10;
-    seekable = { length: 1, end: () => this.duration };
-    onended: (() => void) | null = null;
-    play = vi.fn(async () => {});
-    pause() {}
-    load() {}
-    removeAttribute(name: string) {
-        if (name === 'src') this.src = '';
-    }
-    captureStream() {
-        return new TestStream();
-    }
-    constructor() {
-        audioCreated(this);
-    }
-}
-class TestStream {
-    addTrack() {}
-    getAudioTracks() {
-        return [{ enabled: true, stop() {} }];
-    }
-    getVideoTracks() {
-        return [];
-    }
-}
-class TestRecorder {
-    static isTypeSupported() {
-        return true;
-    }
-    state = 'inactive';
-    ondataavailable?: (event: { data: Blob }) => void;
-    onstop?: () => void;
-    start() {
-        this.state = 'recording';
-    }
-    stop() {
-        this.state = 'inactive';
-        this.ondataavailable?.({ data: new Blob(['recorded audio']) });
-        this.onstop?.();
-    }
-}
-
-beforeEach(() => {
-    vi.useFakeTimers();
-    createdAudio = new Promise((resolve) => (audioCreated = resolve));
-    Object.assign(globalThis, {
-        Audio: TestAudio,
-        HTMLMediaElement: { HAVE_FUTURE_DATA: 3, HAVE_ENOUGH_DATA: 4 },
-        MediaStream: TestStream,
-        MediaRecorder: TestRecorder,
-    });
-});
 afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
-    for (const source of sources.splice(0)) revokeBlobUrl(source);
 });
 
-it('constructs, names and slices synchronously without reading converted audio', () => {
-    const fetchSource = vi.spyOn(globalThis, 'fetch');
-    const file = fileFor(prefix());
-    const clip = AudioClip.fromCard(cardFor(file), 1000, 1000, true)!;
-    expect(clip.start).toBe(0);
-    expect(clip.name).toBe('video.mkv_0.ogg');
+it('extracts on-demand FFmpeg audio clips directly without captureStream and supports slicing', async () => {
+    const clipAudio = vi.fn(async ({ startMs, endMs }: { startMs: number; endMs: number }) => {
+        return new Blob([`clip:${startMs}-${endMs}`], { type: 'audio/webm; codecs="opus"' });
+    });
+    const id = 'audio-clip-test-episode';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio,
+    });
+    const file: FileModel = {
+        id,
+        name: 'episode.mkv',
+        blobUrl: 'blob:episode',
+        ffmpegAudioTrackIndex: 0,
+    };
+    const clip = AudioClip.fromFile(file, 10_000, 14_000, 1, false);
+    expect(clip.extension).toBe('webm');
     expect(clip.error).toBeUndefined();
-    expect(clip.slice(700, 2000).start).toBe(700);
-    expect(fetchSource).not.toHaveBeenCalled();
-});
 
-it('shares the frozen source duration across slices and encoders without starting a recording', async () => {
-    const fetchSource = vi.spyOn(globalThis, 'fetch');
-    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 500, 1, false);
-    const encoder = vi.fn(async (audio: Blob) => audio);
-    await expect(clip.sourceDurationMs()).resolves.toBe(1040);
-    await expect(clip.slice(100, 200).sourceDurationMs()).resolves.toBe(1040);
-    await expect(clip.toEncoded(encoder, 'mp3').sourceDurationMs()).resolves.toBe(1040);
-    await expect(
-        clip
-            .toMp3(() => {
-                throw new Error('No recording or encoding needed');
-            })
-            .sourceDurationMs()
-    ).resolves.toBe(1040);
-    expect(fetchSource).toHaveBeenCalledTimes(1);
-    expect(encoder).not.toHaveBeenCalled();
-});
+    const blob = await clip.blob();
+    expect(await blob.text()).toBe('clip:10000-14000');
+    expect(clipAudio).toHaveBeenCalledTimes(1);
 
-it('reads the completed snapshot boundary and returns no limit for ordinary file audio', async () => {
-    const audio = await finalizeWebmAudio([prefix()], 3.002);
-    await expect(AudioClip.fromFile(fileFor(audio, true), 0, 500, 1, false).sourceDurationMs()).resolves.toBeCloseTo(
-        3002
+    const sliced = clip.slice(12_000, 15_500);
+    expect(await (await sliced.blob()).text()).toBe('clip:12000-15500');
+    expect(clipAudio).toHaveBeenCalledTimes(2);
+
+    const lostClip = AudioClip.fromFile(
+        { id: 'audio-clip-test-missing', name: 'episode.mkv', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
+        0,
+        1_000,
+        1,
+        false
     );
-    await expect(
-        AudioClip.fromFile({ name: 'ordinary.mp4', blobUrl: 'blob:ordinary' }, 0, 500, 1, false).sourceDurationMs()
-    ).resolves.toBeUndefined();
+    expect(lostClip.error).toBe(AudioErrorCode.fileLinkLost);
 });
 
-it('keeps mining without audio usable and never records from the original Dolby track', async () => {
-    expect(AudioClip.createTranscodedAudioSource({ required: false, complete: false })).toBeUndefined();
-    const file = fileFor();
-    expect(AudioClip.fromCard(cardFor(file), 0, 0, false)).toBeUndefined();
-    const clip = AudioClip.fromFile(file, 0, 1000, 1, false);
+it('extracts and trims history cards across tracks and previous media sessions in the same tab', async () => {
+    const firstFile = new File(['mkv-1'], 'episode-1.mkv');
+    const secondFile = new File(['mkv-2'], 'episode-2.mkv');
+    const clipAudio = vi.fn(
+        async ({ file, trackIndex }: { file: File; trackIndex: number }) => new Blob([`${file.name}:${trackIndex}`])
+    );
+    const firstId = 'audio-clip-test-session-1';
+    const secondId = 'audio-clip-test-session-2';
+    registerFfmpegMediaSource(firstId, { file: firstFile, clipAudio });
+    registerFfmpegMediaSource(secondId, { file: secondFile, clipAudio });
+    const card = (id: string, file: File, trackIndex: number): CardModel => ({
+        subtitle: { text: 'line', start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'multi.srt',
+        mediaTimestamp: 1000,
+        file: { id, name: file.name, blobUrl: `blob:${id}`, ffmpegAudioTrackIndex: trackIndex },
+    });
+    const firstSessionTrack0 = card(firstId, firstFile, 0);
+    const firstSessionTrack1 = card(firstId, firstFile, 1);
+    const secondSession = card(secondId, secondFile, 0);
+
+    expect(await (await AudioClip.fromCard(firstSessionTrack0, 0, 0, false)!.blob()).text()).toBe('episode-1.mkv:0');
+    expect(await (await AudioClip.fromCard(firstSessionTrack1, 0, 0, false)!.blob()).text()).toBe('episode-1.mkv:1');
+    const latest = AudioClip.fromCard(secondSession, 0, 0, false)!;
+    expect(await (await latest.slice(1200, 1800).blob()).text()).toBe('episode-2.mkv:0');
+});
+
+it('falls back to serialized card.audio or fileLinkLost for legacy cards with dead blob URLs', () => {
+    const legacyCard = {
+        subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'episode.srt',
+        mediaTimestamp: 1_000,
+        file: { name: 'episode.mkv', blobUrl: 'blob:dead-v125-url' },
+    } as CardModel;
+
+    expect(AudioClip.fromCard(legacyCard, 0, 0, false)?.error).toBe(AudioErrorCode.fileLinkLost);
+
+    const legacyCardWithAudio: CardModel = {
+        ...legacyCard,
+        audio: { base64: 'AAAA', extension: 'mp3', paddingStart: 0, paddingEnd: 0, playbackRate: 1 },
+    };
+    const clip = AudioClip.fromCard(legacyCardWithAudio, 0, 0, false);
+    expect(clip?.error).toBeUndefined();
+    expect(clip?.extension).toBe('mp3');
+});
+
+it('falls back to serialized card.audio when blobUrl is alive but the FFmpeg source is not registered', () => {
+    const blobUrl = 'blob:alive-but-clip-gone';
+    addBlobUrl(blobUrl);
+    const card: CardModel = {
+        subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'episode.srt',
+        mediaTimestamp: 1_000,
+        file: { id: 'audio-clip-test-unregistered', name: 'episode.mkv', blobUrl, ffmpegAudioTrackIndex: 0 },
+        audio: { base64: 'AAAA', extension: 'mp3', paddingStart: 0, paddingEnd: 0, playbackRate: 1 },
+    };
+
+    const clip = AudioClip.fromCard(card, 0, 0, false);
+    expect(clip?.error).toBeUndefined();
+    expect(clip?.extension).toBe('mp3');
+});
+
+it('omits audio without recording the original blob when audioUnavailable is set', async () => {
+    const blobUrl = 'blob:alive-unplayable-ac3';
+    addBlobUrl(blobUrl);
+    const card: CardModel = {
+        subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'episode.srt',
+        mediaTimestamp: 1_000,
+        file: { id: 'audio-clip-test-unavailable', name: 'episode.mkv', blobUrl, audioUnavailable: true },
+    };
+
+    expect(AudioClip.fromCard(card, 0, 0, false)).toBeUndefined();
+    expect(await audioModelFromCard(card, { paddingStart: 0, paddingEnd: 0, recordAudibly: false })).toBeUndefined();
+
+    const withSerializedAudio: CardModel = {
+        ...card,
+        audio: { base64: 'AAAA', extension: 'mp3', paddingStart: 0, paddingEnd: 0, playbackRate: 1 },
+    };
+    const clip = AudioClip.fromCard(withSerializedAudio, 0, 0, false);
+    expect(clip?.error).toBeUndefined();
+    expect(clip?.extension).toBe('mp3');
+});
+
+it('aborts in-flight FFmpeg clip extraction on stop() without marking a capture error and allows retry', async () => {
+    let attempts = 0;
+    const abortedSignals: boolean[] = [];
+    const clipAudio = vi.fn(({ signal }: { signal: AbortSignal }) => {
+        if (++attempts === 1) {
+            return new Promise<Blob>((_resolve, reject) => {
+                signal.addEventListener('abort', () => {
+                    abortedSignals.push(signal.aborted);
+                    reject(new DOMException('Aborted', 'AbortError'));
+                });
+            });
+        }
+        return Promise.resolve(new Blob(['after-cancel'], { type: 'audio/webm; codecs="opus"' }));
+    });
+    const id = 'audio-clip-test-cancel';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio,
+    });
+    const clip = AudioClip.fromFile(
+        { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
+        1_000,
+        3_000,
+        1,
+        false
+    );
+    const onError = vi.fn();
+    clip.onEvent('error', onError);
+
+    const playPromise = clip.play();
+    clip.stop();
+    await expect(playPromise).resolves.toBeUndefined();
+    expect(abortedSignals).toEqual([true]);
+    expect(clip.error).toBeUndefined();
+    expect(onError).not.toHaveBeenCalled();
+
+    expect(await (await clip.blob()).text()).toBe('after-cancel');
+});
+
+it('clears failed extraction cache so transient FFmpeg failures can be retried', async () => {
+    let attempts = 0;
+    const clipAudio = vi.fn(async () => {
+        if (++attempts === 1) throw new Error('Transient worker error');
+        return new Blob(['recovered'], { type: 'audio/webm; codecs="opus"' });
+    });
+    const id = 'audio-clip-test-retry';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio,
+    });
+    const clip = AudioClip.fromFile(
+        { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
+        1_000,
+        3_000,
+        1,
+        false
+    );
+    await expect(clip.blob()).rejects.toThrow('Transient worker error');
     expect(clip.error).toBe(AudioErrorCode.captureFailed);
-    await expect(clip.blob()).rejects.toThrow('outside the converted portion');
-    await expect(clip.play()).rejects.toThrow('outside the converted portion');
+
+    const blob = await clip.blob();
+    expect(await blob.text()).toBe('recovered');
+    expect(clip.error).toBeUndefined();
 });
 
-it.each([new Blob([webmHeader]), prefix()])('rejects requests beyond the captured audio', async (audio) => {
-    const clip = AudioClip.fromFile(fileFor(audio), 2000, 5000, 1, false);
-    await expect(clip.blob()).rejects.toThrow('outside the converted portion');
-    await expect(clip.play()).rejects.toThrow('outside the converted portion');
-    await expect(clip.slice(3000, 6000).blob()).rejects.toThrow('outside the converted portion');
+it('surfaces fileLinkLost in audioModelFromCard when the FFmpeg source is not registered', async () => {
+    const blobUrl = 'blob:unregistered-ep';
+    addBlobUrl(blobUrl);
+    const card: CardModel = {
+        subtitle: { text: 'line', start: 1_000, end: 2_000, originalStart: 1_000, originalEnd: 2_000, track: 0 },
+        surroundingSubtitles: [],
+        subtitleFileName: 'episode.srt',
+        mediaTimestamp: 1_000,
+        file: { id: 'audio-clip-test-not-registered', name: 'episode.mkv', blobUrl, ffmpegAudioTrackIndex: 0 },
+    };
+
+    const model = await audioModelFromCard(card, { paddingStart: 0, paddingEnd: 0, recordAudibly: false });
+    expect(model).toMatchObject({ base64: '', error: AudioErrorCode.fileLinkLost });
 });
 
-it('omits unavailable audio from exports, including encoded clips, while preserving actual failures', async () => {
-    const clip = AudioClip.fromFile(fileFor(new Blob([webmHeader])), 0, 1000, 1, false);
-    const encoder = vi.fn(async (blob: Blob) => blob);
-    await expect(clip.toEncoded(encoder, 'mp3').base64()).resolves.toBe('');
-    await expect(
-        clip
-            .toMp3(() => {
-                throw new Error('No worker needed');
-            })
-            .base64()
-    ).resolves.toBe('');
-    expect(clip.error).toBe(AudioErrorCode.captureFailed);
-    expect(encoder).not.toHaveBeenCalled();
-    const file = fileFor(prefix());
-    revokeBlobUrl(file.transcodedAudio!.blobUrl!);
-    await expect(AudioClip.fromFile(file, 0, 1000, 1, false).base64()).rejects.toThrow();
-});
+it('does not kill a newer play() when an earlier play() promise settles late', async () => {
+    const created: {
+        play: ReturnType<typeof vi.fn>;
+        pause: ReturnType<typeof vi.fn>;
+        removeAttribute: ReturnType<typeof vi.fn>;
+        load: ReturnType<typeof vi.fn>;
+        src: string;
+    }[] = [];
+    const OriginalAudio = globalThis.Audio;
+    let resolveFirstPlay!: () => void;
+    let markFirstPlayStarted!: () => void;
+    const firstPlayStarted = new Promise<void>((resolve) => {
+        markFirstPlayStarted = resolve;
+    });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    (globalThis as unknown as { Audio: unknown }).Audio = vi.fn(function () {
+        const index = created.length;
+        const audio = {
+            src: '',
+            preload: '',
+            playbackRate: 1,
+            onended: null,
+            onerror: null,
+            play: vi.fn(() => {
+                if (index === 0) {
+                    markFirstPlayStarted();
+                    return new Promise<void>((resolve) => {
+                        resolveFirstPlay = resolve;
+                    });
+                }
+                return Promise.resolve();
+            }),
+            pause: vi.fn(),
+            removeAttribute: vi.fn(),
+            load: vi.fn(),
+        };
+        created.push(audio);
+        return audio;
+    });
 
-it.each(['original', 'encoded', 'mp3'])(
-    'reports lazy availability errors through %s clips and supports unsubscribe',
-    async (kind) => {
-        const original = AudioClip.fromFile(fileFor(new Blob([webmHeader])), 0, 1000, 1, false);
-        const clip =
-            kind === 'encoded'
-                ? original.toEncoded(async (blob) => blob, 'mp3')
-                : kind === 'mp3'
-                  ? original.toMp3(() => {
-                        throw new Error('No worker needed');
-                    })
-                  : original;
-        const errors: (AudioErrorCode | undefined)[] = [];
-        const removed = vi.fn();
-        const remove = clip.onEvent('error', removed);
-        clip.onEvent('error', () => errors.push(clip.error));
-        remove();
-        await expect(clip.base64()).resolves.toBe('');
-        await expect(clip.base64()).resolves.toBe('');
-        expect(errors).toEqual([AudioErrorCode.captureFailed]);
-        expect(removed).not.toHaveBeenCalled();
+    const id = 'audio-clip-test-concurrent-play';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mkv'], 'episode.mkv'),
+        clipAudio: async () => new Blob(['audio'], { type: 'audio/webm; codecs="opus"' }),
+    });
+    try {
+        const clip = AudioClip.fromFile(
+            { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
+            0,
+            1_000,
+            1,
+            false
+        );
+        const firstPlay = clip.play();
+        await firstPlayStarted;
+        clip.stop();
+        await clip.play();
+        expect(clip.playing).toBe(true);
+
+        resolveFirstPlay();
+        await firstPlay;
+        expect(clip.playing).toBe(true);
+        expect(created[1].pause).not.toHaveBeenCalled();
+        clip.stop();
+    } finally {
+        (globalThis as unknown as { Audio: unknown }).Audio = OriginalAudio;
     }
-);
-
-it('reports source read failures without treating them as absent audio', async () => {
-    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, false);
-    const failure = new Error('Could not read captured source');
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(failure);
-    const errors: (AudioErrorCode | undefined)[] = [];
-    clip.onEvent('error', () => errors.push(clip.error));
-    await expect(clip.base64()).rejects.toBe(failure);
-    expect(errors).toEqual([AudioErrorCode.captureFailed]);
 });
 
-it.each([false, true])('resolves track selection before recording (converted: %s)', async (converted) => {
-    const file = converted
-        ? fileFor(prefix())
-        : {
-              name: 'video.mkv',
-              blobUrl: createBlobUrl(prefix()),
-          };
-    if (!converted) sources.push(file.blobUrl);
-    const clip = AudioClip.fromFile(file, 0, 1000, 1, true, 'selected').slice(100, 900);
-    await clip.play();
-    const media = await createdAudio;
-    await vi.advanceTimersByTimeAsync(100);
-    expect(media.audioTracks.map((track) => track.enabled)).toEqual(converted ? [true, false] : [false, true]);
-    clip.stop();
-    const source = converted ? file.transcodedAudio!.blobUrl! : file.blobUrl;
-    expect(isActiveBlobUrl(source)).toBe(true);
-    await expect(fetch(source)).resolves.toMatchObject({ ok: true });
-});
+it('supports FFmpeg audio capture for native playback and degrades gracefully when MediaRecorder is absent', async () => {
+    const previousMediaRecorder = (globalThis as { MediaRecorder?: unknown }).MediaRecorder;
+    delete (globalThis as { MediaRecorder?: unknown }).MediaRecorder;
+    const clipAudio = vi.fn(async ({ startMs, endMs }: { startMs: number; endMs: number }) => {
+        return new Blob([`ios:${startMs}-${endMs}`], { type: 'audio/webm; codecs="opus"' });
+    });
+    const id = 'audio-clip-test-ios-mp4';
+    registerFfmpegMediaSource(id, {
+        file: new File(['mp4'], 'episode.mp4'),
+        clipAudio,
+    });
+    try {
+        const ffmpegClip = AudioClip.fromFile(
+            { id, name: 'episode.mp4', blobUrl: 'blob:episode', ffmpegAudioTrackIndex: 0 },
+            1_000,
+            4_000,
+            1,
+            false
+        );
+        expect(ffmpegClip.error).toBeUndefined();
+        expect(await (await ffmpegClip.blob()).text()).toBe('ios:1000-4000');
 
-it.each([false, true])('bounds recording and revokes temporary URLs (complete: %s)', async (complete) => {
-    const audio = complete ? await finalizeWebmAudio([prefix()], 3.002) : prefix();
-    const file = fileFor(audio, complete);
-    const clip = AudioClip.fromCard(cardFor(file), 1000, 5000, true)!;
-    const recorded = clip.blob();
-    const media = await createdAudio;
-    const source = media.src;
-    const sourceBytes = await (await fetch(source)).arrayBuffer();
-    expect(new DataView(sourceBytes).getFloat64(25)).toBeCloseTo(complete ? 3002 : 1040);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(media.currentTime).toBe(0);
-    expect(media.play).toHaveBeenCalled();
-    let finished = false;
-    void recorded.then(() => (finished = true));
-    const duration = complete ? 3002 : 1040;
-    await vi.advanceTimersByTimeAsync(duration + 99);
-    expect(finished).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(await (await recorded).text()).toBe('recorded audio');
-    await expect(fetch(source)).rejects.toThrow();
-    expect(isActiveBlobUrl(file.transcodedAudio!.blobUrl!)).toBe(true);
-});
-
-it('shares lazy preparation with slices and forwards playback events registered before preparation', async () => {
-    const fetchSource = vi.spyOn(globalThis, 'fetch');
-    const file = fileFor(prefix());
-    const clip = AudioClip.fromFile(file, 2000, 5000, 1, true);
-    await expect(clip.blob()).rejects.toThrow('outside the converted portion');
-    const slice = clip.slice(700, 5000);
-    const events: string[] = [];
-    const removePlay = slice.onEvent('play', () => events.push('play'));
-    slice.onEvent('pause', () => events.push('pause'));
-    await slice.play();
-    const media = await createdAudio;
-    await vi.advanceTimersByTimeAsync(100);
-    expect(media.currentTime).toBe(0.7);
-    expect(events).toContain('play');
-    removePlay();
-    slice.stop();
-    expect(slice.playing).toBe(false);
-    expect(events.at(-1)).toBe('pause');
-    expect(fetchSource).toHaveBeenCalledTimes(1);
-});
-
-it('stopping during lazy preparation prevents playback from starting later', async () => {
-    const clip = AudioClip.fromFile(fileFor(prefix()), 0, 1000, 1, true);
-    const play = clip.play();
-    clip.stop();
-    await play;
-    expect(clip.playing).toBe(false);
-    expect(vi.getTimerCount()).toBe(0);
-});
-
-it('freezes the same source across documents while later conversion advances independently', async () => {
-    const captured = { audio: prefix(), required: true, complete: false };
-    const dialog = AudioClip.createTranscodedAudioSource(captured)!;
-    const history = AudioClip.createTranscodedAudioSource(structuredClone(captured))!;
-    sources.push(dialog.blobUrl!, history.blobUrl!);
-    const newerFile = fileFor(prefix(2000));
-    expect(dialog.blobUrl).not.toBe(history.blobUrl);
-    const oldClip = AudioClip.fromFile({ name: 'video', blobUrl: '', transcodedAudio: history }, 1500, 1800, 1, true);
-    await expect(oldClip.blob()).rejects.toThrow('outside the converted portion');
-    revokeBlobUrl(dialog.blobUrl!);
-    expect(isActiveBlobUrl(history.blobUrl!)).toBe(true);
-    const newClip = AudioClip.fromFile(newerFile, 1500, 1800, 1, true);
-    const recorded = newClip.blob();
-    await createdAudio;
-    await vi.advanceTimersByTimeAsync(500);
-    await expect(recorded).resolves.toBeInstanceOf(Blob);
+        // Without an FFmpeg audio track and without MediaRecorder Opus, FileAudioData must not throw synchronously.
+        expect(supportsNativeAudioRecording()).toBe(false);
+        addBlobUrl('blob:live-song');
+        const unrecordable = AudioClip.fromFile({ name: 'song.mp3', blobUrl: 'blob:live-song' }, 0, 1_000, 1, false);
+        expect(unrecordable.error).toBe(AudioErrorCode.captureFailed);
+        await expect(unrecordable.blob()).rejects.toThrow();
+    } finally {
+        if (previousMediaRecorder !== undefined) {
+            (globalThis as { MediaRecorder?: unknown }).MediaRecorder = previousMediaRecorder;
+        }
+    }
 });

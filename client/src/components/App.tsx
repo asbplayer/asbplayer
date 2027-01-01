@@ -15,7 +15,6 @@ import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import { useWindowSize } from '@project/common/ui/hooks/use-window-size';
 import { useLocationHash } from '@project/common/ui/hooks/use-location-hash';
 import type {
-    FileModel,
     OpenStatisticsOverlayMessage,
     RequestLocalSubtitlesMessage,
     SubtitleModel,
@@ -30,7 +29,6 @@ import type {
     JumpToSubtitleMessage,
     DownloadImageMessage,
     DownloadAudioMessage,
-    CardTextFieldValues,
     RequestSubtitlesResponse,
     ConfirmedVideoDataSubtitleTrack,
     VideoDataSubtitleTrack,
@@ -58,7 +56,7 @@ import LandingPage from '@project/common/app/ui/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/ui/components/Player';
 import Player from '@project/common/app/ui/components/Player';
 import SettingsDialog from '@project/common/app/ui/components/SettingsDialog';
-import type { SeekRequest } from '@project/common/app/ui/components/VideoPlayer';
+import type { SeekRequest, VideoPlayerAnkiDialogRequest } from '@project/common/app/ui/components/VideoPlayer';
 import VideoPlayer from '@project/common/app/ui/components/VideoPlayer';
 import type { AlertColor } from '@mui/material/Alert';
 import type VideoChannel from '@project/common/app/services/video-channel';
@@ -66,7 +64,6 @@ import { addBlobUrl } from '@project/common/util/blob-url';
 import { useTranslation } from 'react-i18next';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
-import { useCardAudioSources } from '@project/common/app/ui/hooks/use-card-audio-sources';
 import { useI18n } from '@project/client/src/hooks/use-i18n';
 import { useDocumentThemeColor } from '@project/common/app/ui/hooks/use-document-theme-color';
 import { useAppKeyBinder } from '@project/common/app/ui/hooks/use-app-key-binder';
@@ -176,23 +173,14 @@ interface RenderVideoProps {
     searchParams: URLSearchParams;
     artworkUrl: string;
     supportsDictionaryPlayback: boolean;
+    audioTranscodeHost: AudioTranscodeHost;
     settingsProvider: SettingsProvider;
     settings: AsbplayerSettings;
     extension: ChromeExtension;
     miningContext: MiningContext;
     ankiDialogOpen: boolean;
     seekRequest?: SeekRequest;
-    onAnkiDialogRequest: (
-        videoFileUrl: string,
-        videoFileName: string,
-        transcodedAudio: FileModel['transcodedAudio'],
-        selectedAudioTrack: string | undefined,
-        playbackRate: number,
-        subtitle: SubtitleModel,
-        surroundingSubtitles: SubtitleModel[],
-        cardTextFieldValues: CardTextFieldValues,
-        timestamp: number
-    ) => void;
+    onAnkiDialogRequest: (request: VideoPlayerAnkiDialogRequest) => void;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     profile?: string;
     onAnkiDialogRewind: () => void;
@@ -368,7 +356,6 @@ function App({
     }, [extension, settingsProvider]);
     const {
         copyHistoryItems,
-        pendingCopyHistoryItems,
         refreshCopyHistory,
         deleteCopyHistoryItem,
         saveCopyHistoryItem,
@@ -453,13 +440,6 @@ function App({
     const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
     const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
     const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
-    const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
-    const retainCardAudioSource = useCardAudioSources([
-        ...copyHistoryItems,
-        ...pendingCopyHistoryItems,
-        ...exportingCards,
-        ...(ankiDialogOpen && ankiDialogCard ? [ankiDialogCard] : []),
-    ]);
     const miningContext = useMemo(() => new MiningContext(), []);
     const [settingsDialogOpen, setSettingsDialogOpen] = useState<boolean>(false);
     const [settingsDialogScrollToId, setSettingsDialogScrollToId] = useState<string>();
@@ -508,34 +488,17 @@ function App({
     );
 
     const handleAnkiDialogRequestFromVideoPlayer = useCallback(
-        (
-            videoFileUrl: string,
-            videoFileName: string,
-            transcodedAudio: FileModel['transcodedAudio'],
-            audioTrack: string | undefined,
-            playbackRate: number,
-            subtitle: SubtitleModel,
-            surroundingSubtitles: SubtitleModel[],
-            cardTextFieldValues: CardTextFieldValues,
-            timestamp: number
-        ) => {
-            const item = {
+        ({ file, subtitle, surroundingSubtitles, cardTextFieldValues, timestamp }: VideoPlayerAnkiDialogRequest) => {
+            handleAnkiDialogRequest({
                 subtitle,
                 surroundingSubtitles,
                 ...cardTextFieldValues,
                 timestamp: Date.now(),
                 id: uuidv4(),
-                subtitleFileName: videoFileName,
+                subtitleFileName: file.name,
                 mediaTimestamp: timestamp,
-                file: {
-                    name: videoFileName,
-                    blobUrl: videoFileUrl,
-                    audioTrack,
-                    playbackRate,
-                    transcodedAudio,
-                },
-            };
-            handleAnkiDialogRequest(item);
+                file,
+            });
         },
         [handleAnkiDialogRequest]
     );
@@ -636,7 +599,6 @@ function App({
                 id: card.id || uuidv4(),
             };
 
-            retainCardAudioSource(newCard);
             void saveCopyHistoryItemWithForcedCapture(newCard, forceCapture).catch(handleError);
 
             switch (postMineAction ?? PostMineAction.none) {
@@ -671,7 +633,6 @@ function App({
                         audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
                     }
 
-                    setExportingCards((cards) => [...cards, newCard]);
                     void handleAnkiDialogProceed({
                         text: extractText(card.subtitle, card.surroundingSubtitles),
                         track1: extractText(card.subtitle, card.surroundingSubtitles, 0),
@@ -695,7 +656,7 @@ function App({
                         customFieldValues: newCard.customFieldValues ?? {},
                         tags: settingsRef.current.tags,
                         mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
-                    }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                    });
                     break;
                 }
                 default:
@@ -704,7 +665,6 @@ function App({
         },
         [
             miningContext,
-            retainCardAudioSource,
             handleError,
             saveCopyHistoryItemWithForcedCapture,
             handleAnkiDialogProceed,
@@ -1704,6 +1664,7 @@ function App({
                             <RenderVideo
                                 supportsDictionaryPlayback={supportsDictionaryPlayback}
                                 artworkUrl={logoUrl}
+                                audioTranscodeHost={audioTranscodeHost}
                                 searchParams={searchParams}
                                 settingsProvider={settingsProvider}
                                 settings={settings}

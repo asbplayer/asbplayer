@@ -118,26 +118,15 @@ export interface CardModel extends CardTextFieldValues {
 }
 
 export interface FileModel {
+    readonly id?: string;
     readonly name: string;
     readonly blobUrl: string;
     readonly playbackRate?: number;
     readonly audioTrack?: string;
-    /** Session-scoped converted prefix captured when this card was mined. */
-    readonly transcodedAudio?: TranscodedAudioModel;
-}
-
-/** Immutable converted prefix and its state at the time an audio source is captured. */
-export interface TranscodedAudioState {
-    /** The original track cannot be recorded, including before conversion emits audio. */
-    readonly required: boolean;
-    readonly audio?: Blob;
-    readonly complete: boolean;
-}
-
-export interface TranscodedAudioModel {
-    /** Absent before any converted audio has been emitted; the original track must not be used. */
-    readonly blobUrl?: string;
-    readonly complete: boolean;
+    /** Set only when this card uses FFmpeg for audio capture. */
+    readonly ffmpegAudioTrackIndex?: number;
+    /** Set when required conversion failed or is unsupported so native capture does not record the original track. */
+    readonly audioUnavailable?: boolean;
 }
 
 export interface CopyHistoryItem extends CardModel {

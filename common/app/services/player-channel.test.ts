@@ -80,16 +80,34 @@ describe('PlayerChannel playback state', () => {
         };
         const owner = new VideoChannel(protocol);
         const received: unknown[] = [];
-        const audio = new Blob(['converted audio']);
+        const file = new File(['media'], 'episode.mkv');
 
-        // Conversion can start and finish before the playback frame attaches its listener.
-        owner.transcodedAudio({ state: 'transcoding', conversionId: 1, required: true, codecName: 'E-AC-3' });
-        owner.transcodedAudio({ audio, state: 'ready', conversionId: 1, required: true, codecName: 'E-AC-3' });
+        // Conversion can start before the playback frame attaches its listener.
+        owner.transcodedAudio({ state: 'pending', required: true, codecName: 'E-AC-3' });
+        owner.transcodedAudio({
+            state: 'on-demand',
+            conversionId: 1,
+            file,
+            trackIndex: 0,
+            ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
+            required: true,
+            codecName: 'E-AC-3',
+        });
         player.onTranscodedAudio((message) => received.push(message));
         player.requestTranscodedAudio();
         protocol.onMessage?.({ data: broadcastChannel.sent[0] });
 
-        expect(received).toEqual([{ required: true, audio, state: 'ready', conversionId: 1, codecName: 'E-AC-3' }]);
+        expect(received).toEqual([
+            {
+                required: true,
+                state: 'on-demand',
+                conversionId: 1,
+                file,
+                trackIndex: 0,
+                ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
+                codecName: 'E-AC-3',
+            },
+        ]);
 
         owner.transcodedAudio({ state: 'failed', required: true, codecName: 'E-AC-3' });
         expect(received.at(-1)).toEqual({ required: true, state: 'failed', codecName: 'E-AC-3' });
@@ -307,11 +325,11 @@ describe('PlayerChannel playback state', () => {
         channel.close();
     });
 
-    it('receives the encoded prefix, completion state, and supports clearing it', () => {
+    it('receives on-demand audio state and supports clearing it', () => {
         const channel = new PlayerChannel('test-channel');
         const broadcastChannel = TestBroadcastChannel.instance!;
         const received: unknown[] = [];
-        const audio = new Blob(['audio']);
+        const file = new File(['audio'], 'episode.mkv');
         channel.onTranscodedAudio((value) => received.push(value));
 
         broadcastChannel.onmessage?.(
@@ -319,8 +337,11 @@ describe('PlayerChannel playback state', () => {
                 data: {
                     command: 'transcodedAudio',
                     required: true,
-                    audio,
-                    state: 'transcoding',
+                    state: 'on-demand',
+                    conversionId: 1,
+                    file,
+                    trackIndex: 0,
+                    ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
                     codecName: 'E-AC-3',
                 },
             })
@@ -336,7 +357,15 @@ describe('PlayerChannel playback state', () => {
         );
 
         expect(received).toEqual([
-            { required: true, audio, state: 'transcoding', codecName: 'E-AC-3' },
+            {
+                required: true,
+                state: 'on-demand',
+                conversionId: 1,
+                file,
+                trackIndex: 0,
+                ffmpegClip: { source: { id: 'source-1', file }, trackIndex: 0 },
+                codecName: 'E-AC-3',
+            },
             { required: false, state: 'idle' },
         ]);
         channel.close();
