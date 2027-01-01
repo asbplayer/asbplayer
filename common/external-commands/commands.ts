@@ -1,4 +1,5 @@
 import type { AudioModel, MediaFragmentModel, SubtitleTrack } from '@project/common/model';
+import type { KeyBindName } from '@project/common/settings';
 
 export type { SubtitleTrack };
 
@@ -134,6 +135,29 @@ export interface GetPlaybackStateResponseBody {
     playbackState?: PlaybackState;
 }
 
+// Left out: shortcuts that need a real key press or a hovered word.
+export type ExternalShortcut = Exclude<
+    KeyBindName,
+    | 'toggleSidePanel'
+    | 'openStatistics'
+    | 'copyCurrentSubtitle'
+    | 'toggleHoveredTokenIgnored'
+    | `markHoveredToken${number}`
+>;
+
+export interface ShortcutCommand {
+    command: 'shortcut';
+    messageId: string;
+    body: {
+        name: ExternalShortcut;
+        mediaId?: string;
+    };
+}
+
+export interface ShortcutResponseBody {
+    executed: boolean;
+}
+
 // Also used by the WebSocket servers, which accept the legacy `{command, messageId, body}` framing.
 
 export type ExternalCommand =
@@ -143,7 +167,8 @@ export type ExternalCommand =
     | SeekTimestampCommand
     | GetBoundMediaCommand
     | GetSubtitlesCommand
-    | GetPlaybackStateCommand;
+    | GetPlaybackStateCommand
+    | ShortcutCommand;
 
 export interface ExternalCommandHandlers {
     onMineSubtitle: (command: MineSubtitleCommand) => Promise<boolean>;
@@ -153,4 +178,5 @@ export interface ExternalCommandHandlers {
     onGetBoundMedia: () => Promise<BoundMedia[]>;
     onGetSubtitles: (mediaId: string | undefined, trackNumbers: number[] | undefined) => Promise<SubtitleCue[]>;
     onGetPlaybackState: (mediaId: string | undefined) => Promise<PlaybackState | undefined>;
+    onShortcut: (command: ShortcutCommand) => Promise<boolean>;
 }

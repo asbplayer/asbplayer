@@ -15,6 +15,8 @@ import type {
     MineSubtitleCommand,
     MineSubtitleResponseBody,
     SeekTimestampCommand,
+    ShortcutCommand,
+    ShortcutResponseBody,
     SubtitleCue,
     SubtitleFile,
     SubtitleTrack,
@@ -301,6 +303,94 @@ export const getPlaybackStateResultSchema = z.object({
         .describe('Playback state of the media. Absent when no matching media is found.'),
 });
 
+export const shortcutNames = [
+    'cycleRecipesForward',
+    'cycleRecipesBackward',
+    'toggleRecipe1',
+    'toggleRecipe2',
+    'toggleRecipe3',
+    'toggleRecipe4',
+    'toggleRecipe5',
+    'toggleRecipe6',
+    'toggleRecipe7',
+    'toggleRecipe8',
+    'toggleRecipe9',
+    'toggleRecipe10',
+    'togglePlay',
+    'toggleAutoPause',
+    'toggleCondensedPlayback',
+    'toggleFastForwardPlayback',
+    'toggleSubtitles',
+    'toggleVideoSubtitleTrack1',
+    'toggleVideoSubtitleTrack2',
+    'toggleVideoSubtitleTrack3',
+    'toggleAsbplayerSubtitleTrack1',
+    'toggleAsbplayerSubtitleTrack2',
+    'toggleAsbplayerSubtitleTrack3',
+    'unblurAsbplayerTrack1',
+    'unblurAsbplayerTrack2',
+    'unblurAsbplayerTrack3',
+    'seekBackward',
+    'seekForward',
+    'seekToPreviousSubtitle',
+    'seekToNextSubtitle',
+    'seekToBeginningOfCurrentSubtitle',
+    'adjustOffsetToPreviousSubtitle',
+    'adjustOffsetToNextSubtitle',
+    'decreaseOffset',
+    'increaseOffset',
+    'resetOffset',
+    'decreasePlaybackRate',
+    'increasePlaybackRate',
+    'toggleRepeat',
+    'toggleSubtitleVisibility',
+    'cycleAutoPauseResumeMode',
+    'moveBottomSubtitlesUp',
+    'moveBottomSubtitlesDown',
+    'moveTopSubtitlesUp',
+    'moveTopSubtitlesDown',
+    'jumpToNextToken',
+    'jumpToPreviousToken',
+    'jumpToNextTokenStatus5',
+    'jumpToPreviousTokenStatus5',
+    'jumpToNextTokenStatus4',
+    'jumpToPreviousTokenStatus4',
+    'jumpToNextTokenStatus3',
+    'jumpToPreviousTokenStatus3',
+    'jumpToNextTokenStatus2',
+    'jumpToPreviousTokenStatus2',
+    'jumpToNextTokenStatus1',
+    'jumpToPreviousTokenStatus1',
+    'jumpToNextTokenStatus0',
+    'jumpToPreviousTokenStatus0',
+    'jumpToNextTokenState0',
+    'jumpToPreviousTokenState0',
+    'copySubtitle',
+    'ankiExport',
+    'updateLastCard',
+    'exportCard',
+    'takeScreenshot',
+    'toggleRecording',
+    'selectSubtitleTrack',
+] as const;
+
+export const shortcutParamsSchema = z.object({
+    name: z.enum(shortcutNames).describe('Name of the shortcut to run.'),
+    mediaId: z
+        .string()
+        .optional()
+        .describe('Optional media id from `get-bound-media`. Defaults to the active tab when omitted.'),
+});
+
+export const shortcutResultSchema = z.object({
+    executed: z
+        .boolean()
+        .describe(
+            'Whether the shortcut ran. `false` when no matching media is found, or when the shortcut has nothing ' +
+                'to act on (e.g. no subtitles are loaded).'
+        ),
+});
+
 export const getMiningHistoryParamsSchema = z.object({
     filter: z
         .object({
@@ -482,6 +572,19 @@ export const externalApiMethods = {
         resultSchema: getPlaybackStateResultSchema,
         resultDescription: 'The playback state of the media, if found.',
     },
+    shortcut: {
+        name: 'shortcut',
+        summary: 'Run an asbplayer shortcut by name.',
+        description:
+            'Does what pressing the shortcut does, whether or not it has a key assigned. Runs on the active ' +
+            "tab's media by default. Set `mediaId` to an ID returned by `get-bound-media` to target specific " +
+            'media. Streaming media only.\n\n' +
+            'Requires extension v1.26.0+.',
+        tags: [],
+        paramsSchema: shortcutParamsSchema,
+        resultSchema: shortcutResultSchema,
+        resultDescription: 'Whether the shortcut ran.',
+    },
     'get-mining-history': {
         name: 'get-mining-history',
         summary: "List cards stored in asbplayer's mining history",
@@ -610,6 +713,8 @@ export interface ExternalApiSchemaChecks {
     getPlaybackStateResult: ExpectTrue<
         MatchesSchema<typeof getPlaybackStateResultSchema, GetPlaybackStateResponseBody>
     >;
+    shortcutParams: ExpectTrue<MatchesSchema<typeof shortcutParamsSchema, ShortcutCommand['body']>>;
+    shortcutResult: ExpectTrue<MatchesSchema<typeof shortcutResultSchema, ShortcutResponseBody>>;
     playbackState: ExpectTrue<MatchesSchema<typeof playbackStateSchema, PlaybackState>>;
     boundMedia: ExpectTrue<MatchesSchema<typeof boundMediaSchema, BoundMedia>>;
     subtitleFile: ExpectTrue<MatchesSchema<typeof subtitleFileSchema, SubtitleFile>>;

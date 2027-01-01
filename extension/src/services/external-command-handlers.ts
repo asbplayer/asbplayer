@@ -12,12 +12,15 @@ import type {
     GetMiningHistoryCommand,
     GetMiningHistoryResponseBody,
     PlaybackState,
+    ExternalShortcut,
+    ShortcutCommand,
 } from '@project/common/external-commands';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
 import type {
     CardTextFieldValues,
     CopySubtitleMessage,
     ExtensionToVideoCommand,
+    Message,
     ToggleVideoSelectMessage,
 } from '@project/common';
 import { PostMineAction } from '@project/common';
@@ -31,6 +34,7 @@ import {
 } from '@project/extension/src/services/external-media-targets';
 import { requestSubtitlesFromVideoElement } from '@project/extension/src/services/request-video-element-subtitles';
 import { requestPlaybackStateFromVideoElement } from '@project/extension/src/services/request-video-element-playback-state';
+import { runVideoElementShortcut } from '@project/extension/src/services/run-video-element-shortcut';
 import { copyHistoryItemsToCards, filterByTracks, toSubtitleCues } from '@project/common/external-commands/util';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 
@@ -261,6 +265,40 @@ const getPlaybackState = async (
     return { currentTimeMs, paused, playbackRate, subtitlesRevision, sampledAt };
 };
 
+const browserShortcutMessages: { [name in ExternalShortcut]?: Message } = {
+    copySubtitle: { command: 'copy-subtitle', postMineAction: PostMineAction.none } as CopySubtitleMessage,
+    ankiExport: { command: 'copy-subtitle', postMineAction: PostMineAction.showAnkiDialog } as CopySubtitleMessage,
+    updateLastCard: { command: 'copy-subtitle', postMineAction: PostMineAction.updateLastCard } as CopySubtitleMessage,
+    exportCard: { command: 'copy-subtitle', postMineAction: PostMineAction.exportCard } as CopySubtitleMessage,
+    takeScreenshot: { command: 'take-screenshot' },
+    toggleRecording: { command: 'toggle-recording' },
+    selectSubtitleTrack: { command: 'toggle-video-select' },
+};
+
+const runShortcut = async (tabRegistry: TabRegistry, command: ShortcutCommand): Promise<boolean> => {
+    const { name, mediaId } = command.body;
+    const targets = (await resolveMediaTargets(tabRegistry, mediaId)).filter(isVideoElementTarget);
+    const message = browserShortcutMessages[name];
+
+    if (message !== undefined) {
+        const ready = targets.filter(({ videoElement }) => name === 'selectSubtitleTrack' || videoElement.synced);
+        await publishToVideoElements(tabRegistry, ready, (src) => ({
+            sender: 'asbplayer-extension-to-video',
+            message,
+            src,
+        }));
+        return ready.length > 0;
+    }
+
+    for (const { videoElement } of targets) {
+        if (await runVideoElementShortcut(videoElement.id, videoElement.src, name)) {
+            return true;
+        }
+    }
+
+    return false;
+};
+
 export const externalCommandHandlers = (
     settings: SettingsProvider,
     tabRegistry: TabRegistry,
@@ -273,4 +311,5 @@ export const externalCommandHandlers = (
     onGetBoundMedia: () => getBoundMedia(tabRegistry),
     onGetSubtitles: (mediaId, trackNumbers) => getSubtitles(tabRegistry, mediaId, trackNumbers),
     onGetPlaybackState: (mediaId) => getPlaybackState(tabRegistry, mediaId),
+    onShortcut: (command) => runShortcut(tabRegistry, command),
 });

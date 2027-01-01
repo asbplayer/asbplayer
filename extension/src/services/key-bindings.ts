@@ -8,9 +8,9 @@ import type {
     VideoToExtensionCommand,
 } from '@project/common';
 import { PlayMode } from '@project/common';
-import type { KeyBindSet } from '@project/common/settings';
+import type { KeyBindName, KeyBindSet } from '@project/common/settings';
 import { ApplyStrategy, TokenState } from '@project/common/settings';
-import { DefaultKeyBinder } from '@project/common/key-binder';
+import { NamedKeyBinder } from '@project/common/key-binder';
 import { findAdjacentTokenJumpMatch } from '@project/common/annotations/token-navigation';
 import { showTokenCollectionFeedback } from '@project/common/annotations/dom-token-feedback';
 import type { TokenSelectionLocation } from '@project/common/annotations/token-navigation';
@@ -21,7 +21,7 @@ import i18n from 'i18next';
 type Unbinder = (() => void) | false;
 
 export default class KeyBindings {
-    private _keyBinder: DefaultKeyBinder | undefined;
+    private _keyBinder: NamedKeyBinder | undefined;
 
     private _unbindRecipes?: () => void;
     private _unbindCopyCurrentSubtitle?: () => void;
@@ -58,9 +58,13 @@ export default class KeyBindings {
     }
 
     setKeyBindSet(context: Binding, keyBindSet: KeyBindSet) {
-        this._keyBinder = new DefaultKeyBinder(keyBindSet);
+        this._keyBinder = new NamedKeyBinder(keyBindSet);
         this.unbind();
         this.bind(context);
+    }
+
+    runShortcut(name: KeyBindName): boolean {
+        return this._keyBinder?.run(name) ?? false;
     }
 
     bind(context: Binding) {

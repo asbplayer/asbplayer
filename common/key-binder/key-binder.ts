@@ -1232,7 +1232,7 @@ export class DefaultKeyBinder implements KeyBinder {
         };
     }
 
-    private _bind(shortcut: string, capture: boolean, handler: (event: KeyboardEvent) => boolean) {
+    protected _bind(shortcut: string, capture: boolean, handler: (event: KeyboardEvent) => boolean) {
         let handled: boolean | undefined = undefined;
 
         const wrappedHandler = (event: KeyboardEvent) => {

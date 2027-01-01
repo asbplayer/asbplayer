@@ -3,6 +3,9 @@ import { PlayMode } from '@project/common';
 import { makeSubtitle, makeToken } from '@project/common/annotations/annotations-test-utils';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
 import { currentTokenSelectionLocation, selectTokenInRoot } from '@project/common/annotations/dom-token-selection';
+import { shortcutNames } from '@project/common/external-commands/external-api';
+import { NamedKeyBinder } from '@project/common/key-binder';
+import type { KeyBindSet } from '@project/common/settings';
 import { ApplyStrategy, defaultSettings, TokenStatus } from '@project/common/settings';
 import type Binding from '@project/extension/src/services/binding';
 import KeyBindings from '@project/extension/src/services/key-bindings';
@@ -38,6 +41,56 @@ describe('KeyBindings playback modes', () => {
         document.dispatchEvent(keydown);
 
         expect(togglePlayMode).toHaveBeenCalledWith(PlayMode.repeat);
+    });
+
+    it('runs every exposed page shortcut by name without a key', () => {
+        const context = {
+            synced: true,
+            video: { paused: false },
+            pause: vi.fn(),
+            subtitleController: {
+                subtitles: [makeSubtitle({ text: 'subtitle' })],
+                disabledSubtitleTracks: {} as Record<number, boolean>,
+                refreshShowingSubtitles: vi.fn(),
+            },
+        } as unknown as Binding;
+        const binding = new KeyBindings();
+        bindings.push(binding);
+        const noKeys = Object.fromEntries(
+            Object.keys(defaultSettings.keyBindSet).map((name) => [name, { keys: '' }])
+        ) as unknown as KeyBindSet;
+        binding.setKeyBindSet(context, noKeys);
+
+        expect(binding.runShortcut('togglePlay')).toBe(true);
+        expect(context.pause).toHaveBeenCalledOnce();
+        expect(binding.runShortcut('toggleVideoSubtitleTrack2')).toBe(true);
+        expect(context.subtitleController.disabledSubtitleTracks).toEqual({ 1: true });
+
+        context.subtitleController.subtitles = [];
+        expect(binding.runShortcut('toggleVideoSubtitleTrack2')).toBe(false);
+
+        binding.unbind();
+        expect(binding.runShortcut('togglePlay')).toBe(false);
+    });
+
+    it('binds every exposed shortcut that the browser does not handle', () => {
+        const browserShortcuts = [
+            'copySubtitle',
+            'ankiExport',
+            'updateLastCard',
+            'exportCard',
+            'takeScreenshot',
+            'toggleRecording',
+            'selectSubtitleTrack',
+        ];
+        const bind = vi.spyOn(NamedKeyBinder.prototype as any, '_bind');
+        const binding = new KeyBindings();
+        bindings.push(binding);
+        binding.setKeyBindSet({} as Binding, defaultSettings.keyBindSet);
+        const bound = bind.mock.calls.map(([name]) => name);
+        bind.mockRestore();
+
+        expect(shortcutNames.filter((name) => !bound.includes(name)).sort()).toEqual(browserShortcuts.sort());
     });
 
     it('ignores recipe shortcuts until subtitles are loaded and after they are cleared', () => {
