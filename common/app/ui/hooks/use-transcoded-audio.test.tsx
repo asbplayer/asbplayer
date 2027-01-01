@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client';
 import type { FileWithId } from '@project/common/file-selector';
 import { TestHost } from '@project/common/audio-transcode/test-host';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
+import { mpegTs } from '@project/common/media-probe/test-media';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -277,4 +278,34 @@ it('replaces the primary media source for unplayable Ogg audio and preserves tha
     expect(state()).toBe('failed');
     expect(output().getAttribute('data-replaces-media-source')).toBe('true');
     expect(output().getAttribute('data-probed-file-id')).toBe('podcast');
+});
+
+it('keeps replacesMediaSource enabled across explicit track switches and session restore on multi-track audio-only files', async () => {
+    const host = new TestHost();
+    const radioBytes = mpegTs({
+        streams: [
+            { streamType: 0x04, pid: 0x0102 },
+            { streamType: 0x0f, pid: 0x0103 },
+        ],
+    });
+    const radioFile: FileWithId = { id: 'radio-ts', file: new File([radioBytes], 'radio.ts') };
+
+    await render(radioFile, host);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe(String(0x0102));
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
+
+    // Switching tracks keeps replacesMediaSource true both while pending and once settled.
+    await render(radioFile, host, 0x0103);
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe(String(0x0103));
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
+
+    // Restoring directly with an explicit track choice also sets replacesMediaSource.
+    const restoredFile: FileWithId = { id: 'radio-ts-restored', file: new File([radioBytes], 'radio.ts') };
+    await render(restoredFile, host, 0x0103);
+    await waitForState('on-demand');
+    expect(output().getAttribute('data-track-index')).toBe(String(0x0103));
+    expect(output().getAttribute('data-replaces-media-source')).toBe('true');
 });

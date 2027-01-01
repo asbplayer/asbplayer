@@ -90,15 +90,19 @@ struct VideoRemuxSession {
         if (const int status = open_custom_input(this->input_buffer, size, this->input_io, this->input); status < 0) {
             return status;
         }
+        configure_mpegts_probe(this->input);
         if (const int status = avformat_find_stream_info(this->input, nullptr); status < 0) {
             return fail("Unable to inspect video streams", status);
         }
 
+        const bool is_mpegts = is_mpegts_format(this->input);
         uint32_t seen_video = 0;
         for (unsigned index = 0; index < this->input->nb_streams; ++index) {
             AVStream* stream = this->input->streams[index];
             if (!is_playback_video(stream)) continue;
-            if (seen_video == track_index) {
+            const bool matches = is_mpegts ? (stream->id >= 0 && static_cast<uint32_t>(stream->id) == track_index)
+                                           : (seen_video == track_index);
+            if (matches) {
                 this->input_stream = stream;
                 this->video_stream_index = static_cast<int>(index);
                 break;
@@ -121,14 +125,12 @@ struct VideoRemuxSession {
 
         // Only rebase MPEG-TS/M2TS arbitrary PCR/PTS offsets; MKV/MP4 stay zero-based (matching audio_stream.hpp and subtitles.hpp).
         this->origin = 0;
-        if (is_mpegts_format(this->input)) {
-            if (this->input->start_time != AV_NOPTS_VALUE) {
-                const int64_t start_ts =
-                    av_rescale_q(this->input->start_time, AV_TIME_BASE_Q, this->input_stream->time_base);
+        if (is_mpegts) {
+            const int64_t origin_us = resolve_mpegts_origin_us(this->input);
+            if (origin_us != AV_NOPTS_VALUE) {
+                const int64_t start_ts = av_rescale_q(origin_us, AV_TIME_BASE_Q, this->input_stream->time_base);
                 if (start_ts == AV_NOPTS_VALUE) return fail("Invalid video timeline", AVERROR_INVALIDDATA);
                 this->origin = start_ts;
-            } else if (this->input_stream->start_time != AV_NOPTS_VALUE) {
-                this->origin = this->input_stream->start_time;
             }
         }
         const double origin_seconds = this->origin * av_q2d(this->input_stream->time_base);

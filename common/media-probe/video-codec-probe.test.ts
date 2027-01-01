@@ -160,7 +160,7 @@ describe('MPEG-TS/M2TS videoRequiresRemux', () => {
         const blob = new Blob([bytes]);
 
         expect(await videoRequiresRemux(blob, signal())).toEqual({
-            trackIndex: 0,
+            trackIndex: 0x0101,
             codec: 'h264',
             mimeType: 'video/mp4; codecs="avc1.640028"',
         });
@@ -183,7 +183,7 @@ describe('MPEG-TS/M2TS videoRequiresRemux', () => {
         const blob = new Blob([bytes]);
 
         expect(await videoRequiresRemux(blob, signal())).toEqual({
-            trackIndex: 0,
+            trackIndex: 0x1011,
             codec: 'hevc',
             mimeType: 'video/mp4; codecs="hvc1.2.4.L150.90"',
         });
@@ -219,7 +219,7 @@ describe('MPEG-TS/M2TS videoRequiresRemux', () => {
         });
 
         expect(await videoRequiresRemux(new Blob([bytes]), signal())).toEqual({
-            trackIndex: 0,
+            trackIndex: 0x0201,
             codec: 'h264',
             mimeType: 'video/mp4; codecs="avc1.640028"',
         });
@@ -270,7 +270,38 @@ describe('MPEG-TS/M2TS videoRequiresRemux', () => {
 
         const combined = concat(base, headerOnlyPusi, teiPacket, scrambledPacket, continuationPacket);
         expect(await videoRequiresRemux(new Blob([combined]), signal())).toEqual({
-            trackIndex: 0,
+            trackIndex: 0x0101,
+            codec: 'h264',
+            mimeType: 'video/mp4; codecs="avc1.640028"',
+        });
+    });
+
+    it('probes past 4 MiB (up to 16 MiB) when the first SPS arrives late in a high-bitrate MPEG-TS stream', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+
+        const header = mpegTs({
+            streams: [{ streamType: 0x1b, pid: 0x0101 }],
+        });
+        // Insert ~4.5 MiB of null PID 0x1FFF packets before the first video PES containing the H.264 SPS.
+        const nullPacketCount = Math.ceil((4.5 * 1024 * 1024) / 188);
+        const padding = new Uint8Array(nullPacketCount * 188).fill(0xff);
+        for (let offset = 0; offset < padding.length; offset += 188) {
+            padding[offset] = 0x47;
+            padding[offset + 1] = 0x1f;
+            padding[offset + 2] = 0xff;
+            padding[offset + 3] = 0x10;
+        }
+        const spsPacket = new Uint8Array(188).fill(0xff);
+        spsPacket[0] = 0x47;
+        spsPacket[1] = 0x41; // PUSI=1, PID=0x0101
+        spsPacket[2] = 0x01;
+        spsPacket[3] = 0x10;
+        spsPacket.set([0x00, 0x00, 0x01, 0xe0, 0x00, 0x00, 0x80, 0x00, 0x00, ...h264AnnexBSps], 4);
+
+        const stream = concat(header, padding, spsPacket);
+        expect(await videoRequiresRemux(new Blob([stream]), signal())).toEqual({
+            trackIndex: 0x0101,
             codec: 'h264',
             mimeType: 'video/mp4; codecs="avc1.640028"',
         });

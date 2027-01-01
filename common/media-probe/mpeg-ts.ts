@@ -16,13 +16,18 @@ const tsAfcPayloadOnly = 1;
 const tsAfcAdaptationAndPayload = 3;
 const minSyncMatches = 4;
 const minShortFileSyncMatches = 2;
-const maxProbeBytes = 4 * 1024 * 1024;
+const maxProbeBytes = 16 * 1024 * 1024;
 const probeChunkBytes = 64 * 1024;
 const maxPsiSectionBytes = 4096;
 const minPsiSectionBytes = 8;
 const psiHeaderBytes = 3;
 const psiCrcBytes = 4;
+const psiSyntaxIndicatorFlag = 0x80;
 const psiCurrentNextFlag = 0x01;
+const tsContinuityCounterMask = 0x0f;
+const tsDiscontinuityFlag = 0x80;
+const crc32Mpeg2Poly = 0x04c11db7;
+const broadcastNonHdmvRegistrations = new Set(['GA94', 'CUEI', 'SCTE', 'DCII']);
 const patProgramEntryBytes = 4;
 const patHeaderBytes = 8;
 const pmtHeaderBytes = 12;
@@ -74,6 +79,7 @@ const streamTypeBlurayDtsExpressSecondary = 0xa2;
 const streamTypeVc1 = 0xea;
 
 interface MpegTsVideoTrack {
+    readonly pid: number;
     readonly codec: string;
     readonly codecId: string;
     /** 3-byte [profile_idc, constraint_flags, level_idc] extracted from H.264 Annex B SPS. */
@@ -83,6 +89,7 @@ interface MpegTsVideoTrack {
 }
 
 interface MpegTsAudioTrack {
+    readonly pid: number;
     readonly codec: string;
     readonly language?: string;
 }
@@ -141,13 +148,34 @@ const normalizeIso639Language = (bytes: Uint8Array, start: number): string | und
     return normalized === 'und' ? undefined : normalized;
 };
 
+/** Standard MPEG-2 Systems CRC-32/MPEG-2 (ISO/IEC 13818-1); valid complete PSI sections evaluate to 0. */
+const hasValidPsiCrc32 = (section: Uint8Array): boolean => {
+    if ((section[1] & psiSyntaxIndicatorFlag) === 0 || section.length < minPsiSectionBytes) return false;
+    let crc = 0xffffffff;
+    for (let i = 0; i < section.length; ++i) {
+        crc ^= section[i] << 24;
+        for (let bit = 0; bit < 8; ++bit) {
+            crc = crc & 0x80000000 ? ((crc << 1) ^ crc32Mpeg2Poly) >>> 0 : (crc << 1) >>> 0;
+        }
+    }
+    return crc === 0;
+};
+
 class PsiSectionAssembler {
     private buffer?: Uint8Array;
     private length = 0;
     private expected = 0;
+    private expectedCc?: number;
 
-    push(payload: Uint8Array, pusi: boolean): Uint8Array[] {
+    push(
+        payload: Uint8Array,
+        { pusi, cc, discontinuity }: { pusi: boolean; cc: number; discontinuity: boolean }
+    ): Uint8Array[] {
         const completed: Uint8Array[] = [];
+        const continuous = !discontinuity && this.expectedCc !== undefined && cc === this.expectedCc;
+        this.expectedCc = (cc + 1) & tsContinuityCounterMask;
+        if (!continuous && this.buffer) this.reset();
+
         let offset = 0;
         if (pusi) {
             if (!payload.length) {
@@ -204,6 +232,7 @@ class PsiSectionAssembler {
 const parsePatFirstPmtPid = (section: Uint8Array): number | undefined => {
     if (section[0] !== tableIdPat) return;
     if ((section[5] & psiCurrentNextFlag) === 0) return; // Ignore non-current sections.
+    if (!hasValidPsiCrc32(section)) return;
     const end = section.length - psiCrcBytes;
     for (let offset = patHeaderBytes; offset + patProgramEntryBytes <= end; offset += patProgramEntryBytes) {
         const programNumber = (section[offset] << 8) | section[offset + 1];
@@ -290,7 +319,7 @@ type ClassifiedStream =
 const classifyElementaryStream = (
     streamType: number,
     descriptors: ParsedDescriptors,
-    isHdmv: boolean
+    { isHdmv, hasBroadcastRegistration }: { isHdmv: boolean; hasBroadcastRegistration: boolean }
 ): ClassifiedStream | undefined => {
     switch (streamType) {
         case streamTypeH264:
@@ -316,8 +345,12 @@ const classifyElementaryStream = (
         case streamTypeAc3:
             return { kind: 'audio', codec: 'ac3', language: descriptors.language };
         case streamTypeDts:
-            // FFmpeg's plain .ts muxer emits 0x82 for DTS/DTS-HD without an HDMV program descriptor.
-            return { kind: 'audio', codec: 'dts', language: descriptors.language };
+            // FFmpeg's plain .ts muxer emits 0x82 for DTS without an HDMV descriptor, whereas ATSC/SCTE
+            // broadcasts reuse 0x82 for SCTE-27 subtitles under broadcast registration descriptors.
+            if (isHdmv || !hasBroadcastRegistration) {
+                return { kind: 'audio', codec: 'dts', language: descriptors.language };
+            }
+            break;
         case streamTypeDtsHdHra:
         case streamTypeDtsHdMa:
         case streamTypeBlurayDtsExpressSecondary:
@@ -326,8 +359,12 @@ const classifyElementaryStream = (
         case streamTypeMiscDts:
             return { kind: 'audio', codec: 'dts', language: descriptors.language };
         case streamTypeTruehd:
-            // FFmpeg's plain .ts muxer emits 0x83 for TrueHD without an HDMV program descriptor.
-            return { kind: 'audio', codec: 'truehd', language: descriptors.language };
+            // FFmpeg's plain .ts muxer emits 0x83 for TrueHD without an HDMV descriptor, whereas ATSC/SCTE
+            // broadcasts reuse 0x83 for DigiCipher/private data under broadcast registration descriptors.
+            if (isHdmv || !hasBroadcastRegistration) {
+                return { kind: 'audio', codec: 'truehd', language: descriptors.language };
+            }
+            break;
         case streamTypeBlurayEac3:
         case streamTypeBlurayEac3Secondary:
             if (isHdmv) return { kind: 'audio', codec: 'eac3', language: descriptors.language };
@@ -365,6 +402,7 @@ const classifyElementaryStream = (
 const parsePmt = (section: Uint8Array, isM2ts: boolean): ParsedPmt | undefined => {
     if (section[0] !== tableIdPmt || section.length < pmtMinSectionBytes) return;
     if ((section[5] & psiCurrentNextFlag) === 0) return;
+    if (!hasValidPsiCrc32(section)) return;
     const end = section.length - psiCrcBytes;
     const programInfoLength = ((section[10] & 0x0f) << 8) | section[11];
     const programInfoEnd = pmtHeaderBytes + programInfoLength;
@@ -375,6 +413,9 @@ const parsePmt = (section: Uint8Array, isM2ts: boolean): ParsedPmt | undefined =
         isM2ts ||
         programDescriptors.registrations.includes('HDMV') ||
         programDescriptors.registrations.includes('HDPR');
+    const programHasBroadcastRegistration = programDescriptors.registrations.some((reg) =>
+        broadcastNonHdmvRegistrations.has(reg)
+    );
 
     const videoTracks: MutableVideoTrack[] = [];
     const audioTracks: MpegTsAudioTrack[] = [];
@@ -390,14 +431,17 @@ const parsePmt = (section: Uint8Array, isM2ts: boolean): ParsedPmt | undefined =
         const descriptors = parseDescriptors(section, offset + pmtStreamEntryHeaderBytes, esEnd);
         offset = esEnd;
 
-        const classified = classifyElementaryStream(streamType, descriptors, isHdmv);
+        const hasBroadcastRegistration =
+            programHasBroadcastRegistration ||
+            descriptors.registrations.some((reg) => broadcastNonHdmvRegistrations.has(reg));
+        const classified = classifyElementaryStream(streamType, descriptors, { isHdmv, hasBroadcastRegistration });
         if (!classified) continue;
 
         if (classified.kind === 'video') {
             const codecId = `mpegts:0x${streamType.toString(16).padStart(2, '0')}`;
             videoTracks.push({ pid: esPid, codec: classified.codec, codecId });
         } else if (classified.kind === 'audio') {
-            audioTracks.push({ codec: classified.codec, language: classified.language });
+            audioTracks.push({ pid: esPid, codec: classified.codec, language: classified.language });
         } else {
             subtitleTracks.push({ pid: esPid, codec: classified.codec, language: classified.language });
         }
@@ -453,7 +497,8 @@ const extractSpsMetadata = (
 };
 
 const toContainer = ({ videoTracks, audioTracks, subtitleTracks }: ParsedPmt): MpegTsContainer => ({
-    videoTracks: videoTracks.map(({ codec, codecId, avcProfileBytes, hevcProfileTierLevel }) => ({
+    videoTracks: videoTracks.map(({ pid, codec, codecId, avcProfileBytes, hevcProfileTierLevel }) => ({
+        pid,
         codec,
         codecId,
         avcProfileBytes,
@@ -464,9 +509,9 @@ const toContainer = ({ videoTracks, audioTracks, subtitleTracks }: ParsedPmt): M
 });
 
 /**
- * Single-pass scan over the first 4 MiB in three stages:
+ * Single-pass scan over the first 16 MiB in three stages:
  * 1. Detect 188-byte TS vs 192-byte M2TS sync stride.
- * 2. Reassemble PAT -> PMT sections (with HDMV registration gating for Blu-ray private stream types).
+ * 2. Reassemble CRC-validated PAT -> PMT sections (with HDMV registration gating for Blu-ray private stream types).
  * 3. Inspect primary H.264/HEVC video PES payloads until an Annex B SPS yields profile/tier/level bytes.
  */
 const probeMpegTsInternal = async (reader: ByteReader): Promise<MpegTsContainer | undefined> => {
@@ -500,16 +545,24 @@ const probeMpegTsInternal = async (reader: ByteReader): Promise<MpegTsContainer 
             const pusi = (chunk[tsStart + 1] & tsPusiFlag) !== 0;
             const pid = ((chunk[tsStart + 1] & tsPidHighMask) << 8) | chunk[tsStart + 2];
             const afc = (chunk[tsStart + 3] >> tsAfcShift) & tsAfcMask;
+            const cc = chunk[tsStart + 3] & tsContinuityCounterMask;
             if (afc !== tsAfcPayloadOnly && afc !== tsAfcAdaptationAndPayload) continue;
 
             let payloadOffset = tsStart + tsHeaderBytes;
-            if (afc === tsAfcAdaptationAndPayload) payloadOffset += 1 + chunk[payloadOffset];
+            let discontinuity = false;
+            if (afc === tsAfcAdaptationAndPayload) {
+                const adaptationLength = chunk[payloadOffset];
+                if (adaptationLength > 0 && payloadOffset + 1 < tsStart + tsPacketSize) {
+                    discontinuity = (chunk[payloadOffset + 1] & tsDiscontinuityFlag) !== 0;
+                }
+                payloadOffset += 1 + adaptationLength;
+            }
             const packetEnd = tsStart + tsPacketSize;
             if (payloadOffset >= packetEnd) continue;
             const payload = chunk.subarray(payloadOffset, packetEnd);
 
             if (pmtPid === undefined && pid === pidPat) {
-                for (const section of patAssembler.push(payload, pusi)) {
+                for (const section of patAssembler.push(payload, { pusi, cc, discontinuity })) {
                     pmtPid = parsePatFirstPmtPid(section);
                     if (pmtPid !== undefined) break;
                 }
@@ -517,7 +570,7 @@ const probeMpegTsInternal = async (reader: ByteReader): Promise<MpegTsContainer 
             }
 
             if (!parsedPmt && pmtPid !== undefined && pid === pmtPid) {
-                for (const section of pmtAssembler.push(payload, pusi)) {
+                for (const section of pmtAssembler.push(payload, { pusi, cc, discontinuity })) {
                     parsedPmt = parsePmt(section, isM2ts);
                     if (!parsedPmt) continue;
                     // Only probe SPS for the primary video track so Blu-ray PiP secondary tracks don't force a full scan.

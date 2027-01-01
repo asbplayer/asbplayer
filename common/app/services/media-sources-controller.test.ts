@@ -16,7 +16,7 @@ import type {
     ExtractedSubtitleFile,
     SubtitleExtractionOptions,
 } from '@project/common/embedded-subtitles/subtitle-source';
-import { element, mkv, mkvTrack } from '@project/common/media-probe/test-media';
+import { element, mkv, mkvTrack, mpegTs } from '@project/common/media-probe/test-media';
 import SubtitleReader from '@project/common/subtitle-reader/subtitle-reader';
 import { subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import type { SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
@@ -1207,5 +1207,33 @@ it('requires explicit audio track selection when a multi-audio MKV needs video r
     } finally {
         canPlayType.mockRestore();
         vi.unstubAllGlobals();
+    }
+});
+
+it('requires explicit audio track selection for multi-track audio-only files that replace the primary source', async () => {
+    const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe');
+    try {
+        const tsBytes = Uint8Array.from(
+            mpegTs({
+                streams: [
+                    { streamType: 0x04, pid: 0x0102 },
+                    { streamType: 0x0f, pid: 0x0103 },
+                ],
+            })
+        ).buffer;
+        const file = new File([], 'radio.ts', { lastModified: 1 });
+        Object.defineProperty(file, 'size', { value: tsBytes.byteLength });
+        file.slice = (start = 0, end = tsBytes.byteLength) =>
+            ({ arrayBuffer: async () => tsBytes.slice(start, end) }) as Blob;
+        const radioTs: FileWithId = { id: 'radio-multi-audio', file };
+
+        controller.importManualFiles([radioTs]);
+        await flush();
+
+        expect(controller.getState().picker.open).toBe(true);
+        expect(controller.getState().picker.audioTracks?.map((t) => t.trackIndex)).toEqual([0x0102, 0x0103]);
+        expect(controller.getState().picker.requireAudioTrackSelection).toBe(true);
+    } finally {
+        canPlayType.mockRestore();
     }
 });

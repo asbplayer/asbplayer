@@ -732,11 +732,14 @@ inline const char* extract_subtitles(double size, const uint32_t* track_keys, si
     const bool is_mpegts = is_mpegts_format(input.format);
     int64_t origin_ms = 0;
     if (is_mpegts) {
+        configure_mpegts_probe(input.format);
         error = avformat_find_stream_info(input.format, nullptr);
         if (error < 0) return subtitle_failure("Could not inspect subtitle input", error);
-        if (input.format->start_time != AV_NOPTS_VALUE) {
-            const int64_t start_ms = av_rescale_q(input.format->start_time, AV_TIME_BASE_Q, milliseconds);
-            if (start_ms != AV_NOPTS_VALUE && start_ms > 0) origin_ms = start_ms;
+        const int64_t origin_us = resolve_mpegts_origin_us(input.format);
+        if (origin_us != AV_NOPTS_VALUE) {
+            const int64_t start_ms = av_rescale_q(origin_us, AV_TIME_BASE_Q, milliseconds);
+            if (start_ms == AV_NOPTS_VALUE) return subtitle_failure("Invalid subtitle timeline", AVERROR_INVALIDDATA);
+            origin_ms = start_ms;
         }
     }
     const bool by_stream_id = mp4 || is_mpegts;

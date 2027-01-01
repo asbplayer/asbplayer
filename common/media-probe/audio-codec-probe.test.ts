@@ -5,6 +5,7 @@ import {
     audioTrackRequiringTranscode,
     isFfmpegAudioCodecSupported,
     probeAudioTracks,
+    resolveAudioTranscodeTrack,
 } from '@project/common/media-probe/audio-codec-probe';
 import {
     mkv,
@@ -14,6 +15,7 @@ import {
     box as metadataBox,
     mp4Track,
     mpegTs,
+    crc32Mpeg2,
     tsIso639Descriptor,
     tsRegistrationDescriptor,
 } from '@project/common/media-probe/test-media';
@@ -139,17 +141,19 @@ const trak = (handler: string, sampleEntry: Uint8Array, name = new Uint8Array())
 
 const isoBmffFile = ({
     audioSampleFormats,
+    withVideoTrack = true,
     moovAtEnd = false,
     paddingBoxes = 0,
 }: {
     audioSampleFormats: string[];
+    withVideoTrack?: boolean;
     moovAtEnd?: boolean;
     paddingBoxes?: number;
 }) => {
     const moov = box(
         'moov',
         concat(
-            trak('vide', box('avc1', new Uint8Array(20))),
+            ...(withVideoTrack ? [trak('vide', box('avc1', new Uint8Array(20)))] : []),
             ...audioSampleFormats.map((format) => trak('soun', box(format, new Uint8Array(28))))
         )
     );
@@ -308,6 +312,7 @@ describe('audioTrackRequiringTranscode', () => {
                           box(
                               'moov',
                               concat(
+                                  trak('vide', box('avc1', new Uint8Array(20))),
                                   trak('sbtl', box('tx3g', new Uint8Array()), title),
                                   trak('soun', box('ec-3', new Uint8Array(28)))
                               )
@@ -395,6 +400,7 @@ describe('audioTrackRequiringTranscode', () => {
         expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(objectType, 0)), signal())).toEqual({
             trackIndex: 0,
             codec,
+            replacesMediaSource: true,
         });
     });
 
@@ -403,6 +409,7 @@ describe('audioTrackRequiringTranscode', () => {
         expect(await audioTrackRequiringTranscode(blobOf(mp4aFile(0xa9, 0xe0)), signal())).toEqual({
             trackIndex: 0,
             codec: 'dts',
+            replacesMediaSource: true,
         });
     });
 
@@ -436,6 +443,7 @@ describe('audioTrackRequiringTranscode', () => {
     it('prefers the Matroska default audio track when none are browser-decodable', async () => {
         playsContainersButNoDolby();
         const withDefaultSecond = mkv(
+            mkvTrack(1, 'V_MPEG4/ISO/AVC'),
             mkvTrack(2, 'A_EAC3', element('88', new Uint8Array([0]))),
             mkvTrack(2, 'A_DTS', element('88', new Uint8Array([1])))
         );
@@ -445,6 +453,7 @@ describe('audioTrackRequiringTranscode', () => {
         });
 
         const allNonDefault = mkv(
+            mkvTrack(1, 'V_MPEG4/ISO/AVC'),
             mkvTrack(2, 'A_EAC3', element('88', new Uint8Array([0]))),
             mkvTrack(2, 'A_DTS', element('88', new Uint8Array([0])))
         );
@@ -552,6 +561,79 @@ describe('audioTrackRequiringTranscode', () => {
             codec: 'tta',
         });
     });
+
+    it('requests primary-source replacement for unplayable audio-only MP4, MKV, and MPEG-TS files', async () => {
+        playsContainersButNoDolby();
+        const alacM4a = blobOf(isoBmffFile({ audioSampleFormats: ['alac'], withVideoTrack: false }));
+        expect(await audioTrackRequiringTranscode(alacM4a, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'alac',
+            replacesMediaSource: true,
+        });
+
+        const wavpackMka = blobOf(matroskaFile({ audioCodecIds: ['A_WAVPACK4', 'A_TTA1'], withVideoTrack: false }));
+        expect(await audioTrackRequiringTranscode(wavpackMka, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'wavpack',
+            replacesMediaSource: true,
+        });
+        expect(await resolveAudioTranscodeTrack(wavpackMka, 1, signal())).toMatchObject({
+            trackIndex: 1,
+            codec: 'tta',
+            replacesMediaSource: true,
+        });
+
+        // Audio-only MKV on Safari (cannot play video/x-matroska) replaces primary source even for AAC.
+        playsContainersButNoDolby(['video/mp4']);
+        const safariMka = blobOf(matroskaFile({ audioCodecIds: ['A_AAC', 'A_OPUS'], withVideoTrack: false }));
+        expect(await audioTrackRequiringTranscode(safariMka, signal())).toEqual({
+            trackIndex: 0,
+            codec: 'aac',
+            replacesMediaSource: true,
+        });
+        expect(await resolveAudioTranscodeTrack(safariMka, 1, signal())).toMatchObject({
+            trackIndex: 1,
+            codec: 'opus',
+            replacesMediaSource: true,
+        });
+
+        // Audio-only MPEG-TS (DVB radio) replaces primary source on all browsers even when video/mp2t reports maybe.
+        playsContainersButNoDolby(['video/x-matroska', 'video/mp4', 'video/mp2t']);
+        const radioTs = blobOf(
+            mpegTs({
+                streams: [
+                    { streamType: 0x04, pid: 0x0102, descriptors: tsIso639Descriptor('jpn') },
+                    { streamType: 0x0f, pid: 0x0103, descriptors: tsIso639Descriptor('eng') },
+                ],
+            })
+        );
+        expect(await audioTrackRequiringTranscode(radioTs, signal())).toEqual({
+            trackIndex: 0x0102,
+            codec: 'mp2',
+            replacesMediaSource: true,
+        });
+        expect(await resolveAudioTranscodeTrack(radioTs, 0x0103, signal())).toEqual({
+            trackIndex: 0x0103,
+            codec: 'aac',
+            language: 'eng',
+            replacesMediaSource: true,
+        });
+
+        // Video+audio files keep replacesMediaSource unset on explicit track selection.
+        const videoMkv = blobOf(matroskaFile({ audioCodecIds: ['A_AAC', 'A_EAC3'], withVideoTrack: true }));
+        expect(await resolveAudioTranscodeTrack(videoMkv, 1, signal())).toEqual({
+            trackIndex: 1,
+            codec: 'eac3',
+            isDefault: true,
+            language: 'eng',
+        });
+    });
+
+    it('skips transcoding when the audio codec is unsupported by FFmpeg', async () => {
+        playsContainersButNoDolby(['video/mp4']);
+        const unsupportedMka = blobOf(matroskaFile({ audioCodecIds: ['A_REAL/COOK'], withVideoTrack: false }));
+        expect(await audioTrackRequiringTranscode(unsupportedMka, signal())).toBeUndefined();
+    });
 });
 
 describe('audioCodecDisplayName', () => {
@@ -561,6 +643,8 @@ describe('audioCodecDisplayName', () => {
         expect(audioCodecDisplayName('truehd')).toBe('Dolby TrueHD');
         expect(audioCodecDisplayName('wavpack')).toBe('WavPack');
         expect(audioCodecDisplayName('pcm_bluray')).toBe('Blu-ray LPCM');
+        expect(audioCodecDisplayName('pcm_alaw')).toBe('PCM A-law');
+        expect(audioCodecDisplayName('pcm_mulaw')).toBe('PCM μ-law');
         expect(audioCodecDisplayName('aac_latm')).toBe('AAC-LATM');
     });
 
@@ -669,12 +753,12 @@ describe('audio track discovery', () => {
             ],
         });
         expect(await probeAudioTracks(blobOf(m2tsBytes), signal())).toEqual([
-            { trackIndex: 0, codec: 'pcm_bluray', language: 'jpn' },
-            { trackIndex: 1, codec: 'ac3', language: 'eng' },
-            { trackIndex: 2, codec: 'dts' },
-            { trackIndex: 3, codec: 'truehd' },
-            { trackIndex: 4, codec: 'eac3' },
-            { trackIndex: 5, codec: 'dts' },
+            { trackIndex: 0x1100, codec: 'pcm_bluray', language: 'jpn' },
+            { trackIndex: 0x1101, codec: 'ac3', language: 'eng' },
+            { trackIndex: 0x1102, codec: 'dts' },
+            { trackIndex: 0x1103, codec: 'truehd' },
+            { trackIndex: 0x1104, codec: 'eac3' },
+            { trackIndex: 0x1105, codec: 'dts' },
         ]);
 
         const broadcastTs = mpegTs({
@@ -702,42 +786,46 @@ describe('audio track discovery', () => {
             ],
         });
         expect(await probeAudioTracks(blobOf(broadcastTs), signal())).toEqual([
-            { trackIndex: 0, codec: 'aac', language: 'jpn' },
-            { trackIndex: 1, codec: 'aac_latm' },
-            { trackIndex: 2, codec: 'dts', language: 'ger' },
-            { trackIndex: 3, codec: 'truehd', language: 'eng' },
-            { trackIndex: 4, codec: 'eac3' },
-            { trackIndex: 5, codec: 'dts' },
-            { trackIndex: 6, codec: 'ac3' },
-            { trackIndex: 7, codec: 'eac3' },
-            { trackIndex: 8, codec: 'dts' },
-            { trackIndex: 9, codec: 'opus' },
+            { trackIndex: 0x0102, codec: 'aac', language: 'jpn' },
+            { trackIndex: 0x0103, codec: 'aac_latm' },
+            { trackIndex: 0x010e, codec: 'dts', language: 'ger' },
+            { trackIndex: 0x010f, codec: 'truehd', language: 'eng' },
+            { trackIndex: 0x0106, codec: 'eac3' },
+            { trackIndex: 0x0107, codec: 'dts' },
+            { trackIndex: 0x0108, codec: 'ac3' },
+            { trackIndex: 0x0109, codec: 'eac3' },
+            { trackIndex: 0x010a, codec: 'dts' },
+            { trackIndex: 0x010b, codec: 'opus' },
+        ]);
+
+        // ATSC/SCTE broadcast streams reuse 0x82/0x83 for SCTE-27/private data under broadcast registration descriptors.
+        const atscBroadcastTs = mpegTs({
+            programDescriptors: tsRegistrationDescriptor('GA94'),
+            streams: [
+                { streamType: 0x1b, pid: 0x0101 },
+                { streamType: 0x81, pid: 0x0102 },
+                { streamType: 0x82, pid: 0x0103 },
+                { streamType: 0x83, pid: 0x0104 },
+            ],
+        });
+        expect(await probeAudioTracks(blobOf(atscBroadcastTs), signal())).toEqual([
+            { trackIndex: 0x0102, codec: 'ac3' },
         ]);
     });
 
     it('emits both PSI sections when a PUSI packet finishes a prior section via pointer > 0 and starts the next', async () => {
-        const crc32Mpeg = (bytes: Uint8Array) => {
-            let crc = 0xffffffff;
-            for (const byte of bytes) {
-                crc ^= byte << 24;
-                for (let bit = 0; bit < 8; ++bit) {
-                    crc = crc & 0x80000000 ? ((crc << 1) ^ 0x04c11db7) >>> 0 : (crc << 1) >>> 0;
-                }
-            }
-            return crc >>> 0;
-        };
         const buildSection = (tableId: number, body: Uint8Array) => {
             const len = body.length + 4;
             const withoutCrc = concat([tableId, 0xb0 | ((len >> 8) & 0x0f), len & 0xff], body);
-            const crc = crc32Mpeg(withoutCrc);
+            const crc = crc32Mpeg2(withoutCrc);
             return concat(withoutCrc, [(crc >>> 24) & 0xff, (crc >>> 16) & 0xff, (crc >>> 8) & 0xff, crc & 0xff]);
         };
-        const tsPacket = (pid: number, payload: Uint8Array, pusi: boolean) => {
+        const tsPacket = (pid: number, payload: Uint8Array, pusi: boolean, cc = 0) => {
             const packet = new Uint8Array(188).fill(0xff);
             packet[0] = 0x47;
             packet[1] = (pusi ? 0x40 : 0x00) | ((pid >> 8) & 0x1f);
             packet[2] = pid & 0xff;
-            packet[3] = 0x10;
+            packet[3] = 0x10 | (cc & 0x0f);
             packet.set(payload.subarray(0, 184), 4);
             return packet;
         };
@@ -753,19 +841,75 @@ describe('audio track discovery', () => {
             new Uint8Array([0x00, 0x01, 0xc1, 0x00, 0x00, 0xe1, 0x01, 0xf0, 0x00, 0x0f, 0xe1, 0x02, 0xf0, 0x00])
         );
         const tailLen = nonCurrentPmt.length - 183;
-        const pmtPkt1 = tsPacket(0x0100, concat([0x00], nonCurrentPmt.subarray(0, 183)), true);
-        const pmtPkt2 = tsPacket(0x0100, concat([tailLen], nonCurrentPmt.subarray(183), currentPmt), true);
-        const patPkt = tsPacket(0x0000, concat([0x00], pat), true);
-        const padPkt = tsPacket(0x1fff, new Uint8Array(0), false);
+        const pmtPkt1 = tsPacket(0x0100, concat([0x00], nonCurrentPmt.subarray(0, 183)), true, 0);
+        const pmtPkt2 = tsPacket(0x0100, concat([tailLen], nonCurrentPmt.subarray(183), currentPmt), true, 1);
+        const patPkt = tsPacket(0x0000, concat([0x00], pat), true, 0);
+        const padPkt = tsPacket(0x1fff, new Uint8Array(0), false, 0);
 
         const stream = concat(patPkt, pmtPkt1, pmtPkt2, padPkt);
-        expect(await probeAudioTracks(blobOf(stream), signal())).toEqual([{ trackIndex: 0, codec: 'aac' }]);
+        expect(await probeAudioTracks(blobOf(stream), signal())).toEqual([{ trackIndex: 0x0102, codec: 'aac' }]);
+    });
+
+    it('rejects PSI sections with bad CRC-32 or continuity discontinuities and recovers on the next clean repeat', async () => {
+        const buildSection = (tableId: number, body: Uint8Array) => {
+            const len = body.length + 4;
+            const withoutCrc = concat([tableId, 0xb0 | ((len >> 8) & 0x0f), len & 0xff], body);
+            const crc = crc32Mpeg2(withoutCrc);
+            return concat(withoutCrc, [(crc >>> 24) & 0xff, (crc >>> 16) & 0xff, (crc >>> 8) & 0xff, crc & 0xff]);
+        };
+        const tsPacket = (pid: number, payload: Uint8Array, pusi: boolean, cc: number) => {
+            const packet = new Uint8Array(188).fill(0xff);
+            packet[0] = 0x47;
+            packet[1] = (pusi ? 0x40 : 0x00) | ((pid >> 8) & 0x1f);
+            packet[2] = pid & 0xff;
+            packet[3] = 0x10 | (cc & 0x0f);
+            packet.set(payload.subarray(0, 184), 4);
+            return packet;
+        };
+
+        const validPat = buildSection(0x00, new Uint8Array([0x00, 0x01, 0xc1, 0x00, 0x00, 0x00, 0x01, 0xe1, 0x00]));
+        const badCrcPat = new Uint8Array(validPat);
+        badCrcPat[badCrcPat.length - 1] ^= 0xff;
+
+        const bogusPmt = buildSection(
+            0x02,
+            new Uint8Array([0x00, 0x01, 0xc1, 0x00, 0x00, 0xe1, 0x01, 0xf0, 0x00, 0x81, 0xe1, 0x09, 0xf0, 0x00])
+        );
+        const badCrcPmt = new Uint8Array(bogusPmt);
+        badCrcPmt[badCrcPmt.length - 1] ^= 0x01;
+
+        // Multi-packet PMT broken by a CC jump (0 -> 2), followed by a clean repeat (CC 3 -> 4).
+        const padDesc = new Uint8Array(190);
+        for (let offset = 0; offset < 186; offset += 6) {
+            padDesc[offset] = 0x88;
+            padDesc[offset + 1] = 0x04;
+        }
+        const longPmt = buildSection(
+            0x02,
+            concat(
+                [0x00, 0x01, 0xc1, 0x00, 0x00, 0xe1, 0x01, 0xf0 | ((186 >> 8) & 0x0f), 186 & 0xff],
+                padDesc.subarray(0, 186),
+                [0x0f, 0xe1, 0x02, 0xf0, 0x00]
+            )
+        );
+        const stream = concat(
+            tsPacket(0x0000, concat([0x00], badCrcPat), true, 0),
+            tsPacket(0x0000, concat([0x00], validPat), true, 1),
+            tsPacket(0x0100, concat([0x00], badCrcPmt), true, 0),
+            tsPacket(0x0100, concat([0x00], longPmt.subarray(0, 183)), true, 1),
+            tsPacket(0x0100, longPmt.subarray(183), false, 3), // CC jump 1 -> 3 must drop section!
+            tsPacket(0x0100, concat([0x00], longPmt.subarray(0, 183)), true, 4),
+            tsPacket(0x0100, longPmt.subarray(183), false, 5)
+        );
+        expect(await probeAudioTracks(blobOf(stream), signal())).toEqual([{ trackIndex: 0x0102, codec: 'aac' }]);
     });
     it('reports supported vs unsupported FFmpeg audio codecs', () => {
         expect(isFfmpegAudioCodecSupported('aac')).toBe(true);
         expect(isFfmpegAudioCodecSupported('opus')).toBe(true);
         expect(isFfmpegAudioCodecSupported('flac')).toBe(true);
         expect(isFfmpegAudioCodecSupported('pcm')).toBe(true);
+        expect(isFfmpegAudioCodecSupported('pcm_alaw')).toBe(true);
+        expect(isFfmpegAudioCodecSupported('pcm_mulaw')).toBe(true);
         expect(isFfmpegAudioCodecSupported('adpcm')).toBe(true);
         expect(isFfmpegAudioCodecSupported('pcm_bluray')).toBe(true);
         expect(isFfmpegAudioCodecSupported('aac_latm')).toBe(true);
@@ -862,6 +1006,12 @@ describe('standalone audio containers', () => {
         expect(await probeAudioTracks(blobOf(oggFile(ascii('OpusHead'))), signal())).toEqual([
             { trackIndex: 0, codec: 'opus' },
         ]);
+        expect(await probeAudioTracks(blobOf(wavFile(0x0006)), signal())).toEqual([
+            { trackIndex: 0, codec: 'pcm_alaw' },
+        ]);
+        expect(await probeAudioTracks(blobOf(wavFile(0x0007)), signal())).toEqual([
+            { trackIndex: 0, codec: 'pcm_mulaw' },
+        ]);
         expect(await probeAudioTracks(blobOf(oggFile(concat([0x7f], ascii('FLAC'), [0, 0, 0]))), signal())).toEqual([
             { trackIndex: 0, codec: 'flac' },
         ]);
@@ -924,5 +1074,81 @@ describe('standalone audio containers', () => {
             await audioTrackRequiringTranscode(blobOf(oggFile(concat([0x01], ascii('vorbis'), [0]))), signal())
         ).toBeUndefined();
         expect(await audioTrackRequiringTranscode(blobOf(oggFile(ascii('OpusHead'))), signal())).toBeUndefined();
+    });
+
+    it('requests primary-source replacement for non-PCM WAV variants and raw MP1/MP2 audio', async () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) =>
+            mime === 'audio/wav' || mime === 'audio/mpeg' ? 'probably' : ''
+        );
+
+        for (const [tag, codec] of [
+            [0x0002, 'adpcm'],
+            [0x0011, 'adpcm'],
+            [0x0006, 'pcm_alaw'],
+            [0x0007, 'pcm_mulaw'],
+            [0x0055, 'mp3'],
+        ] as const) {
+            expect(await audioTrackRequiringTranscode(blobOf(wavFile(tag)), signal())).toEqual({
+                trackIndex: 0,
+                codec,
+                replacesMediaSource: true,
+            });
+        }
+        // Standard PCM WAV stays native.
+        expect(await audioTrackRequiringTranscode(blobOf(wavFile(0x0001)), signal())).toBeUndefined();
+
+        // MPEG-1 Layer II (mp2), 128 kbps (bitrateIndex=8), 44.1 kHz -> 417 bytes/frame.
+        const mp2Frame = () => {
+            const frame = new Uint8Array(417);
+            frame[0] = 0xff;
+            frame[1] = 0xfd;
+            frame[2] = 0x80;
+            return frame;
+        };
+        expect(await audioTrackRequiringTranscode(blobOf(concat(mp2Frame(), mp2Frame())), signal())).toEqual({
+            trackIndex: 0,
+            codec: 'mp2',
+            replacesMediaSource: true,
+        });
+    });
+
+    it('rejects non-raw containers (AVI/FLV) and inconsistent or unchained syncwords in raw audio sniffing', async () => {
+        // AVI header with 3 consecutive MP3 frames embedded within the first 4 KiB must never match raw MP3.
+        const aviWithMp3 = concat(
+            ascii('RIFF'),
+            [0x00, 0x10, 0x00, 0x00],
+            ascii('AVI '),
+            new Uint8Array(64),
+            mp3Frame(),
+            mp3Frame(),
+            mp3Frame()
+        );
+        expect(await probeAudioTracks(blobOf(aviWithMp3), signal())).toEqual([]);
+
+        // FLV container with embedded ADTS frames must never match raw ADTS.
+        const flvWithAdts = concat(ascii('FLV'), [0x01, 0x05, 0, 0, 0, 9], adtsFrame(), adtsFrame(), adtsFrame());
+        expect(await probeAudioTracks(blobOf(flvWithAdts), signal())).toEqual([]);
+
+        // Only 2 consecutive frames followed by trailing non-matching data must not match (needs 3 or EOF).
+        const twoFramesWithTrailingNoise = concat(mp3Frame(), mp3Frame(), new Uint8Array(64));
+        expect(await probeAudioTracks(blobOf(twoFramesWithTrailingNoise), signal())).toEqual([]);
+
+        // Single-frame MP3 preceded by non-ID3 garbage must not match even if it hits EOF.
+        expect(await probeAudioTracks(blobOf(concat(new Uint8Array(12), mp3Frame())), signal())).toEqual([]);
+
+        // Reserved ADTS profile === 3 (0xC0 in byte 2) must be rejected.
+        const reservedAdts = adtsFrame();
+        reservedAdts[2] = 0xcc; // profile=3 (reserved), freq=3
+        expect(await probeAudioTracks(blobOf(concat(reservedAdts, reservedAdts, reservedAdts)), signal())).toEqual([]);
+
+        // Mismatched ADTS sampling frequency across frames must be rejected.
+        const adts44k = adtsFrame();
+        adts44k[2] = 0x50; // profile=1, sampling_freq_index=4 (44.1 kHz)
+        expect(await probeAudioTracks(blobOf(concat(adtsFrame(), adts44k, adtsFrame())), signal())).toEqual([]);
+
+        // Three consecutive consistent frames with trailing data succeed.
+        expect(
+            await probeAudioTracks(blobOf(concat(mp3Frame(), mp3Frame(), mp3Frame(), new Uint8Array(16))), signal())
+        ).toEqual([{ trackIndex: 0, codec: 'mp3' }]);
     });
 });

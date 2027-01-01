@@ -7,7 +7,7 @@ import { browserCanPlayType, memoizeProbeByBlob, sniffContainer } from '@project
 import { asbTrace, asbWarn } from '@project/common/log';
 
 interface ProbedVideoTrack {
-    /** Position among the video tracks, matching ffmpeg's `0:v:<index>` stream specifier. */
+    /** Position among the video tracks (or elementary stream PID for MPEG-TS/M2TS). */
     readonly trackIndex: number;
     readonly codec: string;
     readonly codecId: string;
@@ -196,11 +196,11 @@ const probeVideoContainer = memoizeProbeByBlob(async (blob: Blob): Promise<Probe
     if (mpegTs) {
         return {
             format: 'mpeg-ts',
-            tracks: mpegTs.videoTracks.map((track, trackIndex) => ({
-                trackIndex,
+            tracks: mpegTs.videoTracks.map((track, index) => ({
+                trackIndex: track.pid,
                 codec: track.codec,
                 codecId: track.codecId,
-                isDefault: trackIndex === 0,
+                isDefault: index === 0,
                 fmp4MimeType: track.avcProfileBytes
                     ? formatAvcFmp4MimeType(track.avcProfileBytes)
                     : track.hevcProfileTierLevel

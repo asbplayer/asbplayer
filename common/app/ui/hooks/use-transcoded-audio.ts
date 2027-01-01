@@ -6,6 +6,7 @@ import {
     audioTrackRequiringTranscode,
     defaultAudioTrack,
     probeAudioTracks,
+    resolveAudioTranscodeTrack,
 } from '@project/common/media-probe';
 import type { AudioTranscodeTarget, ProbedAudioTrack } from '@project/common/media-probe';
 import { asbError, asbTrace, asbWarn } from '@project/common/log';
@@ -86,9 +87,7 @@ export const useTranscodedAudio = ({
         void (async () => {
             try {
                 if (audioTrackIndex !== undefined) {
-                    track = (await probeAudioTracks(videoFile.file, signal)).find(
-                        (candidate) => candidate.trackIndex === audioTrackIndex
-                    );
+                    track = await resolveAudioTranscodeTrack(videoFile.file, audioTrackIndex, signal);
                 } else if (requireExternalAudio) {
                     track = defaultAudioTrack(await probeAudioTracks(videoFile.file, signal));
                 }
@@ -148,10 +147,12 @@ export const useTranscodedAudio = ({
     return useMemo<TranscodedAudio>(() => {
         if (!videoFile || !host) return { state: 'idle', required: false, fail };
         if (result?.request !== request) {
-            const probedFile = result?.request.videoFile === videoFile ? videoFile : undefined;
+            const sameFile = result?.request.videoFile === videoFile;
+            const probedFile = sameFile ? videoFile : undefined;
+            const replacesMediaSource = sameFile ? result.replacesMediaSource : undefined;
             return audioTrackIndex !== undefined || requireExternalAudio
-                ? { state: 'pending', required: true, probedFile, fail }
-                : { state: 'idle', required: false, probedFile, fail };
+                ? { state: 'pending', required: true, replacesMediaSource, probedFile, fail }
+                : { state: 'idle', required: false, replacesMediaSource, probedFile, fail };
         }
         return {
             ...result.conversion,

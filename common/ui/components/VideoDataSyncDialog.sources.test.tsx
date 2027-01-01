@@ -8,7 +8,10 @@ import { DefaultFileSelector } from '@project/common/file-selector';
 import { initialGlobalState } from '@project/common/global-state';
 
 vi.mock('react-i18next', () => ({
-    useTranslation: () => ({ t: (key: string) => key }),
+    useTranslation: () => ({
+        t: (key: string, params?: Record<string, unknown>) =>
+            params && 'trackNumber' in params ? `${key}:${params.trackNumber}` : key,
+    }),
     // Children are constructed while closed but never rendered.
     Trans: () => null,
 }));
@@ -268,6 +271,47 @@ it.each([0, 1, 2])('offers %i audio tracks with the appropriate default and conf
             confirm();
             expect(onConfirm.mock.calls.at(-1)?.[2]).toBeUndefined();
         }
+    } finally {
+        act(() => root.unmount());
+        container.remove();
+    }
+});
+
+it('numbers PID-keyed audio tracks sequentially while confirming the actual PID value', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const onConfirm = vi.fn<React.ComponentProps<typeof VideoDataSyncDialog>['onConfirm']>();
+    const audioTracks = [
+        { trackIndex: 0x0102, codec: 'mp2', language: 'jpn' },
+        { trackIndex: 0x0103, codec: 'aac', language: 'eng' },
+    ];
+    try {
+        act(() =>
+            root.render(
+                <Picker
+                    audioTracks={audioTracks}
+                    requireAudioTrackSelection={true}
+                    onConfirm={onConfirm}
+                    subtitleTracks={[{ id: '-', label: 'Empty', extension: 'srt' }]}
+                />
+            )
+        );
+        act(() => {
+            document
+                .querySelector('[role=combobox]')!
+                .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+        });
+        const options = [...document.querySelectorAll<HTMLElement>('[role=option]')];
+        expect(options.map((option) => option.textContent)).toEqual([
+            '日本語 · MP2 · settings.subtitleTrackChoice:1',
+            'English · AAC · settings.subtitleTrackChoice:2',
+        ]);
+        act(() => options[1].click());
+        act(() => {
+            [...document.querySelectorAll('button')].find((button) => button.textContent === 'action.ok')!.click();
+        });
+        expect(onConfirm.mock.calls.at(-1)?.[2]).toBe(0x0103);
     } finally {
         act(() => root.unmount());
         container.remove();

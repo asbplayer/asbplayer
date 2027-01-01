@@ -4,6 +4,7 @@ export {
     defaultAudioTrack,
     defaultPlayableAudioTrack,
     probeAudioTracks,
+    resolveAudioTranscodeTrack,
 } from './audio-codec-probe';
 export type { AudioTranscodeTarget, ProbedAudioTrack } from './audio-codec-probe';
 export { videoRequiresRemux } from './video-codec-probe';

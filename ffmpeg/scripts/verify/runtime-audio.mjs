@@ -21,6 +21,23 @@ const ffmpeg = (...args) => {
     return result.stdout;
 };
 
+const mpegTsAudioPid = (file) => {
+    const result = spawnSync(
+        'ffprobe',
+        ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=id', '-of', 'json', file],
+        { maxBuffer: 4 * 1024 * 1024 }
+    );
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr.toString());
+    const parsed = JSON.parse(result.stdout.toString('utf8'));
+    const pid = Number(parsed.streams?.[0]?.id);
+    assert.ok(
+        Number.isInteger(pid) && pid > 0,
+        `${file}: expected valid MPEG-TS audio PID, got ${parsed.streams?.[0]?.id}`
+    );
+    return pid;
+};
+
 const decode = (file) => {
     const bytes = ffmpeg('-i', file, '-map', '0:a:0', '-ac', `${channels}`, '-ar', `${sampleRate}`, '-f', 'f32le', '-');
     return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / Float32Array.BYTES_PER_ELEMENT);
@@ -1063,6 +1080,7 @@ try {
             m2tsFile
         );
         const m2tsBytes = await readFile(m2tsFile);
+        const m2tsAudioPid = mpegTsAudioPid(m2tsFile);
         const chunks = [];
         module.asbReadInput = (offset, pointer, length) => {
             const bytes = m2tsBytes.subarray(offset, offset + length);
@@ -1073,7 +1091,7 @@ try {
             chunks.push(Buffer.from(module.HEAPU8.subarray(pointer, pointer + length)));
             return length;
         };
-        const openPtr = module._asb_audio_stream_open(m2tsBytes.length, 0);
+        const openPtr = module._asb_audio_stream_open(m2tsBytes.length, m2tsAudioPid);
         assert.ok(openPtr, `m2ts audio_stream_open failed: ${module.UTF8ToString(module._asb_last_error())}`);
         const opened = JSON.parse(module.UTF8ToString(openPtr));
         assert.ok(opened.duration >= 9.0 && opened.duration <= 11.0, `m2ts duration: ${opened.duration}`);
@@ -1097,7 +1115,7 @@ try {
         checkTone(decode(chunk6File), 0.3, 1.5, 'm2ts 600s-offset seek chunk', 997);
         module._asb_audio_stream_close(opened.handle);
 
-        const clipDuration = module._asb_clip_audio(m2tsBytes.length, 0, 6.0, 8.5);
+        const clipDuration = module._asb_clip_audio(m2tsBytes.length, m2tsAudioPid, 6.0, 8.5);
         assert.ok(
             Math.abs(clipDuration - 2.5) < 0.1,
             `m2ts clip_audio expected ~2.5s, got ${clipDuration}: ${module.UTF8ToString(module._asb_last_error())}`
@@ -1127,7 +1145,7 @@ try {
             '+latm',
             latmTs
         );
-        const result = await transcode(latmTs);
+        const result = await transcode(latmTs, { trackIndex: mpegTsAudioPid(latmTs) });
         checkTone(result.audio, 0.2, 1.8, 'MPEG-TS AAC-LATM');
     }
 
@@ -1161,7 +1179,7 @@ try {
             'mpegts',
             tsFile
         );
-        const result = await transcode(tsFile);
+        const result = await transcode(tsFile, { trackIndex: mpegTsAudioPid(tsFile) });
         checkTone(result.audio, 0.3, 2.5, label);
     }
 
@@ -1280,8 +1298,101 @@ try {
         }
         const lpcmM2ts = join(root, 'bluray-lpcm.m2ts');
         await writeFile(lpcmM2ts, Buffer.concat(outPackets));
-        const result = await transcode(lpcmM2ts);
+        const result = await transcode(lpcmM2ts, { trackIndex: 0x1100 });
         checkTone(result.audio, 0.15, 0.85, 'Blu-ray M2TS LPCM (pcm_bluray)');
+
+        // Multi-program MPEG-TS where Program 2's PMT precedes Program 1's PMT: verify PID selection picks the
+        // exact program's audio stream rather than FFmpeg's ordinal stream 0.
+        const prog1Ts = join(root, 'audio-prog1.ts');
+        const prog2Ts = join(root, 'audio-prog2.ts');
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=f=${toneHz}:sample_rate=${sampleRate}:duration=2`,
+            '-ac',
+            '2',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '128k',
+            '-mpegts_service_id',
+            '1',
+            '-mpegts_pmt_start_pid',
+            '0x0100',
+            '-mpegts_start_pid',
+            '0x0101',
+            '-f',
+            'mpegts',
+            prog1Ts
+        );
+        ffmpeg(
+            '-f',
+            'lavfi',
+            '-i',
+            'sine=f=440:sample_rate=48000:duration=2',
+            '-ac',
+            '2',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '128k',
+            '-mpegts_service_id',
+            '2',
+            '-mpegts_pmt_start_pid',
+            '0x0200',
+            '-mpegts_start_pid',
+            '0x0201',
+            '-f',
+            'mpegts',
+            prog2Ts
+        );
+        const stripPat = (bytes) => {
+            const pkts = [];
+            for (let offset = 0; offset + 188 <= bytes.length; offset += 188) {
+                const pkt = bytes.subarray(offset, offset + 188);
+                const pid = ((pkt[1] & 0x1f) << 8) | pkt[2];
+                if (pid !== 0x0000 && pid !== 0x0011) pkts.push(pkt);
+            }
+            return pkts;
+        };
+        const p1 = stripPat(await readFile(prog1Ts));
+        const p2 = stripPat(await readFile(prog2Ts));
+        const pmt1 = p1.find((pkt) => (((pkt[1] & 0x1f) << 8) | pkt[2]) === 0x0100);
+        const pmt2 = p2.find((pkt) => (((pkt[1] & 0x1f) << 8) | pkt[2]) === 0x0200);
+        assert.ok(pmt1 && pmt2, 'Expected PMTs in multi-program audio TS inputs');
+        const patPayload = psiSection(
+            0x00,
+            Buffer.from([0x00, 0x01, 0xc1, 0x00, 0x00, 0x00, 0x01, 0xe1, 0x00, 0x00, 0x02, 0xe2, 0x00])
+        );
+        const patPkt = Buffer.alloc(188, 0xff);
+        patPkt[0] = 0x47;
+        patPkt[1] = 0x40;
+        patPkt[2] = 0x00;
+        patPkt[3] = 0x10;
+        patPayload.copy(patPkt, 4);
+        const combined = [patPkt, pmt2, pmt1];
+        for (let i = 0; i < Math.max(p1.length, p2.length); ++i) {
+            if (i < p2.length) combined.push(p2[i]);
+            if (i < p1.length) combined.push(p1[i]);
+        }
+        const multiProgAudioTs = join(root, 'multi-program-audio.ts');
+        await writeFile(multiProgAudioTs, Buffer.concat(combined));
+        assert.equal(mpegTsAudioPid(multiProgAudioTs), 0x0201, 'Program 2 audio should appear first in FFmpeg order');
+        checkTone(
+            (await transcode(multiProgAudioTs, { trackIndex: 0x0101 })).audio,
+            0.2,
+            1.6,
+            'Multi-program MPEG-TS Program 1 audio by PID',
+            toneHz
+        );
+        checkTone(
+            (await transcode(multiProgAudioTs, { trackIndex: 0x0201 })).audio,
+            0.2,
+            1.6,
+            'Multi-program MPEG-TS Program 2 audio by PID',
+            440
+        );
     }
 
     // Multi-track TrueHD + AC-3 track indexing alignment (ensures trackIndex 0 selects TrueHD and trackIndex 1 selects AC-3).

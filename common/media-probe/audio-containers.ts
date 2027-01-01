@@ -13,6 +13,8 @@ const maxRawSyncScanBytes = 4096;
 const maxWavChunkWalkBytes = 64 * 1024;
 const riffHeaderBytes = 12;
 const oggHeaderBaseBytes = 27;
+const mpegAudioHeaderBytes = 4;
+const adtsHeaderBytes = 7;
 
 // MPEG audio bitrates (kbps) indexed by [versionGroup][layerIndex][bitrateIndex].
 // versionGroup: 0 = MPEG-1, 1 = MPEG-2 / MPEG-2.5. layerIndex: 0 = Layer I, 1 = Layer II, 2 = Layer III.
@@ -43,8 +45,8 @@ const wavFormatTagCodecs: { [tag: number]: string } = {
     0x0001: 'pcm',
     0x0002: 'adpcm',
     0x0003: 'pcm',
-    0x0006: 'pcm',
-    0x0007: 'pcm',
+    0x0006: 'pcm_alaw',
+    0x0007: 'pcm_mulaw',
     0x0011: 'adpcm',
     0x0055: 'mp3',
 };
@@ -125,6 +127,7 @@ const probeOgg = async (reader: ByteReader): Promise<ProbedStandaloneAudio | und
 interface ParsedMpegAudioFrame {
     readonly versionBits: number;
     readonly layerBits: number;
+    readonly sampleRateIndex: number;
     readonly codec: string;
     readonly frameLength: number;
 }
@@ -161,10 +164,18 @@ const parseMpegAudioFrame = (bytes: Uint8Array, offset: number): ParsedMpegAudio
         frameLength = Math.floor((multiplier * bitrate) / sampleRate) + padding;
     }
     if (frameLength < 4) return;
-    return { versionBits, layerBits, codec, frameLength };
+    return { versionBits, layerBits, sampleRateIndex, codec, frameLength };
 };
 
-const parseAdtsFrameLength = (bytes: Uint8Array, offset: number): number | undefined => {
+interface ParsedAdtsFrame {
+    readonly mpegVersion: number;
+    readonly profile: number;
+    readonly samplingFreqIndex: number;
+    readonly channelConfig: number;
+    readonly frameLength: number;
+}
+
+const parseAdtsFrame = (bytes: Uint8Array, offset: number): ParsedAdtsFrame | undefined => {
     if (offset + 7 > bytes.length) return;
     const b0 = bytes[offset];
     const b1 = bytes[offset + 1];
@@ -174,12 +185,66 @@ const parseAdtsFrameLength = (bytes: Uint8Array, offset: number): number | undef
     const b5 = bytes[offset + 5];
     // 12-bit syncword 0xFFF with layer bits === 00.
     if (b0 !== 0xff || (b1 & 0xf6) !== 0xf0) return;
+    const mpegVersion = (b1 >> 3) & 0x01;
+    const profile = (b2 >> 6) & 0x03;
+    if (profile === 3) return; // Reserved ADTS audioObjectType.
     const samplingFreqIndex = (b2 >> 2) & 0x0f;
     if (samplingFreqIndex > 12) return;
+    const channelConfig = ((b2 & 0x01) << 2) | ((b3 >> 6) & 0x03);
     const frameLength = ((b3 & 0x03) << 11) | (b4 << 3) | ((b5 >> 5) & 0x07);
     if (frameLength < 7) return;
-    return frameLength;
+    return { mpegVersion, profile, samplingFreqIndex, channelConfig, frameLength };
 };
+
+const isKnownNonRawContainerHeader = (bytes: Uint8Array): boolean =>
+    matchesAscii(bytes, 0, 'RIFF') ||
+    matchesAscii(bytes, 0, 'RF64') ||
+    matchesAscii(bytes, 0, 'OggS') ||
+    matchesAscii(bytes, 0, 'fLaC') ||
+    (matchesAscii(bytes, 0, 'FLV') && bytes[3] === 0x01) ||
+    (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) ||
+    (bytes[0] === 0x30 && bytes[1] === 0x26 && bytes[2] === 0xb2 && bytes[3] === 0x75) ||
+    (bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0xba) ||
+    matchesAscii(bytes, 4, 'ftyp');
+
+const verifyConsecutiveFrames = async <T extends { readonly frameLength: number }>(
+    reader: ByteReader,
+    first: T,
+    {
+        firstOffset,
+        allowSingleFrameEof,
+        headerBytes,
+        parse,
+        matches,
+    }: {
+        firstOffset: number;
+        allowSingleFrameEof: boolean;
+        headerBytes: number;
+        parse: (bytes: Uint8Array, offset: number) => T | undefined;
+        matches: (a: T, b: T) => boolean;
+    }
+): Promise<boolean> => {
+    const secondOffset = firstOffset + first.frameLength;
+    if (secondOffset === reader.size) return allowSingleFrameEof;
+    const secondBytes = await reader.bytes(secondOffset, headerBytes);
+    const second = secondBytes ? parse(secondBytes, 0) : undefined;
+    if (!second || !matches(first, second)) return false;
+
+    const thirdOffset = secondOffset + second.frameLength;
+    if (thirdOffset === reader.size) return true;
+    const thirdBytes = await reader.bytes(thirdOffset, headerBytes);
+    const third = thirdBytes ? parse(thirdBytes, 0) : undefined;
+    return Boolean(third && matches(first, third));
+};
+
+const mpegFramesMatch = (a: ParsedMpegAudioFrame, b: ParsedMpegAudioFrame) =>
+    a.versionBits === b.versionBits && a.layerBits === b.layerBits && a.sampleRateIndex === b.sampleRateIndex;
+
+const adtsFramesMatch = (a: ParsedAdtsFrame, b: ParsedAdtsFrame) =>
+    a.mpegVersion === b.mpegVersion &&
+    a.profile === b.profile &&
+    a.samplingFreqIndex === b.samplingFreqIndex &&
+    a.channelConfig === b.channelConfig;
 
 /**
  * Sniff standalone audio containers with unambiguous 4-byte file headers (FLAC, WAV, Ogg).
@@ -195,8 +260,9 @@ export const probeHeaderedAudioContainer = async (reader: ByteReader): Promise<P
 
 /**
  * Sniff frame-oriented standalone audio files (MP3/MP2/MP1, raw ADTS AAC, or ID3v2-prefixed FLAC).
- * Run after container/MPEG-TS probes and require a matching second frame at the computed frame length
- * (or EOF for single-frame files) so unrelated binary data does not false-match a sync word.
+ * Run after container/MPEG-TS probes, skip known non-raw container headers, and require 3 consecutive
+ * consistent frames (or 2 hitting EOF, or 1 hitting EOF right at the stream start) so embedded audio
+ * inside unsupported containers or random binary data does not false-match.
  */
 export const probeRawAudioStream = async (reader: ByteReader): Promise<ProbedStandaloneAudio | undefined> => {
     const startOffset = await skipId3v2Tags(reader);
@@ -207,29 +273,37 @@ export const probeRawAudioStream = async (reader: ByteReader): Promise<ProbedSta
     const scanLength = Math.min(reader.size - startOffset, maxRawSyncScanBytes);
     const window = await reader.bytes(startOffset, scanLength);
     if (!window || window.length < 4) return;
+    if (startOffset === 0 && isKnownNonRawContainerHeader(window)) return;
 
     for (let i = 0; i + 4 <= window.length; ++i) {
         if (window[i] !== 0xff) continue;
 
         const mpeg = parseMpegAudioFrame(window, i);
-        if (mpeg) {
-            const nextOffset = startOffset + i + mpeg.frameLength;
-            if (nextOffset === reader.size) return { mimeType: 'audio/mpeg', codec: mpeg.codec };
-            const nextBytes = await reader.bytes(nextOffset, 4);
-            const nextFrame = nextBytes ? parseMpegAudioFrame(nextBytes, 0) : undefined;
-            if (nextFrame && nextFrame.versionBits === mpeg.versionBits && nextFrame.layerBits === mpeg.layerBits) {
-                return { mimeType: 'audio/mpeg', codec: mpeg.codec };
-            }
+        if (
+            mpeg &&
+            (await verifyConsecutiveFrames(reader, mpeg, {
+                firstOffset: startOffset + i,
+                allowSingleFrameEof: i === 0,
+                headerBytes: mpegAudioHeaderBytes,
+                parse: parseMpegAudioFrame,
+                matches: mpegFramesMatch,
+            }))
+        ) {
+            return { mimeType: 'audio/mpeg', codec: mpeg.codec };
         }
 
-        const adtsLength = parseAdtsFrameLength(window, i);
-        if (adtsLength) {
-            const nextOffset = startOffset + i + adtsLength;
-            if (nextOffset === reader.size) return { mimeType: 'audio/aac', codec: 'aac' };
-            const nextBytes = await reader.bytes(nextOffset, 7);
-            if (nextBytes && parseAdtsFrameLength(nextBytes, 0)) {
-                return { mimeType: 'audio/aac', codec: 'aac' };
-            }
+        const adts = parseAdtsFrame(window, i);
+        if (
+            adts &&
+            (await verifyConsecutiveFrames(reader, adts, {
+                firstOffset: startOffset + i,
+                allowSingleFrameEof: i === 0,
+                headerBytes: adtsHeaderBytes,
+                parse: parseAdtsFrame,
+                matches: adtsFramesMatch,
+            }))
+        ) {
+            return { mimeType: 'audio/aac', codec: 'aac' };
         }
     }
 };

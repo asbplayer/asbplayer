@@ -87,12 +87,25 @@ const packetizeTs = (pid: number, payload: Uint8Array, { m2ts }: { m2ts: boolean
     return packets;
 };
 
+export const crc32Mpeg2 = (bytes: Uint8Array): number => {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; ++i) {
+        crc ^= bytes[i] << 24;
+        for (let bit = 0; bit < 8; ++bit) {
+            crc = crc & 0x80000000 ? ((crc << 1) ^ 0x04c11db7) >>> 0 : (crc << 1) >>> 0;
+        }
+    }
+    return crc >>> 0;
+};
+
 const psiTable = (tableId: number, body: Uint8Array): Uint8Array => {
     const sectionLength = body.length + 4;
+    const withoutCrc = concat(Buffer.from([tableId, 0xb0 | ((sectionLength >> 8) & 0x0f), sectionLength & 0xff]), body);
+    const crc = crc32Mpeg2(withoutCrc);
     return concat(
-        Buffer.from([0x00, tableId, 0xb0 | ((sectionLength >> 8) & 0x0f), sectionLength & 0xff]),
-        body,
-        Buffer.alloc(4)
+        Buffer.from([0x00]),
+        withoutCrc,
+        Buffer.from([(crc >>> 24) & 0xff, (crc >>> 16) & 0xff, (crc >>> 8) & 0xff, crc & 0xff])
     );
 };
 

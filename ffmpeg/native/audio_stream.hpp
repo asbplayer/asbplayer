@@ -120,22 +120,23 @@ struct AudioStreamSession {
 
     int select_track(uint32_t track_index) {
         if (is_mpegts_format(this->input)) {
+            configure_mpegts_probe(this->input);
             const int result = avformat_find_stream_info(this->input, nullptr);
             if (result < 0) return fail("Could not read input stream information", result);
-            uint32_t audio_count = 0;
             const AVStream* previous_audio = nullptr;
             for (unsigned int index = 0; index < this->input->nb_streams; ++index) {
                 auto* stream = this->input->streams[index];
                 // FFmpeg splits Blu-ray HDMV TrueHD (stream_type 0x83) into two AVStreams sharing one PID:
                 // the TrueHD stream followed by its embedded AC-3 core. Skip the synthesized core stream
-                // so audio track indexes stay aligned with the PMT elementary stream list.
+                // so selecting by elementary stream PID opens the primary TrueHD stream.
                 const bool is_bluray_truehd_core =
                     stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO &&
                     stream->codecpar->codec_id == AV_CODEC_ID_AC3 && previous_audio != nullptr &&
                     previous_audio->codecpar->codec_id == AV_CODEC_ID_TRUEHD && previous_audio->id == stream->id;
                 if (stream->codecpar->codec_type == AVMEDIA_TYPE_AUDIO && !is_bluray_truehd_core) {
                     previous_audio = stream;
-                    if (audio_count++ == track_index) {
+                    if (this->input_stream == nullptr && stream->id >= 0 &&
+                        static_cast<uint32_t>(stream->id) == track_index) {
                         this->input_stream = stream;
                         continue;
                     }
@@ -279,14 +280,12 @@ struct AudioStreamSession {
     int read_first_audio_packet() {
         if (is_mpegts_format(this->input)) {
             // MPEG-TS/M2TS streams carry arbitrary non-zero PCR/PTS offsets (e.g. 1.4s, 600s on Blu-ray).
-            // Normalize against the container start_time so audio aligns with the remuxed fMP4 video timeline.
-            if (this->input->start_time != AV_NOPTS_VALUE) {
-                this->origin_samples = av_rescale_q(this->input->start_time, AV_TIME_BASE_Q, this->encoder->time_base);
-            } else if (this->input_stream->start_time != AV_NOPTS_VALUE) {
-                this->origin_samples = av_rescale_q(this->input_stream->start_time, this->input_stream->time_base,
-                                                    this->encoder->time_base);
+            // Normalize against the shared origin so audio aligns with remuxed fMP4 video and subtitles.
+            const int64_t origin_us = resolve_mpegts_origin_us(this->input);
+            if (origin_us != AV_NOPTS_VALUE) {
+                this->origin_samples = av_rescale_q(origin_us, AV_TIME_BASE_Q, this->encoder->time_base);
+                if (this->origin_samples == AV_NOPTS_VALUE) return fail("Invalid audio timeline", AVERROR_INVALIDDATA);
             }
-            if (this->origin_samples == AV_NOPTS_VALUE) return fail("Invalid audio timeline", AVERROR_INVALIDDATA);
         } else if (this->input->start_time != AV_NOPTS_VALUE &&
                    !std::any_of(this->input->streams, this->input->streams + this->input->nb_streams,
                                 is_playback_video)) {
