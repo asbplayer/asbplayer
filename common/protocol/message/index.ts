@@ -278,7 +278,7 @@ export interface CardExportedMessage extends Message, CardModel {
     readonly cardName: string;
     readonly isBulkExport?: boolean;
     readonly skippedDuplicate?: boolean;
-    readonly exportError?: LocalizedErrorPayload<FieldDiagnostic>;
+    readonly exportError?: LocalizedErrorPayload;
     readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
@@ -1016,7 +1016,7 @@ export interface DownloadAudioMessage extends Message, CardModel {
 
 export interface NotifyErrorMessage extends Message {
     readonly command: 'notify-error';
-    readonly error: LocalizedErrorPayload<FieldDiagnostic>;
+    readonly error: LocalizedErrorPayload;
 }
 
 export interface RequestMobileOverlayModelMessage extends Message {

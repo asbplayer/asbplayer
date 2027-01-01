@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Alert, { AlertItem, AlertStack } from '@project/common/app/ui/components/Alert';
+import Alert, { AlertItem, AlertStack } from '@project/common/ui/components/Alert';
 import MuiAlert from '@mui/material/Alert';
 
 vi.mock('react-i18next', () => ({

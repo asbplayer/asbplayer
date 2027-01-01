@@ -16,7 +16,6 @@ import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
 import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
 import { errorToPayload } from '@project/common/util/localized-error-payload';
-import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import { send, sendToTab } from '@project/extension/src/services/messaging';
 
@@ -148,7 +147,7 @@ export class CardPublisher {
                     cardName: '',
                     isBulkExport: true,
                     skippedDuplicate: false,
-                    exportError: errorToPayload<FieldDiagnostic>(e),
+                    exportError: errorToPayload(e),
                 },
                 src,
             };
@@ -243,7 +242,7 @@ export class CardPublisher {
             sender: 'asbplayer-extension-to-video',
             message: {
                 command: 'notify-error',
-                error: errorToPayload<FieldDiagnostic>(e),
+                error: errorToPayload(e),
             },
             src,
         };

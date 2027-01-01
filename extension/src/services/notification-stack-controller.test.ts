@@ -131,14 +131,14 @@ describe('NotificationStackController', () => {
         expect(view.notifications.map((entry) => entry.key)).toEqual(['persistent']);
     });
 
-    it('updates keyed entries in place and resets their timer', () => {
+    it('moves updated keyed entries to the top and resets their timer', () => {
         controller.notify({ key: 'one', text: 'One' });
         controller.notify({ key: 'two', text: 'Two' });
         vi.advanceTimersByTime(2000);
 
         controller.notify({ key: 'one', text: 'One updated', severity: 'warning' });
-        expect(view.notifications.map((entry) => entry.key)).toEqual(['two', 'one']);
-        expect(view.notifications[1]).toMatchObject({
+        expect(view.notifications.map((entry) => entry.key)).toEqual(['one', 'two']);
+        expect(view.notifications[0]).toMatchObject({
             key: 'one',
             severity: 'warning',
             text: 'One updated',

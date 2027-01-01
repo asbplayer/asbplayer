@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { LocalizedError } from '@project/common/util/localized-error';
-import type { LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
+import type { LocalizedErrorDiagnostic, LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
 
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
@@ -39,8 +39,38 @@ export const diagnosticMessage = (diagnostic: Diagnostic, translate?: TFunction)
     return diagnostic.message;
 };
 
-export const formatFieldDiagnostics = (diagnostics: readonly FieldDiagnostic[], translate?: TFunction): string =>
-    diagnostics.map((diagnostic) => `${diagnostic.field}: ${diagnosticMessage(diagnostic, translate)}`).join('\n');
+const isDiagnosticSeverity = (value: unknown): value is DiagnosticSeverity =>
+    value === 'error' || value === 'warning' || value === 'info';
+
+const isStringRecord = (value: unknown): value is Readonly<Record<string, string>> =>
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === 'string');
+
+const isFieldDiagnostic = (diagnostic: LocalizedErrorDiagnostic): diagnostic is FieldDiagnostic => {
+    const candidate = diagnostic as Partial<Record<keyof FieldDiagnostic, unknown>>;
+    return (
+        isDiagnosticSeverity(candidate.severity) &&
+        typeof candidate.field === 'string' &&
+        typeof candidate.message === 'string' &&
+        (candidate.locKey === undefined || typeof candidate.locKey === 'string') &&
+        (candidate.subject === undefined || typeof candidate.subject === 'string') &&
+        (candidate.locParams === undefined || isStringRecord(candidate.locParams)) &&
+        (candidate.requirements === undefined ||
+            (Array.isArray(candidate.requirements) &&
+                candidate.requirements.every((requirement) => typeof requirement === 'string')))
+    );
+};
+
+export const formatFieldDiagnostics = (
+    diagnostics: readonly (FieldDiagnostic | LocalizedErrorDiagnostic)[],
+    translate?: TFunction
+): string =>
+    diagnostics
+        .filter(isFieldDiagnostic)
+        .map((diagnostic) => `${diagnostic.field}: ${diagnosticMessage(diagnostic, translate)}`)
+        .join('\n');
 
 const errorDiagnostics = (diagnostics: readonly FieldDiagnostic[]): readonly FieldDiagnostic[] => {
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
@@ -63,7 +93,7 @@ export class CustomFieldTemplateError extends LocalizedError {
         return t('info.error', { message });
     }
 
-    override toPayload(): LocalizedErrorPayload<FieldDiagnostic> {
+    override toPayload(): LocalizedErrorPayload {
         const diagnostics = errorDiagnostics(this.diagnostics);
         return {
             kind: 'diagnostics',

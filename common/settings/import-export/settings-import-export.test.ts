@@ -1090,3 +1090,37 @@ it('validates exported settings', () => {
         ],
     });
 });
+
+it('omits additionalOmitPaths during validateSettings', () => {
+    const settings = {
+        ...defaultSettings,
+        customAnkiFields: { Hint: 'Hint', Extra: 'Extra' },
+        customAnkiFieldSettings: {
+            Hint: { order: 1, display: true, template: '{{ card_word }}' },
+            Extra: { order: 2, display: false, template: '{{ nope }}' },
+        },
+    };
+
+    const preserved = validateSettings(settingsForExport(settings));
+    expect(preserved.customAnkiFieldSettings).toEqual(settings.customAnkiFieldSettings);
+
+    const stripped = validateSettings(settingsForExport(settings), defaultSettings, [
+        ['customAnkiFieldSettings', '*', 'template'],
+    ]);
+    expect(stripped.customAnkiFieldSettings).toEqual({
+        Hint: { order: 1, display: true },
+        Extra: { order: 2, display: false },
+    });
+});
+
+it('rejects template on standard ankiFieldSettings', () => {
+    expect(() =>
+        validateSettings({
+            ...defaultSettings,
+            ankiFieldSettings: {
+                ...defaultSettings.ankiFieldSettings,
+                sentence: { order: 1, display: true, template: '{{ card_sentence }}' },
+            },
+        })
+    ).toThrow('Unrecognized key: "template"');
+});

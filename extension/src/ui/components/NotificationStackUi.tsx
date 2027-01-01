@@ -3,7 +3,7 @@ import type { PaletteMode } from '@mui/material/styles';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import Button from '@mui/material/Button';
 import type { NotificationStackEntry } from '@project/common';
-import { AlertItem } from '@project/common/app/ui/components/Alert';
+import { AlertItem } from '@project/common/ui/components/Alert';
 import { createTheme } from '@project/common/ui/theme';
 import UpdateAlertContent from '@project/extension/src/ui/components/UpdateAlertContent';
 import { useTranslation } from 'react-i18next';

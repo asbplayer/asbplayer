@@ -27,7 +27,7 @@ import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { send, request } from '@project/extension/src/services/messaging';
 import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
 import { i18nInit } from '@project/extension/src/services/i18n';
-import { formatFieldDiagnostics } from '@project/common/custom-field-template';
+import { ankiExportNotifications } from '@project/common/integrations/anki';
 import i18n from 'i18next';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
@@ -251,25 +251,9 @@ export class TabAnkiUiController {
 
     private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
         if (this._unbound || exportedMessage.mode === 'gui') return;
-        const warnings = exportedMessage.diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
 
-        if (exportedMessage.result) {
-            const locKey =
-                exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
-                    ? 'info.updatedCard'
-                    : 'info.exportedCard';
-            this._viewportNotificationStack.notify({
-                severity: 'success',
-                locKey,
-                replacements: { result: exportedMessage.result },
-            });
-        }
-
-        if (warnings.length > 0) {
-            this._viewportNotificationStack.notify({
-                severity: 'warning',
-                text: formatFieldDiagnostics(warnings, i18n.t),
-            });
+        for (const notification of ankiExportNotifications(exportedMessage, i18n.t)) {
+            this._viewportNotificationStack.notify(notification);
         }
     }
 

@@ -29,7 +29,7 @@ import type {
 import { dictionaryTrackEnabled, sortedAnkiFieldModels } from '@project/common/settings';
 import type { CardModel } from '@project/common/model';
 import { Direction, TutorialStep } from '@project/common/ui/components/settings-model';
-import { Anki, exportCard } from '@project/common/integrations/anki';
+import { Anki, exportCard, formatAnkiExportWarnings } from '@project/common/integrations/anki';
 import Stack from '@mui/material/Stack';
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import CustomFieldDialog from '@project/common/ui/components/CustomFieldDialog';
@@ -191,6 +191,7 @@ const AnkiSettingsTab: React.FC<Props> = ({
     const [fieldNames, setFieldNames] = useState<string[]>();
     const [customFieldTemplateDialogState, setCustomFieldTemplateDialogState] = useState<{ name: string }>();
     const [testCardError, setTestCardError] = useState<string>();
+    const [testCardWarning, setTestCardWarning] = useState<string>();
     const templateErrorCache = useRef(new Map<string, readonly string[]>());
     const handleCloseCustomFieldTemplate = useCallback(() => setCustomFieldTemplateDialogState(undefined), []);
     const handleOpenCustomFieldTemplate = useCallback((name: string) => {
@@ -511,9 +512,11 @@ const AnkiSettingsTab: React.FC<Props> = ({
         }
 
         try {
-            await exportCard(await testCard(), settings, isMobile ? 'default' : 'gui');
+            const { diagnostics } = await exportCard(await testCard(), settings, isMobile ? 'default' : 'gui');
             setTestCardError(undefined);
+            setTestCardWarning(formatAnkiExportWarnings(diagnostics, t));
         } catch (error) {
+            setTestCardWarning(undefined);
             if (error instanceof LocalizedError) {
                 setTestCardError(error.localize(t) ?? '<failed to localize error>');
             } else if (error instanceof Error) {
@@ -849,6 +852,11 @@ const AnkiSettingsTab: React.FC<Props> = ({
                 {testCardError !== undefined && (
                     <FormHelperText error sx={{ whiteSpace: 'pre-line' }}>
                         {testCardError}
+                    </FormHelperText>
+                )}
+                {testCardWarning !== undefined && (
+                    <FormHelperText sx={{ whiteSpace: 'pre-line', color: 'warning.main' }}>
+                        {testCardWarning}
                     </FormHelperText>
                 )}
             </Stack>

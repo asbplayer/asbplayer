@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { LocalizedError } from '@project/common/util/localized-error';
-import { errorToPayload } from '@project/common/util/localized-error-payload';
+import { errorPayloadNotification, errorToPayload } from '@project/common/util/localized-error-payload';
 
 describe('LocalizedError', () => {
     it('localizes its default key and serializes a localized payload', () => {
@@ -20,5 +20,24 @@ describe('LocalizedError', () => {
     it('serializes unknown errors as fallback text', () => {
         expect(errorToPayload(new Error('boom'))).toEqual({ kind: 'text', message: 'boom' });
         expect(errorToPayload('plain')).toEqual({ kind: 'text', message: 'plain' });
+    });
+
+    it('falls back to payload.message when diagnostics formatter returns an empty string', () => {
+        const t = ((key: string) => key) as unknown as TFunction;
+        expect(
+            errorPayloadNotification(
+                {
+                    kind: 'diagnostics',
+                    locKey: 'info.error',
+                    diagnostics: [{ severity: 'error' }],
+                    message: 'Fallback diagnostic message',
+                },
+                t,
+                () => ''
+            )
+        ).toEqual({
+            locKey: 'info.error',
+            replacements: { message: 'Fallback diagnostic message' },
+        });
     });
 });

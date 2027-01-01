@@ -5,6 +5,7 @@ import type {
     NotificationStackUpdateAlert,
 } from '@project/common';
 import { asbError } from '@project/common/log';
+import { NotificationStack } from '@project/common/notifications';
 
 export const defaultNotificationAutoHideDurationMs: Readonly<Record<NotificationStackSeverity, number | null>> = {
     info: 3000,
@@ -62,16 +63,22 @@ const DEFAULT_MAX_VISIBLE = 3;
 const HOVER_LEAVE_TIMEOUT_MS = 1000;
 
 export class NotificationStackController {
-    private entries: Entry[] = [];
+    private stack: NotificationStack<Entry>;
     private nextId = 0;
     private disposed = false;
-    private readonly maxVisible: number;
 
     constructor(
         private readonly view: NotificationStackView,
         options: NotificationStackControllerOptions = {}
     ) {
-        this.maxVisible = options.maxVisible ?? DEFAULT_MAX_VISIBLE;
+        this.stack = NotificationStack.empty<Entry>({
+            keyOf: (entry) => entry.key,
+            eviction: {
+                maxVisible: options.maxVisible ?? DEFAULT_MAX_VISIBLE,
+                isExempt: (entry) => entry.action !== undefined || entry.evictionExempt,
+                preferEvict: (entry) => entry.autoHideDuration !== null,
+            },
+        });
         this.view.setEventHandler((event) => this.handleViewEvent(event));
         this.view.setReconnectHandler?.(() => this.resetHover());
     }
@@ -84,8 +91,7 @@ export class NotificationStackController {
             input.autoHideDuration === undefined
                 ? defaultNotificationAutoHideDurationMs[severity]
                 : input.autoHideDuration;
-        const existingIndex = this.entries.findIndex((candidate) => candidate.key === key);
-        const existing = existingIndex >= 0 ? this.entries[existingIndex] : undefined;
+        const existing = this.stack.findByKey(key)?.value;
         const pauseOnHover = input.pauseOnHover ?? existing?.pauseOnHover ?? false;
         const entry: Entry = {
             key,
@@ -103,46 +109,16 @@ export class NotificationStackController {
             hovered: existing?.hovered === true && pauseOnHover,
         };
 
-        if (existingIndex >= 0) {
-            this.clearTimer(this.entries[existingIndex]);
-            this.entries[existingIndex] = entry;
-        } else {
-            this.entries.unshift(entry);
-            while (this.entries.length > this.maxVisible) {
-                const evictIndex = this.findEvictIndex(entry);
-                if (evictIndex < 0) break;
-
-                const [removed] = this.entries.splice(evictIndex, 1);
-                if (removed) this.clearTimer(removed);
-            }
-        }
+        const { stack, replaced, evicted } = this.stack.push(entry);
+        this.stack = stack;
+        for (const removed of replaced) this.clearTimer(removed);
+        for (const removed of evicted) this.clearTimer(removed);
 
         if (entry.autoHideDuration !== null && !entry.hovered) {
             this.scheduleTimer(entry, entry.autoHideDuration);
         }
         this.render();
         return key;
-    }
-
-    private findEvictIndex(inserted: Entry): number {
-        let persistentFallback = -1;
-
-        // Prefer evicting the oldest auto-dismissible entry that isn't protected by an action
-        // or explicit exemption. Only evict a persistent entry when no auto-dismissible candidate exists.
-        for (let index = this.entries.length - 1; index >= 0; --index) {
-            const candidate = this.entries[index];
-            if (candidate === inserted || candidate.action !== undefined || candidate.evictionExempt) {
-                continue;
-            }
-            if (candidate.autoHideDuration !== null) {
-                return index;
-            }
-            if (persistentFallback < 0) {
-                persistentFallback = index;
-            }
-        }
-
-        return persistentFallback;
     }
 
     private dismiss(key: string): void {
@@ -164,7 +140,7 @@ export class NotificationStackController {
 
     private resetHover(): void {
         if (this.disposed) return;
-        for (const entry of this.entries) {
+        for (const { value: entry } of this.stack.items) {
             if (!entry.hovered) continue;
             entry.hovered = false;
             if (entry.autoHideDuration !== null) {
@@ -176,14 +152,14 @@ export class NotificationStackController {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        for (const entry of this.entries) this.clearTimer(entry);
-        this.entries = [];
+        for (const { value: entry } of this.stack.items) this.clearTimer(entry);
+        this.stack = this.stack.clear();
         this.view.dispose();
     }
 
     private handleViewEvent(event: NotificationStackEvent): void {
         if (this.disposed) return;
-        const entry = this.entries.find((candidate) => candidate.key === event.key);
+        const entry = this.stack.findByKey(event.key)?.value;
         if (!entry) return;
 
         switch (event.type) {
@@ -217,7 +193,7 @@ export class NotificationStackController {
 
     private render(): void {
         this.view.update(
-            this.entries.map((entry) => ({
+            this.stack.items.map(({ value: entry }) => ({
                 key: entry.key,
                 severity: entry.severity,
                 text: entry.text,
@@ -244,18 +220,17 @@ export class NotificationStackController {
     }
 
     private timeout(entry: Entry): void {
-        if (this.disposed || !this.entries.includes(entry)) return;
+        if (this.disposed || this.stack.findByKey(entry.key)?.value !== entry) return;
         this.removeEntry(entry.key);
         this.render();
         this.invoke(entry.onTimeout, 'timeout');
     }
 
     private removeEntry(key: string): Entry | undefined {
-        const index = this.entries.findIndex((entry) => entry.key === key);
-        if (index < 0) return undefined;
-        const [entry] = this.entries.splice(index, 1);
-        this.clearTimer(entry);
-        return entry;
+        const { stack, removed } = this.stack.removeByKey(key);
+        this.stack = stack;
+        if (removed) this.clearTimer(removed);
+        return removed;
     }
 
     private invoke(callback: (() => void) | undefined, label: string): void {

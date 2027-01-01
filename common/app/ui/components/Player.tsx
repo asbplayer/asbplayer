@@ -96,8 +96,8 @@ import type {
 } from '@project/common/playback/timeline/playback-timeline-html';
 
 import { createTheme } from '@project/common/ui/theme/theme';
-import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
-import type { AlertNotification } from '@project/common/app/ui/components/Alert';
+import Alert, { AlertStack } from '@project/common/ui/components/Alert';
+import type { AlertNotification } from '@project/common/ui/components/Alert';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
 import { clampAudioSeekMs } from '@project/common/audio-transcode/streaming-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';

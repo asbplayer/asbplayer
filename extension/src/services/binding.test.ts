@@ -1914,8 +1914,11 @@ describe('Binding playback mode integration', () => {
         };
         for (const listener of runtimeListeners) listener(request, {}, () => undefined);
         await flushPlaybackTiming();
-        if (synced && hasSubtitles) expect(notification).toHaveBeenCalledWith({ text: 'recipes.notification' });
-        else expect(notification).not.toHaveBeenCalled();
+        if (synced && hasSubtitles) {
+            expect(notification).toHaveBeenCalledWith({ key: 'recipe', text: 'recipes.notification' });
+        } else {
+            expect(notification).not.toHaveBeenCalled();
+        }
         binding.unbind();
     });
 
@@ -3023,10 +3026,14 @@ describe('Binding playback mode integration', () => {
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(2);
-        expect(notification.mock.calls[0][0]).toMatchObject({ autoHideDuration: 6000 });
-        expect(notification.mock.calls[0][0].text).toMatch(/^\+375 ms \| /);
-        expect(notification.mock.calls[1][0]).toEqual({
+        expect(notification).toHaveBeenCalledTimes(3);
+        expect(notification.mock.calls[0][0]).toEqual({
+            key: 'subtitle-load',
+            text: 'subtitles.srt',
+        });
+        expect(notification.mock.calls[1][0]).toMatchObject({ autoHideDuration: 6000 });
+        expect(notification.mock.calls[1][0].text).toMatch(/^\+375 ms \| /);
+        expect(notification.mock.calls[2][0]).toEqual({
             key: 'playback-modes-summary',
             text: 'settings.playbackModes: controls.fastForwardMode',
             autoHideDuration: 6000,
@@ -3043,16 +3050,21 @@ describe('Binding playback mode integration', () => {
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(1);
+        expect(notification).toHaveBeenCalledTimes(2);
         expect(notification.mock.calls[0][0]).toEqual({
+            key: 'subtitle-load',
+            text: 'subtitles.srt',
+        });
+        expect(notification.mock.calls[1][0]).toEqual({
             text: expect.stringContaining('+375 ms'),
             autoHideDuration: 6000,
         });
-        expect(notification.mock.calls[0][0].text).toMatch(/^\+375 ms \| /);
+        expect(notification.mock.calls[1][0].text).toMatch(/^\+375 ms \| /);
 
         notification.mockClear();
         sendSubtitles(binding, [makeSubtitle({ index: 1 })]);
-        expect(notification).not.toHaveBeenCalled();
+        expect(notification).toHaveBeenCalledTimes(1);
+        expect(notification.mock.calls[0][0]).toMatchObject({ key: 'subtitle-load' });
         binding.unbind();
     });
 
@@ -3534,6 +3546,46 @@ describe('Binding playback mode integration', () => {
 
             expect(binding.recordingMedia).toBe(false);
             expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('guards concurrent _toggleRecordingMedia calls during _prepareScreenshot without prematurely restoring overlays', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.recordMedia = true;
+            binding.notification({ text: 'notice' });
+            vi.spyOn(binding, 'play').mockResolvedValue(undefined);
+
+            const hideResolvers: Array<() => void> = [];
+            vi.spyOn(binding.controlsController, 'hide').mockImplementation(
+                () =>
+                    new Promise<void>((resolve) => {
+                        hideResolvers.push(resolve);
+                    })
+            );
+
+            const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock;
+            sendMessage.mockClear();
+
+            const first = binding._toggleRecordingMedia(PostMineAction.exportCard);
+            const second = binding._toggleRecordingMedia(PostMineAction.exportCard);
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            hideResolvers.forEach((resolve) => resolve());
+            await Promise.all([first, second]);
+
+            const startCalls = sendMessage.mock.calls.filter(
+                ([cmd]) => cmd?.message?.command === 'start-recording-media'
+            );
+            expect(startCalls).toHaveLength(1);
+            expect(binding.recordingMedia).toBe(true);
+            // Winning recording still has a pending screenshot, so overlays remain suppressed
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
         } finally {
             binding.unbind();
         }

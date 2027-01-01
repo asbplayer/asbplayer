@@ -5,7 +5,7 @@ export interface LocalizedErrorDiagnostic {
     readonly severity: string;
 }
 
-export type LocalizedErrorPayload<Diagnostic extends LocalizedErrorDiagnostic = LocalizedErrorDiagnostic> =
+export type LocalizedErrorPayload =
     | { readonly kind: 'text'; readonly message: string }
     | {
           readonly kind: 'localized';
@@ -15,27 +15,22 @@ export type LocalizedErrorPayload<Diagnostic extends LocalizedErrorDiagnostic = 
     | {
           readonly kind: 'diagnostics';
           readonly locKey: 'info.error';
-          readonly diagnostics: readonly Diagnostic[];
+          readonly diagnostics: readonly LocalizedErrorDiagnostic[];
           readonly message: string;
       };
 
-export type DiagnosticsFormatter<Diagnostic extends LocalizedErrorDiagnostic> = (
-    diagnostics: readonly Diagnostic[],
-    translate: TFunction
-) => string;
+export type DiagnosticsFormatter = (diagnostics: readonly LocalizedErrorDiagnostic[], translate: TFunction) => string;
 
-export const errorToPayload = <Diagnostic extends LocalizedErrorDiagnostic = LocalizedErrorDiagnostic>(
-    error: unknown
-): LocalizedErrorPayload<Diagnostic> => {
-    if (error instanceof LocalizedError) return error.toPayload() as LocalizedErrorPayload<Diagnostic>;
+export const errorToPayload = (error: unknown): LocalizedErrorPayload => {
+    if (error instanceof LocalizedError) return error.toPayload();
     if (error instanceof Error) return { kind: 'text', message: error.message };
     return { kind: 'text', message: typeof error === 'string' ? error : String(error) };
 };
 
-export const errorPayloadNotification = <Diagnostic extends LocalizedErrorDiagnostic>(
-    payload: LocalizedErrorPayload<Diagnostic>,
+export const errorPayloadNotification = (
+    payload: LocalizedErrorPayload,
     translate: TFunction,
-    formatDiagnostics: DiagnosticsFormatter<Diagnostic>
+    formatDiagnostics: DiagnosticsFormatter
 ): { readonly locKey: string; readonly replacements: Readonly<Record<string, string>> } => {
     switch (payload.kind) {
         case 'text':
@@ -47,7 +42,7 @@ export const errorPayloadNotification = <Diagnostic extends LocalizedErrorDiagno
             const diagnostics = errors.length > 0 ? errors : payload.diagnostics;
             return {
                 locKey: payload.locKey,
-                replacements: { message: formatDiagnostics(diagnostics, translate) },
+                replacements: { message: formatDiagnostics(diagnostics, translate) || payload.message },
             };
         }
     }

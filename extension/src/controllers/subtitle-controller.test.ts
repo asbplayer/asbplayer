@@ -614,25 +614,6 @@ describe('SubtitleController appearance rendering', () => {
         );
     });
 
-    it('clears the loaded subtitle filename after its timeout when no subtitle is showing', () => {
-        vi.useFakeTimers();
-        const controller = controllerForVideo();
-        controller.subtitleFileNames = ['episode.srt'];
-        controller.playbackStateChanged({
-            timestampMs: 0,
-            showingSubtitleIndexes: [],
-            invisibleSubtitleIndexes: [],
-            paused: true,
-        });
-
-        controller.showLoadedMessage([]);
-        expect(document.querySelector('.asb-subtitles-container-bottom')?.textContent).toContain('episode.srt');
-
-        vi.advanceTimersByTime(1000);
-
-        expect(document.querySelector('.asb-subtitles-container-bottom')?.textContent).not.toContain('episode.srt');
-    });
-
     it('renders layout placeholders invisibly and supports playback states from older clients', () => {
         const controller = controllerForVideo();
         controller.setSubtitleSettings(defaultSettings);

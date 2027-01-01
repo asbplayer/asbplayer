@@ -239,7 +239,9 @@ export async function prepareCardExportFields(
     const track1 = extractText(card.subtitle, card.surroundingSubtitles, 0);
     const track2 = extractText(card.subtitle, card.surroundingSubtitles, 1);
     const track3 = extractText(card.subtitle, card.surroundingSubtitles, 2);
-    const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings, settings.customAnkiFields);
+    const templates = templatedCustomFieldSources(settings.customAnkiFieldSettings, settings.customAnkiFields).filter(
+        (_, name) => Boolean(settings.customAnkiFields[name])
+    );
     const customFieldOverrides = FieldMap.fromRecord(card.customFieldOverrides).filter((_, name) =>
         templates.has(name)
     );
@@ -731,8 +733,8 @@ export class Anki {
             this.settingsProvider.imageField && image && image.error === undefined ? image : undefined;
 
         const customAnkiFields = this.settingsProvider.customAnkiFields;
-        const mappedCustomFieldValues = Object.entries(customFieldValues ?? {}).filter(([name]) =>
-            Object.hasOwn(customAnkiFields, name)
+        const mappedCustomFieldValues = Object.entries(customFieldValues ?? {}).filter(
+            ([name]) => Object.hasOwn(customAnkiFields, name) && Boolean(customAnkiFields[name])
         );
         const [encodedAudio, encodedImage, resolvedCustomFieldValues] = await Promise.all([
             this._encodeMedia(exportableAudio, 'audio'),

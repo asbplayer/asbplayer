@@ -15,6 +15,7 @@ import {
     clampMediaTimestamp,
     errorMessageFromVideo,
     extractText,
+    formatOffset,
     sourceString,
     subtitleTimestampWithDelay,
     surroundingSubtitlesAroundInterval,
@@ -153,8 +154,10 @@ import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
 import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-views';
 import type { NotificationInput } from '@project/extension/src/services/notification-stack-controller';
-import { fieldDiagnosticErrorNotification, formatFieldDiagnostics } from '@project/common/custom-field-template';
+import { fieldDiagnosticErrorNotification } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import { ankiExportNotifications } from '@project/common/integrations/anki';
+import type { AnkiExportNotificationInput } from '@project/common/integrations/anki';
 
 enum RecordingState {
     requested,
@@ -459,6 +462,7 @@ export default class Binding {
         const notification = this.playbackEngine.cycleAutoPauseResumeMode();
         if (notification === undefined) return;
         this.notification({
+            key: notification.key,
             locKey: notification.locKey,
             replacements: { value: i18n.t(notification.valueLocKey) },
         });
@@ -468,6 +472,7 @@ export default class Binding {
         const notification = this.playbackEngine.toggleSubtitleVisibility();
         if (notification === undefined) return;
         this.notification({
+            key: notification.key,
             locKey: notification.locKey,
             replacements: { value: i18n.t(notification.valueLocKey) },
         });
@@ -501,15 +506,14 @@ export default class Binding {
         return this.subtitleController.subtitleFileNames?.[track] ?? '';
     }
 
-    notifyExportDiagnostics(diagnostics?: readonly FieldDiagnostic[]) {
-        const warnings = diagnostics?.filter((diagnostic) => diagnostic.severity === 'warning') ?? [];
+    notifyAnkiExport({ mode, result, diagnostics }: AnkiExportNotificationInput) {
+        for (const notification of ankiExportNotifications({ mode, result, diagnostics }, i18n.t)) {
+            this.notification(notification);
+        }
 
-        if (warnings.length === 0) return;
-
-        this.notification({
-            severity: 'warning',
-            text: formatFieldDiagnostics(warnings, i18n.t),
-        });
+        if (mode !== 'gui' && result !== undefined && result !== null && String(result) !== '') {
+            this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+        }
     }
 
     notifyCardResult(
@@ -527,13 +531,11 @@ export default class Binding {
             return;
         }
 
-        this.notification({
-            severity: 'success',
-            locKey: command === 'card-updated' ? 'info.updatedCard' : 'info.exportedCard',
-            replacements: { result },
+        this.notifyAnkiExport({
+            mode: command === 'card-updated' ? 'updateLast' : 'default',
+            result,
+            diagnostics,
         });
-        this.notifyExportDiagnostics(diagnostics);
-        this.subtitleController.subtitleAnnotations.ankiCardWasModified();
     }
 
     notification(input: Omit<NotificationInput, 'evictionExempt'>): string | undefined {
@@ -730,15 +732,20 @@ export default class Binding {
                         })
                         .catch((error) => asbError('video/binding', error));
                 },
-                settingChangeBlocked: (settingLocKey) =>
+                settingChangeBlocked: (settingLocKey) => {
+                    const notification = formatRecipeSettingLockedNotification(settingLocKey);
                     this.notification({
-                        text: formatRecipeSettingLockedNotification(settingLocKey).text(i18n.t),
-                    }),
+                        key: notification.key,
+                        text: notification.text(i18n.t),
+                    });
+                },
                 recipeChanged: (name, transition) => {
                     this._handlePlaybackModesChanged(transition);
                     if (!this.synced || this.subtitleController.subtitles.length === 0) return;
+                    const notification = formatRecipeNotification(name);
                     this.notification({
-                        text: formatRecipeNotification(name).text(i18n.t),
+                        key: notification.key,
+                        text: notification.text(i18n.t),
                     });
                 },
                 playbackModesChanged: (transition) => {
@@ -771,8 +778,10 @@ export default class Binding {
                     );
                     this._notifyPlaybackModeNotifications(playbackModeNotifications, settings.autoHideDuration);
                     if (settings.recipeName !== null) {
+                        const notification = formatRecipeNotification(settings.recipeName);
                         this.notification({
-                            text: formatRecipeNotification(settings.recipeName).text(i18n.t),
+                            key: notification.key,
+                            text: notification.text(i18n.t),
                             autoHideDuration: settings.autoHideDuration,
                         });
                     }
@@ -1757,7 +1766,7 @@ export default class Binding {
 
         if (recordMedia && this.recordingMedia) {
             // In case recording state changed during the await above
-            if (this.cleanScreenshot) this.restoreAfterScreenshot();
+            if (this.cleanScreenshot && !this.recordingMediaWithScreenshot) this.restoreAfterScreenshot();
             return;
         }
 
@@ -1864,6 +1873,12 @@ export default class Binding {
 
             if (this.takeScreenshot) {
                 await this._prepareScreenshot();
+            }
+
+            if (this.recordMedia && this.recordingMedia) {
+                // In case recording state changed during the await above
+                if (this.cleanScreenshot && !this.recordingMediaWithScreenshot) this.restoreAfterScreenshot();
+                return;
             }
 
             const timestamp = this.currentTimeMs;
@@ -2321,7 +2336,11 @@ export default class Binding {
         );
         this.subtitlesChanged();
 
-        this.subtitleController.showLoadedMessage(nonEmptyTrackIndexes);
+        this.notification({
+            key: 'subtitle-load',
+            text: this._buildSubtitlesLoadedMessage(nonEmptyTrackIndexes),
+        });
+
         this.ankiUiSavedState = undefined;
         this._synced = true;
         this._syncedTimestamp = Date.now();
@@ -2363,6 +2382,42 @@ export default class Binding {
             if (!nonEmptyTrackIndex.includes(subtitle.track)) nonEmptyTrackIndex.push(subtitle.track);
         }
         return nonEmptyTrackIndex;
+    }
+
+    private _buildSubtitlesLoadedMessage(nonEmptyTrackIndexes: number[]) {
+        const subtitleFileNames = this.subtitleController.subtitleFileNames;
+
+        if (subtitleFileNames === undefined) {
+            return undefined;
+        }
+
+        const nonEmptySubtitleFileNames: string[] = [];
+
+        if (nonEmptyTrackIndexes.length > 0) {
+            for (let i = 0; i < nonEmptyTrackIndexes.length; i++) {
+                nonEmptySubtitleFileNames.push(subtitleFileNames[nonEmptyTrackIndexes[i]]);
+            }
+        }
+
+        const parts: string[] = [];
+
+        if (nonEmptySubtitleFileNames.length === 0) {
+            parts.push(subtitleFileNames[0]);
+        } else {
+            for (const n of nonEmptySubtitleFileNames) parts.push(n);
+        }
+
+        const subtitles = this.subtitleController.subtitles;
+
+        if (subtitles.length > 0) {
+            const offset = subtitles[0].start - subtitles[0].originalStart;
+
+            if (offset !== 0) {
+                parts.push(formatOffset(offset));
+            }
+        }
+
+        return parts.join('\n');
     }
 
     private _resetSubtitles() {

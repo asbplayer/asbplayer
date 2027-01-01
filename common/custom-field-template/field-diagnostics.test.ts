@@ -132,4 +132,31 @@ describe('fieldDiagnostics', () => {
             },
         });
     });
+
+    it('ignores non-field diagnostics and falls back to payload.message when none match', () => {
+        const valid = { field: 'Hint', severity: 'error', message: 'Valid', requirements: undefined };
+        expect(
+            formatFieldDiagnostics([
+                { severity: 'error' },
+                { severity: 'error', field: 123, message: 'Bad field' } as any,
+                { severity: 'error', field: 'Hint', message: 'Bad reqs', requirements: [1] } as any,
+                valid,
+            ])
+        ).toBe('Hint: Valid');
+
+        expect(
+            fieldDiagnosticErrorNotification(
+                {
+                    kind: 'diagnostics',
+                    locKey: 'info.error',
+                    diagnostics: [{ severity: 'error' }],
+                    message: 'Fallback message',
+                },
+                tFunction((key) => key)
+            )
+        ).toEqual({
+            locKey: 'info.error',
+            replacements: { message: 'Fallback message' },
+        });
+    });
 });

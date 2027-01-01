@@ -43,14 +43,14 @@ import { createTheme } from '@project/common/ui/theme';
 import type { AsbplayerSettings, DictionaryTrack, Profile, SettingsProvider } from '@project/common/settings';
 import { snapshotAnkiSettings } from '@project/common/settings';
 import { AudioClip, audioModelFromCard, Mp3Encoder } from '@project/common/audio-clip';
-import { Anki, prepareCardExportFields } from '@project/common/integrations/anki';
+import { Anki, ankiExportNotifications, prepareCardExportFields } from '@project/common/integrations/anki';
 import type { ExportParams } from '@project/common/integrations/anki';
-import { CustomFieldRenderSession, formatFieldDiagnostics } from '@project/common/custom-field-template';
+import { CustomFieldRenderSession } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
 import { SubtitleReader } from '@project/common/subtitle-reader';
 import { v4 as uuidv4 } from 'uuid';
-import Alert from '@project/common/app/ui/components/Alert';
-import type { AlertNotification } from '@project/common/app/ui/components/Alert';
+import Alert from '@project/common/ui/components/Alert';
+import type { AlertNotification } from '@project/common/ui/components/Alert';
 import AnkiDialog from '@project/common/ui/components/AnkiDialog';
 import Paper from '@mui/material/Paper';
 import DragOverlay from '@project/common/app/ui/components/DragOverlay';
@@ -584,27 +584,16 @@ function App({
             try {
                 const exportAnki = operationAnki ?? new Anki(snapshotAnkiSettings(settingsRef.current), fetcher);
                 const { result, diagnostics } = await exportAnki.export(params);
-                const notifications: { message: string; severity?: AlertColor }[] = [];
-
-                // guiAddCards only opens Anki's Add Cards dialog; its result is a provisional note ID, not an export.
-                if (result && params.mode !== 'gui') {
-                    const locKey =
-                        params.mode === 'updateLast' || params.mode === 'updateSpecific'
-                            ? 'info.updatedCard'
-                            : 'info.exportedCard';
-
-                    notifications.push({ message: t(locKey, { result }), severity: 'success' });
-                }
-
-                const warnings = [...preparedDiagnostics, ...diagnostics].filter(
-                    (diagnostic) => diagnostic.severity === 'warning'
-                );
-                if (warnings.length > 0) {
-                    notifications.push({
-                        message: formatFieldDiagnostics(warnings, t),
-                        severity: 'warning',
-                    });
-                }
+                const notifications = ankiExportNotifications(
+                    { mode: params.mode, result, diagnostics: [...preparedDiagnostics, ...diagnostics] },
+                    t
+                ).map((notification) => ({
+                    severity: notification.severity,
+                    message:
+                        notification.severity === 'success'
+                            ? t(notification.locKey, notification.replacements)
+                            : notification.text,
+                }));
 
                 showAlerts(notifications);
 
@@ -707,22 +696,22 @@ function App({
                 case PostMineAction.exportCard:
                 case PostMineAction.updateLastCard: {
                     miningContext.started();
-                    const exportSettings = snapshotAnkiSettings(settingsRef.current);
-                    const exportAnki = new Anki(exportSettings, fetcher);
-                    let audioClip = AudioClip.fromCard(
-                        newCard,
-                        exportSettings.audioPaddingStart,
-                        exportSettings.audioPaddingEnd,
-                        exportSettings.recordWithAudioPlayback
-                    );
-
-                    if (audioClip && exportSettings.preferMp3) {
-                        audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
-                    }
-
                     setExportingCards((cards) => [...cards, newCard]);
 
                     try {
+                        const exportSettings = snapshotAnkiSettings(settingsRef.current);
+                        const exportAnki = new Anki(exportSettings, fetcher);
+                        let audioClip = AudioClip.fromCard(
+                            newCard,
+                            exportSettings.audioPaddingStart,
+                            exportSettings.audioPaddingEnd,
+                            exportSettings.recordWithAudioPlayback
+                        );
+
+                        if (audioClip && exportSettings.preferMp3) {
+                            audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
+                        }
+
                         const mode = postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default';
                         const {
                             text,
@@ -735,7 +724,7 @@ function App({
                             customFieldDiagnostics,
                         } = await prepareCardExportFields(newCard, exportSettings, exportAnki, mode);
 
-                        void handleAnkiDialogProceed(
+                        await handleAnkiDialogProceed(
                             {
                                 text,
                                 track1,
@@ -763,10 +752,14 @@ function App({
                             },
                             exportAnki,
                             customFieldDiagnostics
-                        ).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                        );
                     } catch (e) {
-                        setExportingCards((cards) => cards.filter((card) => card !== newCard));
                         handleError(e);
+                    } finally {
+                        setExportingCards((cards) => cards.filter((card) => card !== newCard));
+                        if (miningContext.mining) {
+                            miningContext.stopped();
+                        }
                     }
                     break;
                 }

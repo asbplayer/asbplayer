@@ -835,6 +835,8 @@ const AnkiDialog = ({
     const ankiFieldModels = sortedAnkiFieldModels(settings);
     const hasHiddenCustomFieldError = Object.entries(renderedCustomFields.fields).some(
         ([name, field]) =>
+            Object.hasOwn(settings.customAnkiFields, name) &&
+            Boolean(settings.customAnkiFields[name]) &&
             Object.hasOwn(settings.customAnkiFieldSettings, name) &&
             settings.customAnkiFieldSettings[name]?.display === false &&
             field.diagnostics.some((diagnostic) => diagnostic.severity === 'error')

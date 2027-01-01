@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client';
 import type { FileWithId } from '@project/common/file-selector';
 import { TestHost, webmHeader } from '@project/common/audio-transcode/test-host';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
-import Alert from '@project/common/app/ui/components/Alert';
+import Alert from '@project/common/ui/components/Alert';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 

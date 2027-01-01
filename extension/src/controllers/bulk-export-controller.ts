@@ -283,7 +283,7 @@ export default class BulkExportController {
             asbError('anki/export', 'Bulk export subtitle copy failed:', error);
             if (attempt !== this._copyAttempt || !this._exporting || this._cancelled) return;
 
-            this._failCurrentExport(errorToPayload<FieldDiagnostic>(error));
+            this._failCurrentExport(errorToPayload(error));
         });
     }
 
@@ -293,12 +293,12 @@ export default class BulkExportController {
         this._sendNext();
     }
 
-    private _failCurrentExport(error: LocalizedErrorPayload<FieldDiagnostic>): void {
+    private _failCurrentExport(error: LocalizedErrorPayload): void {
         this._notifyExportError(error);
         this._advanceCurrentExport();
     }
 
-    private _notifyExportError(error: LocalizedErrorPayload<FieldDiagnostic>): void {
+    private _notifyExportError(error: LocalizedErrorPayload): void {
         this._context.notification({
             key: 'bulk-export-error',
             severity: 'error',

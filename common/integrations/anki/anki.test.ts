@@ -418,6 +418,75 @@ it('aborts direct card exports with template compile errors before contacting An
     expect(fetcher.fetch).not.toHaveBeenCalled();
 });
 
+it('ignores templates with empty Anki field mappings during direct export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('exported-note'));
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Unused: '' },
+        customAnkiFieldSettings: { Unused: { order: 0, display: true, template: '{{ nope }}' } },
+    };
+
+    const outcome = await exportCard(
+        makeCardModel({ audio: undefined, image: undefined }),
+        settings,
+        'default',
+        fetcher
+    );
+
+    expect(outcome).toEqual({ result: 'exported-note', diagnostics: [] });
+});
+
+it('ignores custom field value thunks with empty Anki field mappings in Anki.export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('exported-note'));
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Unused: '', Used: 'Used' },
+    };
+    const anki = new Anki(settings, fetcher);
+    const unusedResolve = vi.fn(async () => ({
+        value: '',
+        diagnostics: [
+            {
+                severity: 'error' as const,
+                code: 'unknown_identifier' as const,
+                subject: 'nope',
+                message: 'Unknown identifier: nope',
+            },
+        ],
+        unresolved: [],
+    }));
+    const usedResolve = vi.fn(async () => ({
+        value: 'ok',
+        diagnostics: [],
+        unresolved: [],
+    }));
+
+    const outcome = await anki.export({
+        text: 'sentence',
+        track1: '',
+        track2: '',
+        track3: '',
+        definition: '',
+        audioClip: undefined,
+        image: undefined,
+        word: 'word',
+        source: 'source',
+        url: '',
+        customFieldValues: {
+            Unused: { resolve: unusedResolve },
+            Used: { resolve: usedResolve },
+        },
+        tags: [],
+        mode: 'default',
+    });
+
+    expect(outcome).toEqual({ result: 'exported-note', diagnostics: [] });
+    expect(unusedResolve).not.toHaveBeenCalled();
+    expect(usedResolve).toHaveBeenCalledTimes(1);
+});
+
 it('returns diagnostics alongside direct export results', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));

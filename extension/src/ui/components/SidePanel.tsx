@@ -43,7 +43,7 @@ import type { PlayerRef } from '@project/common/app/ui/components/Player';
 import Player from '@project/common/app/ui/components/Player';
 import PlaybackPreferenceController from '@project/common/playback/controllers/playback-preference-controller';
 import type { AlertColor } from '@mui/material/Alert';
-import Alert from '@project/common/app/ui/components/Alert';
+import Alert from '@project/common/ui/components/Alert';
 import { useTranslation } from 'react-i18next';
 import SidePanelHome from '@project/extension/src/ui/components/SidePanelHome';
 import { useCurrentTabId } from '@project/extension/src/ui/hooks/use-current-tab-id';
