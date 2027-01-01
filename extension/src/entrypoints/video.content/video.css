@@ -430,10 +430,9 @@ div.asbplayer-fullscreen-subtitles > span {
 
 .asbplayer-statistics-overlay-container {
     position: fixed !important;
-    top: 8px !important;
     bottom: auto !important;
     transform: translateX(-50%) !important;
-    width: 100vw !important;
+    height: 68px !important;
     /* +1 more than mobile overlay */
     z-index: 2147483647 !important;
     pointer-events: auto !important;

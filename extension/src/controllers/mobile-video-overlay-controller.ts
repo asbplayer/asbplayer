@@ -52,11 +52,14 @@ export class MobileVideoOverlayController {
         this._overlay = MobileVideoOverlayController._elementOverlay(context.video, offsetAnchor);
     }
 
+    private static _containerClassName(offsetAnchor: OffsetAnchor) {
+        return offsetAnchor === OffsetAnchor.top
+            ? 'asbplayer-mobile-video-overlay-container-top'
+            : 'asbplayer-mobile-video-overlay-container-bottom';
+    }
+
     private static _elementOverlay(video: HTMLMediaElement, offsetAnchor: OffsetAnchor) {
-        const containerClassName =
-            offsetAnchor === OffsetAnchor.top
-                ? 'asbplayer-mobile-video-overlay-container-top'
-                : 'asbplayer-mobile-video-overlay-container-bottom';
+        const containerClassName = MobileVideoOverlayController._containerClassName(offsetAnchor);
         return new CachingElementOverlay({
             targetElement: video,
             nonFullscreenContainerClassName: containerClassName,
@@ -76,13 +79,21 @@ export class MobileVideoOverlayController {
         this._setOverlayOffsetAnchor(value);
     }
 
+    private _setOverlayAnchor(value: OffsetAnchor) {
+        this._overlay.offsetAnchor = value;
+        const containerClassName = MobileVideoOverlayController._containerClassName(value);
+        this._overlay.nonFullscreenContainerClassName = containerClassName;
+        this._overlay.fullscreenContainerClassName = containerClassName;
+    }
+
     private _setOverlayOffsetAnchor(value: OffsetAnchor) {
         if (this._overlay.offsetAnchor === value) {
             return false;
         }
 
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, value);
+        this._setOverlayAnchor(value);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
 
         if (this._showing) {
@@ -258,8 +269,9 @@ export class MobileVideoOverlayController {
 
     disposeOverlay() {
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, this._overlay.offsetAnchor);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
+        this._showing = false;
     }
 
     private _show() {
@@ -377,7 +389,8 @@ export class MobileVideoOverlayController {
         }
 
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, this._configuredOffsetAnchor);
+        this._setOverlayAnchor(this._configuredOffsetAnchor);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
         this._showing = false;
         this._uiInitialized = false;

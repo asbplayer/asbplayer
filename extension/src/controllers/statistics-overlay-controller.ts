@@ -16,13 +16,15 @@ import type {
     StatisticsOverlayToTabCommand,
 } from '@project/common';
 import type Binding from '@/services/binding';
+import type { SubtitlesWidthUnit } from '@project/common/settings';
 import { asbError } from '@project/common/log';
 
-type State = 'open' | 'fullscreen' | 'closed';
+type State = 'open' | 'closed';
 
 export class StatisticsOverlayController {
     private static readonly _mobileOverlaySelector = '.asbplayer-mobile-video-overlay-container-top';
     private static readonly _overlayGap = 8;
+    private static readonly _overlayHeight = 68;
 
     private readonly _bindings: Binding[];
     private _messageListener?: (
@@ -33,10 +35,9 @@ export class StatisticsOverlayController {
     private _overlay?: CachingElementOverlay;
     private _overlayMeasured = false;
     private _oneUncollectedDialogFrame?: UiFrame;
-    private _height?: string;
     private _mediaId?: string;
-    private _restoreWidth?: string;
-    private _width?: string;
+    private _contentWidth = 100;
+    private _contentWidthUnit: SubtitlesWidthUnit = '%';
     private _state: State = 'closed';
     private _lastClosedMediaId?: string;
     private _xOffset = 0;
@@ -64,7 +65,6 @@ export class StatisticsOverlayController {
     }
 
     bind() {
-        this._setHeight('0px');
         this._messageListener = (
             message: any,
             sender: Browser.runtime.MessageSender,
@@ -107,10 +107,6 @@ export class StatisticsOverlayController {
                 break;
             }
             case 'move-statistics-overlay': {
-                if (this._state === 'fullscreen') {
-                    break;
-                }
-
                 const moveMessage = command.message as MoveStatisticsOverlayMessage;
                 if (this._mobileOverlayOffset !== 0) {
                     // Preserve the position the user is dragging from when the automatic offset is removed.
@@ -122,7 +118,7 @@ export class StatisticsOverlayController {
                 }
                 this._xOffset += moveMessage.deltaX;
                 this._yOffset = Math.max(0, this._yOffset + moveMessage.deltaY);
-                this._applyCurrentContainerStyles();
+                this._applyLayout();
                 break;
             }
             case 'close-statistics-overlay': {
@@ -134,7 +130,9 @@ export class StatisticsOverlayController {
                 if (!this._overlay) break;
                 const resizeMessage = command.message as ResizeStatisticsOverlayMessage;
                 this._overlayMeasured = true;
-                this._setWidth(`${resizeMessage.width + 50}px`);
+                this._contentWidth = resizeMessage.width + 50;
+                this._contentWidthUnit = 'px';
+                this._applyLayout();
                 break;
             }
             case 'element-exists': {
@@ -203,8 +201,6 @@ export class StatisticsOverlayController {
         this._ensureOverlay();
         this._attachLayoutObservers();
         this._resetPosition();
-        this._setWidth(this._width ?? '100%');
-        this._setHeight('68px');
         this._updateMobileOverlayOffset();
     }
 
@@ -216,8 +212,8 @@ export class StatisticsOverlayController {
 
         this._state = 'closed';
         this._mediaId = undefined;
-        this._setWidth(this._restoreWidth ?? '100%');
-        this._setHeight('0px');
+        this._contentWidth = 100;
+        this._contentWidthUnit = '%';
         this._mobileOverlayOffset = 0;
         this._mobileOverlayManuallyMoved = false;
         this._lastClosedMediaId = mediaId;
@@ -257,7 +253,7 @@ export class StatisticsOverlayController {
         this._yOffset = 0;
         this._mobileOverlayOffset = 0;
         this._mobileOverlayManuallyMoved = false;
-        this._applyCurrentContainerStyles();
+        this._applyLayout();
     }
 
     private _visibleMobileOverlayBounds() {
@@ -297,7 +293,7 @@ export class StatisticsOverlayController {
 
         const baseTop = 8 + this._yOffset;
         const overlayHeight = this._overlay?.containerElement?.getBoundingClientRect().height ?? 0;
-        const height = overlayHeight || Number.parseFloat(this._height ?? '0');
+        const height = overlayHeight || StatisticsOverlayController._overlayHeight;
         let requiredOffset = 0;
 
         for (const { bounds } of mobileOverlays) {
@@ -318,47 +314,20 @@ export class StatisticsOverlayController {
         }
 
         this._mobileOverlayOffset = offset;
-        this._applyCurrentContainerStyles();
+        this._applyLayout();
     }
 
-    private _applyCurrentContainerStyles() {
-        const container = this._overlay?.containerElement;
-
-        if (container !== undefined) {
-            this._applyOverlayContainerStyles(container);
-        }
-    }
-
-    private _applyOverlayContainerStyles(container: HTMLElement) {
-        if (this._state === 'fullscreen') {
-            container.style.setProperty('top', '0px', 'important');
-            container.style.setProperty('left', '0px', 'important');
-            container.style.setProperty('bottom', 'auto', 'important');
-            container.style.setProperty('transform', 'none', 'important');
-        } else {
-            container.style.setProperty('top', `${8 + this._yOffset + this._mobileOverlayOffset}px`, 'important');
-            container.style.setProperty('left', `calc(50% + ${this._xOffset}px)`, 'important');
-            container.style.setProperty('bottom', 'auto', 'important');
-            container.style.setProperty('transform', 'translateX(-50%)', 'important');
+    private _applyLayout() {
+        const overlay = this._overlay;
+        if (overlay === undefined) {
+            return;
         }
 
-        container.style.setProperty('height', this._height ?? null, 'important');
-        container.style.setProperty('width', this._width ?? '100%', 'important');
-        container.style.setProperty(
-            'visibility',
-            this._state !== 'closed' && this._overlayMeasured ? 'visible' : 'hidden',
-            'important'
-        );
-    }
-
-    private _setHeight(height: string) {
-        this._height = height;
-        this._overlay?.refresh();
-    }
-
-    private _setWidth(width: string) {
-        this._width = width;
-        this._overlay?.refresh();
+        overlay.contentPositionOffset = 8 + this._yOffset + this._mobileOverlayOffset;
+        overlay.contentCrossAxisOffset = this._xOffset;
+        overlay.contentWidth = this._contentWidth;
+        overlay.contentWidthUnit = this._contentWidthUnit;
+        overlay.refresh();
     }
 
     private _ensureOverlay() {
@@ -371,12 +340,20 @@ export class StatisticsOverlayController {
             nonFullscreenContentClassName: 'asbplayer-statistics-overlay-content',
             fullscreenContainerClassName: 'asbplayer-statistics-overlay-container',
             fullscreenContentClassName: 'asbplayer-statistics-overlay-content',
-            offsetAnchor: OffsetAnchor.bottom,
-            contentWidth: undefined,
+            anchorMode: 'viewport',
+            offsetAnchor: OffsetAnchor.top,
+            contentPositionOffset: 8 + this._yOffset + this._mobileOverlayOffset,
+            contentCrossAxisOffset: this._xOffset,
+            contentWidth: this._contentWidth,
+            contentWidthUnit: this._contentWidthUnit,
             onMouseOut: () => {},
             onMouseOver: () => {},
-            applyContainerStylesOverride: (container) => {
-                this._applyOverlayContainerStyles(container);
+            onContainerStyles: (container) => {
+                container.style.setProperty(
+                    'visibility',
+                    this._state !== 'closed' && this._overlayMeasured ? 'visible' : 'hidden',
+                    'important'
+                );
             },
         });
         const colorScheme = frameColorScheme();
