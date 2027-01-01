@@ -1,28 +1,23 @@
 import type { FfmpegSession } from '@project/ffmpeg/session';
 import { openFfmpegMediaStream } from '@project/common/media-stream/ffmpeg-runtime';
-import type { OnDemandMediaStream, OnDemandMediaStreamOptions } from '@project/common/media-stream/ffmpeg-runtime';
+import type {
+    AcquiredFfmpegRuntime,
+    OnDemandMediaStream,
+    OnDemandMediaStreamOptions,
+} from '@project/common/media-stream/ffmpeg-runtime';
 import { finalizeWebmAudio, webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import type { AudioClipOptions } from '@project/common/audio-transcode';
 
 /** Only the website loads this implementation; shared UI imports the host interface instead. */
 export const openAudioStreamTrack = ({
-    createSession,
+    acquireRuntime,
     ...options
 }: OnDemandMediaStreamOptions & {
-    readonly createSession: () => FfmpegSession;
+    readonly acquireRuntime: (signal: AbortSignal) => Promise<AcquiredFfmpegRuntime>;
 }): Promise<OnDemandMediaStream> =>
     openFfmpegMediaStream({
         ...options,
-        acquireRuntime: async (signal) => {
-            const session = createSession();
-            try {
-                const runtime = await session.load({ signal });
-                return { sessionId: session.id, runtime, release: () => session.dispose() };
-            } catch (error) {
-                session.dispose();
-                throw error;
-            }
-        },
+        acquireRuntime,
         logCategory: 'audio/transcode',
         streamLabel: 'audio stream',
         open: (runtime, opts) => runtime.openAudioStream(opts),

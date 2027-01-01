@@ -14,14 +14,16 @@ const Harness = ({
     file,
     host,
     audioTrackIndex,
+    requireExternalAudio = false,
     previousConversionId,
 }: {
     file?: FileWithId;
     host: TestHost;
     audioTrackIndex?: number;
+    requireExternalAudio?: boolean;
     previousConversionId?: number;
 }) => {
-    const conversion = useTranscodedAudio(file, host, audioTrackIndex);
+    const conversion = useTranscodedAudio({ videoFile: file, host, audioTrackIndex, requireExternalAudio });
     const reportFailure = (conversionId: number | undefined) => {
         if (conversionId !== undefined) conversion.fail(conversionId, new Error('Playback failed'));
     };
@@ -89,7 +91,8 @@ const render = async (
     f: FileWithId | undefined,
     host: TestHost,
     audioTrackIndex?: number,
-    previousConversionId?: number
+    previousConversionId?: number,
+    requireExternalAudio?: boolean
 ) => {
     await act(async () =>
         root.render(
@@ -97,6 +100,7 @@ const render = async (
                 file={f}
                 host={host}
                 audioTrackIndex={audioTrackIndex}
+                requireExternalAudio={requireExternalAudio}
                 previousConversionId={previousConversionId}
             />
         )
@@ -215,4 +219,37 @@ it('stays failed if playback fails after confirming the auto-selected track', as
 
     await act(async () => container.querySelector<HTMLButtonElement>('[data-fail]')!.click());
     expect(state()).toBe('failed');
+});
+
+it('keeps the live stream when confirming the default track under requireExternalAudio', async () => {
+    const host = new TestHost();
+    const multi = file('multi-remux', ['mp4a', 'Opus']);
+
+    await render(multi, host, undefined, undefined, true);
+    await waitForState('on-demand');
+    const initialConversionId = output().getAttribute('data-conversion-id');
+    expect(output().getAttribute('data-track-index')).toBe('0');
+
+    await render(multi, host, 0, undefined, true);
+    expect(state()).toBe('on-demand');
+    expect(output().getAttribute('data-conversion-id')).toBe(initialConversionId);
+});
+
+it('fails loudly when requireExternalAudio finds an audio track but audio MSE playback is unsupported', async () => {
+    const host = new TestHost();
+    host.supportsAudioPlayback = () => false;
+
+    await render(file('remux-no-audio-mse', ['mp4a']), host, undefined, undefined, true);
+    await waitForState('failed');
+    expect(output().getAttribute('data-required')).toBe('true');
+    expect(output().textContent).toBe('AAC');
+
+    // Truly silent video-only files stay idle without error.
+    await render(file('remux-silent', []), host, undefined, undefined, true);
+    await waitForState('idle');
+    expect(output().getAttribute('data-required')).toBe('false');
+
+    // Non-remuxed playback stays idle when audio MSE playback is unsupported.
+    await render(file('native-no-audio-mse', ['ac-3']), host, undefined, undefined, false);
+    await waitForState('idle');
 });

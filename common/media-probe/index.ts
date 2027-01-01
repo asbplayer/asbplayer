@@ -1,2 +1,12 @@
-export * from './audio-codec-probe';
-export { subtitleCodecDisplayName } from './subtitle-probe';
+export {
+    audioCodecDisplayName,
+    audioTrackRequiringTranscode,
+    defaultAudioTrack,
+    defaultPlayableAudioTrack,
+    probeAudioTracks,
+} from './audio-codec-probe';
+export type { ProbedAudioTrack } from './audio-codec-probe';
+export { videoRequiresRemux } from './video-codec-probe';
+export type { RemuxVideoTarget } from './video-codec-probe';
+export { probeSubtitleTracks, subtitleCodecDisplayName } from './subtitle-probe';
+export type { EmbeddedSubtitleTrack } from './subtitle-probe';

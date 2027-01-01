@@ -17,6 +17,7 @@ it('extracts on-demand FFmpeg audio clips directly without captureStream and sup
     registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
+        remuxVideoGop: vi.fn(),
     });
     const file: FileModel = {
         id,
@@ -54,8 +55,8 @@ it('extracts and trims history cards across tracks and previous media sessions i
     );
     const firstId = 'audio-clip-test-session-1';
     const secondId = 'audio-clip-test-session-2';
-    registerFfmpegMediaSource(firstId, { file: firstFile, clipAudio });
-    registerFfmpegMediaSource(secondId, { file: secondFile, clipAudio });
+    registerFfmpegMediaSource(firstId, { file: firstFile, clipAudio, remuxVideoGop: vi.fn() });
+    registerFfmpegMediaSource(secondId, { file: secondFile, clipAudio, remuxVideoGop: vi.fn() });
     const card = (id: string, file: File, trackIndex: number): CardModel => ({
         subtitle: { text: 'line', start: 1000, end: 2000, originalStart: 1000, originalEnd: 2000, track: 0 },
         surroundingSubtitles: [],
@@ -151,6 +152,7 @@ it('aborts in-flight FFmpeg clip extraction on stop() without marking a capture 
     registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
+        remuxVideoGop: vi.fn(),
     });
     const clip = AudioClip.fromFile(
         { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
@@ -182,6 +184,7 @@ it('clears failed extraction cache so transient FFmpeg failures can be retried',
     registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio,
+        remuxVideoGop: vi.fn(),
     });
     const clip = AudioClip.fromFile(
         { id, name: 'episode.mkv', blobUrl: 'blob:ep', ffmpegAudioTrackIndex: 0 },
@@ -258,6 +261,7 @@ it('does not kill a newer play() when an earlier play() promise settles late', a
     registerFfmpegMediaSource(id, {
         file: new File(['mkv'], 'episode.mkv'),
         clipAudio: async () => new Blob(['audio'], { type: 'audio/webm; codecs="opus"' }),
+        remuxVideoGop: vi.fn(),
     });
     try {
         const clip = AudioClip.fromFile(
@@ -293,6 +297,7 @@ it('supports FFmpeg audio capture for native playback and degrades gracefully wh
     registerFfmpegMediaSource(id, {
         file: new File(['mp4'], 'episode.mp4'),
         clipAudio,
+        remuxVideoGop: vi.fn(),
     });
     try {
         const ffmpegClip = AudioClip.fromFile(

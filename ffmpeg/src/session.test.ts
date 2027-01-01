@@ -1052,4 +1052,63 @@ describe('embedded subtitle operations', () => {
         await expect(badRead).rejects.toMatchObject({ code: 'protocol' });
         session.dispose();
     });
+
+    it('closes an orphaned video remux handle when openVideoRemux is aborted in flight', async () => {
+        const { worker, runtime, session } = await ready();
+        const controller = new AbortController();
+        const opening = runtime.openVideoRemux({
+            input: new Blob(['video']),
+            trackIndex: 0,
+            signal: controller.signal,
+            onChunk: () => {},
+        });
+        const openRequest = worker.messages.at(-1)!;
+        controller.abort();
+        await expect(opening).rejects.toMatchObject({ code: 'aborted' });
+
+        worker.target.dispatchEvent(
+            new MessageEvent('message', {
+                data: {
+                    sessionId: openRequest.sessionId,
+                    requestId: openRequest.requestId,
+                    ok: true,
+                    result: { handle: 5, duration: 120 },
+                    diagnostics: { messages: [], omittedMessages: 0 },
+                },
+            })
+        );
+        expect(worker.messages.at(-1)).toMatchObject({ operation: 'closeVideoRemux', handle: 5 });
+        expect(session.state).toBe('ready');
+        session.dispose();
+    });
+
+    it('validates video remux and GOP results on the session boundary', async () => {
+        const { worker, runtime, session } = await ready();
+        const openPromise = runtime.openVideoRemux({
+            input: new Blob(['video']),
+            trackIndex: 0,
+            onChunk: () => {},
+        });
+        replyWithResult(worker, { handle: 3, duration: 42 });
+        await expect(openPromise).resolves.toEqual({ handle: 3, duration: 42 });
+
+        const gopPromise = runtime.remuxVideoGop({
+            input: new Blob(['video']),
+            trackIndex: 0,
+            targetSeconds: 4.5,
+            onChunk: () => {},
+        });
+        replyWithResult(worker, { start: 4, end: 6 });
+        await expect(gopPromise).resolves.toEqual({ start: 4, end: 6 });
+
+        const badGop = runtime.remuxVideoGop({
+            input: new Blob(['video']),
+            trackIndex: 0,
+            targetSeconds: 4.5,
+            onChunk: () => {},
+        });
+        replyWithResult(worker, { start: -1, end: 2 });
+        await expect(badGop).rejects.toMatchObject({ code: 'protocol' });
+        session.dispose();
+    });
 });

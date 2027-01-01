@@ -12,14 +12,18 @@ const idTrackEntry = 0xae;
 const idTrackType = 0x83;
 const idFlagDefault = 0x88;
 const idCodecId = 0x86;
+const idCodecPrivate = 0x63a2;
 const idLanguage = 0x22b59c;
 const idLanguageIetf = 0x22b59d;
 const idName = 0x536e;
 
+const trackTypeVideo = 1;
 const trackTypeAudio = 2;
 const trackTypeSubtitle = 17;
 const trackTypeMetadata = 33;
+const videoCodecPrefix = 'V';
 const audioCodecPrefix = 'A';
+const maxCodecPrivateBytes = 64 * 1024;
 const webVttCodecs = ['D_WEBVTT/SUBTITLES', 'D_WEBVTT/CAPTIONS', 'D_WEBVTT/DESCRIPTIONS', 'D_WEBVTT/METADATA'];
 
 /** Match the codec ID prefixes used by the FFmpeg Matroska demuxer. */
@@ -27,6 +31,7 @@ export const isMatroskaWebVttCodec = (codecId: string) => webVttCodecs.some((cod
 
 interface MatroskaTrack {
     codecId: string;
+    codecPrivate?: Uint8Array;
     isDefault: boolean;
     language?: string;
     title?: string;
@@ -50,12 +55,14 @@ const children = async (reader: ByteReader, parent: EbmlElement, { allowTruncate
 const readTrack = async (
     reader: ByteReader,
     entry: EbmlElement,
-    kind: 'audio' | 'subtitle'
+    kind: 'video' | 'audio' | 'subtitle'
 ): Promise<MatroskaTrack | undefined> => {
     const fields = await children(reader, entry);
     const typeField = fields.find(({ id }) => id === idTrackType);
     const type = typeField && (await reader.unsignedInt(typeField.dataOffset, typeField.dataSize));
-    if (kind === 'audio') {
+    if (kind === 'video') {
+        if (type !== trackTypeVideo) return;
+    } else if (kind === 'audio') {
         if (type !== trackTypeAudio) return;
     } else {
         if (type === undefined) throw new Error('Incomplete Matroska track metadata');
@@ -63,7 +70,9 @@ const readTrack = async (
     }
     const codecField = fields.find(({ id }) => id === idCodecId);
     const codecId = codecField && (await reader.utf8(codecField.dataOffset, codecField.dataSize));
-    if (kind === 'audio') {
+    if (kind === 'video') {
+        if (!codecId?.startsWith(videoCodecPrefix)) return;
+    } else if (kind === 'audio') {
         if (!codecId?.startsWith(audioCodecPrefix)) return;
     } else {
         if (!codecId) throw new Error('Incomplete Matroska track metadata');
@@ -74,27 +83,39 @@ const readTrack = async (
     }
 
     let isDefault = true; // Matroska's default when FlagDefault is absent.
-    let language = 'eng'; // Matroska's default when Language is absent.
+    let language: string | undefined = kind === 'video' ? undefined : 'eng'; // Matroska's default when Language is absent.
     let languageIetf: string | undefined;
     let title: string | undefined;
+    let codecPrivate: Uint8Array | undefined;
     for (const child of fields) {
         switch (child.id) {
             case idFlagDefault:
                 isDefault = (await reader.unsignedInt(child.dataOffset, child.dataSize)) !== 0;
                 break;
             case idLanguage:
-                language = await reader.utf8(child.dataOffset, child.dataSize);
+                if (kind !== 'video') language = await reader.utf8(child.dataOffset, child.dataSize);
                 break;
             case idLanguageIetf:
-                languageIetf = await reader.utf8(child.dataOffset, child.dataSize);
+                if (kind !== 'video') languageIetf = await reader.utf8(child.dataOffset, child.dataSize);
                 break;
             case idName:
-                title = await reader.utf8(child.dataOffset, child.dataSize);
+                if (kind !== 'video') title = await reader.utf8(child.dataOffset, child.dataSize);
+                break;
+            case idCodecPrivate:
+                if (kind === 'video' && child.dataSize > 0 && child.dataSize <= maxCodecPrivateBytes) {
+                    codecPrivate = await reader.bytes(child.dataOffset, child.dataSize);
+                }
                 break;
         }
     }
     const tag = languageIetf || language;
-    return { codecId, isDefault, language: tag && tag !== 'und' ? tag : undefined, title: title || undefined };
+    return {
+        codecId,
+        codecPrivate,
+        isDefault,
+        language: tag && tag !== 'und' ? tag : undefined,
+        title: title || undefined,
+    };
 };
 
 const indexedTracks = async (reader: ByteReader, seekHead: EbmlElement, segment: EbmlElement) => {
@@ -139,7 +160,10 @@ const trackEntries = async (reader: ByteReader): Promise<EbmlElement[] | undefin
     }
 };
 
-const readTracks = async (reader: ByteReader, kind: 'audio' | 'subtitle'): Promise<MatroskaTrack[] | undefined> => {
+const readTracks = async (
+    reader: ByteReader,
+    kind: 'video' | 'audio' | 'subtitle'
+): Promise<MatroskaTrack[] | undefined> => {
     const entries = await trackEntries(reader);
     if (!entries) return;
     const tracks: MatroskaTrack[] = [];
@@ -149,6 +173,9 @@ const readTracks = async (reader: ByteReader, kind: 'audio' | 'subtitle'): Promi
     }
     return tracks;
 };
+
+/** Video track entries in demuxer order. */
+export const matroskaVideoTracks = (reader: ByteReader) => readTracks(reader, 'video');
 
 /** Subtitle track entries in demuxer order. */
 export const matroskaSubtitleTracks = (reader: ByteReader) => readTracks(reader, 'subtitle');

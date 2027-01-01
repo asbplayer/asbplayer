@@ -26,6 +26,11 @@ const char* asb_audio_stream_read(uint32_t handle) ASB_NOEXCEPT;
 int asb_audio_stream_seek(uint32_t handle, double target_seconds) ASB_NOEXCEPT;
 void asb_audio_stream_close(uint32_t handle) ASB_NOEXCEPT;
 double asb_clip_audio(double input_size, uint32_t track_index, double start_seconds, double end_seconds) ASB_NOEXCEPT;
+const char* asb_video_remux_open(double input_size, uint32_t track_index) ASB_NOEXCEPT;
+const char* asb_video_remux_read(uint32_t handle) ASB_NOEXCEPT;
+int asb_video_remux_seek(uint32_t handle, double target_seconds) ASB_NOEXCEPT;
+void asb_video_remux_close(uint32_t handle) ASB_NOEXCEPT;
+const char* asb_video_remux_gop(double input_size, uint32_t track_index, double target_seconds) ASB_NOEXCEPT;
 const char* asb_last_error(void) ASB_NOEXCEPT;
 
 #ifdef __cplusplus

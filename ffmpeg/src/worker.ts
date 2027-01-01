@@ -21,6 +21,7 @@ let bridge: NativeBridge | undefined;
 let sessionId: string | undefined;
 let fileReader: { readAsArrayBuffer(blob: Blob): ArrayBuffer } | undefined;
 const audioStreamReadersByHandle = new Map<number, InputReader>();
+const videoRemuxReadersByHandle = new Map<number, InputReader>();
 
 const openReader = (input: Blob): InputReader => {
     fileReader ??= new FileReaderSync();
@@ -127,6 +128,86 @@ const handleClipAudio = (
     );
 };
 
+const handleOpenVideoRemux = (
+    request: Extract<WorkerRequest, { operation: 'openVideoRemux' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    if (!(request.input instanceof Blob) || !isUint32(request.trackIndex)) {
+        throw new Error('Invalid FFmpeg video remux request');
+    }
+    const reader = openReader(request.input);
+    const info = bridge.openVideoRemux(
+        reader,
+        request.trackIndex,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+    videoRemuxReadersByHandle.set(info.handle, reader);
+    return info;
+};
+
+const handleReadVideoRemux = (
+    request: Extract<WorkerRequest, { operation: 'readVideoRemux' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = videoRemuxReadersByHandle.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg video remux handle');
+    return bridge.readVideoRemux(
+        request.handle,
+        reader,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+};
+
+const handleSeekVideoRemux = (
+    request: Extract<WorkerRequest, { operation: 'seekVideoRemux' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = videoRemuxReadersByHandle.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg video remux handle');
+    if (!Number.isFinite(request.targetSeconds) || request.targetSeconds < 0) {
+        throw new Error('Invalid FFmpeg video seek request');
+    }
+    bridge.seekVideoRemux(request.handle, reader, request.targetSeconds, onDiagnostics);
+    return null;
+};
+
+const handleCloseVideoRemux = (
+    request: Extract<WorkerRequest, { operation: 'closeVideoRemux' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    videoRemuxReadersByHandle.delete(request.handle);
+    bridge.closeVideoRemux(request.handle, onDiagnostics);
+    return null;
+};
+
+const handleRemuxVideoGop = (
+    request: Extract<WorkerRequest, { operation: 'remuxVideoGop' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    if (
+        !(request.input instanceof Blob) ||
+        !isUint32(request.trackIndex) ||
+        !Number.isFinite(request.targetSeconds) ||
+        request.targetSeconds < 0
+    ) {
+        throw new Error('Invalid FFmpeg video GOP request');
+    }
+    return bridge.remuxVideoGop(
+        openReader(request.input),
+        request.trackIndex,
+        request.targetSeconds,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+};
+
 const handleExtractSubtitles = (
     request: Extract<WorkerRequest, { operation: 'extractSubtitles' }>,
     bridge: NativeBridge,
@@ -167,6 +248,16 @@ const dispatchOperation = (
             return { supported: true, result: handleCloseAudioStream(request, bridge, onDiagnostics) };
         case 'clipAudio':
             return { supported: true, result: handleClipAudio(request, bridge, onDiagnostics) };
+        case 'openVideoRemux':
+            return { supported: true, result: handleOpenVideoRemux(request, bridge, onDiagnostics) };
+        case 'readVideoRemux':
+            return { supported: true, result: handleReadVideoRemux(request, bridge, onDiagnostics) };
+        case 'seekVideoRemux':
+            return { supported: true, result: handleSeekVideoRemux(request, bridge, onDiagnostics) };
+        case 'closeVideoRemux':
+            return { supported: true, result: handleCloseVideoRemux(request, bridge, onDiagnostics) };
+        case 'remuxVideoGop':
+            return { supported: true, result: handleRemuxVideoGop(request, bridge, onDiagnostics) };
         case 'extractSubtitles':
             return { supported: true, result: handleExtractSubtitles(request, bridge, onDiagnostics) };
         default:

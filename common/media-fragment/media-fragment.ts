@@ -1,14 +1,15 @@
 import type { CardModel, FileModel, MediaFragmentModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
-import { isActiveBlobUrl } from '@project/common/util/blob-url';
 import { download } from '@project/common/util/util';
 import { JpegFileMediaFragmentData } from '@project/common/media-fragment/jpeg-file-media-fragment-data';
 import { WebmFileMediaFragmentData } from '@project/common/media-fragment/webm-file-media-fragment-data';
 import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
 import {
+    isMediaFragmentFileAvailable,
     makeMediaFragmentFileName,
     minWebmMediaFragmentDurationMs,
     preferredWebmMediaFragmentMimeType,
+    usesFfmpegVideo,
 } from '@project/common/media-fragment/media-fragment-base';
 
 export type MediaFragmentFormat = 'jpeg' | 'webm' | 'webp';
@@ -192,11 +193,15 @@ export class MediaFragment {
         mediaFragmentMaxClipLength: number = 0,
         trimBlackBars: boolean = false
     ) {
-        const preferFile =
-            !card.image || // No serialized image - file is the only choice
-            (card.file?.blobUrl && isActiveBlobUrl(card.file.blobUrl)); // File pointer is alive
+        const preferFile = !card.image || (card.file && isMediaFragmentFileAvailable(card.file));
 
-        if (card.file && mediaFragmentFormat === 'webm' && isWebmMediaFragmentSupported() && preferFile) {
+        if (
+            card.file &&
+            !usesFfmpegVideo(card.file) &&
+            mediaFragmentFormat === 'webm' &&
+            isWebmMediaFragmentSupported() &&
+            preferFile
+        ) {
             const { startTimestamp, endTimestamp } = resolveWebmMediaFragmentRange(
                 card.subtitle.start,
                 card.subtitle.end,

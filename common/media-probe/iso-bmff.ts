@@ -30,9 +30,12 @@ const handlerTypeEndOffset = fullBoxVersionAndFlagsBytes + handlerPredefinedByte
 const handlerNameOffset = handlerTypeEndOffset + handlerReservedBytes;
 const subtitleHandlers = new Set(['text', 'sbtl', 'subt', 'subp', 'clcp']);
 
-// AudioSampleEntry payload layout, excluding the box header.
+// Sample entry payload header sizes, excluding the 8-byte box header.
 const audioSampleEntryHeaderBytes = 28;
+const visualSampleEntryHeaderBytes = 78;
 const genericSampleEntryHeaderBytes = 8;
+const maxCodecConfigBytes = 64 * 1024;
+// AudioSampleEntry QuickTime version fields.
 const soundVersionOffset = 8;
 const soundVersionBytes = 2;
 const soundVersionExtensionBytes = [0, 16, 36]; // ISO version 0, then QuickTime versions 1 and 2.
@@ -127,7 +130,6 @@ const forEachBox = async <T>(
         if (result !== undefined) return result;
         offset = box.end;
     }
-    return;
 };
 
 const findBox = (reader: ByteReader, type: string, offset: number, limit: number) =>
@@ -145,7 +147,6 @@ const readDescriptor = async (reader: ByteReader, offset: number, limit: number)
             return end <= limit ? { tag, dataOffset: offset, end } : undefined;
         }
     }
-    return;
 };
 
 /** Read the MPEG-4 object type shared by generic audio and subtitle sample entries. */
@@ -188,19 +189,28 @@ const mp4aFormat = async (reader: ByteReader, entry: Box, stsdVersion: number) =
     return objectType === undefined ? undefined : audioFormatsByObjectType[objectType];
 };
 
-const sampleEntryFormat = async (reader: ByteReader, mdia: Box) => {
+const readFirstSampleEntry = async (
+    reader: ByteReader,
+    mdia: Box
+): Promise<{ stsdVersion: number; entry: Box } | undefined> => {
     const minf = await findBox(reader, 'minf', mdia.dataOffset, mdia.end);
     const stbl = minf && (await findBox(reader, 'stbl', minf.dataOffset, minf.end));
     const stsd = stbl && (await findBox(reader, 'stsd', stbl.dataOffset, stbl.end));
     if (!stsd) return;
+    // FullBox version/flags, then entry_count, then the first sample entry.
+    const firstEntryOffset = stsd.dataOffset + fullBoxVersionAndFlagsBytes + sampleEntryCountBytes;
+    if (firstEntryOffset >= stsd.end) return;
 
     const stsdVersion = await reader.unsignedInt(stsd.dataOffset, versionBytes);
-    const entry = await readBox(
-        reader,
-        stsd.dataOffset + fullBoxVersionAndFlagsBytes + sampleEntryCountBytes,
-        stsd.end
-    ); // FullBox version/flags, then entry_count, then the first sample entry.
+    const entry = await readBox(reader, firstEntryOffset, stsd.end);
     if (stsdVersion === undefined || !entry) return;
+    return { stsdVersion, entry };
+};
+
+const sampleEntryFormat = async (reader: ByteReader, mdia: Box) => {
+    const sample = await readFirstSampleEntry(reader, mdia);
+    if (!sample) return;
+    const { stsdVersion, entry } = sample;
     if (entry.type === 'mp4s' && entry.dataOffset + genericSampleEntryHeaderBytes <= entry.end) {
         const objectType = await mpeg4ObjectType(reader, entry.dataOffset + genericSampleEntryHeaderBytes, entry.end);
         if (objectType === objectTypeDvdSubtitle) return 'dvd_subtitle';
@@ -341,6 +351,37 @@ export const isoBmffAudioTracks = async (reader: ByteReader): Promise<IsoBmffTra
     const found = await forEachTrack(reader, async (track) => {
         const media = await readTrackMedia(reader, track);
         if (media?.handler === 'soun') tracks.push(await readTrackMetadata(reader, track, media.mdia, media.hdlr));
+    });
+    if (found) return tracks;
+};
+
+interface IsoBmffVideoTrack {
+    readonly format?: string;
+    readonly hvcC?: Uint8Array;
+}
+
+const readVideoSampleEntry = async (reader: ByteReader, mdia: Box): Promise<IsoBmffVideoTrack> => {
+    const sample = await readFirstSampleEntry(reader, mdia);
+    if (!sample) return {};
+    const { entry } = sample;
+
+    let hvcC: Uint8Array | undefined;
+    if (entry.type === 'hev1' && entry.dataOffset + visualSampleEntryHeaderBytes < entry.end) {
+        const hvccBox = await findBox(reader, 'hvcC', entry.dataOffset + visualSampleEntryHeaderBytes, entry.end);
+        const hvccLength = hvccBox ? hvccBox.end - hvccBox.dataOffset : 0;
+        if (hvccBox && hvccLength > 0 && hvccLength <= maxCodecConfigBytes) {
+            hvcC = await reader.bytes(hvccBox.dataOffset, hvccLength);
+        }
+    }
+
+    return { format: entry.type, hvcC };
+};
+
+export const isoBmffVideoTracks = async (reader: ByteReader): Promise<IsoBmffVideoTrack[] | undefined> => {
+    const tracks: IsoBmffVideoTrack[] = [];
+    const found = await forEachTrack(reader, async (track) => {
+        const media = await readTrackMedia(reader, track);
+        if (media?.handler === 'vide') tracks.push(await readVideoSampleEntry(reader, media.mdia));
     });
     if (found) return tracks;
 };

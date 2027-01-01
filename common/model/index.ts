@@ -125,6 +125,8 @@ export interface FileModel {
     readonly audioTrack?: string;
     /** Set only when this card uses FFmpeg for audio capture. */
     readonly ffmpegAudioTrackIndex?: number;
+    /** Set only when this card uses FFmpeg to capture screenshots from remuxed video. */
+    readonly ffmpegVideoTrackIndex?: number;
     /** Set when required conversion failed or is unsupported so native capture does not record the original track. */
     readonly audioUnavailable?: boolean;
 }

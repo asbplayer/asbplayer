@@ -24,11 +24,14 @@ import type {
     VideoTabModel,
     FfmpegAudioClip,
     TranscodedAudioPayload,
+    RemuxedVideoPayload,
 } from '@project/common';
 import { canMineWithAudio } from '@project/common/audio-transcode';
 import { registerFfmpegMediaSource } from '@project/common/media-stream/ffmpeg-media-source';
+import type { VideoRemuxHost } from '@project/common/video-remux';
 import { useFfmpegAudioClip } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
 import type { FfmpegAudioClipTarget } from '@project/common/app/ui/hooks/use-ffmpeg-audio-clip';
+import { useRemuxedVideo } from '@project/common/app/ui/hooks/use-remuxed-video';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
@@ -159,6 +162,7 @@ function pause(clock: Clock, mediaAdapter: MediaAdapter, forwardToMedia: boolean
 interface PlayerProps {
     subtitleProducer?: SubtitleSourceProducer;
     audioTranscodeHost?: AudioTranscodeHost;
+    videoRemuxHost?: VideoRemuxHost;
     subtitlePickerOpen: boolean;
     resumePlaybackBlocked: boolean;
     sources?: MediaSources;
@@ -238,6 +242,43 @@ function toTranscodedAudioPayload(
     return { state: conversion.state, required, codecName, ffmpegClip };
 }
 
+function toRemuxedVideoPayload(remux: ReturnType<typeof useRemuxedVideo>): RemuxedVideoPayload {
+    if (remux.state === 'failed') return { state: 'failed' };
+    if (remux.state !== 'on-demand') return { state: 'idle' };
+    return {
+        state: 'on-demand',
+        remuxId: remux.remuxId,
+        source: remux.source,
+        trackIndex: remux.trackIndex,
+        mimeType: remux.mimeType,
+    };
+}
+
+function buildVideoPlayerUrl({
+    origin,
+    videoFileUrl,
+    channelId,
+    popOut,
+    remuxMode,
+}: {
+    origin: string;
+    videoFileUrl: string;
+    channelId: string;
+    popOut: boolean;
+    remuxMode: boolean;
+}) {
+    return (
+        origin +
+        '?video=' +
+        encodeURIComponent(videoFileUrl) +
+        '&channel=' +
+        channelId +
+        '&popout=' +
+        String(popOut) +
+        (remuxMode ? '&remux=true' : '')
+    );
+}
+
 // Apply offsets to the latest state so late offset messages preserve newly loaded subtitles.
 const subtitleOffsetUpdate = (offset: number) => (subtitles: DisplaySubtitleModel[] | undefined) => {
     if (subtitles === undefined) return subtitles;
@@ -256,6 +297,7 @@ function PlayerComponent(
     {
         sources,
         audioTranscodeHost,
+        videoRemuxHost,
         subtitleProducer,
         subtitlePickerOpen,
         resumePlaybackBlocked,
@@ -336,7 +378,25 @@ function PlayerComponent(
     const tabId = tab?.id;
     const tabSrc = tab?.src;
     const playbackPositionKey = videoFile?.file.name;
-    const transcodedAudio = useTranscodedAudio(videoFile, audioTranscodeHost, sources?.audioTrackIndex);
+    const ffmpegSource = useMemo(
+        () =>
+            videoFile && audioTranscodeHost && videoRemuxHost ? { id: videoFile.id, file: videoFile.file } : undefined,
+        [videoFile, audioTranscodeHost, videoRemuxHost]
+    );
+    const remuxedVideo = useRemuxedVideo(ffmpegSource);
+    const remuxReady = remuxedVideo.state !== 'probing';
+    // Keep remuxMode enabled on 'failed' so the iframe never falls back to loading an unplayable
+    // container/codec blob URL directly while the error alert is shown.
+    const remuxMode = remuxedVideo.state === 'on-demand' || remuxedVideo.state === 'failed';
+    const failVideoRemux = remuxedVideo.fail;
+    const remuxedVideoRef = useRef(remuxedVideo);
+    remuxedVideoRef.current = remuxedVideo;
+    const transcodedAudio = useTranscodedAudio({
+        videoFile: remuxedVideo.state === 'idle' || remuxedVideo.state === 'on-demand' ? videoFile : undefined,
+        host: audioTranscodeHost,
+        audioTrackIndex: sources?.audioTrackIndex,
+        requireExternalAudio: remuxedVideo.state === 'on-demand',
+    });
     const failAudioConversion = transcodedAudio.fail;
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
@@ -362,15 +422,22 @@ function PlayerComponent(
     }, [audioTracks, selectedAudioTrack]);
     const ffmpegAudioClipTarget = useMemo<FfmpegAudioClipTarget>(() => {
         if (transcodedAudio.state === 'on-demand') return { mode: 'track', trackIndex: transcodedAudio.trackIndex };
-        if (transcodedAudio.state === 'idle' && !transcodedAudio.required && !supportsNativeAudioRecording()) {
+        if (
+            remuxedVideo.state === 'idle' &&
+            transcodedAudio.state === 'idle' &&
+            !transcodedAudio.required &&
+            !supportsNativeAudioRecording()
+        ) {
             return { mode: 'native', trackIndex: nativeAudioTrackIndex };
         }
         return { mode: 'disabled' };
-    }, [transcodedAudio.state, transcodedAudio.trackIndex, transcodedAudio.required, nativeAudioTrackIndex]);
-    const ffmpegSource = useMemo(
-        () => (videoFile && audioTranscodeHost ? { id: videoFile.id, file: videoFile.file } : undefined),
-        [videoFile, audioTranscodeHost]
-    );
+    }, [
+        transcodedAudio.state,
+        transcodedAudio.trackIndex,
+        transcodedAudio.required,
+        remuxedVideo.state,
+        nativeAudioTrackIndex,
+    ]);
     const ffmpegAudioClip = useFfmpegAudioClip(ffmpegSource, ffmpegAudioClipTarget);
     const ffmpegAudioClipRef = useRef(ffmpegAudioClip);
     ffmpegAudioClipRef.current = ffmpegAudioClip;
@@ -878,8 +945,10 @@ function PlayerComponent(
         };
     }, [clock, videoPopOut, videoFile, tabId, tabSrc, extension, videoChannelRef, onLoaded]);
 
+    const videoInWindow = Boolean(videoFileUrl && !videoPopOut);
+
     useEffect(() => {
-        if (!channel || !videoFrameRef) return;
+        if (!channel || !videoFrameRef || !remuxReady || !channelId || !videoInWindow) return;
 
         const frame = videoFrameRef.current;
         if (!frame) return;
@@ -897,7 +966,7 @@ function PlayerComponent(
             window.removeEventListener('focus', restoreVideoFocus);
             releaseTokenSelectionFocus(frame);
         };
-    }, [channel, videoFrameRef]);
+    }, [channel, videoFrameRef, remuxReady, channelId, videoInWindow]);
 
     useEffect(() => {
         if (tab) {
@@ -1107,11 +1176,16 @@ function PlayerComponent(
     // Sent over the channel rather than as an iframe query parameter: changing the iframe src
     // unloads the player frame, which the outer frame treats as the video being closed.
     useEffect(() => {
-        if (channel === undefined) return;
+        if (!channel) return;
 
         // The channel caches this state so a newly subscribed frame can request it before video readiness.
         channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio, ffmpegAudioClip));
     }, [channel, transcodedAudio, ffmpegAudioClip]);
+    useEffect(() => {
+        if (!channel) return;
+
+        channel.remuxedVideo(toRemuxedVideoPayload(remuxedVideo));
+    }, [channel, remuxedVideo]);
     useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
         () =>
@@ -1124,6 +1198,11 @@ function PlayerComponent(
         setMediaBufferedRange(channel?.mediaBufferedRange);
         return channel?.onMediaBuffered(setMediaBufferedRange);
     }, [channel]);
+    useEffect(
+        () =>
+            channel?.onVideoRemuxFailed((remuxId) => failVideoRemux(remuxId, new Error('Video remux playback failed'))),
+        [channel, failVideoRemux]
+    );
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
     useEffect(() => channel?.miscSettings(settings), [channel, settings]);
     useEffect(
@@ -1208,12 +1287,19 @@ function PlayerComponent(
                 ) => {
                     try {
                         const ffmpegClip = ffmpegAudioClipRef.current;
+                        const remuxedVideo = remuxedVideoRef.current;
                         const miningAudio = toTranscodedAudioPayload(transcodedAudioRef.current, ffmpegClip);
                         if (videoFile && !canMineWithAudio(miningAudio)) return;
-                        if (videoFile && ffmpegClip && audioTranscodeHost) {
+                        if (
+                            videoFile &&
+                            (ffmpegClip || remuxedVideo.trackIndex !== undefined) &&
+                            audioTranscodeHost &&
+                            videoRemuxHost
+                        ) {
                             registerFfmpegMediaSource(videoFile.id, {
                                 file: videoFile.file,
                                 clipAudio: audioTranscodeHost.clipAudio,
+                                remuxVideoGop: videoRemuxHost.remuxVideoGop,
                             });
                         }
                         onCopy(
@@ -1231,6 +1317,7 @@ function PlayerComponent(
                                           audioTrack: channel?.selectedAudioTrack,
                                           playbackRate: channel?.playbackRate,
                                           ffmpegAudioTrackIndex: ffmpegClip?.trackIndex,
+                                          ffmpegVideoTrackIndex: remuxedVideo.trackIndex,
                                           audioUnavailable: miningAudio.required && !ffmpegClip ? true : undefined,
                                       }
                                     : undefined,
@@ -1247,7 +1334,7 @@ function PlayerComponent(
                     }
                 }
             ),
-        [channel, onCopy, videoFile, audioTranscodeHost, subtitleFileNames, onError]
+        [channel, onCopy, videoFile, audioTranscodeHost, videoRemuxHost, subtitleFileNames, onError]
     );
     useEffect(() => {
         if (channel === undefined) return;
@@ -1333,16 +1420,16 @@ function PlayerComponent(
     }, [miningContext, clock, mediaAdapter]);
 
     useEffect(() => {
-        if (videoPopOut && videoFileUrl && channelId) {
+        if (videoPopOut && videoFileUrl && channelId && remuxReady) {
             window.open(
-                origin + '?video=' + encodeURIComponent(videoFileUrl) + '&channel=' + channelId + '&popout=true',
+                buildVideoPlayerUrl({ origin, videoFileUrl, channelId, popOut: true, remuxMode }),
                 'asbplayer-video-' + videoFileUrl,
                 'resizable,width=800,height=450'
             );
         }
 
         setLastJumpToTopTimestamp(Date.now());
-    }, [videoPopOut, channelId, videoFileUrl, videoFrameRef, videoChannelRef, origin]);
+    }, [videoPopOut, channelId, videoFileUrl, origin, remuxReady, remuxMode]);
 
     const handlePlay = useCallback(() => play(clock, mediaAdapter, true), [clock, mediaAdapter, play]);
     const handlePause = useCallback(() => pause(clock, mediaAdapter, true), [clock, mediaAdapter]);
@@ -1696,7 +1783,6 @@ function PlayerComponent(
 
     const [windowWidth, windowHeight] = useWindowSize(true);
 
-    const videoInWindow = Boolean(videoFileUrl && !videoPopOut);
     const loaded = videoFileUrl || (sources?.subtitleTracks.length ?? 0) > 0 || tab;
     const playerHeight = appBarHidden ? windowHeight : Math.max(0, windowHeight - appBarHeight);
     const stackedPortrait = isMobile && videoInWindow && windowHeight > windowWidth;
@@ -1842,6 +1928,18 @@ function PlayerComponent(
                 >
                     {t('error.audioConversionFailed', { codec: transcodedAudio.codecName ?? '' })}
                 </Alert>
+                <Alert
+                    inline
+                    open={remuxedVideo.state === 'failed'}
+                    useAppLogo={false}
+                    dismissible
+                    onClose={() => {}}
+                    autoHideDuration={0}
+                    disableAutoHide={true}
+                    severity="error"
+                >
+                    {t('error.videoRemuxFailed')}
+                </Alert>
             </AlertStack>
             {!videoInWindow && statisticsOverlay}
             <Grid
@@ -1870,22 +1968,23 @@ function PlayerComponent(
                         }
                     >
                         {statisticsOverlay}
-                        <iframe
-                            ref={videoFrameRef}
-                            className={classes.videoFrame}
-                            style={{
-                                pointerEvents: subtitlePlayerResizing ? 'none' : 'auto',
-                            }}
-                            src={
-                                origin +
-                                '?video=' +
-                                encodeURIComponent(videoFileUrl!) +
-                                '&channel=' +
-                                channelId +
-                                '&popout=false'
-                            }
-                            title="asbplayer"
-                        />
+                        {remuxReady && channelId && (
+                            <iframe
+                                ref={videoFrameRef}
+                                className={classes.videoFrame}
+                                style={{
+                                    pointerEvents: subtitlePlayerResizing ? 'none' : 'auto',
+                                }}
+                                src={buildVideoPlayerUrl({
+                                    origin,
+                                    videoFileUrl: videoFileUrl!,
+                                    channelId,
+                                    popOut: false,
+                                    remuxMode,
+                                })}
+                                title="asbplayer"
+                            />
+                        )}
                     </Grid>
                 )}
 
@@ -1911,7 +2010,11 @@ function PlayerComponent(
                             clock={clock}
                             length={calculateLengthMs(videoDurationRef)}
                             displayLength={calculateLengthMs(videoDurationRef, subtitles)}
-                            bufferedRange={transcodedAudio.state === 'on-demand' ? mediaBufferedRange : undefined}
+                            bufferedRange={
+                                transcodedAudio.state === 'on-demand' || remuxedVideo.state === 'on-demand'
+                                    ? mediaBufferedRange
+                                    : undefined
+                            }
                             audioTracks={transcodedAudio.required ? undefined : audioTracks}
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}

@@ -35,7 +35,7 @@ import OnlineSubtitleSourceDialog from '@project/common/ui/components/OnlineSubt
 import type { TFunction } from 'i18next';
 import type { FileSelector, FileWithId } from '@project/common/file-selector';
 import type { ProbedAudioTrack } from '@project/common/media-probe';
-import { audioCodecDisplayName } from '@project/common/media-probe';
+import { audioCodecDisplayName, defaultAudioTrack } from '@project/common/media-probe';
 import { emptySubtitleSlotId, isEmptySubtitleSlot } from '@project/common/util';
 import { genericSubtitleDisplayLabel } from '@project/common/util/subtitle-language';
 import { AUDIO_EXT_SET, VIDEO_EXT_SET, getExtension } from '@project/common/media-sources';
@@ -208,6 +208,8 @@ interface Props {
     suggestedName: string;
     audioTracks?: readonly ProbedAudioTrack[];
     audioTrackIndex?: number;
+    /** Remuxed video has no native audio track; require an explicit audio track choice. */
+    requireAudioTrackSelection?: boolean;
     subtitleTracks: VideoDataSubtitleTrack[];
     selectedSubtitleTrackIds: readonly string[];
     defaultCheckboxState: boolean;
@@ -248,6 +250,7 @@ export default function VideoDataSyncDialog({
     suggestedName,
     audioTracks,
     audioTrackIndex,
+    requireAudioTrackSelection = false,
     subtitleTracks,
     selectedSubtitleTrackIds,
     defaultCheckboxState,
@@ -277,10 +280,12 @@ export default function VideoDataSyncDialog({
 }: Props) {
     const { t } = useTranslation();
     const [name, setName] = useState('');
-    const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState(audioTrackIndex);
+    const defaultAudioTrackIndex = audioTracks ? defaultAudioTrack(audioTracks)?.trackIndex : undefined;
+    const fallbackAudioTrackIndex = requireAudioTrackSelection ? defaultAudioTrackIndex : undefined;
+    const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState(audioTrackIndex ?? fallbackAudioTrackIndex);
     useEffect(() => {
-        if (open) setSelectedAudioTrackIndex(audioTrackIndex);
-    }, [open, audioTrackIndex, audioTracks]);
+        if (open) setSelectedAudioTrackIndex(audioTrackIndex ?? fallbackAudioTrackIndex);
+    }, [open, audioTrackIndex, fallbackAudioTrackIndex]);
     const [shouldRememberTrackChoices, setShouldRememberTrackChoices] = useState(false);
     const [genericSubtitleParserChanged, setGenericSubtitleParserChanged] = useState(false);
     const trimmedName = name.trim();
@@ -331,11 +336,9 @@ export default function VideoDataSyncDialog({
 
     function handleOkButtonClick() {
         const selectedSubtitleTracks: ConfirmedVideoDataSubtitleTrack[] = allSelectedSubtitleTracks();
-        onConfirm(
-            selectedSubtitleTracks,
-            shouldRememberTrackChoices,
-            audioTracks?.length === 1 ? undefined : selectedAudioTrackIndex
-        );
+        const confirmedAudioTrackIndex =
+            audioTracks?.length === 1 ? undefined : (selectedAudioTrackIndex ?? fallbackAudioTrackIndex);
+        onConfirm(selectedSubtitleTracks, shouldRememberTrackChoices, confirmedAudioTrackIndex);
     }
 
     function handleRememberTrackChoices() {
@@ -653,7 +656,7 @@ export default function VideoDataSyncDialog({
                                             value={
                                                 audioTracks.length === 1
                                                     ? audioTracks[0].trackIndex
-                                                    : (selectedAudioTrackIndex ?? '')
+                                                    : (selectedAudioTrackIndex ?? fallbackAudioTrackIndex ?? '')
                                             }
                                             disabled={isLoading || disabled}
                                             onChange={(event) =>
@@ -669,7 +672,7 @@ export default function VideoDataSyncDialog({
                                             }}
                                             InputLabelProps={{ shrink: true }}
                                         >
-                                            {audioTracks.length > 1 && (
+                                            {audioTracks.length > 1 && !requireAudioTrackSelection && (
                                                 <MenuItem value="">{t('settings.defaultProfile')}</MenuItem>
                                             )}
                                             {audioTracks.map((track) => (

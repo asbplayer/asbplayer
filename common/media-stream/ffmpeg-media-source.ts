@@ -1,8 +1,10 @@
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { VideoRemuxHost } from '@project/common/video-remux';
 
 interface FfmpegMediaSource {
     readonly file: File;
     readonly clipAudio: AudioTranscodeHost['clipAudio'];
+    readonly remuxVideoGop: VideoRemuxHost['remuxVideoGop'];
 }
 
 const sourcesById = new Map<string, FfmpegMediaSource>();

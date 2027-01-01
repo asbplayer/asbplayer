@@ -3,6 +3,7 @@ import { ffmpegMetadata } from '@project/ffmpeg/metadata';
 import {
     isMediaStreamChunkInfo,
     isMediaStreamInfo,
+    isVideoRemuxGopInfo,
     isWorkerReply,
     mimeTypeForSubtitleFormat,
 } from '@project/ffmpeg/protocol';
@@ -13,6 +14,7 @@ import type {
     FfmpegRuntimeInfo,
     MediaStreamChunkInfo,
     MediaStreamInfo,
+    VideoRemuxGopInfo,
     WorkerReply,
     WorkerRequest,
     WorkerRequestBody,
@@ -69,6 +71,28 @@ export type FfmpegRuntime = {
         signal?: AbortSignal;
         onChunk: (chunk: ArrayBuffer) => void;
     }): Promise<number>;
+    /** Opens a pull-based copy-only fMP4 video remux stream for `trackIndex` (zero-based playback video track). */
+    openVideoRemux(options: {
+        input: Blob;
+        trackIndex: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<MediaStreamInfo>;
+    readVideoRemux(options: {
+        handle: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<MediaStreamChunkInfo>;
+    seekVideoRemux(options: { handle: number; targetSeconds: number; signal?: AbortSignal }): Promise<void>;
+    closeVideoRemux(options: { handle: number }): Promise<void>;
+    /** Extracts a standalone zero-based 1-GOP MP4 covering `targetSeconds` and returns its source bounds in seconds. */
+    remuxVideoGop(options: {
+        input: Blob;
+        trackIndex: number;
+        targetSeconds: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<VideoRemuxGopInfo>;
 };
 
 export type CreateFfmpegSessionOptions = {
@@ -105,8 +129,12 @@ type ChunkReply = Extract<WorkerReply, { type: 'chunk' }>;
 type SessionRequest = WorkerRequestBody & { onChunk?: (chunk: ArrayBuffer, trackKey?: number) => void };
 const abortError = () => new FfmpegError('aborted', 'The FFmpeg session was aborted');
 
-const closeOpForOpenOperation = (operation: WorkerRequestBody['operation']): 'closeAudioStream' | undefined =>
-    operation === 'openAudioStream' ? 'closeAudioStream' : undefined;
+type CloseStreamOperation = 'closeAudioStream' | 'closeVideoRemux';
+
+const closeOpForOpenOperation = (operation: WorkerRequestBody['operation']): CloseStreamOperation | undefined => {
+    if (operation === 'openAudioStream') return 'closeAudioStream';
+    if (operation === 'openVideoRemux') return 'closeVideoRemux';
+};
 
 export const createFfmpegSession = ({
     workerFactory,
@@ -116,7 +144,7 @@ export const createFfmpegSession = ({
 }: CreateFfmpegSessionOptions): FfmpegSession => {
     const sessionId = uuidv4();
     const pending = new Map<number, Pending>();
-    const abortedOpenCloseOpByRequestId = new Map<number, 'closeAudioStream'>();
+    const abortedOpenCloseOpByRequestId = new Map<number, CloseStreamOperation>();
     const initializationController = new AbortController();
     let state: FfmpegSessionState = 'new';
     let worker: FfmpegWorker | undefined;
@@ -411,6 +439,56 @@ export const createFfmpegSession = ({
             if (typeof result !== 'number' || !Number.isFinite(result) || result <= 0) {
                 throw new FfmpegError('protocol', 'Invalid audio clip result');
             }
+            return result;
+        },
+        openVideoRemux: async ({ input, trackIndex, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
+                {
+                    operation: 'openVideoRemux',
+                    input,
+                    trackIndex,
+                    onChunk: singleStreamChunkHandler('video remux', onChunk),
+                },
+                signal
+            );
+            if (!isMediaStreamInfo(result)) throw new FfmpegError('protocol', 'Invalid video remux open result');
+            return result;
+        },
+        readVideoRemux: async ({ handle, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
+                {
+                    operation: 'readVideoRemux',
+                    handle,
+                    onChunk: singleStreamChunkHandler('video remux', onChunk),
+                },
+                signal
+            );
+            if (!isMediaStreamChunkInfo(result)) throw new FfmpegError('protocol', 'Invalid video remux chunk result');
+            return result;
+        },
+        seekVideoRemux: async ({ handle, targetSeconds, signal }) => {
+            requireReady();
+            await request<null>({ operation: 'seekVideoRemux', handle, targetSeconds }, signal);
+        },
+        closeVideoRemux: async ({ handle }) => {
+            requireReady();
+            await request<null>({ operation: 'closeVideoRemux', handle });
+        },
+        remuxVideoGop: async ({ input, trackIndex, targetSeconds, signal, onChunk }) => {
+            requireReady();
+            const result = await request<unknown>(
+                {
+                    operation: 'remuxVideoGop',
+                    input,
+                    trackIndex,
+                    targetSeconds,
+                    onChunk: singleStreamChunkHandler('video GOP', onChunk),
+                },
+                signal
+            );
+            if (!isVideoRemuxGopInfo(result)) throw new FfmpegError('protocol', 'Invalid video GOP result');
             return result;
         },
     };

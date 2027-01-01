@@ -3,6 +3,7 @@
 #include "error.hpp"
 #include "runtime_info.hpp"
 #include "subtitles.hpp"
+#include "video_remux.hpp"
 
 #include <emscripten.h>
 
@@ -78,6 +79,31 @@ extern "C" double asb_clip_audio(double input_size, uint32_t track_index, double
                                  double end_seconds) noexcept {
     av_log_set_callback(ffmpeg_diagnostic);
     return asb::detail::clip_audio(input_size, track_index, start_seconds, end_seconds);
+}
+
+extern "C" const char* asb_video_remux_open(double input_size, uint32_t track_index) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::video_remux_open(input_size, track_index);
+}
+
+extern "C" const char* asb_video_remux_read(uint32_t handle) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::video_remux_read(handle);
+}
+
+extern "C" int asb_video_remux_seek(uint32_t handle, double target_seconds) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::video_remux_seek(handle, target_seconds);
+}
+
+extern "C" void asb_video_remux_close(uint32_t handle) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    asb::detail::video_remux_close(handle);
+}
+
+extern "C" const char* asb_video_remux_gop(double input_size, uint32_t track_index, double target_seconds) noexcept {
+    av_log_set_callback(ffmpeg_diagnostic);
+    return asb::detail::video_remux_gop(input_size, track_index, target_seconds);
 }
 
 extern "C" const char* asb_extract_subtitles(double input_size, const uint32_t* track_keys, size_t count) noexcept {

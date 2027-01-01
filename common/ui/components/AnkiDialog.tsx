@@ -11,7 +11,7 @@ import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next';
 import makeStyles from '@mui/styles/makeStyles';
 import type { SubtitleModel, CardModel, AnkiExportMode } from '@project/common';
-import { MediaFragment } from '@project/common/media-fragment';
+import { isWebmMediaFragmentSupported, MediaFragment, usesFfmpegVideo } from '@project/common/media-fragment';
 import type { AnkiSettings, Profile } from '@project/common/settings';
 import { sortedAnkiFieldModels } from '@project/common/settings';
 import { AudioClip } from '@project/common/audio-clip';
@@ -924,6 +924,15 @@ const AnkiDialog = ({
                                             image={image}
                                             onCopyImageToClipboard={handleCopyImageToClipboard}
                                             copyEnabled={!isFirefox}
+                                            helperText={
+                                                settings.mediaFragmentFormat === 'webm' &&
+                                                card.file &&
+                                                usesFfmpegVideo(card.file) &&
+                                                image.extension !== 'webm' &&
+                                                isWebmMediaFragmentSupported()
+                                                    ? t('ankiDialog.videoClipUnsupported')
+                                                    : undefined
+                                            }
                                         />
                                     )}
                                     {audioClip && !model.custom && model.key === 'audio' && model.field.display && (

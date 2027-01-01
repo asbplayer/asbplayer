@@ -1,12 +1,7 @@
 import ByteReader from '@project/common/media-probe/byte-reader';
-import { ebmlHeaderId, ebmlHeaderIdBytes } from '@project/common/media-probe/ebml';
 import { isMatroskaWebVttCodec, matroskaSubtitleTracks } from '@project/common/media-probe/matroska';
-import {
-    isoBmffSubtitleTracks,
-    isoBmffBoxTypeOffset,
-    isoBmffBoxTypeBytes,
-    isoBmffTopLevelBoxTypes,
-} from '@project/common/media-probe/iso-bmff';
+import { isoBmffSubtitleTracks } from '@project/common/media-probe/iso-bmff';
+import { sniffContainer } from '@project/common/media-probe/probe-helpers';
 import { ffmpegSubtitleFormats } from '@project/ffmpeg/protocol';
 import type { SubtitleOutputFormat } from '@project/ffmpeg/protocol';
 
@@ -86,9 +81,13 @@ const subtitle = ({
 });
 
 /** Discover dedicated subtitle tracks from container metadata, without loading FFmpeg. */
-export const probeSubtitleTracks = async (blob: Blob, signal: AbortSignal): Promise<EmbeddedSubtitleTrack[]> => {
+export const probeSubtitleTracks = async (
+    blob: Blob,
+    signal: AbortSignal
+): Promise<readonly EmbeddedSubtitleTrack[]> => {
     const reader = new ByteReader(blob, { signal });
-    if ((await reader.unsignedInt(0, ebmlHeaderIdBytes)) === ebmlHeaderId) {
+    const format = await sniffContainer(reader);
+    if (format === 'matroska') {
         const tracks = await matroskaSubtitleTracks(reader);
         if (!tracks) throw new Error('Could not read Matroska tracks');
         return tracks.map((track, index) => {
@@ -105,8 +104,7 @@ export const probeSubtitleTracks = async (blob: Blob, signal: AbortSignal): Prom
             });
         });
     }
-    const boxType = await reader.ascii(isoBmffBoxTypeOffset, isoBmffBoxTypeBytes);
-    if (boxType && isoBmffTopLevelBoxTypes.includes(boxType)) {
+    if (format === 'iso-bmff') {
         const tracks = await isoBmffSubtitleTracks(reader);
         if (!tracks) throw new Error('Could not read MP4 tracks');
         const seenTrackKeys = new Set<number>();
