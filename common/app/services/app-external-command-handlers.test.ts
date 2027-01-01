@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SubtitleModel } from '@project/common/model';
-import { appExternalCommandHandlers } from '@project/common/app/services/app-external-command-handlers';
+import {
+    appExternalCommandHandlers,
+    appPlaybackStateHandler,
+} from '@project/common/app/services/app-external-command-handlers';
+import Clock from '@project/common/playback/media/clock';
 import { localMediaId } from '@project/common/external-commands/media';
 import { SettingsProvider } from '@project/common/settings';
 import { MockSettingsStorage } from '@project/common/settings/mock-settings-storage';
@@ -89,5 +93,62 @@ describe('get-subtitles', () => {
 
     it('filters by the requested track numbers', async () => {
         expect(await handlers({ subtitles, subtitleFileNames }).onGetSubtitles(undefined, [1])).toEqual([cues[1]]);
+    });
+});
+
+describe('get-playback-state', () => {
+    const playbackStateHandler = ({
+        clock = new Clock(() => 0),
+        durationMs = 60000,
+        hasMedia = true,
+        active = true,
+    }: Partial<{ clock: Clock; durationMs: number; hasMedia: boolean; active: boolean }> = {}) =>
+        appPlaybackStateHandler({
+            appId,
+            clock,
+            durationMs: () => durationMs,
+            hasMedia: () => hasMedia,
+            subtitlesRevision: () => 7,
+            isActive: () => active,
+        });
+
+    it("reports the clock's position, pause state and rate for its own media ID", async () => {
+        let nowMs = 0;
+        const clock = new Clock(() => nowMs);
+        clock.setTime(1000, { paused: false });
+        clock.rate = 1.5;
+        nowMs = 2000;
+
+        const playbackState = await playbackStateHandler({ clock, active: false }).onGetPlaybackState(
+            localMediaId(appId)
+        );
+
+        expect(playbackState).toEqual({
+            currentTimeMs: 4000,
+            paused: false,
+            playbackRate: 1.5,
+            subtitlesRevision: 7,
+            sampledAt: expect.any(Number),
+        });
+    });
+
+    it('reports a paused clock and caps the position at the media duration', async () => {
+        const clock = new Clock(() => 0);
+        clock.setTime(90000, { paused: true });
+
+        expect(await playbackStateHandler({ clock }).onGetPlaybackState(undefined)).toMatchObject({
+            currentTimeMs: 60000,
+            paused: true,
+        });
+    });
+
+    it('answers without a media ID only while the app is visible', async () => {
+        expect(await playbackStateHandler({ active: true }).onGetPlaybackState(undefined)).toBeDefined();
+        expect(await playbackStateHandler({ active: false }).onGetPlaybackState(undefined)).toBeUndefined();
+    });
+
+    it('returns undefined for other media IDs or when no media is loaded', async () => {
+        expect(await playbackStateHandler().onGetPlaybackState(localMediaId('other-app'))).toBeUndefined();
+        expect(await playbackStateHandler({ hasMedia: false }).onGetPlaybackState(localMediaId(appId))).toBeUndefined();
     });
 });

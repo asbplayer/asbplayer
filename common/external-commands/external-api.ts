@@ -475,7 +475,7 @@ export const externalApiMethods = {
             'media; pass a `mediaId` from `get-bound-media` to target specific media. Unlike `get-bound-media`, ' +
             'the state is read from the video when the request is made, so it is suitable for frequent polling. ' +
             '`subtitlesRevision` can be used to detect when `get-subtitles` should be called again. ' +
-            '`playbackState` is absent when no matching media is found. Streaming media only.\n\n' +
+            '`playbackState` is absent when no matching media is found.\n\n' +
             'Requires extension v1.25.0+.',
         tags: [],
         paramsSchema: getPlaybackStateParamsSchema,

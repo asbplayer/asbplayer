@@ -61,6 +61,7 @@ import type { Point } from '@project/common/app/ui/components/Controls';
 
 import Grid from '@mui/material/Grid';
 import MediaAdapter from '@project/common/app/services/media-adapter';
+import { appPlaybackStateHandler } from '@project/common/app/services/app-external-command-handlers';
 import SubtitlePlayer, { minSubtitlePlayerSize } from '@project/common/app/ui/components/SubtitlePlayer';
 import type { SubtitlePlayerHandle } from '@project/common/app/ui/components/SubtitlePlayer';
 import VideoChannel from '@project/common/app/services/video-channel';
@@ -786,6 +787,11 @@ function PlayerComponent(
         sources?.subtitleSource.kind === 'remote' ? sources.subtitleFileNames : loadedSubtitleFileNames;
 
     sourceStatesRef.current = sourceStates;
+    // Seeded from the clock so that a reloaded app doesn't repeat a revision.
+    const subtitlesRevisionRef = useRef(Date.now());
+    useEffect(() => {
+        if (subtitles !== annotationSubtitlesRef.current) subtitlesRevisionRef.current++;
+    }, [subtitles]);
     useEffect(() => {
         if (!syntheticPlayback) return;
         syntheticPlaybackEngineRef.current?.subtitlesChanged(subtitles, {
@@ -1696,6 +1702,21 @@ function PlayerComponent(
                 },
             }),
         [externalCommands, extension, seek, clock]
+    );
+
+    useEffect(
+        () =>
+            externalCommands?.setHandlers(
+                appPlaybackStateHandler({
+                    appId: extension.id,
+                    clock,
+                    durationMs: () => calculateLengthMs(videoDurationRef),
+                    hasMedia: () => Boolean(videoFileUrl || tab || subtitlesRef.current?.length),
+                    subtitlesRevision: () => subtitlesRevisionRef.current,
+                    isActive: () => document.visibilityState === 'visible',
+                })
+            ),
+        [externalCommands, extension, clock, videoFileUrl, tab]
     );
 
     const [windowWidth, windowHeight] = useWindowSize(true);

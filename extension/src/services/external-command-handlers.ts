@@ -11,6 +11,7 @@ import type {
     ExternalCommandHandlers,
     GetMiningHistoryCommand,
     GetMiningHistoryResponseBody,
+    GetPlaybackStateResponseBody,
     PlaybackState,
 } from '@project/common/external-commands';
 import type TabRegistry from '@project/extension/src/services/tab-registry';
@@ -244,11 +245,17 @@ const getPlaybackState = async (
     tabRegistry: TabRegistry,
     mediaId: string | undefined
 ): Promise<PlaybackState | undefined> => {
-    // Only streaming video elements are queried; local media in the asbplayer app is not supported yet.
-    const target = (await resolveMediaTargets(tabRegistry, mediaId)).find(isVideoElementTarget);
+    const targets = await resolveMediaTargets(tabRegistry, mediaId);
+    const target = targets.find(isVideoElementTarget);
 
     if (target === undefined) {
-        return undefined;
+        // Without a video element, the targets are asbplayer app instances playing local media.
+        const [response] = await forwardToAsbplayers(tabRegistry, targets.slice(0, 1), {
+            command: 'get-playback-state',
+            messageId: uuidv4(),
+            body: {},
+        });
+        return (response?.body as GetPlaybackStateResponseBody | undefined)?.playbackState;
     }
 
     const response = await requestPlaybackStateFromVideoElement(target.videoElement.id, target.videoElement.src);

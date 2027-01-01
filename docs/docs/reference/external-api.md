@@ -313,7 +313,7 @@ Returns an empty list when no matching media is found or no subtitles are loaded
 
 Returns the current playback state of a single video. By default it targets the active tab's media; pass a `mediaId` from [`get-bound-media`](#get-bound-media) to target specific media.
 Unlike `get-bound-media`, the state is read from the video when the request is made, so it can be polled.
-`playbackState` is absent when no matching media is found. Streaming media only.
+`playbackState` is absent when no matching media is found.
 
 ### Request {#get-playback-state-request}
 
