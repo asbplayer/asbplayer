@@ -657,7 +657,7 @@ export interface VideoDataUiBridgeConfirmMessage extends Message {
 
 export interface VideoDataUiBridgeOpenFileMessage extends Message {
     readonly command: 'openFile';
-    readonly subtitles: SerializedSubtitleFile[];
+    readonly subtitles: File[];
 }
 
 export interface VideoDataUiBridgeSetOnlineSubtitleSourceConfigMessage extends Message {

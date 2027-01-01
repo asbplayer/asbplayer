@@ -8,6 +8,10 @@ export default class FrameBridgeServer {
     private _windowMessageListener?: (event: MessageEvent) => void;
     private _unbindServerMessageListener?: () => void;
     private _unbindServerReadyListener?: () => void;
+    private readonly _onPageHide = (event: PageTransitionEvent) => {
+        // A cached frame resumes with the same bridge when navigating back.
+        if (!event.persisted) this.unbind();
+    };
 
     constructor(bridge: Bridge) {
         this._bridge = bridge;
@@ -44,6 +48,7 @@ export default class FrameBridgeServer {
             });
         });
         window.addEventListener('message', this._windowMessageListener);
+        window.addEventListener('pagehide', this._onPageHide);
     }
 
     _postMessage(message: any) {
@@ -57,6 +62,7 @@ export default class FrameBridgeServer {
     }
 
     unbind() {
+        window.removeEventListener('pagehide', this._onPageHide);
         if (this._windowMessageListener) {
             window.removeEventListener('message', this._windowMessageListener);
         }

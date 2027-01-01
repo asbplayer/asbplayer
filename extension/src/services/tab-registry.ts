@@ -14,7 +14,7 @@ import type {
 } from '@project/common';
 import type { SettingsProvider } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
-import { send, sendToTab } from '@project/extension/src/services/messaging';
+import { sendToTab } from '@project/extension/src/services/messaging';
 import type { TabRegistryStorage } from '@project/extension/src/services/tab-registry-storage';
 
 interface SlimTab {
@@ -53,6 +53,7 @@ export interface VideoElement {
 export default class TabRegistry {
     private readonly _settings: SettingsProvider;
     private readonly _storage: TabRegistryStorage;
+    private readonly _sidePanelsById = new Map<string, { port: Browser.runtime.Port; windowId?: number }>();
     private _onSyncedElementCallbacks: (() => void)[] = [];
     private _onAsbplayerInstanceCallbacks: (() => void)[] = [];
 
@@ -238,7 +239,7 @@ export default class TabRegistry {
                 },
             };
 
-            this._deliver(tab?.id, command);
+            this._sendCommand(asbplayerId, tab?.id, command);
         } catch {
             // Swallow
         }
@@ -307,7 +308,34 @@ export default class TabRegistry {
         });
     }
 
-    async onAsbplayerRemoved(id: string) {
+    onSidePanelConnected(id: string, port: Browser.runtime.Port) {
+        const panel = { port, windowId: port.sender?.tab?.windowId };
+        this._sidePanelsById.set(id, panel);
+        port.onMessage.addListener(({ windowId }: { windowId: number }) => {
+            panel.windowId = windowId;
+        });
+        port.onDisconnect.addListener(() => {
+            if (this._sidePanelsById.get(id) !== panel) return;
+            this._sidePanelsById.delete(id);
+            void this._removeAsbplayer(id);
+        });
+    }
+
+    sidePanelIdInWindow(windowId: number) {
+        for (const [id, panel] of this._sidePanelsById) {
+            if (panel.windowId === windowId) return id;
+        }
+    }
+
+    sendToSidePanel(id: string, command: Command<Message>) {
+        try {
+            this._sidePanelsById.get(id)?.port.postMessage(command);
+        } catch {
+            // The panel may have closed before onDisconnect ran.
+        }
+    }
+
+    private async _removeAsbplayer(id: string) {
         await this._asbplayers((asbplayers) => {
             if (id in asbplayers) {
                 delete asbplayers[id];
@@ -451,7 +479,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    this._sendCommand(asbplayers[asbplayerId], command);
+                    this._sendCommand(asbplayer.id, asbplayer.tab?.id, command);
                 }
             }
         } else {
@@ -460,7 +488,7 @@ export default class TabRegistry {
                 const command = commandFactory(asbplayer);
 
                 if (command !== undefined) {
-                    this._sendCommand(asbplayer, command);
+                    this._sendCommand(asbplayer.id, asbplayer.tab?.id, command);
                 }
             }
         }
@@ -508,19 +536,10 @@ export default class TabRegistry {
         });
     }
 
-    private _sendCommand<T extends Message>(asbplayer: Asbplayer, command: Command<T>) {
-        if (asbplayer.tab?.id !== undefined) {
-            this._deliver(asbplayer.tab.id, command);
-        } else if (asbplayer.sidePanel) {
-            this._deliver(undefined, command);
-        }
-    }
-
-    /** A side panel has no tab, so it can only be reached by messaging every extension page */
-    private _deliver(tabId: number | undefined, command: Command<Message>) {
-        if (tabId === undefined) {
-            send(command);
-        } else {
+    private _sendCommand(id: string, tabId: number | undefined, command: Command<Message>) {
+        if (this._sidePanelsById.has(id)) {
+            this.sendToSidePanel(id, command);
+        } else if (tabId !== undefined) {
             sendToTab(tabId, command);
         }
     }

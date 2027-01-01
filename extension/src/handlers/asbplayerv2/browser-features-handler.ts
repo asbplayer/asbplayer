@@ -22,6 +22,11 @@ export default class BrowserFeaturesHandler {
         }
         const windowId = sender.tab?.windowId;
         if (windowId === undefined) {
+            // Chrome's native panel has no tab of its own.
+            if (sender.url === browser.runtime.getURL('/sidepanel.html')) {
+                sendResponse({ sidePanel: true });
+                return false;
+            }
             asbWarn('browser-features', 'Message sender is undefined, assuming side panel is unsupported');
             sendResponse({ sidePanel: false });
             return false;

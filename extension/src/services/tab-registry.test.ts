@@ -25,7 +25,6 @@ beforeEach(async () => {
     session = new CloningStorageArea();
     onRemovedListeners = [];
     const listeners = { addListener: () => {} };
-    // A side panel reached through runtime.sendMessage, while another extension page never handles the message.
     runtimeSendMessage = vi.fn(() => new Promise(() => {}));
     tabsSendMessage = vi.fn(async () => undefined);
     (globalThis as any).browser = {
@@ -54,19 +53,45 @@ afterEach(() => {
 const settled = (promise: Promise<unknown>) =>
     Promise.race([promise.then(() => true), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 50))]);
 
-it('reaches app tabs and returns while a side panel delivery is still pending', async () => {
+it('delivers commands and heartbeats directly to the side panel without broadcasting', async () => {
     const registry = new TabRegistry({} as SettingsProvider, session);
+    const postMessage = vi.fn();
+    const listeners = { addListener: () => {} };
+    registry.onSidePanelConnected('sidePanel', {
+        postMessage,
+        onMessage: listeners,
+        onDisconnect: listeners,
+    } as unknown as Browser.runtime.Port);
     const command = { sender: 'asbplayer-extension-to-player', message: { command: 'settings-updated' } };
 
     expect(await settled(registry.publishCommandToAsbplayers({ commandFactory: () => command }))).toBe(true);
     expect(await settled(registry.publishTabsToAsbplayers())).toBe(true);
 
-    expect(runtimeSendMessage).toHaveBeenCalledWith(command);
+    await registry.onAsbplayerHeartbeat(undefined, {
+        command: 'heartbeat',
+        id: 'sidePanel',
+        videoPlayer: false,
+        sidePanel: true,
+    });
+
+    expect(runtimeSendMessage).not.toHaveBeenCalled();
+    expect(postMessage.mock.calls.map(([command]) => command.message.command)).toEqual([
+        'settings-updated',
+        'tabs',
+        'tabs',
+    ]);
     expect(tabsSendMessage).toHaveBeenCalledWith(2, command);
     expect(tabsSendMessage).toHaveBeenCalledWith(
         2,
         expect.objectContaining({ message: expect.objectContaining({ command: 'tabs' }) })
     );
+});
+
+it('skips a stale side panel without broadcasting or blocking app tabs', async () => {
+    const registry = new TabRegistry(settings, session);
+    await registry.publishTabsToAsbplayers();
+    expect(runtimeSendMessage).not.toHaveBeenCalled();
+    expect(tabsSendMessage).toHaveBeenCalledTimes(1);
 });
 
 const settings = {} as SettingsProvider;

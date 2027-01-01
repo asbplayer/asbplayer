@@ -4,6 +4,21 @@ import { poll, trackFromDef } from '@/pages/util';
 
 declare const netflix: any | undefined;
 
+// Language requests run in sequence. A stalled switch or restore would block every later request.
+const trackChangeTimeoutMs = 10_000;
+
+async function waitForTrackChange(change: Promise<void>) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timed out changing Netflix subtitle track')), trackChangeTimeoutMs);
+    });
+    try {
+        await Promise.race([change, timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export default defineUnlistedScript(() => {
     setTimeout(() => {
         function getAPI() {
@@ -240,16 +255,20 @@ export default defineUnlistedScript(() => {
         );
 
         const fetchDataForLanguage = async (e: Event) => {
-            const fail = (message?: string) => {
+            const { language, requestId } = (e as CustomEvent<{ language: string; requestId: string }>).detail;
+            const respond = (data: VideoData) => {
                 document.dispatchEvent(
                     new CustomEvent('asbplayer-synced-language-data', {
-                        detail: {
-                            error: message ?? 'Failed to fetch subtitles for requested language',
-                            basename: '',
-                            subtitles: [],
-                        },
+                        detail: { requestId, data },
                     })
                 );
+            };
+            const fail = (message?: string) => {
+                respond({
+                    error: message ?? 'Failed to fetch subtitles for requested language',
+                    basename: '',
+                    subtitles: [],
+                });
             };
 
             const np = player();
@@ -259,12 +278,9 @@ export default defineUnlistedScript(() => {
                 return;
             }
 
-            const previousTrack = np.getTimedTextTrack();
-            let shouldRevert = false;
+            let previousTrack: unknown;
 
             try {
-                const event = e as CustomEvent;
-                const language = event.detail as string;
                 const track = np
                     .getTimedTextTrackList()
                     ?.find((track: any) => dataForTrack(track)?.language === language);
@@ -277,18 +293,14 @@ export default defineUnlistedScript(() => {
                 if (timedTextUrls().has(track.trackId)) {
                     // URL is already present in player state (e.g. from a previous request)
                     // so send the response now and early-out
-                    document.dispatchEvent(
-                        new CustomEvent('asbplayer-synced-language-data', {
-                            detail: await buildResponse(),
-                        })
-                    );
+                    respond(await buildResponse());
                     return;
                 }
 
                 // This track has no URL yet. Temporarily set it as the active text track to
                 // make Netflix fetch one.
-                await np.setTimedTextTrack(track);
-                shouldRevert = true;
+                previousTrack = np.getTimedTextTrack();
+                await waitForTrackChange(np.setTimedTextTrack(track));
 
                 // Wait for the URL to appear in player state
                 const succeeded = await poll(() => timedTextUrls().has(track.trackId));
@@ -298,16 +310,12 @@ export default defineUnlistedScript(() => {
                     return;
                 }
 
-                document.dispatchEvent(
-                    new CustomEvent('asbplayer-synced-language-data', {
-                        detail: await buildResponse(),
-                    })
-                );
+                respond(await buildResponse());
             } catch (e) {
                 fail(e instanceof Error ? e.message : String(e));
             } finally {
-                if (shouldRevert && previousTrack !== undefined) {
-                    await np.setTimedTextTrack(previousTrack);
+                if (previousTrack !== undefined) {
+                    await waitForTrackChange(np.setTimedTextTrack(previousTrack));
                 }
             }
         };

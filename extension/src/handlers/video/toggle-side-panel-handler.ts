@@ -36,49 +36,33 @@ export default class ToggleSidePanelHandler {
         const appRequestedLocation =
             command.sender === 'asbplayer-video-tab' ? undefined : toggleSidePanelMessage.location;
 
-        let sidePanelOpen = false;
+        const windowId = sender.tab?.windowId;
+        if (windowId === undefined) {
+            asbWarn('side-panel', 'Message sender window is undefined, unable to toggle side panel');
+            return false;
+        }
 
-        void this._tabRegistry.publishCommandToAsbplayers({
-            commandFactory: (asbplayer) => {
-                if (asbplayer.sidePanel) {
-                    sidePanelOpen = true;
-                    if (appRequestedLocation === undefined) {
-                        const command: ExtensionToAsbPlayerCommand<CloseSidePanelMessage> = {
-                            sender: 'asbplayer-extension-to-player',
-                            message: {
-                                command: 'close-side-panel',
-                            },
-                        };
-                        return command;
-                    }
-                }
-
-                return undefined;
-            },
-        });
-
-        if (sidePanelOpen) {
-            // Side panel is open, we can change its location
-            void setAppRequestedLocation(appRequestedLocation!).catch((error) =>
+        if (appRequestedLocation !== undefined) {
+            void setAppRequestedLocation(appRequestedLocation).catch((error) =>
                 asbError('side-panel', 'Failed to save the requested panel location:', error)
             );
-        } else if (!sidePanelOpen) {
-            // Open the side panel at the app-requested location
-            void setAppRequestedLocation(appRequestedLocation!).catch((error) =>
-                asbError('side-panel', 'Failed to save the requested panel location:', error)
-            );
-            if (!isFirefoxBuild) {
-                const windowId = sender.tab?.windowId;
-                if (windowId === undefined) {
-                    asbWarn('side-panel', 'Message sender window is undefined, unable to toggle side panel');
-                    return false;
-                }
+        }
 
-                asbTrace('side-panel', 'About to open side panel in window', { windowId });
-                void browser.sidePanel
-                    .open({ windowId })
-                    .catch((error) => asbError('side-panel', 'Failed to open the side panel:', error));
+        // Chrome requires the open call to stay in the user gesture. Looking up heartbeats would yield.
+        const panelId = this._tabRegistry.sidePanelIdInWindow(windowId);
+        if (panelId) {
+            if (appRequestedLocation === undefined) {
+                const close: ExtensionToAsbPlayerCommand<CloseSidePanelMessage> = {
+                    sender: 'asbplayer-extension-to-player',
+                    message: { command: 'close-side-panel' },
+                };
+                this._tabRegistry.sendToSidePanel(panelId, close);
             }
+        } else if (!isFirefoxBuild) {
+            asbTrace('side-panel', 'About to open side panel in window', { windowId });
+            void browser.sidePanel
+                .open({ windowId })
+                .catch((error) => asbError('side-panel', 'Failed to open the side panel:', error));
         }
 
         return false;

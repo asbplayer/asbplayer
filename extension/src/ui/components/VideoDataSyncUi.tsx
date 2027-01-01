@@ -10,7 +10,6 @@ import type Bridge from '@project/extension/src/ui/bridge';
 import type {
     ConfirmedVideoDataSubtitleTrack,
     Message,
-    SerializedSubtitleFile,
     UpdateStateMessage,
     VideoDataUiBridgeConfirmMessage,
     VideoDataUiBridgeOpenFileMessage,
@@ -23,7 +22,6 @@ import { VideoDataUiOpenReason } from '@project/common';
 import type { GenericParseType, OnlineSubtitleSourceConfig } from '@project/common/global-state';
 import { createTheme } from '@project/common/ui/theme';
 import type { PaletteMode } from '@mui/material/styles';
-import { bufferToBase64 } from '@project/common/util/base64';
 import { emptySubtitleSlotId } from '@project/common/util';
 import { useTranslation } from 'react-i18next';
 import type { Profile } from '@project/common/settings';
@@ -92,7 +90,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
     }, [bridge, closeSubtitleTrackSelector]);
     const handleConfirm = useCallback(
         (data: ConfirmedVideoDataSubtitleTrack[], shouldRememberTrackChoices: boolean) => {
-            closeSubtitleTrackSelector();
+            setSubtitleTrackSelectorDisabled(true);
 
             const message: VideoDataUiBridgeConfirmMessage = {
                 command: 'confirm',
@@ -102,11 +100,11 @@ export default function VideoDataSyncUi({ bridge }: Props) {
             };
             bridge.sendMessageFromServer(message);
         },
-        [bridge, closeSubtitleTrackSelector, openedFromAsbplayerId]
+        [bridge, openedFromAsbplayerId, setSubtitleTrackSelectorDisabled]
     );
 
     useEffect(() => {
-        bridge.addClientMessageListener((message: Message) => {
+        return bridge.addClientMessageListener((message: Message) => {
             if (message.command !== 'updateState') {
                 return;
             }
@@ -114,6 +112,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
             const model = (message as UpdateStateMessage).state as Partial<VideoDataUiModel>;
 
             if (model.open !== undefined) {
+                setSubtitleTrackSelectorDisabled(false);
                 if (model.open) {
                     openSubtitleTrackSelector();
                 } else {
@@ -201,36 +200,22 @@ export default function VideoDataSyncUi({ bridge }: Props) {
         closeSubtitleTrackSelector,
         setSubtitleTrackSelectorTracks,
         setSubtitleTrackSelectorSelectedTrackIds,
+        setSubtitleTrackSelectorDisabled,
         t,
     ]);
 
     useEffect(() => bridge.serverIsReady(), [bridge]);
 
     const handleOpenFiles = useCallback(
-        async (files: FileWithId[]) => {
+        (files: FileWithId[]) => {
             setSubtitleTrackSelectorDisabled(true);
-
-            try {
-                const subtitles: SerializedSubtitleFile[] = [];
-
-                for (let i = 0; i < files.length; ++i) {
-                    const f = files[i].file;
-                    const base64 = bufferToBase64(await f.arrayBuffer());
-
-                    subtitles.push({
-                        name: f.name,
-                        base64: base64,
-                    });
-                }
-
-                closeSubtitleTrackSelector();
-                const message: VideoDataUiBridgeOpenFileMessage = { command: 'openFile', subtitles };
-                bridge.sendMessageFromServer(message);
-            } finally {
-                setSubtitleTrackSelectorDisabled(false);
-            }
+            const message: VideoDataUiBridgeOpenFileMessage = {
+                command: 'openFile',
+                subtitles: files.map(({ file }) => file),
+            };
+            bridge.sendMessageFromServer(message);
         },
-        [bridge, setSubtitleTrackSelectorDisabled, closeSubtitleTrackSelector]
+        [bridge, setSubtitleTrackSelectorDisabled]
     );
 
     const handleSetActiveProfile = useCallback(
@@ -275,7 +260,7 @@ export default function VideoDataSyncUi({ bridge }: Props) {
                 <VideoDataSyncDialog
                     open={subtitleTrackSelectorOpen}
                     disabled={subtitleTrackSelectorDisabled}
-                    isLoading={isLoading}
+                    isLoading={isLoading || subtitleTrackSelectorDisabled}
                     suggestedName={suggestedName}
                     subtitleTracks={subtitleTrackSelectorTracks}
                     onSubtitleTracks={setSubtitleTrackSelectorTracks}

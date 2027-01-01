@@ -443,6 +443,7 @@ export default function VideoDataSyncDialog({
 
     const threeSubtitleTrackSelectors = generateSubtitleTrackSelectors(3);
     const okActionRef = useRef<ButtonBaseActions | null>(null);
+    const cancelActionRef = useRef<ButtonBaseActions | null>(null);
     const videoNameRef = useRef<HTMLInputElement>(null);
     const [focusOkAfterFileSelection, setFocusOkAfterFileSelection] = useState(false);
 
@@ -456,10 +457,12 @@ export default function VideoDataSyncDialog({
             return;
         }
 
-        if (
+        // Keep keyboard focus inside the dialog while the submit button is disabled.
+        if (disabled) {
+            cancelActionRef.current?.focusVisible();
+        } else if (
             (hideVideoNameTextField || trimmedName) &&
             (focusOkAfterFileSelection || !videoNameRef.current?.contains(document.activeElement)) &&
-            !disabled &&
             !hasDisabledSelection
         ) {
             okActionRef.current?.focusVisible();
@@ -595,7 +598,12 @@ export default function VideoDataSyncDialog({
                         </IconButton>
                     )}
                     {onCancel && (
-                        <IconButton edge="end" onClick={() => onCancel()}>
+                        <IconButton
+                            action={cancelActionRef}
+                            aria-label={t('action.cancel')}
+                            edge="end"
+                            onClick={onCancel}
+                        >
                             <CloseIcon />
                         </IconButton>
                     )}

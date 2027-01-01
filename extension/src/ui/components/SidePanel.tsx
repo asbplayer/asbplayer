@@ -63,7 +63,7 @@ import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-pars
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
 import { useSidePanelRequestedLocation } from '@project/extension/src/ui/hooks/use-side-panel-requested-location';
-import { clearExtensionRequestedLocation } from '@/services/side-panel';
+import { clearExtensionRequestedLocation, connectSidePanel } from '@/services/side-panel';
 import { uiTabRegistry } from '@project/extension/src/ui/hooks/use-media-id';
 import { createStatisticsPopup } from '@/services/statistics-util';
 import { docsUrl } from '@project/common/util/project';
@@ -150,6 +150,8 @@ export default function SidePanel({
     const currentTabId = useCurrentTabId();
     const videoElementCount = useVideoElementCount({ extension, currentTabId });
 
+    useEffect(() => connectSidePanel(extension.id), [extension.id]);
+
     useEffect(() => {
         extension.loadedSubtitles = subtitles !== undefined && subtitles.length > 0;
         extension.startHeartbeat();
@@ -206,11 +208,6 @@ export default function SidePanel({
                 window.close();
             }
         });
-    }, [extension]);
-
-    useEffect(() => {
-        // Allows background script to detect when the side panel has closed. See background.ts.
-        browser.runtime.connect({ name: `asbplayer-side-panel-${extension.id}` });
     }, [extension]);
 
     const { appRequestedLocation, extensionRequestedLocation } = useSidePanelRequestedLocation();
