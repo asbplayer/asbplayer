@@ -30,9 +30,6 @@ const WebsiteApp = (props: Props) => {
     const settingsStorage = useMemo(() => {
         return useLocalSettings ? new LocalSettingsStorage() : new AppExtensionSettingsStorage(extension);
     }, [extension, useLocalSettings]);
-    useEffect(() => {
-        if (extension.version) window.plausible?.('extension_version', { props: { version: extension.version } });
-    }, [extension.version]);
     const settingsProvider = useMemo(
         () => new SettingsProvider(settingsStorage, useLocalSettings && isMobile ? mobileSubtitleDefaults : undefined),
         [settingsStorage, useLocalSettings]

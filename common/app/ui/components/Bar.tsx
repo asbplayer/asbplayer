@@ -17,8 +17,10 @@ import Toolbar from '@mui/material/Toolbar';
 import type { TooltipProps } from '@mui/material/Tooltip';
 import Tooltip from '@project/common/ui/components/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import GitHubIcon from '@mui/icons-material/GitHub';
+import ClickAwayListener from '@mui/material/ClickAwayListener';
+import Grow from '@mui/material/Grow';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import type { LinkProps as MuiLinkProps } from '@mui/material/Link';
@@ -26,9 +28,12 @@ import MuiLink from '@mui/material/Link';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
 import ListItemIcon from '@mui/material/ListItemIcon';
+import Paper from '@mui/material/Paper';
 import Popover from '@mui/material/Popover';
+import Popper from '@mui/material/Popper';
 import ErrorIcon from '@mui/icons-material/Error';
 import BarChartIcon from '@mui/icons-material/BarChart';
+import PolicyIcon from '@mui/icons-material/Policy';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
@@ -132,6 +137,28 @@ function CopyHistoryTooltip({ show, ...toolTipProps }: CopyHistoryTooltipProps) 
     return <Tooltip classes={classes} {...toolTipProps} />;
 }
 
+export interface MenuRegionRect {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+export function isPointInMenuRegion(x: number, y: number, button: MenuRegionRect, menu: MenuRegionRect): boolean {
+    const inRect = (r: MenuRegionRect) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    if (inRect(button) || inRect(menu)) return true;
+
+    // Trapezoid from button's top edge down to menu's top edge (covers the gap and diagonal corner)
+    if (y >= button.top && y <= menu.top && menu.top > button.top) {
+        const t = (y - button.top) / (menu.top - button.top);
+        const left = button.left + (Math.min(button.left, menu.left) - button.left) * t;
+        const right = button.right + (Math.max(button.right, menu.right) - button.right) * t;
+        return x >= left && x <= right;
+    }
+
+    return false;
+}
+
 const Link = ({ children, ...props }: MuiLinkProps) => {
     return (
         <MuiLink component="a" target="_blank" rel="noreferrer" color="inherit" {...props}>
@@ -197,6 +224,7 @@ export default function Bar({
 
     const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement>();
     const [menuOpen, setMenuOpen] = useState<boolean>(false);
+    const menuRef = useRef<HTMLDivElement | null>(null);
     const handleMenuClose = useCallback(() => {
         setMenuOpen(false);
     }, []);
@@ -204,6 +232,44 @@ export default function Bar({
         setMenuAnchorEl(e.currentTarget as HTMLElement);
         setMenuOpen(true);
     }, []);
+    const handleMenuClickAway = useCallback(
+        (event: MouseEvent | TouchEvent) => {
+            if (menuAnchorEl && event.target instanceof Node && menuAnchorEl.contains(event.target)) {
+                return;
+            }
+            setMenuOpen(false);
+        },
+        [menuAnchorEl]
+    );
+    useEffect(() => {
+        if (hidden) setMenuOpen(false);
+    }, [hidden]);
+    useEffect(() => {
+        if (!menuOpen || !menuAnchorEl) return;
+
+        const handleMouseMove = (event: MouseEvent) => {
+            const menuEl = menuRef.current;
+            if (!menuEl) return;
+            const buttonRect = menuAnchorEl.getBoundingClientRect();
+            const menuRect = menuEl.getBoundingClientRect();
+            if (menuRect.width === 0 && menuRect.height === 0) return;
+            if (!isPointInMenuRegion(event.clientX, event.clientY, buttonRect, menuRect)) {
+                setMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setMenuOpen(false);
+        };
+
+        window.addEventListener('mousemove', handleMouseMove);
+        document.documentElement.addEventListener('mouseleave', handleMenuClose);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('mousemove', handleMouseMove);
+            document.documentElement.removeEventListener('mouseleave', handleMenuClose);
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [menuOpen, menuAnchorEl, handleMenuClose]);
     const handleCopyLastError = useCallback(async () => {
         if (!lastError) {
             return;
@@ -270,7 +336,7 @@ export default function Bar({
                     <Typography variant="h6" noWrap className={classes.title}>
                         {title}
                     </Typography>
-                    <IconButton edge="end" color="inherit" onClick={handleMenuOpen}>
+                    <IconButton edge="end" color="inherit" onClick={handleMenuOpen} onMouseEnter={handleMenuOpen}>
                         <GitHubIcon />
                     </IconButton>
                     <Tooltip title={t('bar.settings')}>
@@ -330,53 +396,66 @@ export default function Bar({
                     </ListItem>
                 </List>
             </Popover>
-            <Popover
-                disableEnforceFocus={true}
+            <Popper
                 open={menuOpen}
                 anchorEl={menuAnchorEl}
-                onClose={handleMenuClose}
-                anchorOrigin={{
-                    vertical: 'top',
-                    horizontal: 'right',
-                }}
-                transformOrigin={{
-                    vertical: 'top',
-                    horizontal: 'right',
-                }}
+                placement="bottom-end"
+                transition
+                sx={{ zIndex: (theme) => theme.zIndex.modal }}
             >
-                <List className={classes.menu} onMouseLeave={handleMenuClose} dense>
-                    <Link href={docsUrl(lang, 'docs/intro')}>
-                        <ListItem disablePadding>
-                            <ListItemButton>
-                                <ListItemIcon>
-                                    <TutorialIcon />
-                                </ListItemIcon>
-                                <ListItemText primary={t('action.userGuide')} />
-                            </ListItemButton>
-                        </ListItem>
-                    </Link>
-                    <Link href={`${project.urls.repo}/issues`}>
-                        <ListItem disablePadding>
-                            <ListItemButton>
-                                <ListItemIcon>
-                                    <BugReportIcon />
-                                </ListItemIcon>
-                                <ListItemText primary={t('bar.submitIssue')} />
-                            </ListItemButton>
-                        </ListItem>
-                    </Link>
-                    {lastError && (
-                        <ListItem disablePadding>
-                            <ListItemButton onClick={handleCopyLastError}>
-                                <ListItemIcon>
-                                    <ErrorIcon />
-                                </ListItemIcon>
-                                <ListItemText primary={t('bar.copyLastError')} />
-                            </ListItemButton>
-                        </ListItem>
-                    )}
-                </List>
-            </Popover>
+                {({ TransitionProps }) => (
+                    <Grow {...TransitionProps} style={{ transformOrigin: 'top right' }}>
+                        <Paper ref={menuRef} elevation={8}>
+                            <ClickAwayListener onClickAway={handleMenuClickAway}>
+                                <List className={classes.menu} dense>
+                                    <Link href={docsUrl(lang, 'docs/intro')}>
+                                        <ListItem disablePadding>
+                                            <ListItemButton>
+                                                <ListItemIcon>
+                                                    <TutorialIcon />
+                                                </ListItemIcon>
+                                                <ListItemText primary={t('action.userGuide')} />
+                                            </ListItemButton>
+                                        </ListItem>
+                                    </Link>
+                                    <Link href={`${project.urls.repo}/issues`}>
+                                        <ListItem disablePadding>
+                                            <ListItemButton>
+                                                <ListItemIcon>
+                                                    <BugReportIcon />
+                                                </ListItemIcon>
+                                                <ListItemText primary={t('bar.submitIssue')} />
+                                            </ListItemButton>
+                                        </ListItem>
+                                    </Link>
+                                    {project.urls.privacy && (
+                                        <Link href={project.urls.privacy}>
+                                            <ListItem disablePadding>
+                                                <ListItemButton>
+                                                    <ListItemIcon>
+                                                        <PolicyIcon />
+                                                    </ListItemIcon>
+                                                    <ListItemText primary={t('about.privacyPolicy')} />
+                                                </ListItemButton>
+                                            </ListItem>
+                                        </Link>
+                                    )}
+                                    {lastError && (
+                                        <ListItem disablePadding>
+                                            <ListItemButton onClick={handleCopyLastError}>
+                                                <ListItemIcon>
+                                                    <ErrorIcon />
+                                                </ListItemIcon>
+                                                <ListItemText primary={t('bar.copyLastError')} />
+                                            </ListItemButton>
+                                        </ListItem>
+                                    )}
+                                </List>
+                            </ClickAwayListener>
+                        </Paper>
+                    </Grow>
+                )}
+            </Popper>
         </>
     );
 }

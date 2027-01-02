@@ -6,6 +6,23 @@ import type * as Preset from "@docusaurus/preset-classic";
 
 const locales = ["en", ...docsLocales(project.languages)];
 
+const privacyFooterItems = (() => {
+  if (!project.urls.privacy) return [];
+  const privacyUrl = new URL(project.urls.privacy);
+  const docsOrigin = new URL(project.urls.docs).origin;
+  return [
+    privacyUrl.origin === docsOrigin
+      ? {
+          label: "Privacy",
+          to: `${privacyUrl.pathname}${privacyUrl.search}${privacyUrl.hash}`,
+        }
+      : {
+          label: "Privacy",
+          href: project.urls.privacy,
+        },
+  ];
+})();
+
 const config: Config = {
   title: project.names.short,
   tagline: "Learn languages with subtitles",
@@ -121,6 +138,7 @@ const config: Config = {
               label: "GitHub",
               href: project.urls.repo,
             },
+            ...privacyFooterItems,
           ],
         },
       ],

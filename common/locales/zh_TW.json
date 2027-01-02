@@ -49,7 +49,8 @@
         "depName": "名稱",
         "purpose": "用途",
         "appVersion": "應用程式版本",
-        "extensionVersion": "擴充功能版本"
+        "extensionVersion": "擴充功能版本",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "無",

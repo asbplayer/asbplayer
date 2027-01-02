@@ -369,9 +369,6 @@ importers:
       '@mui/styles':
         specifier: ^6.4.8
         version: 6.5.0(@types/react@19.1.8)(react@19.1.0)
-      '@plausible-analytics/tracker':
-        specifier: ^0.4.5
-        version: 0.4.5
       '@project/common':
         specifier: workspace:^
         version: 'link:'
@@ -2684,9 +2681,6 @@ packages:
 
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
-
-  '@plausible-analytics/tracker@0.4.5':
-    resolution: {integrity: sha512-6BfAGejXY+YA3Cw6LYT2Zpn4hTxDtPQAawFsYUsQCOg78wIS5C4deAGXTfJffa5VleMWITv5lpJ/EYuQBl1tPA==}
 
   '@pnpm/config.env-replace@1.1.0':
     resolution: {integrity: sha512-htyl8TWnKL7K/ESFa1oW2UB5lVDxuF5DpM7tBi6Hu2LNL3mWkIzNLG6N4zoCUP1lCKNxWy/3iu8mS8MvToGd6w==}
@@ -12273,8 +12267,6 @@ snapshots:
       tsyringe: 4.10.0
 
   '@pinojs/redact@0.4.0': {}
-
-  '@plausible-analytics/tracker@0.4.5': {}
 
   '@pnpm/config.env-replace@1.1.0': {}
 

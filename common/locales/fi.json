@@ -49,7 +49,8 @@
         "depName": "Nimi",
         "purpose": "Tarkoitus",
         "appVersion": "Sovelluksen versio",
-        "extensionVersion": "Laajennuksen versio"
+        "extensionVersion": "Laajennuksen versio",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "Tyhjä",

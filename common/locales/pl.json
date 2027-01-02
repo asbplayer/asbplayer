@@ -49,7 +49,8 @@
         "depName": "Nazwa",
         "purpose": "Purpose",
         "appVersion": "Wersja aplikacji",
-        "extensionVersion": "Wersja wtyczki"
+        "extensionVersion": "Wersja wtyczki",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "Nic nie rób",

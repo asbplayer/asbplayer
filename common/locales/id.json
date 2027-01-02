@@ -49,7 +49,8 @@
         "depName": "Nama",
         "purpose": "Tujuan",
         "appVersion": "Versi Aplikasi",
-        "extensionVersion": "Versi Ekstensi"
+        "extensionVersion": "Versi Ekstensi",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "Tidak Ada",

@@ -994,13 +994,21 @@ const About = ({ appVersionRepoPath, extensionVersion, insideApp }: Props) => {
                     </>
                 )}
                 {extensionVersion && (
+                    <>
+                        <Typography variant="caption">
+                            {t('about.extensionVersion')}{' '}
+                            <Link
+                                href={`${project.urls.repo}/releases/tag/${encodeURIComponent(project.releases.extension.releaseTag.replaceAll('{{version}}', extensionVersion))}`}
+                            >
+                                {extensionVersion}
+                            </Link>
+                        </Typography>
+                        <br />
+                    </>
+                )}
+                {project.urls.privacy && (
                     <Typography variant="caption">
-                        {t('about.extensionVersion')}{' '}
-                        <Link
-                            href={`${project.urls.repo}/releases/tag/${encodeURIComponent(project.releases.extension.releaseTag.replaceAll('{{version}}', extensionVersion))}`}
-                        >
-                            {extensionVersion}
-                        </Link>
+                        <Link href={project.urls.privacy}>{t('about.privacyPolicy')}</Link>
                     </Typography>
                 )}
             </Box>

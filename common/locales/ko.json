@@ -49,7 +49,8 @@
         "depName": "프로젝트 타이틀",
         "purpose": "용도",
         "appVersion": "앱 버전",
-        "extensionVersion": "확장 기능 버전"
+        "extensionVersion": "확장 기능 버전",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "아무것도 하지 않기",
