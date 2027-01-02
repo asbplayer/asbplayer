@@ -136,6 +136,11 @@ export interface EncodeMp3InServiceWorkerMessage extends Message {
     readonly extension: string;
 }
 
+export interface NormalizeAudioMessage extends Message {
+    readonly command: 'normalize-audio';
+    readonly base64: string;
+}
+
 export interface SettingsUpdatedMessage extends Message {
     readonly command: 'settings-updated';
 }
@@ -767,6 +772,7 @@ export interface StartRecordingAudioWithTimeoutMessage extends Message {
     readonly streamId?: string;
     readonly requestId: string;
     readonly encodeAsMp3: boolean;
+    readonly normalizeAudio: boolean;
     readonly image?: AnimatedWebpCaptureRequest;
 }
 
@@ -819,6 +825,8 @@ export interface StartRecordingAudioViaCaptureStreamMessage extends Message {
 export interface StopRecordingAudioMessage extends Message {
     readonly command: 'stop-recording-audio';
     readonly encodeAsMp3: boolean;
+    // Omitted when recording in the page, which looks up the setting itself
+    readonly normalizeAudio?: boolean;
 }
 
 export enum StartRecordingErrorCode {

@@ -490,6 +490,7 @@
         "misc": "雜項",
         "tools": "工具",
         "mp3Preference": "將音訊重新編碼為 MP3（較慢）",
+        "normalizeAudio": "Normalize volume of recorded audio",
         "noteType": "筆記類型",
         "pages": "頁面",
         "preCacheSubtitleDom": "預快取字幕 DOM",

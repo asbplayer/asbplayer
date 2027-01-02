@@ -47,7 +47,7 @@ describe('OffscreenAudioRecorder', () => {
             runtime: { sendMessage },
             tabCapture: { getMediaStreamId: (_: unknown, callback: (id: string) => void) => callback('stream') },
         };
-        recorder = new OffscreenAudioRecorder({} as SettingsProvider);
+        recorder = new OffscreenAudioRecorder({ getSingle: async () => true } as unknown as SettingsProvider);
     });
 
     afterEach(() => {
@@ -62,6 +62,7 @@ describe('OffscreenAudioRecorder', () => {
                 command: 'start-recording-audio-with-timeout',
                 timeout: 1000,
                 encodeAsMp3: true,
+                normalizeAudio: true,
                 streamId: 'stream',
                 requestId: 'id',
                 image: undefined,

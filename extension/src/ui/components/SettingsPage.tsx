@@ -135,6 +135,7 @@ const SettingsPage = ({
                         extensionSupportsPageSettings
                         extensionSupportsExtendedPageSettings
                         extensionSupportsAnimatedImageCapture={!isFirefoxBuild}
+                        extensionSupportsAudioNormalization
                         extensionSupportsDictionary
                         extensionSupportsDictionaryBrowser
                         extensionSupportsDictionaryWaniKani

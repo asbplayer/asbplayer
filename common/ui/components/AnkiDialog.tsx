@@ -420,9 +420,16 @@ const AnkiDialog = ({
                 card,
                 settings.audioPaddingStart,
                 settings.audioPaddingEnd,
-                settings.recordWithAudioPlayback
+                settings.recordWithAudioPlayback,
+                settings.normalizeAudio
             ),
-        [card, settings.audioPaddingStart, settings.audioPaddingEnd, settings.recordWithAudioPlayback]
+        [
+            card,
+            settings.audioPaddingStart,
+            settings.audioPaddingEnd,
+            settings.recordWithAudioPlayback,
+            settings.normalizeAudio,
+        ]
     );
 
     useEffect(() => {

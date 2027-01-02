@@ -32,6 +32,7 @@ const testAnkiSettings: AnkiSettings = {
     recordWithAudioPlayback: false,
     useFfmpegForAudioCapture: false,
     preferMp3: false,
+    normalizeAudio: false,
     alwaysUseSubtitleForSentence: false,
     updateLastCardSentenceForSameSubtitle: false,
     updateLastCardForSameSubtitle: false,
