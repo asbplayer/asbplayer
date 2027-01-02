@@ -88,7 +88,7 @@ describe('notification stack iframe views', () => {
         });
         binding.reportSize({ width, height });
         binding.setManual({ edge: 'top', offset: rect.top, crossAxisOffset: 0 });
-        binding.setVisible(true);
+        binding.reportVisible(true);
         return binding;
     };
 
@@ -329,7 +329,7 @@ describe('notification stack iframe views', () => {
             });
             try {
                 otherBinding.reportSize({ width: 300, height: 80 });
-                otherBinding.setVisible(true);
+                otherBinding.reportVisible(true);
                 await flushPlacementPass();
                 expect(otherBinding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
                 expect(otherOverlay.contentPositionOffset).toBe(8);

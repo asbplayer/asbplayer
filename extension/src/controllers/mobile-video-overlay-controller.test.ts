@@ -58,7 +58,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             ignoresFixedObstacles,
         });
         binding.reportSize({ width: 200, height: 40 });
-        binding.setVisible(true);
+        binding.reportVisible(true);
         return { binding, overlay };
     };
 

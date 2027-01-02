@@ -54,7 +54,7 @@ export class OverlayLayoutBinding {
         return { ...this._placement };
     }
 
-    setVisible(visible: boolean): void {
+    reportVisible(visible: boolean): void {
         if (this._disposed || this._visible === visible) return;
         this._visible = visible;
         if (visible && this._size !== undefined) this._requestPlacement();
@@ -108,7 +108,7 @@ export class OverlayLayoutBinding {
         }
     }
 
-    notifyAnchorChanged(): void {
+    reportAnchorChanged(): void {
         if (this._disposed) return;
         const edge = this._edge();
         if (this._placement.edge !== edge) {

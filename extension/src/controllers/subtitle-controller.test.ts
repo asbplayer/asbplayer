@@ -109,7 +109,7 @@ describe('SubtitleController appearance rendering', () => {
             ignoresFixedObstacles: options.ignoresFixedObstacles,
         });
         binding.reportSize(options.size);
-        binding.setVisible(true);
+        binding.reportVisible(true);
         return { binding, overlay };
     };
 
@@ -1027,7 +1027,7 @@ describe('SubtitleController appearance rendering', () => {
         expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, crossAxisOffset: 0 });
 
         controller.unbind();
-        mobile.binding.notifyAnchorChanged();
+        mobile.binding.reportAnchorChanged();
         await flushPlacementPass();
         expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
         expect(mobile.overlay.contentPositionOffset).toBe(8);

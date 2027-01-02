@@ -171,7 +171,7 @@ export class MobileVideoOverlayController {
         this._setOverlayAnchor(value);
         this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
-        this._layoutBinding.notifyAnchorChanged();
+        this._layoutBinding.reportAnchorChanged();
 
         if (this._showing) {
             this._doShow();
@@ -373,7 +373,7 @@ export class MobileVideoOverlayController {
         this._expanded = false;
         this._playModeSelectorOpen = false;
         this._layoutBinding.reportTransientSize(undefined);
-        this._layoutBinding.setVisible(false);
+        this._layoutBinding.reportVisible(false);
         this._overlay.dispose();
         this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
@@ -422,7 +422,7 @@ export class MobileVideoOverlayController {
         this._frameParams = frameParams;
         this._showing = true;
         this._layoutBinding.reportSize({ width, height });
-        this._layoutBinding.setVisible(true);
+        this._layoutBinding.reportVisible(true);
     }
 
     private _getFrameParams(): FrameParams {
@@ -479,7 +479,7 @@ export class MobileVideoOverlayController {
     private _doHide() {
         this._playModeSelectorOpen = false;
         this._collapseExpandedPresentation();
-        this._layoutBinding.setVisible(false);
+        this._layoutBinding.reportVisible(false);
         this._overlay.hide();
         this._showing = false;
     }

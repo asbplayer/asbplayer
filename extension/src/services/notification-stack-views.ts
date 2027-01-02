@@ -205,7 +205,7 @@ export class BindingNotificationStackView implements NotificationStackView {
     }
 
     hide(): void {
-        this.layoutBinding.setVisible(false);
+        this.layoutBinding.reportVisible(false);
         this.layoutBinding.reportSize(undefined);
         const iframe = this.overlay.containerElement?.querySelector<HTMLIFrameElement>('.asbplayer-notification-frame');
         if (iframe) {
@@ -282,7 +282,7 @@ export class BindingNotificationStackView implements NotificationStackView {
             clamped.width > 0 &&
             clamped.height > 0;
         this.layoutBinding.reportSize(usable ? clamped : undefined);
-        if (usable) this.layoutBinding.setVisible(true);
+        if (usable) this.layoutBinding.reportVisible(true);
     }
 }
 
