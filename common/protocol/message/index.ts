@@ -1068,6 +1068,14 @@ export interface PlaybackModeSelectorClosedMessage extends Message {
     readonly command: 'playback-mode-selector-closed';
 }
 
+export interface ResizeMobileOverlayMessage extends Message {
+    readonly command: 'resize-mobile-overlay';
+    readonly overlayInstanceId: string;
+    readonly width: number;
+    readonly height: number;
+    readonly transient?: boolean;
+}
+
 export interface RequestCopyHistoryMessage extends MessageWithId {
     readonly command: 'request-copy-history';
     readonly count: number;

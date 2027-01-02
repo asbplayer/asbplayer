@@ -11,6 +11,9 @@ import type { ElementOverlayParams } from '@project/extension/src/services/eleme
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/services/frame-color-scheme';
 import { send } from '@project/extension/src/services/messaging';
+import { OverlayLayoutBinding } from '@project/extension/src/services/overlay-layout-binding';
+import { OVERLAY_PRIORITY } from '@project/extension/src/services/overlay-layout-coordinator';
+import type { OverlayLayoutCoordinator } from '@project/extension/src/services/overlay-layout-coordinator';
 import { NotificationStackController } from '@project/extension/src/services/notification-stack-controller';
 import type {
     NotificationInput,
@@ -66,11 +69,14 @@ const applyIframeSize = (
     width: number,
     height: number,
     maxWidth: number | undefined
-): void => {
+): { width: number; height: number } => {
     const resolvedMaxWidth = maxWidth ?? window.innerWidth;
-    iframe.style.width = `${clampDimension(width, resolvedMaxWidth, 1)}px`;
-    iframe.style.height = `${clampDimension(height, window.innerHeight, 0)}px`;
+    const clampedWidth = clampDimension(width, resolvedMaxWidth, 1);
+    const clampedHeight = clampDimension(height, window.innerHeight, 0);
+    iframe.style.width = `${clampedWidth}px`;
+    iframe.style.height = `${clampedHeight}px`;
     iframe.style.opacity = '1';
+    return { width: clampedWidth, height: clampedHeight };
 };
 
 const bindingNotificationOverlayParams = (video: HTMLMediaElement, anchor: OffsetAnchor): ElementOverlayParams => {
@@ -85,6 +91,7 @@ const bindingNotificationOverlayParams = (video: HTMLMediaElement, anchor: Offse
         fullscreenContainerClassName: containerClassName,
         fullscreenContentClassName: 'asbplayer-notification',
         offsetAnchor: anchor,
+        contentPositionOffset: 8,
         contentWidth: -1,
         onMouseOver: () => {},
         onMouseOut: () => {},
@@ -171,11 +178,18 @@ export class BindingNotificationStackView implements NotificationStackView {
     private notifications: readonly NotificationStackEntry[] = [];
     private suppressed = false;
     private readonly channel: NotificationStackChannel;
+    private readonly layoutBinding: OverlayLayoutBinding;
 
     constructor(
         private readonly overlay: CachingElementOverlay,
-        private readonly video: HTMLMediaElement
+        private readonly video: HTMLMediaElement,
+        coordinator?: OverlayLayoutCoordinator
     ) {
+        this.layoutBinding = new OverlayLayoutBinding(overlay, {
+            priority: OVERLAY_PRIORITY.notification,
+            coordinator,
+            ignoresFixedObstacles: true,
+        });
         this.channel = new NotificationStackChannel({
             getModel: (stackId) => notificationStackModel(stackId, this.notifications, this.anchor(), this.maxWidth()),
             onResize: (width, height) => this.applyResize(width, height),
@@ -191,6 +205,8 @@ export class BindingNotificationStackView implements NotificationStackView {
     }
 
     hide(): void {
+        this.layoutBinding.setVisible(false);
+        this.layoutBinding.reportSize(undefined);
         const iframe = this.overlay.containerElement?.querySelector<HTMLIFrameElement>('.asbplayer-notification-frame');
         if (iframe) {
             iframe.style.opacity = '0';
@@ -227,6 +243,7 @@ export class BindingNotificationStackView implements NotificationStackView {
     }
 
     dispose(): void {
+        this.layoutBinding.dispose();
         this.channel.dispose();
         this.notifications = [];
         this.suppressed = false;
@@ -255,8 +272,17 @@ export class BindingNotificationStackView implements NotificationStackView {
     private applyResize(width: number, height: number): void {
         const iframe = this.overlay.containerElement?.querySelector<HTMLIFrameElement>('.asbplayer-notification-frame');
         if (!iframe) return;
-        applyIframeSize(iframe, width, height, this.maxWidth());
+        const clamped = applyIframeSize(iframe, width, height, this.maxWidth());
         this.overlay.refresh();
+        const usable =
+            Number.isFinite(width) &&
+            Number.isFinite(height) &&
+            width > 0 &&
+            height > 0 &&
+            clamped.width > 0 &&
+            clamped.height > 0;
+        this.layoutBinding.reportSize(usable ? clamped : undefined);
+        if (usable) this.layoutBinding.setVisible(true);
     }
 }
 
@@ -266,9 +292,9 @@ export class BindingNotificationStack {
     private readonly controller: NotificationStackController;
     private readonly overlayParams: (anchor: OffsetAnchor) => ElementOverlayParams;
 
-    constructor({ video }: { video: HTMLMediaElement }) {
+    constructor({ video, coordinator }: { video: HTMLMediaElement; coordinator?: OverlayLayoutCoordinator }) {
         this.overlay = new CachingElementOverlay(bindingNotificationOverlayParams(video, OffsetAnchor.top));
-        this.view = new BindingNotificationStackView(this.overlay, video);
+        this.view = new BindingNotificationStackView(this.overlay, video, coordinator);
         this.controller = new NotificationStackController(this.view);
         this.overlayParams = (anchor) => bindingNotificationOverlayParams(video, anchor);
     }

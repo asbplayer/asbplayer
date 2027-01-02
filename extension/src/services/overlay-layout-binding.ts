@@ -20,16 +20,19 @@ type Options = {
     priority: number;
     coordinator?: Registrar;
     onCoordinatorDisposed?: () => void;
+    ignoresFixedObstacles?: boolean;
 };
 
 export class OverlayLayoutBinding {
     private readonly _overlay: Overlay;
     private readonly _priority: number;
+    private readonly _ignoresFixedObstacles: boolean;
     private readonly _onCoordinatorDisposed?: () => void;
     private _coordinator?: Registrar;
     private _handle?: OverlayRegistrationHandle;
     private _visible = false;
     private _size?: OverlaySize;
+    private _transientSize?: OverlaySize;
     private _manual = false;
     private _placement: OverlayPlacement;
     private _disposed = false;
@@ -37,6 +40,7 @@ export class OverlayLayoutBinding {
     constructor(overlay: Overlay, options: Options) {
         this._overlay = overlay;
         this._priority = options.priority;
+        this._ignoresFixedObstacles = options.ignoresFixedObstacles === true;
         this._onCoordinatorDisposed = options.onCoordinatorDisposed;
         this._placement = {
             edge: this._edge(),
@@ -56,7 +60,7 @@ export class OverlayLayoutBinding {
         if (visible && this._size !== undefined) this._requestPlacement();
     }
 
-    setSize(size: OverlaySize | undefined): void {
+    reportSize(size: OverlaySize | undefined): void {
         if (this._disposed) return;
         const normalized =
             size !== undefined &&
@@ -77,6 +81,31 @@ export class OverlayLayoutBinding {
             this._size.height !== normalized.height;
         this._size = normalized;
         if (this._visible && changed) this._requestPlacement();
+    }
+
+    reportTransientSize(size: OverlaySize | undefined): void {
+        if (this._disposed) return;
+        const normalized =
+            size !== undefined &&
+            Number.isFinite(size.width) &&
+            Number.isFinite(size.height) &&
+            size.width > 0 &&
+            size.height > 0
+                ? { width: size.width, height: size.height }
+                : undefined;
+        if (normalized === undefined) {
+            this._transientSize = undefined;
+            return;
+        }
+
+        const changed =
+            this._transientSize === undefined ||
+            this._transientSize.width !== normalized.width ||
+            this._transientSize.height !== normalized.height;
+        this._transientSize = normalized;
+        if (this._visible && this._size !== undefined && changed) {
+            this._handle?.notifyTransientBoundsChanged();
+        }
     }
 
     notifyAnchorChanged(): void {
@@ -122,9 +151,11 @@ export class OverlayLayoutBinding {
 
         this._handle = coordinator.register({
             priority: this._priority,
+            ignoresFixedObstacles: this._ignoresFixedObstacles,
             getAnchorRect: () => this._overlay.anchorRect(),
             getEdge: () => this._edge(),
             getSize: () => this._size,
+            getTransientSize: () => this._transientSize,
             isVisible: () => this._visible,
             onPlacement: (placement) => {
                 if (this._disposed) return;
@@ -150,6 +181,7 @@ export class OverlayLayoutBinding {
         this._disposed = true;
         this._visible = false;
         this._size = undefined;
+        this._transientSize = undefined;
         const handle = this._handle;
         this._handle = undefined;
         this._coordinator = undefined;

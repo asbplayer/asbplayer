@@ -64,6 +64,7 @@ import {
 } from '@project/common/util';
 import type { ElementOverlay, ElementOverlayParams, KeyedHtml } from '@project/extension/src/services/element-overlay';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
+import type { OverlayObstacleHandle, OverlayRect } from '@project/extension/src/services/overlay-layout-coordinator';
 import { v4 as uuidv4 } from 'uuid';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import type Binding from '@/services/binding';
@@ -89,6 +90,36 @@ const _intersectsVisibleChild = (clientX: number, clientY: number, element: HTML
             child.style.visibility !== 'hidden' &&
             _intersects(clientX, clientY, child)
     );
+};
+
+const _subtitleObstacleRect = (overlay: ElementOverlay): OverlayRect | undefined => {
+    const container = overlay.containerElement;
+    if (container === undefined || !container.isConnected) return undefined;
+    if (container.style.visibility === 'hidden' || container.style.display === 'none') return undefined;
+
+    const hasVisibleChild = [...container.children].some(
+        (child) => child instanceof HTMLDivElement && child.style.visibility !== 'hidden'
+    );
+    if (!hasVisibleChild) return undefined;
+
+    const rect = container.getBoundingClientRect();
+    if (
+        !Number.isFinite(rect.left) ||
+        !Number.isFinite(rect.top) ||
+        !Number.isFinite(rect.width) ||
+        !Number.isFinite(rect.height) ||
+        rect.width <= 0 ||
+        rect.height <= 0
+    ) {
+        return undefined;
+    }
+
+    return {
+        left: rect.left,
+        top: rect.top,
+        right: rect.left + rect.width,
+        bottom: rect.top + rect.height,
+    };
 };
 
 class VideoFetcher implements Fetcher {
@@ -133,6 +164,7 @@ export default class SubtitleController {
     subtitleAnnotations: SubtitleAnnotations;
     private bottomSubtitlesElementOverlay: ElementOverlay;
     private topSubtitlesElementOverlay: ElementOverlay;
+    private subtitleObstacleHandles: OverlayObstacleHandle[] = [];
     private shouldRenderBottomOverlay: boolean;
     private shouldRenderTopOverlay: boolean;
     private subtitleTrackAlignments: { [key: number]: SubtitleAlignment | undefined };
@@ -181,6 +213,14 @@ export default class SubtitleController {
         const { subtitlesElementOverlay, topSubtitlesElementOverlay } = this._overlays();
         this.bottomSubtitlesElementOverlay = subtitlesElementOverlay;
         this.topSubtitlesElementOverlay = topSubtitlesElementOverlay;
+        const bottomObstacle = this.context.overlayLayoutCoordinator?.registerObstacle(() =>
+            _subtitleObstacleRect(this.bottomSubtitlesElementOverlay)
+        );
+        const topObstacle = this.context.overlayLayoutCoordinator?.registerObstacle(() =>
+            _subtitleObstacleRect(this.topSubtitlesElementOverlay)
+        );
+        if (bottomObstacle !== undefined) this.subtitleObstacleHandles.push(bottomObstacle);
+        if (topObstacle !== undefined) this.subtitleObstacleHandles.push(topObstacle);
         const subtitleCollectionOptions: SubtitleCollectionOptions = {
             showingCheckRadiusMs: 150,
             returnLastShown: true,
@@ -731,6 +771,8 @@ export default class SubtitleController {
         if (this.offsetHideTimeout) clearTimeout(this.offsetHideTimeout);
         this.offsetHideTimeout = undefined;
 
+        for (const handle of this.subtitleObstacleHandles) handle.dispose();
+        this.subtitleObstacleHandles = [];
         this.bottomSubtitlesElementOverlay.dispose();
         this.topSubtitlesElementOverlay.dispose();
         this.onOffsetChange = undefined;

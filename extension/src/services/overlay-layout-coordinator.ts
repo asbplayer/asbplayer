@@ -20,9 +20,11 @@ export type OverlayPlacement = {
 
 export type OverlayRegistration = {
     readonly priority: number;
+    readonly ignoresFixedObstacles?: boolean;
     getAnchorRect: () => OverlayRect | undefined;
     getEdge: () => OverlayEdge;
     getSize: () => OverlaySize | undefined;
+    getTransientSize?: () => OverlaySize | undefined;
     isVisible: () => boolean;
     onPlacement: (placement: OverlayPlacement) => void;
     onDispose?: () => void;
@@ -30,6 +32,7 @@ export type OverlayRegistration = {
 
 export type OverlayRegistrationHandle = {
     requestPlacement: () => void;
+    notifyTransientBoundsChanged: () => void;
     setManual: (placement: OverlayPlacement) => void;
     clearManual: () => void;
     dispose: () => void;
@@ -49,7 +52,13 @@ export const OVERLAY_PRIORITY = {
 export const OVERLAY_NATURAL_OFFSET = 8;
 const OVERLAY_OBSTACLE_GAP = 8;
 
-type RegistrationStatus = 'auto-unplaced' | 'auto-placed' | 'pending-unplaced' | 'pending-placed' | 'manual';
+type RegistrationStatus =
+    | 'auto-unplaced'
+    | 'auto-placed'
+    | 'pending-unplaced'
+    | 'pending-placed'
+    | 'bounds-changed'
+    | 'manual';
 
 type RegistrationState = {
     readonly registration: OverlayRegistration;
@@ -63,7 +72,7 @@ const isPendingStatus = (status: RegistrationStatus): boolean =>
     status === 'pending-unplaced' || status === 'pending-placed';
 
 const hasPlacementStatus = (status: RegistrationStatus): boolean =>
-    status === 'manual' || status === 'auto-placed' || status === 'pending-placed';
+    status === 'manual' || status === 'auto-placed' || status === 'pending-placed' || status === 'bounds-changed';
 
 const autoStatus = (status: RegistrationStatus): RegistrationStatus =>
     hasPlacementStatus(status) ? 'auto-placed' : 'auto-unplaced';
@@ -79,6 +88,7 @@ type ObstacleState = {
 
 const NOOP_REGISTRATION_HANDLE: OverlayRegistrationHandle = {
     requestPlacement: () => {},
+    notifyTransientBoundsChanged: () => {},
     setManual: () => {},
     clearManual: () => {},
     dispose: () => {},
@@ -151,6 +161,7 @@ export class OverlayLayoutCoordinator {
 
         return {
             requestPlacement: () => this._requestPlacement(state),
+            notifyTransientBoundsChanged: () => this._notifyTransientBoundsChanged(state),
             setManual: (placement) => this._setManual(state, placement),
             clearManual: () => this._clearManual(state),
             dispose: () => this._disposeRegistration(state),
@@ -189,9 +200,22 @@ export class OverlayLayoutCoordinator {
     }
 
     private _requestPlacement(state: RegistrationState): void {
-        if (this._disposed || state.disposed || state.status === 'manual') return;
-        if (state.status === 'auto-unplaced') state.status = 'pending-unplaced';
-        else if (state.status === 'auto-placed') state.status = 'pending-placed';
+        if (this._disposed || state.disposed || state.status === 'manual') {
+            return;
+        }
+        if (state.status === 'auto-unplaced') {
+            state.status = 'pending-unplaced';
+        } else if (state.status === 'auto-placed' || state.status === 'bounds-changed') {
+            state.status = 'pending-placed';
+        }
+        this._schedule();
+    }
+
+    private _notifyTransientBoundsChanged(state: RegistrationState): void {
+        if (this._disposed || state.disposed || state.status === 'manual' || state.status === 'auto-unplaced') {
+            return;
+        }
+        if (state.status === 'auto-placed') state.status = 'bounds-changed';
         this._schedule();
     }
 
@@ -223,11 +247,12 @@ export class OverlayLayoutCoordinator {
         });
     }
 
-    private _boundsFor(state: RegistrationState): OverlayRect | undefined {
+    private _boundsFor(state: RegistrationState, occupied = false): OverlayRect | undefined {
         if (!state.registration.isVisible()) return undefined;
         const anchor = state.registration.getAnchorRect();
-        const size = usableSize(state.registration.getSize());
-        if (!isValidRect(anchor) || size === undefined) return undefined;
+        const baseSize = usableSize(state.registration.getSize());
+        if (!isValidRect(anchor) || baseSize === undefined) return undefined;
+        const size = occupied ? (usableSize(state.registration.getTransientSize?.()) ?? baseSize) : baseSize;
         return placementRect(anchor, state.placement, size);
     }
 
@@ -236,7 +261,7 @@ export class OverlayLayoutCoordinator {
         for (const state of this._registrations) {
             invariant(!state.disposed, 'disposed registration remains in the registry');
             if (state.status !== 'manual') continue;
-            const rect = this._boundsFor(state);
+            const rect = this._boundsFor(state, true);
             if (rect !== undefined) bounds.push(rect);
         }
         return bounds;
@@ -279,10 +304,19 @@ export class OverlayLayoutCoordinator {
 
         for (const state of eligible) {
             if (state.disposed) continue;
-            const displaced = !pendingAtStart.has(state) && this._displacedByHigherPriority(state, placedThisPass);
-            if (!pendingAtStart.has(state) && !displaced) {
+            let selfPlace = pendingAtStart.has(state);
+            if (!selfPlace && this._displacedByHigherPriority(state, placedThisPass)) {
+                state.status = hasPlacementStatus(state.status) ? 'pending-placed' : 'pending-unplaced';
+                selfPlace = true;
+            }
+            if (!selfPlace) {
                 resolvedThisPass.add(state);
-                state.status = autoStatus(state.status);
+                if (state.status === 'bounds-changed') {
+                    state.status = 'auto-placed';
+                    placedThisPass.add(state);
+                } else {
+                    state.status = autoStatus(state.status);
+                }
                 continue;
             }
 
@@ -299,7 +333,7 @@ export class OverlayLayoutCoordinator {
             const edge = state.registration.getEdge();
             const obstacles = [
                 ...this._manualObstacles(),
-                ...getFixedObstacles(),
+                ...(state.registration.ignoresFixedObstacles ? [] : getFixedObstacles()),
                 ...this._autoObstaclesFor(state, eligible, pendingAtStart, resolvedThisPass),
             ];
 
@@ -336,12 +370,12 @@ export class OverlayLayoutCoordinator {
 
     private _displacedByHigherPriority(state: RegistrationState, placedThisPass: Set<RegistrationState>): boolean {
         if (placedThisPass.size === 0) return false;
-        const bounds = this._boundsFor(state);
+        const bounds = this._boundsFor(state, true);
         if (bounds === undefined) return false;
 
         for (const other of placedThisPass) {
             if (other.disposed || other.registration.priority >= state.registration.priority) continue;
-            const otherBounds = this._boundsFor(other);
+            const otherBounds = this._boundsFor(other, true);
             if (otherBounds !== undefined && overlaps(bounds, otherBounds)) return true;
         }
         return false;
@@ -361,7 +395,7 @@ export class OverlayLayoutCoordinator {
             if (otherPriority > priority) continue;
             if (otherPriority === priority && pendingAtStart.has(other) && !resolvedThisPass.has(other)) continue;
 
-            const rect = this._boundsFor(other);
+            const rect = this._boundsFor(other, true);
             if (rect !== undefined) bounds.push(rect);
         }
         return bounds;

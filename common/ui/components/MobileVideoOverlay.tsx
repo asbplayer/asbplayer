@@ -134,6 +134,7 @@ interface Props {
     onToggleTokenIgnored?: (token: string, track: number) => void;
     onClearSelectedToken?: () => void;
     flexDirection: React.CSSProperties['flexDirection'];
+    onPlayModeSelectorOpening?: () => void | Promise<void>;
     onPlayModeSelectorOpened?: () => void;
     onPlayModeSelectorClosed?: () => void;
 }
@@ -169,6 +170,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         onToggleTokenIgnored,
         onClearSelectedToken,
         flexDirection,
+        onPlayModeSelectorOpening,
         onPlayModeSelectorOpened,
         onPlayModeSelectorClosed,
     }: Props,
@@ -647,6 +649,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             selectedPlayModes={new Set(model.playModes)}
                             onPlayMode={onPlayModeSelected}
                             keepManualSelectorOpen
+                            onBeforeOpen={onPlayModeSelectorOpening}
                             onSelectorOpened={onPlayModeSelectorOpened}
                             onSelectorClosed={onPlayModeSelectorClosed}
                             renderButton={({ anchorRef, open, onClick, onMouseEnter, onMouseLeave }) => (

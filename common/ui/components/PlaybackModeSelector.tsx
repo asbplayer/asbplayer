@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlayMode } from '@project/common';
+import type { Recipe } from '@project/common/settings';
 import PlayModeSelector from '@project/common/ui/components/PlayModeSelector';
 
 const playbackModeOverlayAutoHideDurationMouseLeave = 1000;
@@ -22,16 +23,59 @@ interface Props {
     onPlayMode: (playMode: PlayMode) => void;
     renderButton: (props: PlaybackModeSelectorButtonProps) => React.ReactNode;
     keepManualSelectorOpen?: boolean;
+    onBeforeOpen?: () => void | Promise<void>;
     onSelectorOpened?: () => void;
     onSelectorClosed?: () => void;
     selectorProps?: SelectorProps;
 }
+
+const estimateTextWidth = (text: string): number =>
+    [...text].reduce((width, character) => width + (character.charCodeAt(0) > 255 ? 12 : 7), 0);
+
+export const estimatePlaybackModeSelectorSize = (options: {
+    t: (key: string) => string;
+    playModesEnabled: boolean;
+    recipes?: readonly Recipe[];
+    hasRecipeSelect: boolean;
+}): { width: number; height: number } => {
+    const { t, playModesEnabled, recipes, hasRecipeSelect } = options;
+    const hasRecipes = Boolean(recipes?.length) && hasRecipeSelect;
+    const itemWidth = (label: string): number => estimateTextWidth(label) + 56;
+    const headerWidth = (label: string): number => estimateTextWidth(label) + 60;
+    let width = 16;
+
+    if (hasRecipes) {
+        const recipeLabels = [
+            t('pauseOnHoverMode.disabled'),
+            ...recipes!.map((recipe, index) => `${index + 1}. ${recipe.name}`),
+        ];
+        width += headerWidth(t('recipes.recipe'));
+        width += recipeLabels.reduce((sum, label) => sum + itemWidth(label), 0);
+        if (playModesEnabled) width += 1;
+    }
+
+    if (playModesEnabled) {
+        if (hasRecipes) width += headerWidth(t('settings.playbackModes'));
+        const modeLabels = [
+            t('controls.normalMode'),
+            t('controls.condensedMode'),
+            t('controls.fastForwardMode'),
+            t('controls.autoPauseMode'),
+            t('controls.repeatMode'),
+        ];
+        width += modeLabels.reduce((sum, label) => sum + itemWidth(label), 0);
+    }
+
+    const height = width > 16 ? 56 : 0;
+    return { width, height };
+};
 
 export default function PlaybackModeSelector({
     selectedPlayModes,
     onPlayMode,
     renderButton,
     keepManualSelectorOpen = false,
+    onBeforeOpen,
     onSelectorOpened,
     onSelectorClosed,
     selectorProps,
@@ -39,10 +83,14 @@ export default function PlaybackModeSelector({
     const [open, setOpen] = useState(false);
     const [anchorEl, setAnchorEl] = useState<HTMLElement>();
     const buttonRef = useRef<HTMLButtonElement>(null);
+    const mountedRef = useRef(true);
+    const openingRef = useRef(false);
     const hoveredRef = useRef(false);
     const autoHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const onBeforeOpenRef = useRef(onBeforeOpen);
     const onSelectorOpenedRef = useRef(onSelectorOpened);
     const onSelectorClosedRef = useRef(onSelectorClosed);
+    onBeforeOpenRef.current = onBeforeOpen;
     onSelectorOpenedRef.current = onSelectorOpened;
     onSelectorClosedRef.current = onSelectorClosed;
 
@@ -91,12 +139,49 @@ export default function PlaybackModeSelector({
 
     const handleButtonClick = useCallback(
         (event: React.MouseEvent<HTMLButtonElement>) => {
+            if (openingRef.current) return;
             cancelAutoHide();
-            setAnchorEl(event.currentTarget);
-            setOpen(true);
+            const anchor = event.currentTarget;
+            const openSelector = () => {
+                if (!mountedRef.current) return;
+                setAnchorEl(anchor);
+                setOpen(true);
+            };
+            const beforeOpen = onBeforeOpenRef.current;
+            if (beforeOpen === undefined) {
+                openSelector();
+                return;
+            }
+            openingRef.current = true;
+            let result: void | Promise<void>;
+            try {
+                result = beforeOpen();
+            } catch {
+                openingRef.current = false;
+                openSelector();
+                return;
+            }
+            if (result === undefined) {
+                openingRef.current = false;
+                openSelector();
+                return;
+            }
+            void Promise.resolve(result)
+                .catch(() => undefined)
+                .then(() => {
+                    openingRef.current = false;
+                    openSelector();
+                });
         },
         [cancelAutoHide]
     );
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
 
     useEffect(() => cancelAutoHide, [cancelAutoHide]);
 

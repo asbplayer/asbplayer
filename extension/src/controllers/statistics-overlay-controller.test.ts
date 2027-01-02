@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 
 vi.mock('@project/extension/src/services/ui-frame', () => ({
     __esModule: true,
@@ -9,45 +10,29 @@ vi.mock('@project/extension/src/services/ui-frame', () => ({
 import { StatisticsOverlayController } from '@project/extension/src/controllers/statistics-overlay-controller';
 
 describe('StatisticsOverlayController mobile overlay positioning', () => {
-    const runtimeListeners = new Set<(message: any, sender: any, sendResponse: (response?: any) => void) => void>();
-
     beforeEach(() => {
-        runtimeListeners.clear();
-        (globalThis as any).browser = {
-            runtime: {
-                getURL: (path: string) => `extension://${path}`,
-                onMessage: {
-                    addListener: (listener: (message: any, sender: any, sendResponse: () => void) => void) =>
-                        runtimeListeners.add(listener),
-                    removeListener: (listener: (message: any, sender: any, sendResponse: () => void) => void) =>
-                        runtimeListeners.delete(listener),
-                },
-            },
-        };
+        fakeBrowser.reset();
+        vi.stubGlobal('browser', fakeBrowser);
     });
 
     afterEach(() => {
         document.body.replaceChildren();
         document.documentElement.style.removeProperty('color-scheme');
-        delete (globalThis as any).browser;
+        fakeBrowser.reset();
+        vi.unstubAllGlobals();
     });
 
-    const openStatistics = () => {
-        for (const listener of runtimeListeners) {
-            listener(
-                {
-                    sender: 'asbplayer-extension-to-video',
-                    message: {
-                        command: 'open-statistics-overlay',
-                        mediaId: 'media-id',
-                        force: false,
-                    },
-                },
-                {},
-                () => {}
-            );
-        }
-    };
+    const sendMessage = (message: any) => fakeBrowser.runtime.sendMessage(message);
+
+    const openStatistics = () =>
+        sendMessage({
+            sender: 'asbplayer-extension-to-video',
+            message: {
+                command: 'open-statistics-overlay',
+                mediaId: 'media-id',
+                force: false,
+            },
+        });
 
     const flushMutations = async () => {
         await Promise.resolve();
@@ -75,7 +60,7 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
     it('moves below a visible top mobile overlay and returns when it is removed', async () => {
         const controller = new StatisticsOverlayController([]);
         controller.bind();
-        openStatistics();
+        await openStatistics();
 
         const mobileOverlay = addTopMobileOverlay();
         await flushMutations();
@@ -91,26 +76,21 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
 
         expect(document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top).toBe('8px');
         controller.unbind();
+        expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(false);
     });
 
     it('keeps a deliberate stats movement after the mobile overlay is removed', async () => {
         const controller = new StatisticsOverlayController([]);
         controller.bind();
-        openStatistics();
+        await openStatistics();
 
         const mobileOverlay = addTopMobileOverlay();
         await flushMutations();
 
-        for (const listener of runtimeListeners) {
-            listener(
-                {
-                    sender: 'asbplayer-statistics-overlay-to-tab',
-                    message: { command: 'move-statistics-overlay', deltaX: 0, deltaY: 10 },
-                },
-                {},
-                () => {}
-            );
-        }
+        await sendMessage({
+            sender: 'asbplayer-statistics-overlay-to-tab',
+            message: { command: 'move-statistics-overlay', deltaX: 0, deltaY: 10 },
+        });
         expect(
             Number.parseFloat(
                 document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container')?.style.top ?? ''
@@ -128,11 +108,11 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         controller.unbind();
     });
 
-    it('uses a transparent dark color scheme for the overlay iframe', () => {
+    it('uses a transparent dark color scheme for the overlay iframe', async () => {
         document.documentElement.style.colorScheme = 'dark';
         const controller = new StatisticsOverlayController([]);
         controller.bind();
-        openStatistics();
+        await openStatistics();
 
         const iframe = document.querySelector<HTMLIFrameElement>('iframe');
         expect(iframe?.getAttribute('allowtransparency')).toBe('true');
@@ -142,10 +122,7 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         controller.unbind();
     });
 
-    it('creates the overlay iframe lazily on open or auto-open statistics and removes it on close', () => {
-        const dispatch = (message: any) => {
-            for (const listener of runtimeListeners) listener(message, {}, () => {});
-        };
+    it('creates the overlay iframe lazily on open or auto-open statistics and removes it on close', async () => {
         const snapshotMessage = (mediaId: string, autoGenerate: boolean) => ({
             sender: 'asbplayer-extension-to-video',
             message: {
@@ -179,36 +156,36 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         expect(document.querySelector('iframe')).toBeNull();
 
         // Unrelated media or disabled auto-generate does not mount an iframe.
-        dispatch(snapshotMessage('other-video', true));
-        dispatch(snapshotMessage('video-1', false));
+        await sendMessage(snapshotMessage('other-video', true));
+        await sendMessage(snapshotMessage('video-1', false));
         expect(document.querySelector('iframe')).toBeNull();
 
         // Matching video with auto-generate mounts the iframe lazily so it can request and show stats.
-        dispatch(snapshotMessage('video-1', true));
+        await sendMessage(snapshotMessage('video-1', true));
         expect(document.querySelector('iframe')).not.toBeNull();
 
         // Closing removes the iframe and prevents auto-recreation for the dismissed media.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: false },
         });
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'close-statistics-overlay', mediaId: 'video-1' },
         });
         expect(document.querySelector('iframe')).toBeNull();
 
-        dispatch(snapshotMessage('video-1', true));
+        await sendMessage(snapshotMessage('video-1', true));
         expect(document.querySelector('iframe')).toBeNull();
 
         // Explicit force open recreates the iframe; a second force open toggles it closed and removes it.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: true },
         });
         expect(document.querySelector('iframe')).not.toBeNull();
 
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: true },
         });
@@ -217,10 +194,7 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         controller.unbind();
     });
 
-    it('keeps the overlay container hidden until the current iframe reports its measured width', () => {
-        const dispatch = (message: any) => {
-            for (const listener of runtimeListeners) listener(message, {}, () => {});
-        };
+    it('keeps the overlay container hidden until the current iframe reports its measured width', async () => {
         const container = () => document.querySelector<HTMLElement>('.asbplayer-statistics-overlay-container');
 
         const controller = new StatisticsOverlayController([
@@ -230,21 +204,21 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         controller.bind();
 
         // Resize messages while no overlay exists are ignored.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'resize-statistics-overlay', width: 250, height: 64 },
         });
         expect(container()).toBeNull();
 
         // Manual open creates the overlay hidden until the iframe reports its measured width.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: true },
         });
         expect(container()?.style.visibility).toBe('hidden');
         expect(container()?.style.width).toBe('100%');
 
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'resize-statistics-overlay', width: 250, height: 64 },
         });
@@ -252,24 +226,24 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
         expect(container()?.style.width).toBe('300px');
 
         // Closing resets measurement state so a reopened iframe stays hidden until measured again.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: true },
         });
         expect(container()).toBeNull();
 
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: { command: 'open-statistics-overlay', mediaId: 'video-1', force: true },
         });
         expect(container()?.style.visibility).toBe('hidden');
 
         // Auto-open path: resize arrives while closed, then open-statistics-overlay reveals immediately.
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'close-statistics-overlay', mediaId: 'video-1' },
         });
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-extension-to-video',
             message: {
                 command: 'dictionary-statistics',
@@ -295,12 +269,12 @@ describe('StatisticsOverlayController mobile overlay positioning', () => {
             },
         });
         expect(container()?.style.visibility).toBe('hidden');
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'resize-statistics-overlay', width: 280, height: 64 },
         });
         expect(container()?.style.visibility).toBe('hidden');
-        dispatch({
+        await sendMessage({
             sender: 'asbplayer-statistics-overlay-to-tab',
             message: { command: 'open-statistics-overlay', mediaId: 'video-2', force: false },
         });

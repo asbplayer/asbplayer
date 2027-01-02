@@ -61,8 +61,8 @@ describe('OverlayLayoutBinding', () => {
             coordinator,
         });
         try {
-            low.setSize({ width: 200, height: 40 });
-            high.setSize({ width: 200, height: 40 });
+            low.reportSize({ width: 200, height: 40 });
+            high.reportSize({ width: 200, height: 40 });
             low.setVisible(true);
             high.setVisible(true);
             await flushPlacementPass();
@@ -74,6 +74,75 @@ describe('OverlayLayoutBinding', () => {
         } finally {
             low.dispose();
             high.dispose();
+            coordinator.dispose();
+        }
+    });
+
+    it('forwards ignoresFixedObstacles to the coordinator', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
+        const ignoringOverlay = makeOverlay();
+        const ignoring = new OverlayLayoutBinding(ignoringOverlay, {
+            priority: OVERLAY_PRIORITY.mobile,
+            coordinator,
+            ignoresFixedObstacles: true,
+        });
+        const dockedOverlay = makeOverlay();
+        const docked = new OverlayLayoutBinding(dockedOverlay, {
+            priority: OVERLAY_PRIORITY.statistics,
+            coordinator,
+        });
+        try {
+            ignoring.reportSize({ width: 200, height: 40 });
+            docked.reportSize({ width: 200, height: 40 });
+            ignoring.setVisible(true);
+            docked.setVisible(true);
+            await flushPlacementPass();
+
+            expect(ignoring.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(ignoringOverlay.contentPositionOffset).toBe(8);
+            expect(docked.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+            expect(dockedOverlay.contentPositionOffset).toBe(108);
+        } finally {
+            ignoring.dispose();
+            docked.dispose();
+            coordinator.dispose();
+        }
+    });
+
+    it('reports transient bounds without moving the owner or changing its overlay placement', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const mobileOverlay = makeOverlay();
+        const notificationOverlay = makeOverlay();
+        const mobile = new OverlayLayoutBinding(mobileOverlay, {
+            priority: OVERLAY_PRIORITY.mobile,
+            coordinator,
+        });
+        const notification = new OverlayLayoutBinding(notificationOverlay, {
+            priority: OVERLAY_PRIORITY.notification,
+            coordinator,
+        });
+        try {
+            mobile.reportSize({ width: 200, height: 40 });
+            notification.reportSize({ width: 200, height: 40 });
+            mobile.setVisible(true);
+            notification.setVisible(true);
+            await flushPlacementPass();
+            expect(notification.placement).toEqual({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+
+            mobile.reportTransientSize({ width: 200, height: 100 });
+            await flushPlacementPass();
+            expect(mobile.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(mobileOverlay.contentPositionOffset).toBe(8);
+            expect(mobileOverlay.contentCrossAxisOffset).toBe(0);
+            expect(notification.placement).toEqual({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+
+            mobile.reportTransientSize(undefined);
+            await flushPlacementPass();
+            expect(notification.placement).toEqual({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+        } finally {
+            mobile.dispose();
+            notification.dispose();
             coordinator.dispose();
         }
     });
@@ -146,7 +215,7 @@ describe('OverlayLayoutBinding', () => {
             coordinator,
         });
         try {
-            binding.setSize({ width: 200, height: 40 });
+            binding.reportSize({ width: 200, height: 40 });
             binding.setVisible(true);
             await flushPlacementPass();
 
@@ -170,34 +239,34 @@ describe('OverlayLayoutBinding', () => {
             coordinator,
         });
         try {
-            binding.setSize({ width: 0, height: 40 });
-            binding.setSize({ width: 100, height: 0 });
+            binding.reportSize({ width: 0, height: 40 });
+            binding.reportSize({ width: 100, height: 0 });
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(50);
             expect(binding.placement.offset).toBe(50);
 
-            binding.setSize({ width: 100, height: 40 });
+            binding.reportSize({ width: 100, height: 40 });
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
             expect(binding.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
 
             binding.setVisible(false);
             obstacle = undefined;
-            binding.setSize({ width: 120, height: 40 });
+            binding.reportSize({ width: 120, height: 40 });
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
 
-            binding.setSize(undefined);
+            binding.reportSize(undefined);
             obstacle = { left: 0, top: 0, right: 1000, bottom: 100 };
             binding.setVisible(false);
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
-            binding.setSize({ width: 100, height: 40 });
+            binding.reportSize({ width: 100, height: 40 });
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
         } finally {
@@ -216,7 +285,7 @@ describe('OverlayLayoutBinding', () => {
             coordinator,
         });
         try {
-            binding.setSize({ width: 100, height: 40 });
+            binding.reportSize({ width: 100, height: 40 });
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
@@ -261,7 +330,7 @@ describe('OverlayLayoutBinding', () => {
             expect(overlay.contentCrossAxisOffset).toBe(12);
             expect(binding.placement).toEqual(manual);
 
-            binding.setSize({ width: 100, height: 40 });
+            binding.reportSize({ width: 100, height: 40 });
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(40);
@@ -304,7 +373,7 @@ describe('OverlayLayoutBinding', () => {
             onCoordinatorDisposed,
         });
         try {
-            binding.setSize({ width: 100, height: 40 });
+            binding.reportSize({ width: 100, height: 40 });
             binding.setVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
@@ -355,7 +424,7 @@ describe('OverlayLayoutBinding', () => {
             onCoordinatorDisposed,
         });
 
-        binding.setSize({ width: 100, height: 40 });
+        binding.reportSize({ width: 100, height: 40 });
         binding.setVisible(true);
         binding.notifyAnchorChanged();
         binding.setManual({ edge: 'top', offset: 20, crossAxisOffset: 5 });
@@ -380,7 +449,7 @@ describe('OverlayLayoutBinding', () => {
 
         binding.dispose();
         binding.setVisible(true);
-        binding.setSize({ width: 100, height: 40 });
+        binding.reportSize({ width: 100, height: 40 });
         binding.setManual({ edge: 'top', offset: 50, crossAxisOffset: 0 });
         binding.clearManual();
         coordinator.dispose();
