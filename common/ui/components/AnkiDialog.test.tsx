@@ -103,4 +103,89 @@ describe('AnkiDialog overridden templates', () => {
 
         await vi.waitFor(() => expect(replaceSpy).toHaveBeenCalledTimes(1));
     });
+
+    it('shows the toolbar settings error badge for a hidden field with a compile error', async () => {
+        const hiddenSettings: AnkiSettings = {
+            ...settings,
+            customAnkiFields: { Context: 'Context' },
+            customAnkiFieldSettings: {
+                Context: { order: 10, display: false, template: '{{ prompt "x" }}' },
+            },
+        };
+        const session = new CustomFieldRenderSession();
+        const fetcher: Fetcher = {
+            fetch: vi.fn(async (_url, body) => ({
+                result: (body as { action?: string }).action === 'version' ? 6 : [],
+                error: null,
+            })),
+        };
+
+        await act(async () => {
+            root.render(
+                <ThemeProvider theme={createTheme('dark')}>
+                    <AnkiDialog
+                        open
+                        disabled={false}
+                        card={{ ...card, customFieldOverrides: undefined }}
+                        settings={hiddenSettings}
+                        anki={new Anki(hiddenSettings, fetcher)}
+                        customFieldSession={session}
+                        onProceed={vi.fn(async () => {})}
+                        onCancel={vi.fn()}
+                        onOpenSettings={vi.fn()}
+                        onCopyImageToClipboard={vi.fn()}
+                        mp3Encoder={vi.fn(async () => new Blob())}
+                    />
+                </ThemeProvider>
+            );
+        });
+
+        await vi.waitFor(() => {
+            const badge = document.body.querySelector<HTMLElement>('.MuiBadge-badge');
+            expect(badge?.textContent).toBe('!');
+            expect(badge?.classList.contains('MuiBadge-invisible')).toBe(false);
+        });
+    });
+
+    it('does not show the toolbar settings error badge for a hidden unmapped field', async () => {
+        const hiddenUnmappedSettings: AnkiSettings = {
+            ...settings,
+            customAnkiFields: { Context: '' },
+            customAnkiFieldSettings: {
+                Context: { order: 10, display: false, template: '{{ prompt "x" }}' },
+            },
+        };
+        const session = new CustomFieldRenderSession();
+        const fetcher: Fetcher = {
+            fetch: vi.fn(async (_url, body) => ({
+                result: (body as { action?: string }).action === 'version' ? 6 : [],
+                error: null,
+            })),
+        };
+
+        await act(async () => {
+            root.render(
+                <ThemeProvider theme={createTheme('dark')}>
+                    <AnkiDialog
+                        open
+                        disabled={false}
+                        card={{ ...card, customFieldOverrides: undefined }}
+                        settings={hiddenUnmappedSettings}
+                        anki={new Anki(hiddenUnmappedSettings, fetcher)}
+                        customFieldSession={session}
+                        onProceed={vi.fn(async () => {})}
+                        onCancel={vi.fn()}
+                        onOpenSettings={vi.fn()}
+                        onCopyImageToClipboard={vi.fn()}
+                        mp3Encoder={vi.fn(async () => new Blob())}
+                    />
+                </ThemeProvider>
+            );
+        });
+
+        await vi.waitFor(() => {
+            const badge = document.body.querySelector<HTMLElement>('.MuiBadge-badge');
+            expect(badge?.classList.contains('MuiBadge-invisible')).toBe(true);
+        });
+    });
 });

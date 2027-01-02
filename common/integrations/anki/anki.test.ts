@@ -1,4 +1,5 @@
-import type { CardInfo, NoteInfo } from '@project/common/integrations/anki';
+import type { AnkiExportResult, CardInfo, NoteInfo } from '@project/common/integrations/anki';
+import { CustomFieldTemplateError } from '@project/common/custom-field-template';
 import {
     Anki,
     DuplicateNoteError,
@@ -10,9 +11,12 @@ import {
 } from '@project/common/integrations/anki';
 import type { AnkiSettings } from '@project/common/settings';
 import type { CardModel, Fetcher } from '@project/common';
+import type { RenderedCustomField } from '@project/common/custom-field-template';
 import { expressionFunctions } from '@project/common/custom-field-template/functions';
 import { extractText, sourceString } from '@project/common/util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const resultOf = async <T>(promise: Promise<AnkiExportResult<T>>): Promise<T> => (await promise).result;
 
 const testAnkiSettings: AnkiSettings = {
     ankiConnectUrl: 'http://anki.example.com:1234',
@@ -266,8 +270,8 @@ it('snapshots getter-backed settings when export starts', async () => {
     });
     const anki = new Anki(accessor, fetcher);
     let resolveField!: (value: string) => void;
-    const resolvedField = new Promise<string>((resolve) => {
-        resolveField = resolve;
+    const resolvedField = new Promise<RenderedCustomField>((resolve) => {
+        resolveField = (value) => resolve({ value, diagnostics: [], unresolved: [] });
     });
 
     const exporting = anki.export(
@@ -280,7 +284,7 @@ it('snapshots getter-backed settings when export starts', async () => {
     current.customAnkiFields.Extra = 'OtherHint';
     resolveField('value');
 
-    await expect(exporting).resolves.toBe(321);
+    await expect(resultOf(exporting)).resolves.toBe(321);
     expect(fetcher.fetch).toHaveBeenCalledTimes(1);
     const [url, body] = fetcher.fetch.mock.calls[0];
     expect(url).toBe('http://profile-a.example.com:1234');
@@ -312,7 +316,7 @@ it('snapshots getter-backed settings when exportCard starts', async () => {
     const exporting = exportCard(makeCardModel({ audio: undefined, image: undefined }), accessor, 'default', fetcher);
     current.tags.push('tag-b');
 
-    await expect(exporting).resolves.toBe('stored-word');
+    await expect(resultOf(exporting)).resolves.toBe('stored-word');
     const [, body] = fetcher.fetch.mock.calls[0];
     expect(body).toMatchObject({
         action: 'addNote',
@@ -320,15 +324,23 @@ it('snapshots getter-backed settings when exportCard starts', async () => {
     });
 });
 
-it('resolves lazy custom field values during export', async () => {
+it('resolves lazy custom field values and diagnostics during export', async () => {
     const fetcher = new MockFetcher();
     fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
     const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
     const anki = new Anki(settings, fetcher);
-    const resolve = vi.fn(async () => 'resolved note');
+    const resolve = vi.fn(async () => ({
+        value: 'resolved note',
+        diagnostics: [{ severity: 'warning' as const, message: 'Uses empty card_word' }],
+        unresolved: [],
+    }));
 
-    await anki.export(makeExportArguments({ customFieldValues: { Extra: { resolve } } }));
+    const outcome = await anki.export(makeExportArguments({ customFieldValues: { Extra: { resolve } } }));
 
+    expect(outcome).toEqual({
+        result: 321,
+        diagnostics: [{ field: 'Extra', severity: 'warning', message: 'Uses empty card_word' }],
+    });
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(fetcher.fetch).toHaveBeenCalledWith(
         testAnkiSettings.ankiConnectUrl,
@@ -340,6 +352,158 @@ it('resolves lazy custom field values during export', async () => {
             }),
         })
     );
+});
+
+it('ignores stale unmapped custom field values before resolving or gating exports', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
+    const anki = new Anki(settings, fetcher);
+    const staleResolve = vi.fn(async () => ({
+        value: '',
+        diagnostics: [{ severity: 'error' as const, message: 'Bad stale template' }],
+        unresolved: [],
+    }));
+    const extraResolve = vi.fn(async () => ({
+        value: 'resolved note',
+        diagnostics: [],
+        unresolved: [],
+    }));
+
+    const outcome = await anki.export(
+        makeExportArguments({
+            customFieldValues: {
+                Stale: { resolve: staleResolve },
+                Extra: { resolve: extraResolve },
+            },
+        })
+    );
+
+    expect(outcome).toEqual({ result: 321, diagnostics: [] });
+    expect(staleResolve).not.toHaveBeenCalled();
+    expect(extraResolve).toHaveBeenCalledTimes(1);
+});
+
+it('rejects lazy custom field errors before any Anki write', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse(321));
+    const settings = { ...testAnkiSettings, customAnkiFields: { Extra: 'Hint' } };
+    const anki = new Anki(settings, fetcher);
+    const resolve = vi.fn(async () => ({
+        value: '',
+        diagnostics: [{ severity: 'error' as const, message: 'Bad template' }],
+        unresolved: [],
+    }));
+
+    const exporting = anki.export(makeExportArguments({ customFieldValues: { Extra: { resolve } } }));
+
+    await expect(exporting).rejects.toMatchObject({
+        name: 'CustomFieldTemplateError',
+        diagnostics: [{ field: 'Extra', severity: 'error', message: 'Bad template' }],
+    });
+    expect(fetcher.fetch).not.toHaveBeenCalled();
+});
+
+it('aborts direct card exports with template compile errors before contacting Anki', async () => {
+    const fetcher = new MockFetcher();
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 0, display: true, template: '{{ nope }}' } },
+    };
+
+    await expect(
+        exportCard(makeCardModel({ audio: undefined, image: undefined }), settings, 'default', fetcher)
+    ).rejects.toBeInstanceOf(CustomFieldTemplateError);
+    expect(fetcher.fetch).not.toHaveBeenCalled();
+});
+
+it('ignores templates with empty Anki field mappings during direct export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('exported-note'));
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Unused: '' },
+        customAnkiFieldSettings: { Unused: { order: 0, display: true, template: '{{ nope }}' } },
+    };
+
+    const outcome = await exportCard(
+        makeCardModel({ audio: undefined, image: undefined }),
+        settings,
+        'default',
+        fetcher
+    );
+
+    expect(outcome).toEqual({ result: 'exported-note', diagnostics: [] });
+});
+
+it('ignores custom field value thunks with empty Anki field mappings in Anki.export', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('exported-note'));
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Unused: '', Used: 'Used' },
+    };
+    const anki = new Anki(settings, fetcher);
+    const unusedResolve = vi.fn(async () => ({
+        value: '',
+        diagnostics: [
+            {
+                severity: 'error' as const,
+                code: 'unknown_identifier' as const,
+                subject: 'nope',
+                message: 'Unknown identifier: nope',
+            },
+        ],
+        unresolved: [],
+    }));
+    const usedResolve = vi.fn(async () => ({
+        value: 'ok',
+        diagnostics: [],
+        unresolved: [],
+    }));
+
+    const outcome = await anki.export({
+        text: 'sentence',
+        track1: '',
+        track2: '',
+        track3: '',
+        definition: '',
+        audioClip: undefined,
+        image: undefined,
+        word: 'word',
+        source: 'source',
+        url: '',
+        customFieldValues: {
+            Unused: { resolve: unusedResolve },
+            Used: { resolve: usedResolve },
+        },
+        tags: [],
+        mode: 'default',
+    });
+
+    expect(outcome).toEqual({ result: 'exported-note', diagnostics: [] });
+    expect(unusedResolve).not.toHaveBeenCalled();
+    expect(usedResolve).toHaveBeenCalledTimes(1);
+});
+
+it('returns diagnostics alongside direct export results', async () => {
+    const fetcher = new MockFetcher();
+    fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));
+    const settings = {
+        ...testAnkiSettings,
+        customAnkiFields: { Hint: 'Hint' },
+        customAnkiFieldSettings: { Hint: { order: 0, display: true, template: '{{ card_word }}' } },
+    };
+
+    const outcome = await exportCard(
+        makeCardModel({ audio: undefined, image: undefined }),
+        settings,
+        'default',
+        fetcher
+    );
+
+    expect(outcome).toEqual({ result: 'stored-word', diagnostics: [] });
 });
 
 it('prepares shared export fields with the canonical source string', async () => {
@@ -409,7 +573,7 @@ it('maps CardModel data into export params in exportCard', async () => {
         },
     });
 
-    const result = await exportCard(card, testAnkiSettings, 'default', fetcher);
+    const { result } = await exportCard(card, testAnkiSettings, 'default', fetcher);
 
     expect(result).toEqual('stored-word');
     expect(fetcher.fetch).toHaveBeenCalledWith(testAnkiSettings.ankiConnectUrl, {
@@ -714,7 +878,7 @@ it('forwards GUI export mode in exportCard', async () => {
     fetcher.fetch.mockResolvedValue(ankiConnectResponse('stored-word'));
     const card = makeCardModel({ audio: undefined, image: undefined });
 
-    await expect(exportCard(card, testAnkiSettings, 'gui', fetcher)).resolves.toBe('stored-word');
+    await expect(resultOf(exportCard(card, testAnkiSettings, 'gui', fetcher))).resolves.toBe('stored-word');
     expect(fetcher.fetch).toHaveBeenCalledWith(
         testAnkiSettings.ankiConnectUrl,
         expect.objectContaining({ action: 'guiAddCards' })
@@ -1310,7 +1474,7 @@ describe('Anki', () => {
         };
         const anki = new Anki(settings, fetcher);
 
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 audioClip,
                 image,
@@ -1417,7 +1581,7 @@ describe('Anki', () => {
         const image = makeImage({ base64Result: '' });
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        await expect(anki.export(makeExportArguments({ audioClip, image }))).resolves.toEqual(321);
+        await expect(resultOf(anki.export(makeExportArguments({ audioClip, image })))).resolves.toEqual(321);
 
         expect(audioClip.base64Reads).toBe(0);
         expect(image.base64Reads).toBe(1);
@@ -1447,7 +1611,7 @@ describe('Anki', () => {
         const image = makeImage({ name: 'clip:name?.webm', extension: 'webm' });
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 audioClip: undefined,
                 image,
@@ -1510,7 +1674,7 @@ describe('Anki', () => {
         const image = makeImage({ name: 'clip:name?.webp', extension: 'webp' });
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        const result = await anki.export(makeExportArguments({ audioClip: undefined, image }));
+        const { result } = await anki.export(makeExportArguments({ audioClip: undefined, image }));
 
         expect(result).toEqual(323);
         expect(image.base64Reads).toBe(1);
@@ -1531,7 +1695,7 @@ describe('Anki', () => {
         fetcher.fetch.mockResolvedValueOnce(ankiConnectResponse(656));
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 audioClip: undefined,
                 image: makeImage({ name: 'clip:name?.webp', extension: 'webp' }),
@@ -1570,7 +1734,7 @@ describe('Anki', () => {
         fetcher.fetch.mockResolvedValueOnce(ankiConnectResponse(654));
 
         const anki = new Anki(testAnkiSettings, fetcher);
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 audioClip: makeAudioClip(),
                 image: makeImage(),
@@ -1645,7 +1809,7 @@ describe('Anki', () => {
         fetcher.fetch.mockResolvedValueOnce(ankiConnectResponse(655));
 
         const anki = new Anki(testAnkiSettings, fetcher);
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 audioClip: makeAudioClip(),
                 image: makeImage({ name: 'clip:name?.webm', extension: 'webm' }),
@@ -1712,7 +1876,7 @@ describe('Anki', () => {
         fetcher.fetch.mockResolvedValueOnce(ankiConnectResponse(null));
 
         const anki = new Anki(testAnkiSettings, fetcher);
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 text: 'foo bar',
                 track1: 'track one',
@@ -1824,14 +1988,16 @@ describe('Anki', () => {
             const anki = new Anki({ ...testAnkiSettings, updateLastCardForSameSubtitle: true }, fetcher);
 
             await expect(
-                anki.export(
-                    makeExportArguments({
-                        mode: 'updateLast',
-                        text: 'foo\nbar',
-                        audioClip: makeAudioClip(),
-                        image: makeImage(),
-                        ankiConnectUrl: 'http://override.example.com:5678',
-                    })
+                resultOf(
+                    anki.export(
+                        makeExportArguments({
+                            mode: 'updateLast',
+                            text: 'foo\nbar',
+                            audioClip: makeAudioClip(),
+                            image: makeImage(),
+                            ankiConnectUrl: 'http://override.example.com:5678',
+                        })
+                    )
                 )
             ).resolves.toBe('word-11');
 
@@ -2258,7 +2424,7 @@ describe('Anki', () => {
         fetcher.fetch.mockResolvedValueOnce(ankiConnectResponse(null));
 
         const anki = new Anki(testAnkiSettings, fetcher);
-        const result = await anki.export(
+        const { result } = await anki.export(
             makeExportArguments({
                 text: 'foo',
                 track1: 'track one',
@@ -2369,7 +2535,7 @@ describe('Anki', () => {
 
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        await expect(anki.export(makeExportArguments({ tags: [], mode: 'updateLast' }))).resolves.toEqual(9);
+        await expect(resultOf(anki.export(makeExportArguments({ tags: [], mode: 'updateLast' })))).resolves.toEqual(9);
         expect(fetcher.fetch).toHaveBeenCalledTimes(3);
     });
 
@@ -2388,7 +2554,7 @@ describe('Anki', () => {
         );
 
         await expect(
-            anki.export(makeExportArguments({ mode: 'updateSpecific', noteId: 42, tags: [] }))
+            resultOf(anki.export(makeExportArguments({ mode: 'updateSpecific', noteId: 42, tags: [] })))
         ).resolves.toEqual('word');
         expect(fetcher.fetch.mock.calls.map((call) => call[1].action)).toEqual(['notesInfo', 'updateNoteFields']);
         expect(fetcher.fetch.mock.calls[1][1].params.note.id).toBe(42);
@@ -2670,7 +2836,7 @@ describe('refreshing the Anki card browser after an update', () => {
         const fetcher = ankiConnectFetcher();
         const anki = new Anki(refreshSettings, fetcher);
 
-        await expect(anki.export(exportArguments('updateLast'))).resolves.toBe(42);
+        await expect(resultOf(anki.export(exportArguments('updateLast')))).resolves.toBe(42);
 
         expect(requestedActions(fetcher)).toEqual([
             { action: 'findNotes', params: { query: 'added:1' } },
@@ -2685,7 +2851,7 @@ describe('refreshing the Anki card browser after an update', () => {
         const fetcher = ankiConnectFetcher();
         const anki = new Anki(testAnkiSettings, fetcher);
 
-        await expect(anki.export(exportArguments('updateLast'))).resolves.toBe(42);
+        await expect(resultOf(anki.export(exportArguments('updateLast')))).resolves.toBe(42);
 
         expect(requestedActions(fetcher).map(({ action }) => action)).toEqual([
             'findNotes',
@@ -2698,7 +2864,7 @@ describe('refreshing the Anki card browser after an update', () => {
         const fetcher = ankiConnectFetcher();
         const anki = new Anki(refreshSettings, fetcher);
 
-        await expect(anki.export(exportArguments('updateSpecific', 84))).resolves.toBe(84);
+        await expect(resultOf(anki.export(exportArguments('updateSpecific', 84)))).resolves.toBe(84);
 
         expect(requestedActions(fetcher)).toEqual([
             { action: 'notesInfo', params: { notes: [84] } },
@@ -2719,7 +2885,7 @@ describe('refreshing the Anki card browser after an update', () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
         const anki = new Anki(refreshSettings, fetcher);
 
-        await expect(anki.export(exportArguments('updateLast'))).resolves.toBe(42);
+        await expect(resultOf(anki.export(exportArguments('updateLast')))).resolves.toBe(42);
         expect(consoleError).toHaveBeenCalledWith(
             expect.stringContaining('[asbplayer][anki/connect]'),
             'Failed to refresh Anki card browser after updating note:',

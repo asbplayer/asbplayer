@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type {
     CustomFieldRenderSession,
-    Diagnostic,
     ExprContext,
     FieldMap,
+    RenderedCustomField,
 } from '@project/common/custom-field-template';
 
 export interface RenderedCustomFields {
-    readonly values: Record<string, string>;
-    readonly diagnostics: Record<string, readonly Diagnostic[]>;
-    /** Context values that were empty, so an effectful call was skipped. */
-    readonly unresolved: Record<string, readonly string[]>;
-    /** Per field: present while that field's render is in flight. */
+    readonly fields: Readonly<Record<string, RenderedCustomField>>;
+    /** Per field: present while that field's render is scheduled or in flight. */
     readonly pending: Readonly<Record<string, true>>;
     /** Per field: not rendered yet because it may have side effects. */
     readonly deferred: Readonly<Record<string, true>>;

@@ -3,6 +3,7 @@ import type {
     SubtitleSourceMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
+    AlertMessageNotification,
     AnkiSettingsToVideoMessage,
     AppBarToggleMessageToVideoMessage,
     AudioModel,
@@ -900,6 +901,19 @@ export default class VideoChannel {
 
     alert(message: string, severity: string) {
         const msg: AlertMessage = { command: 'alert', message, severity };
+        this.protocol.postMessage(msg);
+    }
+
+    alerts(notifications: readonly AlertMessageNotification[]) {
+        if (notifications.length === 0) return;
+
+        const [first] = notifications;
+        const msg: AlertMessage = {
+            command: 'alert',
+            message: first.message,
+            severity: first.severity,
+            notifications,
+        };
         this.protocol.postMessage(msg);
     }
 

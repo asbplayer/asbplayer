@@ -673,6 +673,7 @@ export default function SettingsForm({
                         onImportSettings={onImportSettings}
                         extensionInstalled={extensionInstalled}
                         extensionSupportsAutoCopyableTrackSetting={extensionSupportsAutoCopyableTrackSetting}
+                        extensionSupportsCustomFieldTemplates={extensionSupportsCustomFieldTemplates}
                         extensionOwnsWebSocketClient={extensionOwnsWebSocketClient}
                         supportsSubtitleListCustomization={supportsSubtitleListCustomization}
                         supportsPlaybackEngine={supportsPlaybackEngine}

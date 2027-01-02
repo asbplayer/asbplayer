@@ -7,6 +7,7 @@ import UndoIcon from '@mui/icons-material/Undo';
 import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import Tooltip from '@mui/material/Tooltip';
+import { diagnosticMessage } from '@project/common/custom-field-template';
 import type { Diagnostic } from '@project/common/custom-field-template';
 
 interface Props {
@@ -44,25 +45,32 @@ export default function CustomField({
     const value = overridden ? overrideValue : text;
     const empty = value === '';
     const canGenerate = deferred === true && !overridden;
-    // The diagnostic describes the rendered value, which the override replaces.
-    const diagnostic = overridden ? undefined : diagnostics?.[0];
+    // Diagnostics describe the rendered value, which the override replaces.
+    const visibleDiagnostics = overridden ? [] : (diagnostics ?? []);
+    const hasError = visibleDiagnostics.some((diagnostic) => diagnostic.severity === 'error');
+    const hasWarning = !hasError && visibleDiagnostics.some((diagnostic) => diagnostic.severity === 'warning');
+    const diagnostic =
+        visibleDiagnostics.find((candidate) => candidate.severity === 'error') ??
+        visibleDiagnostics.find((candidate) => candidate.severity === 'warning') ??
+        visibleDiagnostics[0];
     const unresolvedHelperText =
         unresolved !== undefined && unresolved.length > 0
             ? t('customField.requires', { values: unresolved.join(', ') })
             : undefined;
+    const diagnosticText = diagnostic === undefined ? undefined : diagnosticMessage(diagnostic, t);
 
     return (
         <TextField
             key={name}
             variant="filled"
-            color="primary"
+            color={hasWarning ? 'warning' : 'primary'}
             fullWidth
             multiline
             maxRows={8}
             label={name}
             value={value}
-            error={diagnostic !== undefined}
-            helperText={diagnostic?.message ?? unresolvedHelperText}
+            error={hasError}
+            helperText={diagnosticText ?? unresolvedHelperText}
             onChange={(e) => {
                 if (overridden) {
                     onOverrideChange?.(e.target.value);
@@ -72,6 +80,7 @@ export default function CustomField({
                 onTextChange(name, e.target.value);
             }}
             slotProps={{
+                formHelperText: { sx: { whiteSpace: 'pre-line' } },
                 htmlInput: { readOnly: templated && !overridden },
                 input: {
                     endAdornment: templated ? (

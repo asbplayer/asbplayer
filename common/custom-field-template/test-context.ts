@@ -39,6 +39,7 @@ const emptyContext: ExprContext = {
     word_pitch_accent: '',
     subtitle_furigana: '',
     surroundingWindow: { subtitles: [], cueIndex: -1 },
+    annotationsAvailable: true,
 };
 
 /** An `ExprContext` with empty values, for tests that only care about a few. */

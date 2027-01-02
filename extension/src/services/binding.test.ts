@@ -46,6 +46,8 @@ const syncControllerMock = vi.hoisted(() => ({
     actualController: undefined as typeof ActualVideoDataSyncController | undefined,
 }));
 
+import type { NotificationInput } from '@project/extension/src/services/notification-stack-controller';
+
 const bindingOptions = (
     hasPageScript: boolean,
     videoSrcChangesIndicateNewVideo: boolean,
@@ -82,7 +84,12 @@ vi.mock('@project/extension/src/controllers/anki-ui-controller', () => ({
 }));
 vi.mock('@project/extension/src/controllers/controls-controller', () => ({
     __esModule: true,
-    default: class ControlsController {},
+    default: class ControlsController {
+        hide() {
+            return Promise.resolve();
+        }
+        show() {}
+    },
 }));
 vi.mock('@project/extension/src/controllers/drag-controller', () => ({
     __esModule: true,
@@ -107,11 +114,13 @@ vi.mock('@project/extension/src/controllers/mobile-video-overlay-controller', ()
         async updateModel() {}
     },
 }));
-vi.mock('@project/extension/src/controllers/notification-controller', () => ({
+vi.mock('@project/extension/src/controllers/notification-dialog-controller', () => ({
     __esModule: true,
-    default: class NotificationController {
+    default: class NotificationDialogController {
+        showing = false;
+        onClose?: () => void;
         hide() {}
-        async showSnackbar() {}
+        async show() {}
         unbind() {}
     },
 }));
@@ -244,6 +253,16 @@ describe('Binding playback mode integration', () => {
     const advancePlaybackTimers = async (ms: number) => {
         vi.advanceTimersByTime(ms);
         await flushPlaybackTiming();
+    };
+
+    const spyOnBindingNotification = (binding: Binding) => {
+        const notify = vi.spyOn(binding, 'notification').mockImplementation((input) => input.key);
+        const lastResume = (): NotificationInput => {
+            const call = notify.mock.calls.findLast(([input]) => input.key === 'resume-playback-position');
+            if (!call) throw new Error('Expected a resume notification');
+            return call[0];
+        };
+        return { notify, lastResume };
     };
 
     const sendSubtitles = (binding: Binding, subtitles: IndexedSubtitleModel[], names = ['subtitles.srt']) => {
@@ -391,6 +410,7 @@ describe('Binding playback mode integration', () => {
             storage: { local: storage },
             runtime: {
                 getURL: (path: string) => `moz-extension://test${path}`,
+                getManifest: () => ({ version: '1.2.3' }),
                 sendMessage: sendRuntimeMessage,
                 onMessage: {
                     addListener: (listener: (request: any, sender: any, sendResponse: () => void) => void) =>
@@ -619,6 +639,7 @@ describe('Binding playback mode integration', () => {
             await storage.set({ lastPlaybackPositions: [{ fileName: 'Internal.ass', position: 63_000 }] });
             const stream = await openProgressivePicker();
             const { binding } = stream;
+            const { lastResume } = spyOnBindingNotification(binding);
             const companion: ConfirmedVideoDataSubtitleTrack = {
                 id: 'companion',
                 name: 'Companion',
@@ -643,8 +664,8 @@ describe('Binding playback mode integration', () => {
                 await stream.confirm([progressiveChoice, companion]);
                 await stream.append(assHeader + assDialogue('First', 1));
                 const previous = requestSourceSnapshot(binding);
-                expect(binding.notificationController.onAction).toBeDefined();
-                binding.notificationController.onAction?.();
+                expect(lastResume().action).toBeDefined();
+                lastResume().action!.onAction();
                 refreshing = true;
                 if (failure === 'parse') {
                     vi.spyOn(SubtitleReader.prototype, 'subtitles').mockRejectedValueOnce(new Error('Parsing failed'));
@@ -665,7 +686,6 @@ describe('Binding playback mode integration', () => {
                     },
                     { track: 1, status: 'complete', cues: [{ text: 'Companion' }] },
                 ]);
-                expect(binding.notificationController.onAction).toBeUndefined();
                 binding.updateSubtitleSource({
                     type: 'cues',
                     track: 0,
@@ -875,14 +895,17 @@ describe('Binding playback mode integration', () => {
         await storage.set({ lastPlaybackPositions: [{ fileName: 'Internal.ass', position: 63_000 }] });
         const stream = await openProgressivePicker();
         const { binding } = stream;
-        const showSnackbar = vi.spyOn(binding.notificationController, 'showSnackbar');
+        const { lastResume } = spyOnBindingNotification(binding);
         try {
             sendSubtitles(binding, [makeSubtitle({ text: 'Previous' })], ['previous.vtt']);
             await flushPlaybackTiming();
             await stream.confirm([progressiveChoice]);
             await stream.append(assHeader + assDialogue('First', 1));
-            expect(showSnackbar).toHaveBeenCalledWith('info.resumePlaybackPrompt', expect.anything());
-            binding.notificationController.onAction?.();
+            expect(lastResume()).toMatchObject({
+                locKey: 'info.resumePlaybackPrompt',
+                replacements: { time: '01:03' },
+            });
+            lastResume().action!.onAction();
             await stream.append(assDialogue('Later', 65));
             expect(binding.video.currentTime).toBe(63);
         } finally {
@@ -896,11 +919,12 @@ describe('Binding playback mode integration', () => {
             await storage.set({ lastPlaybackPositions: [{ fileName: 'Internal.ass', position: 63_000 }] });
             const stream = await openProgressivePicker();
             const { binding } = stream;
+            const { lastResume } = spyOnBindingNotification(binding);
             try {
                 await stream.confirm([progressiveChoice]);
                 await stream.append(assHeader + assDialogue('First', 1));
-                expect(binding.notificationController.onAction).toBeDefined();
-                binding.notificationController.onAction?.();
+                expect(lastResume().action).toBeDefined();
+                lastResume().action!.onAction();
                 if (change === 'replay') {
                     const calls = sendRuntimeMessage.mock.calls as unknown as [{ message?: SubtitleSourceMessage }][];
                     const snapshot = calls
@@ -933,20 +957,20 @@ describe('Binding playback mode integration', () => {
         await storage.set({ lastPlaybackPositions: [{ fileName: 'empty.srt', position: 63_000 }] });
         const video = createVideo();
         const binding = new Binding(video, bindingOptions(false, false));
+        const { lastResume } = spyOnBindingNotification(binding);
         binding.bind();
         try {
             await flushPlaybackTiming();
             const track = { track: 0, loadId: 'empty', name: 'empty.srt' };
             binding.updateSubtitleSource({ type: 'start', ...track });
-            expect(binding.notificationController.onAction).toBeDefined();
-            binding.notificationController.onAction?.();
+            expect(lastResume().action).toBeDefined();
+            lastResume().action!.onAction();
             expect(video.currentTime).toBe(0);
 
             binding.updateSubtitleSource({ type: 'complete', ...track });
             await flushPlaybackTiming();
 
             expect(video.currentTime).toBe(0);
-            expect(binding.notificationController.onAction).toBeUndefined();
         } finally {
             binding.unbind();
         }
@@ -957,7 +981,7 @@ describe('Binding playback mode integration', () => {
             lastPlaybackPositions: [{ fileName: 'progressive.srt', position: 63_000 }],
         });
         const binding = new Binding(createVideo(), bindingOptions(false, false));
-        const showSnackbar = vi.spyOn(binding.notificationController, 'showSnackbar');
+        const { notify, lastResume } = spyOnBindingNotification(binding);
         binding.bind();
         await flushPlaybackTiming();
         try {
@@ -968,18 +992,17 @@ describe('Binding playback mode integration', () => {
                 loadId: 'stream',
                 cues: [{ cueId: 0, start: 1000, end: 2000, text: 'First' }],
             });
-            expect(showSnackbar).toHaveBeenCalledTimes(1);
-            if (action === 'timeout') binding.notificationController.onTimeout?.();
-            else binding.notificationController.onClose?.();
+            expect(notify).toHaveBeenCalledTimes(1);
+            if (action === 'timeout') lastResume().onTimeout?.();
+            else lastResume().onDismiss?.();
             binding.updateSubtitleSource({
                 type: 'cues',
                 track: 0,
                 loadId: 'stream',
                 cues: [{ cueId: 1, start: 65_000, end: 66_000, text: 'Later' }],
             });
-            expect(showSnackbar).toHaveBeenCalledTimes(action === 'timeout' ? 2 : 1);
-            if (action === 'timeout') binding.notificationController.onTimeout?.();
-            expect(binding.notificationController.onAction).toBeUndefined();
+            expect(notify).toHaveBeenCalledTimes(action === 'timeout' ? 2 : 1);
+            if (action === 'timeout') lastResume().onTimeout?.();
         } finally {
             binding.unbind();
         }
@@ -1882,7 +1905,7 @@ describe('Binding playback mode integration', () => {
         await flushPlaybackTiming();
         if (synced) sendSubtitles(binding, hasSubtitles ? [makeSubtitle()] : []);
         await advancePlaybackTimers(6000);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
         await storage.set({ activeRecipeId: 0 });
         const request = {
             sender: 'asbplayer-extension-to-video',
@@ -1891,8 +1914,27 @@ describe('Binding playback mode integration', () => {
         };
         for (const listener of runtimeListeners) listener(request, {}, () => undefined);
         await flushPlaybackTiming();
-        if (synced && hasSubtitles) expect(notification).toHaveBeenCalledWith({ text: 'recipes.notification' });
-        else expect(notification).not.toHaveBeenCalled();
+        if (synced && hasSubtitles) {
+            expect(notification).toHaveBeenCalledWith({ key: 'recipe', text: 'recipes.notification' });
+        } else {
+            expect(notification).not.toHaveBeenCalled();
+        }
+        binding.unbind();
+    });
+
+    it('updates the binding notification overlay anchor with subtitle alignment', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await flushPlaybackTiming();
+        binding.notification({ text: 'notice' });
+        expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+
+        await storage.set({ subtitleAlignment: 'top' });
+        sendSettingsUpdated(binding);
+        await flushPlaybackTiming();
+
+        expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+        expect(document.querySelector('.asbplayer-notification-container-bottom')).not.toBeNull();
         binding.unbind();
     });
 
@@ -2189,20 +2231,36 @@ describe('Binding playback mode integration', () => {
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         binding.togglePlayMode(PlayMode.fastForward);
 
-        expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.fastForwardMode\ninfo.enabledFastForwardPlayback',
-        });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.fastForwardMode',
+            },
+            {
+                key: 'playback-mode-transition',
+                text: 'info.enabledFastForwardPlayback',
+            },
+        ]);
 
-        notification.mockClear();
+        notifications.mockClear();
         binding.togglePlayMode(PlayMode.normal);
 
-        expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.normalMode\ninfo.disabledFastForwardPlayback',
-        });
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.normalMode',
+            },
+            {
+                key: 'playback-mode-transition',
+                text: 'info.disabledFastForwardPlayback',
+            },
+        ]);
         binding.unbind();
     });
 
@@ -2948,14 +3006,17 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledWith({
-            text: 'settings.playbackModes:\ncontrols.fastForwardMode',
-            autoHideDuration: 6000,
-        });
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                key: 'playback-modes-summary',
+                text: 'settings.playbackModes: controls.fastForwardMode',
+                autoHideDuration: 6000,
+            },
+        ]);
         binding.unbind();
     });
 
@@ -2969,15 +3030,25 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(1);
-        expect(notification.mock.calls[0][0]).toMatchObject({ autoHideDuration: 6000 });
-        expect(notification.mock.calls[0][0].text).toMatch(
-            /^\+375 ms \| .* \| settings\.playbackModes:\ncontrols\.fastForwardMode$/
-        );
+        expect(notifications).toHaveBeenCalledTimes(2);
+        expect(notifications.mock.calls[0][0]).toEqual([
+            {
+                key: 'subtitle-load',
+                text: 'subtitles.srt',
+            },
+        ]);
+        expect(notifications.mock.calls[1][0]).toHaveLength(2);
+        expect(notifications.mock.calls[1][0][0]).toMatchObject({ autoHideDuration: 6000 });
+        expect(notifications.mock.calls[1][0][0].text).toMatch(/^\+375 ms \| /);
+        expect(notifications.mock.calls[1][0][1]).toEqual({
+            key: 'playback-modes-summary',
+            text: 'settings.playbackModes: controls.fastForwardMode',
+            autoHideDuration: 6000,
+        });
         binding.unbind();
     });
 
@@ -2986,20 +3057,29 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledTimes(1);
-        expect(notification.mock.calls[0][0]).toEqual({
-            text: expect.stringContaining('+375 ms'),
-            autoHideDuration: 6000,
-        });
-        expect(notification.mock.calls[0][0].text).toMatch(/^\+375 ms \| /);
+        expect(notifications).toHaveBeenCalledTimes(2);
+        expect(notifications.mock.calls[0][0]).toEqual([
+            {
+                key: 'subtitle-load',
+                text: 'subtitles.srt',
+            },
+        ]);
+        expect(notifications.mock.calls[1][0]).toEqual([
+            {
+                text: expect.stringContaining('+375 ms'),
+                autoHideDuration: 6000,
+            },
+        ]);
+        expect(notifications.mock.calls[1][0][0].text).toMatch(/^\+375 ms \| /);
 
-        notification.mockClear();
+        notifications.mockClear();
         sendSubtitles(binding, [makeSubtitle({ index: 1 })]);
-        expect(notification).not.toHaveBeenCalled();
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications.mock.calls[0][0]).toEqual([expect.objectContaining({ key: 'subtitle-load' })]);
         binding.unbind();
     });
 
@@ -3008,11 +3088,11 @@ describe('Binding playback mode integration', () => {
         const binding = new Binding(createVideo(), bindingOptions(false, false));
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
 
         sendSubtitles(binding, [makeSubtitle()]);
 
-        expect(notification).toHaveBeenCalledWith({ text: '+375 ms', autoHideDuration: 6000 });
+        expect(notifications).toHaveBeenCalledWith([{ text: '+375 ms', autoHideDuration: 6000 }]);
         binding.unbind();
     });
 
@@ -3125,7 +3205,7 @@ describe('Binding playback mode integration', () => {
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
 
         Object.defineProperty(video, 'playbackRate', { configurable: true, value: 1.3, writable: true });
         video.dispatchEvent(new Event('ratechange'));
@@ -3141,7 +3221,7 @@ describe('Binding playback mode integration', () => {
         binding.bind();
         await vi.advanceTimersByTimeAsync(0);
         sendSubtitles(binding, [makeSubtitle()]);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
 
         binding.adjustPlaybackRate(0.05);
         video.dispatchEvent(new Event('ratechange'));
@@ -3166,7 +3246,7 @@ describe('Binding playback mode integration', () => {
             makeSubtitle({ start: 0, end: 200 }),
             makeSubtitle({ start: 3000, end: 4000, originalStart: 3000, originalEnd: 4000, index: 1 }),
         ]);
-        const notification = vi.spyOn(binding.subtitleController, 'notification').mockImplementation(() => {});
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
 
         binding.togglePlayMode(PlayMode.fastForward);
         video.presentFrame(1500);
@@ -3216,4 +3296,364 @@ describe('Binding playback mode integration', () => {
             binding.unbind();
         }
     );
+
+    it('sends the resume prompt to the binding notification stack with hover-pause lifecycle callbacks', async () => {
+        await storage.set({ lastPlaybackPositions: [{ fileName: 'Internal.ass', position: 63_000 }] });
+        const stream = await openProgressivePicker();
+        const { binding } = stream;
+        const { notify, lastResume } = spyOnBindingNotification(binding);
+        try {
+            await stream.confirm([progressiveChoice]);
+            await stream.append(assHeader + assDialogue('First', 1));
+            const input = lastResume();
+            expect(input).toMatchObject({
+                key: 'resume-playback-position',
+                severity: 'info',
+                locKey: 'info.resumePlaybackPrompt',
+                replacements: { time: '01:03' },
+                autoHideDuration: 6000,
+                pauseOnHover: true,
+                action: { label: 'info.resumePlaybackButton' },
+            });
+            expect(input.action?.onAction).toBeTypeOf('function');
+            expect(input.onDismiss).toBeTypeOf('function');
+            expect(input.onTimeout).toBeTypeOf('function');
+            expect(notify).toHaveBeenCalledWith(input);
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('calls onSubtitlesSynced when subtitles are synced', async () => {
+        const onSubtitlesSynced = vi.fn();
+        const binding = new Binding(createVideo(), {
+            ...bindingOptions(false, false),
+            onSubtitlesSynced,
+        });
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+
+        sendSubtitles(binding, [makeSubtitle({ text: 'cue' })]);
+        await flushPlaybackTiming();
+
+        expect(onSubtitlesSynced).toHaveBeenCalled();
+        binding.unbind();
+    });
+
+    it('shows warning diagnostics after card export notifications', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
+
+        binding.notifyCardResult('card-exported', 'Note 1', [
+            { field: 'Hint', severity: 'warning', message: 'Requires: sentence' },
+        ]);
+
+        expect(notifications).toHaveBeenCalledTimes(1);
+        expect(notifications).toHaveBeenCalledWith([
+            {
+                severity: 'success',
+                locKey: 'info.exportedCard',
+                replacements: { result: 'Note 1' },
+            },
+            {
+                severity: 'warning',
+                text: 'Hint: Requires: sentence',
+            },
+        ]);
+        binding.unbind();
+    });
+
+    it('does not show per-card notifications for bulk card exports', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notifications = vi.spyOn(binding, 'notifications').mockImplementation(() => []);
+        const modified = vi
+            .spyOn(binding.subtitleController.subtitleAnnotations, 'ankiCardWasModified')
+            .mockImplementation(() => undefined);
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'card-exported',
+                        isBulkExport: true,
+                        cardName: 'Note 1',
+                        subtitle: makeSubtitle({ text: 'cue' }),
+                        surroundingSubtitles: [],
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+
+        expect(notifications).not.toHaveBeenCalled();
+        expect(modified).toHaveBeenCalled();
+        binding.unbind();
+    });
+
+    it('shows notify-error diagnostics at error severity', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const notification = vi.spyOn(binding, 'notification').mockImplementation(() => undefined);
+
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'notify-error',
+                        error: {
+                            kind: 'localized',
+                            locKey: 'info.error',
+                            locParams: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+                        },
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Hint: Unknown function "prompt"; Extra: Requires: sentence' },
+        });
+
+        notification.mockClear();
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: { command: 'notify-error', error: { kind: 'text', message: 'Plain error' } },
+                },
+                {},
+                () => undefined
+            );
+        }
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Plain error' },
+        });
+
+        notification.mockClear();
+        for (const listener of runtimeListeners) {
+            listener(
+                {
+                    sender: 'asbplayer-extension-to-video',
+                    src: binding.registeredVideoSrc,
+                    message: {
+                        command: 'notify-error',
+                        error: {
+                            kind: 'diagnostics',
+                            locKey: 'info.error',
+                            diagnostics: [{ field: 'Hint', severity: 'error', message: 'Bad template' }],
+                            message: 'Hint: Bad template',
+                        },
+                    },
+                },
+                {},
+                () => undefined
+            );
+        }
+        expect(notification).toHaveBeenCalledWith({
+            severity: 'error',
+            locKey: 'info.error',
+            replacements: { message: 'Hint: Bad template' },
+        });
+        binding.unbind();
+    });
+
+    it('suppresses binding notifications for clean screenshots without clearing them', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.notification({ text: 'notice' });
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+            await binding._prepareScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            for (const listener of runtimeListeners) {
+                listener(
+                    {
+                        sender: 'asbplayer-extension-to-video',
+                        src: binding.registeredVideoSrc,
+                        message: { command: 'screenshot-taken' },
+                    },
+                    {},
+                    () => undefined
+                );
+            }
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('unsuppresses binding notifications when notify-error arrives or restoreAfterScreenshot is called', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.notification({ text: 'notice' });
+            await binding._prepareScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            binding.restoreAfterScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+
+            await binding._prepareScreenshot();
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            for (const listener of runtimeListeners) {
+                listener(
+                    {
+                        sender: 'asbplayer-extension-to-video',
+                        src: binding.registeredVideoSrc,
+                        message: { command: 'notify-error', error: { kind: 'text', message: 'Screenshot failed' } },
+                    },
+                    {},
+                    () => undefined
+                );
+            }
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('resets recording state and screenshot suppression if play fails during _copySubtitle', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.recordMedia = true;
+            binding.notification({ text: 'notice' });
+            vi.spyOn(binding, 'seek').mockResolvedValue(undefined);
+            vi.spyOn(binding, 'play').mockRejectedValueOnce(new Error('play rejected'));
+
+            const subtitle = {
+                text: 'Line',
+                start: 1000,
+                end: 2000,
+                originalStart: 1000,
+                originalEnd: 2000,
+                track: 0,
+            };
+            await expect(
+                binding.copySubtitleForBulk({
+                    command: 'copy-subtitle',
+                    postMineAction: PostMineAction.exportCard,
+                    subtitle,
+                    surroundingSubtitles: [subtitle],
+                    isBulkExport: true,
+                })
+            ).rejects.toThrow('play rejected');
+
+            expect(binding.recordingMedia).toBe(false);
+            expect(document.querySelector('.asbplayer-notification-container-top')).not.toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('guards concurrent _toggleRecordingMedia calls during _prepareScreenshot without prematurely restoring overlays', async () => {
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        try {
+            binding.recordMedia = true;
+            binding.notification({ text: 'notice' });
+            vi.spyOn(binding, 'play').mockResolvedValue(undefined);
+
+            const hideResolvers: Array<() => void> = [];
+            vi.spyOn(binding.controlsController, 'hide').mockImplementation(
+                () =>
+                    new Promise<void>((resolve) => {
+                        hideResolvers.push(resolve);
+                    })
+            );
+
+            const sendMessage = (globalThis as any).browser.runtime.sendMessage as Mock;
+            sendMessage.mockClear();
+
+            const first = binding._toggleRecordingMedia(PostMineAction.exportCard);
+            const second = binding._toggleRecordingMedia(PostMineAction.exportCard);
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+
+            hideResolvers.forEach((resolve) => resolve());
+            await Promise.all([first, second]);
+
+            const startCalls = sendMessage.mock.calls.filter(
+                ([cmd]) => cmd?.message?.command === 'start-recording-media'
+            );
+            expect(startCalls).toHaveLength(1);
+            expect(binding.recordingMedia).toBe(true);
+            // Winning recording still has a pending screenshot, so overlays remain suppressed
+            expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('only refreshes annotations on successful non-duplicate bulk card exports', async () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        binding.bind();
+        await vi.advanceTimersByTimeAsync(0);
+        const modified = vi.spyOn(binding.subtitleController.subtitleAnnotations, 'ankiCardWasModified');
+        const subtitle = {
+            text: 'Line',
+            start: 1000,
+            end: 2000,
+            originalStart: 1000,
+            originalEnd: 2000,
+            track: 0,
+        };
+        const emitCardExported = (extra: Record<string, unknown>) => {
+            for (const listener of runtimeListeners) {
+                listener(
+                    {
+                        sender: 'asbplayer-extension-to-video',
+                        src: binding.registeredVideoSrc,
+                        message: {
+                            command: 'card-exported',
+                            isBulkExport: true,
+                            cardName: 'Card',
+                            subtitle,
+                            surroundingSubtitles: [subtitle],
+                            subtitleFileName: 'test.srt',
+                            mediaTimestamp: 1000,
+                            ...extra,
+                        },
+                    },
+                    {},
+                    () => undefined
+                );
+            }
+        };
+
+        try {
+            emitCardExported({ exportError: { kind: 'text', message: 'Anki offline' } });
+            emitCardExported({ skippedDuplicate: true });
+            expect(modified).not.toHaveBeenCalled();
+
+            emitCardExported({});
+            expect(modified).toHaveBeenCalledTimes(1);
+        } finally {
+            binding.unbind();
+        }
+    });
 });

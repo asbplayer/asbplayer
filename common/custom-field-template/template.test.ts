@@ -262,6 +262,17 @@ describe('TemplateRenderCache', () => {
         expect(cache.get('{{ card_word }}', changedDependency, dependencies)).toBeUndefined();
     });
 
+    it('keys on annotation availability', () => {
+        const cache = new TemplateRenderCache();
+        const enabled = exprContext({ card_word: '', annotationsAvailable: true });
+        const disabled = exprContext({ card_word: '', annotationsAvailable: false });
+
+        cache.set('{{ word_gloss }}', disabled, ['word_gloss'], result('disabled'));
+
+        expect(cache.get('{{ word_gloss }}', disabled, ['word_gloss'])).toEqual(result('disabled'));
+        expect(cache.get('{{ word_gloss }}', enabled, ['word_gloss'])).toBeUndefined();
+    });
+
     it('keys the surrounding dependency on the surrounding window', () => {
         const cache = new TemplateRenderCache();
         const source = '{{ surrounding_subtitle 0 }}';

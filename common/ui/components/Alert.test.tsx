@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
+import Alert, { AlertItem, AlertStack } from '@project/common/ui/components/Alert';
 import MuiAlert from '@mui/material/Alert';
 
 vi.mock('react-i18next', () => ({
@@ -276,5 +276,51 @@ describe('Alert', () => {
         renderAlert('Hidden', false);
 
         expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    });
+
+    it('renders AlertItem action and close button and scopes focus callbacks to the item', () => {
+        const onClick = vi.fn();
+        const onClose = vi.fn();
+        const onFocus = vi.fn();
+        const onBlur = vi.fn();
+        act(() => {
+            root.render(
+                <AlertItem
+                    open={true}
+                    severity="info"
+                    useAppLogo={true}
+                    dismissible={true}
+                    action={<button onClick={onClick}>Resume now</button>}
+                    onClose={onClose}
+                    onFocus={onFocus}
+                    onBlur={onBlur}
+                >
+                    Resume?
+                </AlertItem>
+            );
+        });
+
+        const buttons = Array.from(container.querySelectorAll('button'));
+        const actionButton = buttons.find((button) => button.textContent === 'Resume now')!;
+        const closeButton = buttons.find((button) => button.textContent !== 'Resume now')!;
+        expect(closeButton.getAttribute('aria-label')).toBe('action.close:');
+
+        actionButton.click();
+        expect(onClick).toHaveBeenCalledTimes(1);
+
+        act(() => void actionButton.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: null })));
+        expect(onFocus).toHaveBeenCalledTimes(1);
+        act(
+            () =>
+                void actionButton.dispatchEvent(
+                    new FocusEvent('focusout', { bubbles: true, relatedTarget: closeButton })
+                )
+        );
+        expect(onBlur).not.toHaveBeenCalled();
+        act(() => void closeButton.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })));
+        expect(onBlur).toHaveBeenCalledTimes(1);
+
+        act(() => closeButton.click());
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 });

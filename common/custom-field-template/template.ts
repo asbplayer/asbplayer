@@ -125,7 +125,7 @@ class Analyzer {
     private recordCall(fn: ExprFunction): void {
         if (fn.debounceMs !== undefined) this.debounceMs = Math.max(this.debounceMs, fn.debounceMs);
         if (fn.effectful === true) this.hasEffects = true;
-        for (const dependency of fn.requires ?? []) this.dependencies.add(dependency);
+        for (const dependency of fn.requirements ?? []) this.dependencies.add(dependency);
     }
 
     private analyzeProgram(program: hbs.AST.Program, blockDepth: number): void {
@@ -446,7 +446,7 @@ export function compileTemplateUncached(
             dependencies,
             debounceMs,
             hasEffects,
-            render: (context) => renderParsedTemplate(program, context, functions),
+            render: (context) => renderParsedTemplate(program, context, functions, source),
         },
     };
 }

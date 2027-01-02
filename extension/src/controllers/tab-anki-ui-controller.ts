@@ -25,6 +25,10 @@ import { ExtensionGlobalStateProvider } from '@project/extension/src/services/ex
 import { isOnTutorialPage } from '@/services/tutorial';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 import { send, request } from '@project/extension/src/services/messaging';
+import type { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
+import { i18nInit } from '@project/extension/src/services/i18n';
+import { ankiExportNotifications } from '@project/common/integrations/anki';
+import i18n from 'i18next';
 
 const globalStateProvider = new ExtensionGlobalStateProvider();
 
@@ -56,10 +60,13 @@ export class TabAnkiUiController {
     private readonly _frame: UiFrame;
     private readonly _settings: SettingsProvider;
     private readonly _inTutorial = isOnTutorialPage();
+    private readonly _viewportNotificationStack: ViewportNotificationStack;
+    private _unbound = false;
 
-    constructor(settings: SettingsProvider) {
-        this._frame = uiFrameForHtml(html);
+    constructor(settings: SettingsProvider, viewportNotificationStack: ViewportNotificationStack, frame?: UiFrame) {
+        this._frame = frame ?? uiFrameForHtml(html);
         this._settings = settings;
+        this._viewportNotificationStack = viewportNotificationStack;
     }
 
     async show(card: CardModel) {
@@ -90,13 +97,15 @@ export class TabAnkiUiController {
     }
 
     async updateSettings() {
-        const ankiDialogSettings = await this._settings.get([
+        const { language, ...ankiDialogSettings } = await this._settings.get([
+            'language',
             'themeType',
             'lastSelectedAnkiExportMode',
             ...ankiSettingsKeys,
         ]);
 
         if (this._frame.bound) {
+            await this._initI18n(language);
             void this._frame
                 .client()
                 .then(async (client) => {
@@ -114,7 +123,16 @@ export class TabAnkiUiController {
         }
     }
 
+    private async _initI18n(language: string) {
+        try {
+            await i18nInit(language);
+        } catch (error) {
+            asbError('anki/ui', 'Failed to initialize localization:', error);
+        }
+    }
+
     private async _client(language: string, ankiSettings: AnkiSettings) {
+        await this._initI18n(language);
         this._frame.fetchOptions = {
             allowedFetchUrl: ankiSettings.ankiConnectUrl,
         };
@@ -191,6 +209,7 @@ export class TabAnkiUiController {
                             return;
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
+                            this._notifyExported(exportedMessage);
                             void this._settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
                                 .then(() => {
@@ -230,7 +249,14 @@ export class TabAnkiUiController {
         return client;
     }
 
+    private _notifyExported(exportedMessage: AnkiUiBridgeExportedMessage) {
+        if (this._unbound || exportedMessage.mode === 'gui') return;
+
+        this._viewportNotificationStack.notifyAll(ankiExportNotifications(exportedMessage, i18n.t));
+    }
+
     unbind() {
+        this._unbound = true;
         this._frame.unbind();
     }
 }

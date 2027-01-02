@@ -395,4 +395,33 @@ describe('PlayerChannel playback state', () => {
         ]);
         channel.close();
     });
+
+    it('delivers batched alerts in order through the video and player channels', () => {
+        const player = new PlayerChannel('alerts');
+        const broadcast = TestBroadcastChannel.instance!;
+        const video = new VideoChannel({
+            postMessage: (message) => broadcast.onmessage?.(new MessageEvent('message', { data: message })),
+            close() {},
+        });
+        const received: unknown[] = [];
+        player.onAlert((message, severity, notifications) => received.push({ message, severity, notifications }));
+
+        video.alerts([
+            { message: 'Exported card', severity: 'success' },
+            { message: 'Context: Requires: word', severity: 'warning' },
+        ]);
+
+        expect(received).toEqual([
+            {
+                message: 'Exported card',
+                severity: 'success',
+                notifications: [
+                    { message: 'Exported card', severity: 'success' },
+                    { message: 'Context: Requires: word', severity: 'warning' },
+                ],
+            },
+        ]);
+        player.close();
+        video.close();
+    });
 });

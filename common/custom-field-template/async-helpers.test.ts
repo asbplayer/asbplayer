@@ -128,13 +128,13 @@ describe('async helpers', () => {
         expect(calls).toEqual([]);
     });
 
-    it('records the first empty dependency referenced in the arguments', async () => {
+    it('records every empty dependency referenced in the arguments', async () => {
         const ask = asyncHelper(async () => 'answer');
         const template = compileWith('{{ ask (format "%s/%s" card_word card_sentence) }}', ask);
         const result = await template.render(exprContext({ card_word: '', card_sentence: '' }));
 
         expect(result.value).toBe('');
-        expect(result.unresolved).toEqual(['card_word']);
+        expect(result.unresolved).toEqual(['card_sentence', 'card_word']);
     });
 
     it('does not record missing dependencies from an untaken branch', async () => {
@@ -215,7 +215,9 @@ describe('async helpers', () => {
         const result = await template.render(exprContext({ card_word: '猫' }));
 
         expect(result.value).toBe('猫');
-        expect(result.diagnostics).toEqual([{ message: 'Function "ask" failed: model unavailable' }]);
+        expect(result.diagnostics).toEqual([
+            { severity: 'error', message: 'Function "ask" failed: model unavailable' },
+        ]);
     });
 
     it('reports pure-helper errors once in a single pass', async () => {
@@ -232,7 +234,7 @@ describe('async helpers', () => {
         const result = await template.render(exprContext());
 
         expect(result.value).toBe('got:');
-        expect(result.diagnostics).toEqual([{ message: 'Function "broken" failed: boom' }]);
+        expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "broken" failed: boom' }]);
     });
 
     it('collects debounce and effect metadata from untaken branches', () => {
@@ -359,6 +361,23 @@ describe('async helpers', () => {
         expect(calls).toEqual(['x']);
     });
 
+    it('deduplicates repeated pure-helper errors across calls and preview passes', async () => {
+        const ask = asyncHelper(async ([input]) => `ask(${String(input)})`);
+        const broken: ExprFunction = {
+            minArgs: 0,
+            maxArgs: 0,
+            call: () => {
+                throw new Error('boom');
+            },
+        };
+        const template = compileWith('{{ broken }}{{#ask}}{{broken}}{{/ask}}', ask, { broken });
+
+        const result = await template.render(exprContext());
+
+        expect(result.value).toBe('ask()');
+        expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "broken" failed: boom' }]);
+    });
+
     it('reports pure-helper errors in a block body once', async () => {
         const ask = asyncHelper(async ([input]) => `ask(${String(input)})`);
         const broken: ExprFunction = {
@@ -373,7 +392,7 @@ describe('async helpers', () => {
         const result = await template.render(exprContext());
 
         expect(result.value).toBe('ask(ab)');
-        expect(result.diagnostics).toEqual([{ message: 'Function "broken" failed: boom' }]);
+        expect(result.diagnostics).toEqual([{ severity: 'error', message: 'Function "broken" failed: boom' }]);
     });
 
     it('rejects inline arguments and else on block helpers', () => {

@@ -1006,7 +1006,8 @@ export default class VideoDataSyncController {
                 }
 
                 ++finishedPromises;
-                this._context.subtitleController.notification({
+                this._context.notification({
+                    key: 'subtitle-load',
                     text: `${filePartName} (${Math.floor((finishedPromises / partCount) * 100)}%)`,
                 });
 

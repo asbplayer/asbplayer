@@ -175,20 +175,24 @@ div.asbplayer-fullscreen-subtitles > span {
 }
 
 .asbplayer-notification {
-    text-align: center !important;
-    color: white;
-    text-shadow:
-        0 0 2px black,
-        0 0 2px black,
-        0 0 2px black,
-        0 0 2px black;
-    font-size: 24px;
-    padding-left: 10px;
-    padding-right: 10px;
-    line-height: normal !important;
-    white-space: pre-wrap !important;
-    user-select: none;
-    pointer-events: none;
+    line-height: 0;
+    pointer-events: none !important;
+}
+
+.asbplayer-notification-frame,
+.asbplayer-notification-viewport-frame {
+    display: block;
+    border: 0;
+    background: transparent;
+    pointer-events: auto;
+}
+
+.asbplayer-notification-viewport-frame {
+    position: fixed !important;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 2147483647 !important;
 }
 
 .asb-reading {
@@ -333,18 +337,11 @@ div.asbplayer-fullscreen-subtitles > span {
     pointer-events: auto !important;
 }
 
-.asbplayer-alert {
-    position: fixed !important;
-    bottom: 8px !important;
-    width: 100dvw !important;
-    visibility: visible !important;
-    height: auto !important;
-    z-index: 2147483647 !important;
-    border: 0 !important;
-    pointer-events: auto !important;
+.asbplayer-hide {
+    display: none !important;
 }
 
-.asbplayer-hide {
+.asbplayer-screenshot-hide {
     display: none !important;
 }
 

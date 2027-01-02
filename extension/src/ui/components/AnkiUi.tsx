@@ -1,6 +1,7 @@
 import { asbError } from '@project/common/log';
 import { encodeClipboardPng } from '@project/common/util/clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type {
     MediaFragmentModel,
     AudioModel,
@@ -35,9 +36,10 @@ import type Bridge from '@project/extension/src/ui/bridge';
 import type { PaletteMode } from '@mui/material/styles';
 import type { AnkiDialogState } from '@project/common/ui/components/AnkiDialog';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template';
+import { LocalizedError } from '@project/common/util/localized-error';
 import { BridgeFetcher } from '@project/extension/src/ui/bridge-fetcher';
 import type { ExportParams } from '@project/common/integrations/anki';
-import { Anki } from '@project/common/integrations/anki';
+import { Anki, formatAnkiExportWarnings } from '@project/common/integrations/anki';
 import { v4 as uuidv4 } from 'uuid';
 import { base64ToBlob, blobToBase64 } from '@project/common/util/base64';
 import { isMobile } from '@project/common/environment';
@@ -49,6 +51,7 @@ interface Props {
 }
 
 export default function AnkiUi({ bridge }: Props) {
+    const { t } = useTranslation();
     const [open, setOpen] = useState<boolean>(false);
     const [disabled, setDisabled] = useState<boolean>(false);
     const [canRerecord, setCanRerecord] = useState<boolean>(false);
@@ -182,17 +185,25 @@ export default function AnkiUi({ bridge }: Props) {
             setDisabled(true);
 
             try {
-                const result = await anki!.export(params);
+                const { result, diagnostics } = await anki!.export(params);
 
                 const message: AnkiUiBridgeExportedMessage = {
                     command: 'exported',
                     mode: params.mode,
                     result:
                         params.mode === 'gui' || result === undefined || result === null ? undefined : String(result),
+                    diagnostics: params.mode === 'gui' || diagnostics.length === 0 ? undefined : diagnostics,
                 };
                 bridge.sendMessageFromServer(message);
 
-                if (params.mode !== 'gui') {
+                if (params.mode === 'gui') {
+                    const warningText = formatAnkiExportWarnings(diagnostics, t);
+                    if (warningText !== undefined) {
+                        setAlertSeverity('warning');
+                        setAlert(warningText);
+                        setAlertOpen(true);
+                    }
+                } else {
                     setOpen(false);
                     const resumeMessage: AnkiUiBridgeResumeMessage = {
                         command: 'resume',
@@ -211,7 +222,9 @@ export default function AnkiUi({ bridge }: Props) {
                 asbError('anki/ui', e);
                 setAlertSeverity('error');
 
-                if (e instanceof Error) {
+                if (e instanceof LocalizedError) {
+                    setAlert(e.localize(t) ?? '<failed to localize error>');
+                } else if (e instanceof Error) {
                     setAlert(e.message);
                 } else {
                     setAlert(String(e));
@@ -222,7 +235,7 @@ export default function AnkiUi({ bridge }: Props) {
                 setDisabled(false);
             }
         },
-        [anki, bridge, savedState]
+        [anki, bridge, savedState, t]
     );
 
     const handleCancel = useCallback(() => {
@@ -383,6 +396,7 @@ export default function AnkiUi({ bridge }: Props) {
                         onClose={() => setAlertOpen(false)}
                         severity={alertSeverity}
                         icon={<LogoIcon fontSize="small" />}
+                        sx={{ '& .MuiAlert-message': { whiteSpace: 'pre-line' } }}
                     >
                         {alert}
                     </Alert>

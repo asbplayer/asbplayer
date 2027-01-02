@@ -200,98 +200,98 @@ export type ContextValueRequirement = keyof FieldTemplateContext;
 
 export interface ContextValueDefinition {
     readonly compute: (sources: ContextValueSources) => string;
-    readonly requires: readonly ContextValueRequirement[];
+    readonly requirements: readonly ContextValueRequirement[];
     readonly requiresAnnotations?: boolean;
 }
 
 export const contextValues = {
     card_word: {
-        requires: ['word'],
+        requirements: ['word'],
         compute: ({ input: { word } }) => word,
     },
     card_definition: {
-        requires: ['definition'],
+        requirements: ['definition'],
         compute: ({ input: { definition } }) => definition,
     },
     card_sentence: {
-        requires: ['text'],
+        requirements: ['text'],
         compute: ({ input: { text } }) => text,
     },
     card_source: {
-        requires: ['source'],
+        requirements: ['source'],
         compute: ({ input: { source } }) => source,
     },
     card_url: {
-        requires: ['url'],
+        requirements: ['url'],
         compute: ({ input: { url } }) => url,
     },
     card_track1: {
-        requires: ['track1'],
+        requirements: ['track1'],
         compute: ({ input: { track1 } }) => track1,
     },
     card_track2: {
-        requires: ['track2'],
+        requirements: ['track2'],
         compute: ({ input: { track2 } }) => track2,
     },
     card_track3: {
-        requires: ['track3'],
+        requirements: ['track3'],
         compute: ({ input: { track3 } }) => track3,
     },
     subtitle_start_ms: {
-        requires: ['card'],
+        requirements: ['card'],
         compute: ({ subtitle }) => String(subtitle.start),
     },
     subtitle_end_ms: {
-        requires: ['card'],
+        requirements: ['card'],
         compute: ({ subtitle }) => String(subtitle.end),
     },
     subtitle_duration_ms: {
-        requires: ['card'],
+        requirements: ['card'],
         compute: ({ subtitle }) => String(subtitle.end - subtitle.start),
     },
     subtitle_display_time: {
-        requires: ['card'],
+        requirements: ['card'],
         compute: ({ subtitle }) => subtitle.displayTime ?? '',
     },
     media_file_name: {
-        requires: ['card'],
+        requirements: ['card'],
         compute: ({ input: { card } }) => card.file?.name ?? '',
     },
     anki_deck: {
-        requires: ['deck'],
+        requirements: ['deck'],
         compute: ({ input: { deck } }) => deck,
     },
     anki_note_type: {
-        requires: ['noteType'],
+        requirements: ['noteType'],
         compute: ({ input: { noteType } }) => noteType,
     },
     word_reading: {
-        requires: ['word', 'card'],
+        requirements: ['word', 'card'],
         requiresAnnotations: true,
         compute: ({ subtitle, token }) => wordReading(subtitle.text, token()),
     },
     word_frequency: {
-        requires: ['word', 'card'],
+        requirements: ['word', 'card'],
         requiresAnnotations: true,
         compute: ({ token }) => wordFrequency(token()),
     },
     word_status: {
-        requires: ['word', 'card'],
+        requirements: ['word', 'card'],
         requiresAnnotations: true,
         compute: ({ token }) => wordStatus(token()),
     },
     word_gloss: {
-        requires: ['word', 'card'],
+        requirements: ['word', 'card'],
         requiresAnnotations: true,
         compute: ({ token }) => wordGloss(token()),
     },
     word_pitch_accent: {
-        requires: ['word', 'card'],
+        requirements: ['word', 'card'],
         requiresAnnotations: true,
         compute: ({ token }) => wordPitchAccent(token()),
     },
     subtitle_furigana: {
-        requires: ['card'],
+        requirements: ['card'],
         requiresAnnotations: true,
         // Token positions come from the cue text, not the edited dialog text.
         compute: ({ subtitle }) => furiganaHtml(subtitle.text, subtitle.tokenization),
@@ -307,6 +307,7 @@ export type ContextValueName = keyof typeof contextValues;
  */
 export type ExprContext = { readonly [Name in ContextValueName]: string } & {
     readonly surroundingWindow: SurroundingSubtitles;
+    readonly annotationsAvailable: boolean;
 };
 
 export function buildExprContext(input: FieldTemplateContext): ExprContext {
@@ -333,7 +334,10 @@ export function buildExprContext(input: FieldTemplateContext): ExprContext {
         return computed;
     };
 
-    const context: Record<string, unknown> = { surroundingWindow: surrounding };
+    const context: Record<string, unknown> = {
+        surroundingWindow: surrounding,
+        annotationsAvailable: subtitle.tokenization !== undefined,
+    };
 
     for (const name of Object.keys(contextValues) as ContextValueName[]) {
         Object.defineProperty(context, name, {

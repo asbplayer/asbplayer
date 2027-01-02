@@ -97,9 +97,9 @@ import type { Point } from '@project/common/app/ui/components/Controls';
 
 import PlayerChannel from '@project/common/app/services/player-channel';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
-import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
+import Alert, { AlertStack } from '@project/common/ui/components/Alert';
 import MuiAlert from '@mui/material/Alert';
-import type { AlertNotification } from '@project/common/app/ui/components/Alert';
+import type { AlertNotification } from '@project/common/ui/components/Alert';
 import { useStreamingAudio } from '@project/common/app/ui/hooks/use-streaming-audio';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
@@ -670,6 +670,7 @@ export default function VideoPlayer({
         open: false,
         notifications: [],
     });
+    const alertBatchIdRef = useRef(0);
     const [alertDisableAutoHide, setAlertDisableAutoHide] = useState<boolean>(false);
     const [pendingPlaybackPosition, setPendingPlaybackPosition] = useState<number>();
     const [resumeSubtitlesReady, setResumeSubtitlesReady] = useState(true);
@@ -1303,10 +1304,17 @@ export default function VideoPlayer({
             playbackEngine.subtitleOffsetChanged(offset, { notifyPlayer: true });
         });
         playerChannel.onPlaybackRate((playbackRate) => updatePlaybackRate(playbackRate, true));
-        playerChannel.onAlert((message, severity) => {
+        playerChannel.onAlert((message, severity, notifications) => {
+            const batch =
+                notifications !== undefined && notifications.length > 0 ? notifications : [{ message, severity }];
+            const batchId = ++alertBatchIdRef.current;
             setAlert({
                 open: true,
-                notifications: [{ message, severity: severity as AlertNotification['severity'] }],
+                notifications: batch.map((notification, index) => ({
+                    key: `channel-alert-${batchId}-${index}`,
+                    message: notification.message,
+                    severity: notification.severity as AlertNotification['severity'],
+                })),
             });
         });
 

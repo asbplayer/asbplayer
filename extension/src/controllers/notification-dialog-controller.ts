@@ -6,10 +6,8 @@ import type FrameBridgeClient from '@project/extension/src/services/frame-bridge
 import { fetchLocalization } from '@project/extension/src/services/localization-fetcher';
 import { frameColorSchemeStyleBlock } from '@/services/frame-color-scheme';
 
-export default class NotificationController {
+export default class NotificationDialogController {
     public onClose?: () => void;
-    public onAction?: () => void;
-    public onTimeout?: () => void;
 
     private readonly _context: Binding;
     private readonly _frame: UiFrame;
@@ -60,41 +58,8 @@ export default class NotificationController {
             themeType: await this._context.settings.getSingle('themeType'),
             titleLocKey,
             messageLocKey,
-            alertLocKey: '',
         });
         this._context.pause();
-    }
-
-    async showSnackbar(
-        messageLocKey: string,
-        options?: {
-            readonly actionLocKey?: string;
-            readonly replacements?: Record<string, string>;
-        }
-    ) {
-        await this._prepareAndShowFrame('asbplayer-alert');
-
-        this._client!.updateState({
-            themeType: await this._context.settings.getSingle('themeType'),
-            titleLocKey: '',
-            messageLocKey: '',
-            snackbar: {
-                messageLocKey,
-                actionLocKey: options?.actionLocKey,
-                replacements: options?.replacements,
-            },
-        });
-        this._context.pause();
-    }
-
-    async updateAlert(newVersion: string) {
-        await this._prepareAndShowFrame('asbplayer-alert');
-        this._client!.updateState({
-            themeType: await this._context.settings.getSingle('themeType'),
-            titleLocKey: '',
-            messageLocKey: '',
-            newVersion,
-        });
     }
 
     private async _prepareAndShowFrame(className: string) {
@@ -105,18 +70,10 @@ export default class NotificationController {
 
         if (isNewClient) {
             this._client.onMessage((message) => {
-                if (message.command === 'action') {
+                if (message.command === 'close') {
+                    this._context.restoreAfterScreenshot();
                     this.hide();
-                    this.onAction?.();
-                    return;
-                }
-                if (message.command === 'close' || message.command === 'timeout') {
-                    this._context.subtitleController.forceHideSubtitles = false;
-                    this._context.mobileVideoOverlayController.forceHide = false;
-                    this._context.controlsController.show();
-                    this.hide();
-                    if (message.command === 'timeout') (this.onTimeout ?? this.onClose)?.();
-                    else this.onClose?.();
+                    this.onClose?.();
                 }
             });
         }

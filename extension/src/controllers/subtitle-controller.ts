@@ -56,13 +56,12 @@ import {
     computeStyleString,
     copySubtitleText,
     enabledSubtitlesInDisplayOrder,
-    formatAsSignedMs,
+    formatOffset,
     imageSubtitleHtml,
     mapSubtitlesForDisplay,
     setsEqual,
     surroundingSubtitles,
 } from '@project/common/util';
-import i18n from 'i18next';
 import type { ElementOverlay, ElementOverlayParams, KeyedHtml } from '@project/extension/src/services/element-overlay';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { v4 as uuidv4 } from 'uuid';
@@ -127,17 +126,13 @@ export default class SubtitleController {
     private subtitleSources: readonly SubtitleSourceState[] = [];
     private lastOffsetChangeTimestamp: number;
     private showingOffset?: number;
-    private loadedMessageHideTimeout?: ReturnType<typeof setTimeout>;
     private offsetHideTimeout?: ReturnType<typeof setTimeout>;
-    private showingLoadedMessage: boolean;
     private subtitleSettings?: SubtitleSettings;
     private subtitleStyles?: string[];
     private subtitleClasses?: string[];
-    private notificationElementOverlayHideTimeout?: ReturnType<typeof setTimeout>;
     subtitleAnnotations: SubtitleAnnotations;
     private bottomSubtitlesElementOverlay: ElementOverlay;
     private topSubtitlesElementOverlay: ElementOverlay;
-    private notificationElementOverlay: ElementOverlay;
     private shouldRenderBottomOverlay: boolean;
     private shouldRenderTopOverlay: boolean;
     private subtitleTrackAlignments: { [key: number]: SubtitleAlignment | undefined };
@@ -179,15 +174,13 @@ export default class SubtitleController {
         this.showingOffset = undefined;
         this.surroundingSubtitlesCountRadius = 1;
         this.surroundingSubtitlesTimeRadius = 5000;
-        this.showingLoadedMessage = false;
         this.autoCopyCurrentSubtitle = false;
         this.convertNetflixRuby = false;
         this.subtitleHtml = SubtitleHtml.remove;
         this.refreshCurrentSubtitle = false;
-        const { subtitlesElementOverlay, topSubtitlesElementOverlay, notificationElementOverlay } = this._overlays();
+        const { subtitlesElementOverlay, topSubtitlesElementOverlay } = this._overlays();
         this.bottomSubtitlesElementOverlay = subtitlesElementOverlay;
         this.topSubtitlesElementOverlay = topSubtitlesElementOverlay;
-        this.notificationElementOverlay = notificationElementOverlay;
         const subtitleCollectionOptions: SubtitleCollectionOptions = {
             showingCheckRadiusMs: 150,
             returnLastShown: true,
@@ -321,9 +314,6 @@ export default class SubtitleController {
         this.autoCopySubtitleIndexes = new Set();
         this.showingSubtitles = undefined;
         this.invisibleSubtitles = undefined;
-        this.showingLoadedMessage = false;
-        if (this.loadedMessageHideTimeout) clearTimeout(this.loadedMessageHideTimeout);
-        this.loadedMessageHideTimeout = undefined;
         this.cacheHtml();
         this.subtitleAnnotations.reset();
         this.bottomSubtitlesElementOverlay.hide();
@@ -406,14 +396,11 @@ export default class SubtitleController {
             this.subtitleTrackAlignments = newAlignments;
             this.shouldRenderBottomOverlay = Object.values(this.subtitleTrackAlignments).includes('bottom');
             this.shouldRenderTopOverlay = Object.values(this.subtitleTrackAlignments).includes('top');
-            const { subtitleOverlayParams, topSubtitleOverlayParams, notificationOverlayParams } =
-                this._elementOverlayParams();
+            const { subtitleOverlayParams, topSubtitleOverlayParams } = this._elementOverlayParams();
             this._applyElementOverlayParams(this.bottomSubtitlesElementOverlay, subtitleOverlayParams);
             this._applyElementOverlayParams(this.topSubtitlesElementOverlay, topSubtitleOverlayParams);
-            this._applyElementOverlayParams(this.notificationElementOverlay, notificationOverlayParams);
             this.bottomSubtitlesElementOverlay.hide();
             this.topSubtitlesElementOverlay.hide();
-            this.notificationElementOverlay.hide();
             this.cacheHtml();
         }
 
@@ -465,13 +452,11 @@ export default class SubtitleController {
     }
 
     private _overlays() {
-        const { subtitleOverlayParams, topSubtitleOverlayParams, notificationOverlayParams } =
-            this._elementOverlayParams();
+        const { subtitleOverlayParams, topSubtitleOverlayParams } = this._elementOverlayParams();
 
         return {
             subtitlesElementOverlay: new CachingElementOverlay(subtitleOverlayParams),
             topSubtitlesElementOverlay: new CachingElementOverlay(topSubtitleOverlayParams),
-            notificationElementOverlay: new CachingElementOverlay(notificationOverlayParams),
         };
     }
 
@@ -502,32 +487,7 @@ export default class SubtitleController {
             onMouseOver: (event: MouseEvent) => this.onMouseOver?.(event),
             onMouseOut: (event: MouseEvent) => this.onMouseOut?.(event),
         };
-        const notificationOverlayParams: ElementOverlayParams =
-            this._getSubtitleTrackAlignment(0) === 'bottom'
-                ? {
-                      targetElement: this.context.video,
-                      nonFullscreenContainerClassName: 'asbplayer-notification-container-top',
-                      nonFullscreenContentClassName: 'asbplayer-notification',
-                      fullscreenContainerClassName: 'asbplayer-notification-container-top',
-                      fullscreenContentClassName: 'asbplayer-notification',
-                      offsetAnchor: OffsetAnchor.top,
-                      contentWidth: -1,
-                      onMouseOver: (event: MouseEvent) => this.onMouseOver?.(event),
-                      onMouseOut: (event: MouseEvent) => this.onMouseOut?.(event),
-                  }
-                : {
-                      targetElement: this.context.video,
-                      nonFullscreenContainerClassName: 'asbplayer-notification-container-bottom',
-                      nonFullscreenContentClassName: 'asbplayer-notification',
-                      fullscreenContainerClassName: 'asbplayer-notification-container-bottom',
-                      fullscreenContentClassName: 'asbplayer-notification',
-                      offsetAnchor: OffsetAnchor.bottom,
-                      contentWidth: -1,
-                      onMouseOver: (event: MouseEvent) => this.onMouseOver?.(event),
-                      onMouseOut: (event: MouseEvent) => this.onMouseOut?.(event),
-                  };
-
-        return { subtitleOverlayParams, topSubtitleOverlayParams, notificationOverlayParams };
+        return { subtitleOverlayParams, topSubtitleOverlayParams };
     }
 
     private _subtitleAnnotationsUpdated(updatedSubtitles: readonly IndexedSubtitleModel[]): void {
@@ -619,8 +579,6 @@ export default class SubtitleController {
     }
 
     refreshShowingSubtitles(): void {
-        if (this.showingLoadedMessage) return;
-
         const showingSubtitles = enabledSubtitlesInDisplayOrder(
             this.timelineShowingSubtitles,
             this.disabledSubtitleTracks
@@ -672,7 +630,7 @@ export default class SubtitleController {
         }
 
         if (showOffset) {
-            this._appendSubtitlesHtml(this._buildTextHtml(this._formatOffset(offset)));
+            this._appendSubtitlesHtml(this._buildTextHtml(formatOffset(offset)));
             this.showingOffset = offset;
         } else {
             this.showingOffset = undefined;
@@ -770,19 +728,11 @@ export default class SubtitleController {
         this._unbindNativeTokenSelection();
         this.subtitleAnnotations.unbind();
 
-        if (this.loadedMessageHideTimeout) clearTimeout(this.loadedMessageHideTimeout);
-        this.loadedMessageHideTimeout = undefined;
         if (this.offsetHideTimeout) clearTimeout(this.offsetHideTimeout);
         this.offsetHideTimeout = undefined;
 
-        if (this.notificationElementOverlayHideTimeout) {
-            clearTimeout(this.notificationElementOverlayHideTimeout);
-            this.notificationElementOverlayHideTimeout = undefined;
-        }
-
         this.bottomSubtitlesElementOverlay.dispose();
         this.topSubtitlesElementOverlay.dispose();
-        this.notificationElementOverlay.dispose();
         this.onOffsetChange = undefined;
         this.onMouseOver = undefined;
         this.onMouseOut = undefined;
@@ -791,7 +741,6 @@ export default class SubtitleController {
     refresh() {
         if (this.shouldRenderBottomOverlay) this.bottomSubtitlesElementOverlay.refresh();
         if (this.shouldRenderTopOverlay) this.topSubtitlesElementOverlay.refresh();
-        this.notificationElementOverlay.refresh();
     }
 
     subtitleAtIndex(index: number): [IndexedSubtitleModel | null, SubtitleModel[] | null] {
@@ -891,94 +840,6 @@ export default class SubtitleController {
 
         const s = this.subtitles[0];
         return s.start - s.originalStart;
-    }
-
-    private _formatOffset(offset: number): string {
-        const roundedOffset = Math.floor(offset);
-        return formatAsSignedMs(roundedOffset);
-    }
-
-    notification({
-        replacements,
-        locKey,
-        text,
-        autoHideDuration = 3000,
-    }: {
-        replacements?: { [key: string]: string };
-        locKey?: string;
-        text?: string;
-        autoHideDuration?: number;
-    }) {
-        if (!text && !locKey) {
-            return;
-        }
-
-        const notificationText = text ?? i18n.t(locKey!, replacements ?? {});
-        this.notificationElementOverlay.setHtml([{ html: () => this._buildTextHtml(notificationText) }]);
-
-        if (this.notificationElementOverlayHideTimeout) {
-            clearTimeout(this.notificationElementOverlayHideTimeout);
-        }
-
-        this.notificationElementOverlayHideTimeout = setTimeout(() => {
-            this.notificationElementOverlay.hide();
-            this.notificationElementOverlayHideTimeout = undefined;
-        }, autoHideDuration);
-    }
-
-    showLoadedMessage(nonEmptyTrackIndex: number[]) {
-        if (!this.subtitleFileNames) {
-            return;
-        }
-
-        let loadedMessage: string;
-
-        const nonEmptySubtitleFileNames: string[] = this._nonEmptySubtitleNames(nonEmptyTrackIndex);
-
-        if (nonEmptySubtitleFileNames.length === 0) {
-            loadedMessage = this.subtitleFileNames[0];
-        } else {
-            loadedMessage = nonEmptySubtitleFileNames.join('<br>');
-        }
-
-        if (this.subtitles.length > 0) {
-            const offset = this.subtitles[0].start - this.subtitles[0].originalStart;
-
-            if (offset !== 0) {
-                loadedMessage += `<br>${this._formatOffset(offset)}`;
-            }
-        }
-
-        const overlay =
-            this._getSubtitleTrackAlignment(0) === 'bottom'
-                ? this.bottomSubtitlesElementOverlay
-                : this.topSubtitlesElementOverlay;
-        this._setSubtitlesHtml(overlay, [
-            {
-                html: () => {
-                    return this._buildTextHtml(loadedMessage);
-                },
-            },
-        ]);
-        this.showingLoadedMessage = true;
-        if (this.loadedMessageHideTimeout) clearTimeout(this.loadedMessageHideTimeout);
-        this.loadedMessageHideTimeout = setTimeout(() => {
-            this.loadedMessageHideTimeout = undefined;
-            this.showingLoadedMessage = false;
-            this.showingSubtitles = undefined;
-            this.refreshShowingSubtitles();
-        }, 1000);
-    }
-
-    private _nonEmptySubtitleNames(nonEmptyTrackIndex: number[]) {
-        if (nonEmptyTrackIndex.length === 0) return [];
-
-        const nonEmptySubtitleFileNames = [];
-        for (let i = 0; i < nonEmptyTrackIndex.length; i++) {
-            nonEmptySubtitleFileNames.push(this.subtitleFileNames![nonEmptyTrackIndex[i]]);
-        }
-
-        return nonEmptySubtitleFileNames;
     }
 
     private _setSubtitlesHtml(subtitlestOverlay: ElementOverlay, htmls: KeyedHtml[]) {

@@ -1276,3 +1276,8 @@ export const normalizeAutoPauseDurationBounds = (minimumDurationMs: number, maxi
         maximumDurationMs: maximum === 0 ? 0 : Math.max(minimum, maximum),
     };
 };
+
+export const formatOffset = (offset: number) => {
+    const roundedOffset = Math.floor(offset);
+    return formatAsSignedMs(roundedOffset);
+};

@@ -4,11 +4,46 @@ import type { CardExportedMessage, CopySubtitleMessage, Message } from '@project
 import { PostMineAction } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { send } from '@project/extension/src/services/messaging';
+import { diagnosticMessage, fieldDiagnosticErrorNotification } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import { errorToPayload } from '@project/common/util/localized-error-payload';
+import type { LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
+import i18n from 'i18next';
+import type { TFunction } from 'i18next';
 
 export interface BulkExportStartedPayload extends Message {
     command: 'bulk-export-started';
     total: number;
 }
+
+export interface BulkWarningSummaryEntry {
+    readonly diagnostic: FieldDiagnostic;
+    readonly count: number;
+}
+
+export const maxBulkWarningSummaryLength = 1000;
+
+export const formatBulkWarningSummary = (
+    entries: Iterable<BulkWarningSummaryEntry>,
+    translate?: TFunction
+): string | undefined => {
+    let summary = '';
+
+    for (const { diagnostic, count } of entries) {
+        const message = diagnosticMessage(diagnostic, translate);
+        const fragment = `${diagnostic.field}: ${message}${count > 1 ? ` (x${count})` : ''}`;
+        const candidate = summary ? `${summary}\n${fragment}` : fragment;
+
+        if (candidate.length > maxBulkWarningSummaryLength) {
+            summary = `${candidate.slice(0, maxBulkWarningSummaryLength - 3)}...`;
+            break;
+        }
+
+        summary = candidate;
+    }
+
+    return summary || undefined;
+};
 
 export default class BulkExportController {
     private readonly _context: Binding;
@@ -17,6 +52,8 @@ export default class BulkExportController {
     private _queue: number[] = [];
     private _currentIndex = 0;
     private _inFlight = false;
+    private _copyAttempt = 0;
+    private _warnings = new Map<string, BulkWarningSummaryEntry>();
     private _listener?: (
         message: any,
         sender: Browser.runtime.MessageSender,
@@ -49,13 +86,16 @@ export default class BulkExportController {
                     return false;
                 }
 
-                this._inFlight = false;
-                this._currentIndex++;
-
                 if (exported.exportError) {
                     asbError('anki/export', 'Bulk export error:', exported.exportError);
-                } else if (exported.skippedDuplicate) {
-                    this._context.subtitleController.notification({
+                    this._failCurrentExport(exported.exportError);
+                    return false;
+                }
+
+                this._addWarnings(exported.diagnostics);
+
+                if (exported.skippedDuplicate) {
+                    this._context.notification({
                         locKey: 'info.cardNotExported',
                         replacements: {
                             reason: 'Duplicate',
@@ -65,7 +105,7 @@ export default class BulkExportController {
                     this._notifyProgress();
                 }
 
-                this._sendNext();
+                this._advanceCurrentExport();
             }
 
             return false;
@@ -75,6 +115,14 @@ export default class BulkExportController {
     }
 
     unbind() {
+        this._copyAttempt++;
+        this._exporting = false;
+        this._cancelled = true;
+        this._inFlight = false;
+        this._queue = [];
+        this._currentIndex = 0;
+        this._warnings.clear();
+
         if (this._listener) {
             browser.runtime.onMessage.removeListener(this._listener);
             this._listener = undefined;
@@ -117,6 +165,7 @@ export default class BulkExportController {
         this._exporting = true;
         this._cancelled = false;
         this._inFlight = false;
+        this._warnings.clear();
 
         // Inform background (for CardPublisher state) and any UIs (e.g. SidePanel) about start and total
         const startedMessage = {
@@ -143,6 +192,7 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
+        this._flushWarnings();
 
         // Pause video to stop any ongoing recording
         this._context.pause();
@@ -155,6 +205,38 @@ export default class BulkExportController {
             src: this._context.registeredVideoSrc,
         };
         send(cancelledMessage);
+    }
+
+    private _addWarnings(diagnostics?: readonly FieldDiagnostic[]): void {
+        for (const diagnostic of diagnostics ?? []) {
+            if (diagnostic.severity !== 'warning') continue;
+
+            const key = JSON.stringify([
+                diagnostic.field,
+                diagnostic.locKey ?? null,
+                diagnostic.locParams ?? null,
+                diagnostic.subject ?? null,
+                diagnostic.message,
+            ]);
+            const existing = this._warnings.get(key);
+
+            if (existing) {
+                this._warnings.set(key, { ...existing, count: existing.count + 1 });
+            } else {
+                this._warnings.set(key, { diagnostic, count: 1 });
+            }
+        }
+    }
+
+    private _flushWarnings(): void {
+        if (this._warnings.size === 0) return;
+
+        const text = formatBulkWarningSummary(this._warnings.values(), i18n.t);
+        this._warnings.clear();
+
+        if (text !== undefined) {
+            this._context.notification({ key: 'bulk-export-warnings', severity: 'warning', text });
+        }
     }
 
     private _sendNext() {
@@ -195,10 +277,32 @@ export default class BulkExportController {
         };
 
         this._inFlight = true;
+        const attempt = ++this._copyAttempt;
         // Use Binding public wrapper to trigger the record-and-forward flow
         this._context.copySubtitleForBulk(copyMsg).catch((error) => {
             asbError('anki/export', 'Bulk export subtitle copy failed:', error);
-            this._inFlight = false;
+            if (attempt !== this._copyAttempt || !this._exporting || this._cancelled) return;
+
+            this._failCurrentExport(errorToPayload(error));
+        });
+    }
+
+    private _advanceCurrentExport(): void {
+        this._inFlight = false;
+        this._currentIndex++;
+        this._sendNext();
+    }
+
+    private _failCurrentExport(error: LocalizedErrorPayload): void {
+        this._notifyExportError(error);
+        this._advanceCurrentExport();
+    }
+
+    private _notifyExportError(error: LocalizedErrorPayload): void {
+        this._context.notification({
+            key: 'bulk-export-error',
+            severity: 'error',
+            ...fieldDiagnosticErrorNotification(error, i18n.t),
         });
     }
 
@@ -211,6 +315,7 @@ export default class BulkExportController {
         this._queue = [];
         this._currentIndex = 0;
         this._inFlight = false;
+        this._flushWarnings();
 
         const completedMessage = {
             sender: 'asbplayerv2',
@@ -227,8 +332,9 @@ export default class BulkExportController {
             return;
         }
         const total = this._queue.length;
-        const current = Math.min(this._currentIndex, total);
-        this._context.subtitleController.notification({
+        const current = Math.min(this._currentIndex + 1, total);
+        this._context.notification({
+            key: 'bulk-export-progress',
             locKey: 'info.exportedCard',
             replacements: {
                 result: `${current}/${total}`,

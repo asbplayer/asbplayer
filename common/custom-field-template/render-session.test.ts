@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContextDependency, ExprContext } from '@project/common/custom-field-template';
+import type { ContextDependency, Diagnostic, ExprContext } from '@project/common/custom-field-template';
 import { FieldMap } from '@project/common/custom-field-template/field-map';
 import { CustomFieldRenderSession } from '@project/common/custom-field-template/render-session';
 import { exprContext, subtitle } from '@project/common/custom-field-template/test-context';
 
 interface Outcome {
     value: string;
-    diagnostics: { message: string }[];
+    diagnostics: Diagnostic[];
     unresolved: readonly string[];
 }
+
+const emptyResult = { value: '', diagnostics: [], unresolved: [] };
+const valueResult = (value: string) => ({ value, diagnostics: [], unresolved: [] });
 
 interface Behavior {
     dependencies: readonly ContextDependency[];
@@ -80,9 +83,7 @@ it('renders templated fields and ignores manual fields', async () => {
     await flush();
 
     expect(session.getSnapshot()).toMatchObject({
-        values: { templated: 'value:cat' },
-        diagnostics: { templated: [] },
-        unresolved: { templated: [] },
+        fields: { templated: valueResult('value:cat') },
         pending: {},
         deferred: {},
     });
@@ -99,11 +100,9 @@ it.each(['constructor', 'toString', '__proto__'])('renders a field named %s', as
 
     const snapshot = session.getSnapshot();
 
-    expect(snapshot.values[name]).toBe('value:cat');
+    expect(snapshot.fields[name]).toEqual(valueResult('value:cat'));
     expect(snapshot.pending[name]).toBeUndefined();
-    expect(snapshot.diagnostics[name]).toEqual([]);
-    expect(snapshot.unresolved[name]).toEqual([]);
-    expect(await session.value(name).resolve()).toBe('value:cat');
+    expect(await session.value(name).resolve()).toEqual(valueResult('value:cat'));
     expect(calls).toEqual(['cat']);
 });
 
@@ -114,20 +113,18 @@ it('does not treat a manual field named constructor as templated', async () => {
     show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
     await flush();
 
-    expect(await session.value('constructor').resolve()).toBe('');
+    expect(await session.value('constructor').resolve()).toEqual(emptyResult);
 });
 
 it('does not read inherited members from snapshot records', async () => {
     const session = sessionFor();
     const snapshot = session.getSnapshot();
 
-    expect(Object.hasOwn(snapshot.values, 'toString')).toBe(false);
-    expect(snapshot.values['toString']).toBeUndefined();
-    expect(snapshot.diagnostics['constructor']).toBeUndefined();
-    expect(snapshot.unresolved['toString']).toBeUndefined();
+    expect(Object.hasOwn(snapshot.fields, 'toString')).toBe(false);
+    expect(snapshot.fields['toString']).toBeUndefined();
     expect(snapshot.pending['toString']).toBeUndefined();
     expect(snapshot.deferred['constructor']).toBeUndefined();
-    expect(await session.value('toString').resolve()).toBe('');
+    expect(await session.value('toString').resolve()).toEqual(emptyResult);
 });
 
 it('re-renders a surrounding template when the surrounding window changes', async () => {
@@ -149,7 +146,7 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
         { surroundingWindow: { subtitles: [subtitle('first', 0, 100)], cueIndex: 0 } }
     );
     await flush();
-    expect(session.getSnapshot().values).toEqual({ templated: 'first' });
+    expect(session.getSnapshot().fields).toEqual({ templated: valueResult('first') });
 
     show(
         session,
@@ -159,7 +156,37 @@ it('re-renders a surrounding template when the surrounding window changes', asyn
     await flush();
 
     expect(calls).toEqual(['first', 'second']);
-    expect(session.getSnapshot().values).toEqual({ templated: 'second' });
+    expect(session.getSnapshot().fields).toEqual({ templated: valueResult('second') });
+});
+
+it('re-renders when annotation availability changes even if dependency values stay the same', async () => {
+    const calls: boolean[] = [];
+    behaviors.set('{{ word_gloss }}', {
+        dependencies: ['word_gloss'],
+        debounceMs: 0,
+        render: async (context) => {
+            const available = context.annotationsAvailable !== false;
+            calls.push(available);
+            return {
+                value: '',
+                diagnostics: available ? [] : [{ severity: 'warning', message: 'Requires annotations' }],
+                unresolved: [],
+            };
+        },
+    });
+    const session = sessionFor();
+
+    show(session, { templated: '{{ word_gloss }}' }, { annotationsAvailable: false, word_gloss: '' });
+    await flush();
+    expect(session.getSnapshot().fields).toMatchObject({
+        templated: { diagnostics: [{ severity: 'warning', message: 'Requires annotations' }] },
+    });
+
+    show(session, { templated: '{{ word_gloss }}' }, { annotationsAvailable: true, word_gloss: '' });
+    await flush();
+
+    expect(calls).toEqual([false, true]);
+    expect(session.getSnapshot().fields).toEqual({ templated: emptyResult });
 });
 
 it('exposes unresolved values per field', async () => {
@@ -173,7 +200,7 @@ it('exposes unresolved values per field', async () => {
     show(session, { templated: '{{ prompt("x") }}' }, { card_word: '' });
     await flush();
 
-    expect(session.getSnapshot().unresolved).toEqual({ templated: ['card_word'] });
+    expect(session.getSnapshot().fields).toEqual({ templated: { ...emptyResult, unresolved: ['card_word'] } });
 });
 
 it('drops the previous unresolved list when a new render starts', async () => {
@@ -192,14 +219,14 @@ it('drops the previous unresolved list when a new render starts', async () => {
     show(session, { templated: '{{ card_word }}' }, { card_word: '' });
     requests[0].resolve({ value: '', diagnostics: [], unresolved: ['card_word'] });
     await flush();
-    expect(session.getSnapshot().unresolved).toEqual({ templated: ['card_word'] });
+    expect(session.getSnapshot().fields).toEqual({ templated: { ...emptyResult, unresolved: ['card_word'] } });
 
     show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
-    expect(session.getSnapshot().unresolved).toEqual({});
+    expect(session.getSnapshot().fields).toEqual({ templated: emptyResult });
 
     requests[1].resolve({ value: 'cat', diagnostics: [], unresolved: [] });
     await flush();
-    expect(session.getSnapshot().unresolved).toEqual({ templated: [] });
+    expect(session.getSnapshot().fields).toEqual({ templated: valueResult('cat') });
 });
 
 it('defers effectful templates until asked', async () => {
@@ -262,7 +289,7 @@ it('re-renders only when a declared dependency changes', async () => {
     await flush();
 
     expect(calls).toEqual(['cat', 'dog']);
-    expect(session.getSnapshot().values).toEqual({ templated: 'value:dog' });
+    expect(session.getSnapshot().fields).toEqual({ templated: valueResult('value:dog') });
 });
 
 it('waits for the template debounce, restarting it on each change', async () => {
@@ -301,21 +328,27 @@ it('retains the previous value while a render is in flight and discards supersed
     show(session, { templated: '{{ card_word }}' }, { card_word: 'a' });
     requests[0].resolve({ value: 'a', diagnostics: [], unresolved: [] });
     await flush();
-    expect(session.getSnapshot().values).toEqual({ templated: 'a' });
+    expect(session.getSnapshot().fields).toEqual({ templated: valueResult('a') });
 
     show(session, { templated: '{{ card_word }}' }, { card_word: 'b' });
-    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+    expect(session.getSnapshot()).toMatchObject({
+        fields: { templated: valueResult('a') },
+        pending: { templated: true },
+    });
 
     show(session, { templated: '{{ card_word }}' }, { card_word: 'c' });
     requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] });
     await flush();
 
-    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: { templated: true } });
+    expect(session.getSnapshot()).toMatchObject({
+        fields: { templated: valueResult('a') },
+        pending: { templated: true },
+    });
 
     requests[2].resolve({ value: 'c', diagnostics: [], unresolved: [] });
     await flush();
 
-    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'c' }, pending: {} });
+    expect(session.getSnapshot()).toMatchObject({ fields: { templated: valueResult('c') }, pending: {} });
 });
 
 it('does not commit a render after the values return to the value already shown', async () => {
@@ -342,7 +375,7 @@ it('does not commit a render after the values return to the value already shown'
     requests[1].resolve({ value: 'b', diagnostics: [], unresolved: [] });
     await flush();
 
-    expect(session.getSnapshot()).toMatchObject({ values: { templated: 'a' }, pending: {} });
+    expect(session.getSnapshot()).toMatchObject({ fields: { templated: valueResult('a') }, pending: {} });
 });
 
 it('reuses a cached result, including a diagnostic-only one, instead of rendering again', async () => {
@@ -352,7 +385,7 @@ it('reuses a cached result, including a diagnostic-only one, instead of renderin
         debounceMs: 0,
         render: async (context) => {
             calls.push(context.card_word);
-            return { value: '', diagnostics: [{ message: 'failed' }], unresolved: [] };
+            return { value: '', diagnostics: [{ severity: 'error', message: 'failed' }], unresolved: [] };
         },
     });
     const session = sessionFor();
@@ -366,8 +399,7 @@ it('reuses a cached result, including a diagnostic-only one, instead of renderin
 
     expect(calls).toEqual(['a', 'b']);
     expect(session.getSnapshot()).toMatchObject({
-        values: { templated: '' },
-        diagnostics: { templated: [{ message: 'failed' }] },
+        fields: { templated: { value: '', diagnostics: [{ severity: 'error', message: 'failed' }], unresolved: [] } },
     });
 });
 
@@ -395,14 +427,20 @@ it('renders again on forceRender even when nothing changed', async () => {
     expect(calls).toEqual(['cat', 'cat']);
 });
 
-it('reports compile errors as an empty value with diagnostics', () => {
+it('reports compile errors as an empty value with diagnostics', async () => {
     const session = new CustomFieldRenderSession({ compile: () => ({ ok: false, errors: ['bad template'] }) });
 
     show(session, { templated: 'whatever' }, {});
 
     expect(session.getSnapshot()).toMatchObject({
-        values: { templated: '' },
-        diagnostics: { templated: [{ message: 'bad template' }] },
+        fields: {
+            templated: { value: '', diagnostics: [{ severity: 'error', message: 'bad template' }], unresolved: [] },
+        },
+    });
+    await expect(session.value('templated').resolve()).resolves.toEqual({
+        value: '',
+        diagnostics: [{ severity: 'error', message: 'bad template' }],
+        unresolved: [],
     });
 });
 
@@ -441,7 +479,7 @@ it('compiles each source once per session', async () => {
 });
 
 describe('value for export', () => {
-    it('returns the shown value without rendering when it is current', async () => {
+    it('returns the shown result without rendering when it is current', async () => {
         const calls: string[] = [];
         behaviors.set('{{ card_word }}', recordingBehavior(calls, ['card_word']));
         const session = sessionFor();
@@ -449,8 +487,30 @@ describe('value for export', () => {
         show(session, { templated: '{{ card_word }}' }, { card_word: 'cat' });
         await flush();
 
-        await expect(session.value('templated').resolve()).resolves.toBe('value:cat');
+        await expect(session.value('templated').resolve()).resolves.toEqual(valueResult('value:cat'));
         expect(calls).toEqual(['cat']);
+    });
+
+    it('returns diagnostics and unresolved data with the resolved value', async () => {
+        behaviors.set('{{ card_word }}', {
+            dependencies: ['card_word'],
+            debounceMs: 0,
+            render: async () => ({
+                value: '',
+                diagnostics: [{ severity: 'error', message: 'failed' }],
+                unresolved: ['card_word'],
+            }),
+        });
+        const session = sessionFor();
+
+        show(session, { templated: '{{ card_word }}' }, { card_word: '' });
+        await flush();
+
+        await expect(session.value('templated').resolve()).resolves.toEqual({
+            value: '',
+            diagnostics: [{ severity: 'error', message: 'failed' }],
+            unresolved: ['card_word'],
+        });
     });
 
     it('joins a render that is already in flight', async () => {
@@ -471,7 +531,7 @@ describe('value for export', () => {
         const resolved = session.value('templated').resolve();
         requests[0].resolve({ value: 'joined', diagnostics: [], unresolved: [] });
 
-        await expect(resolved).resolves.toBe('joined');
+        await expect(resolved).resolves.toEqual(valueResult('joined'));
         expect(requests).toHaveLength(1);
     });
 
@@ -483,7 +543,7 @@ describe('value for export', () => {
 
         show(session, { templated: '{{ prompt(card_word) }}' }, { card_word: 'a' });
 
-        await expect(session.value('templated').resolve()).resolves.toBe('value:a');
+        await expect(session.value('templated').resolve()).resolves.toEqual(valueResult('value:a'));
         expect(calls).toEqual(['a']);
 
         await vi.advanceTimersByTimeAsync(2_000);
@@ -497,7 +557,7 @@ describe('value for export', () => {
 
         show(session, { templated: '{{ prompt("x") }}' }, { card_word: 'cat' });
 
-        await expect(session.value('templated').resolve()).resolves.toBe('');
+        await expect(session.value('templated').resolve()).resolves.toEqual(emptyResult);
         expect(calls).toEqual([]);
     });
 
@@ -521,7 +581,7 @@ describe('value for export', () => {
         const resolved = session.value('templated').resolve();
         requests[0].resolve({ value: 'forced', diagnostics: [], unresolved: [] });
 
-        await expect(resolved).resolves.toBe('forced');
+        await expect(resolved).resolves.toEqual(valueResult('forced'));
     });
 
     it('starts one render when several exports resolve the same field', async () => {
@@ -547,8 +607,8 @@ describe('value for export', () => {
 
         requests[0].resolve({ value: 'once', diagnostics: [], unresolved: [] });
 
-        await expect(first).resolves.toBe('once');
-        await expect(second).resolves.toBe('once');
+        await expect(first).resolves.toEqual(valueResult('once'));
+        await expect(second).resolves.toEqual(valueResult('once'));
     });
 });
 
@@ -596,6 +656,6 @@ describe('dispose', () => {
         request.resolve({ value: 'late', diagnostics: [], unresolved: [] });
         await flush();
 
-        expect(session.getSnapshot().values).toEqual({});
+        expect(session.getSnapshot().fields).toEqual({});
     });
 });

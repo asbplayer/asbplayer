@@ -389,6 +389,36 @@ export interface MobileOverlayModel {
     overlayInstanceId?: string;
 }
 
+export type NotificationStackSeverity = 'error' | 'warning' | 'info' | 'success';
+
+export interface NotificationStackUpdateAlert {
+    version: string;
+    href: string;
+}
+
+export interface NotificationStackEntry {
+    key: string;
+    severity: NotificationStackSeverity;
+    text?: string;
+    locKey?: string;
+    replacements?: Readonly<Record<string, string>>;
+    updateAlert?: NotificationStackUpdateAlert;
+    action?: { label: string };
+}
+
+export type NotificationStackEvent =
+    | { type: 'dismiss'; key: string }
+    | { type: 'action'; key: string }
+    | { type: 'hover-enter'; key: string }
+    | { type: 'hover-leave'; key: string };
+
+export interface NotificationStackModel {
+    stackId: string;
+    notifications: readonly NotificationStackEntry[];
+    anchor: 'top' | 'bottom';
+    maxWidth?: number;
+}
+
 export enum ControlType {
     timeDisplay = 0,
     subtitleOffset = 1,

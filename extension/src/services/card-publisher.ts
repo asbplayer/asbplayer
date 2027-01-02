@@ -15,6 +15,7 @@ import type { AnkiSettings, SettingsProvider } from '@project/common/settings';
 import { ankiSettingsKeys } from '@project/common/settings';
 import { v4 as uuidv4 } from 'uuid';
 import { exportCard, DuplicateNoteError } from '@project/common/integrations/anki';
+import { errorToPayload } from '@project/common/util/localized-error-payload';
 import type { CopyHistoryRepository } from '@project/common/copy-history';
 import { send, sendToTab } from '@project/extension/src/services/messaging';
 
@@ -92,7 +93,7 @@ export class CardPublisher {
 
     private async _exportCard(card: CardModel, src: string | undefined, tabId: number) {
         const ankiSettings = (await this._settingsProvider.get(ankiSettingsKeys)) as AnkiSettings;
-        const cardName = await exportCard(card, ankiSettings, 'default');
+        const { result: cardName, diagnostics } = await exportCard(card, ankiSettings, 'default');
 
         const cardExportedCommand: ExtensionToVideoCommand<CardExportedMessage> = {
             sender: 'asbplayer-extension-to-video',
@@ -100,6 +101,7 @@ export class CardPublisher {
                 ...card,
                 command: 'card-exported',
                 cardName: `${cardName}`,
+                diagnostics: diagnostics.length > 0 ? diagnostics : undefined,
             },
             src,
         };
@@ -111,8 +113,11 @@ export class CardPublisher {
         const ankiSettings = (await this._settingsProvider.get(ankiSettingsKeys)) as AnkiSettings;
 
         let cardName: string = '';
+        let diagnostics: Awaited<ReturnType<typeof exportCard>>['diagnostics'] = [];
         try {
-            cardName = await exportCard(card, ankiSettings, 'default');
+            const exported = await exportCard(card, ankiSettings, 'default');
+            cardName = String(exported.result);
+            diagnostics = exported.diagnostics;
         } catch (e) {
             if (e instanceof DuplicateNoteError) {
                 // This shouldn't be reachable right now, since we've allowed duplicate note exports.
@@ -133,7 +138,7 @@ export class CardPublisher {
                 return;
             }
             // If we're in the middle of a bulk export, a failure will hang the app.
-            // Signal an error and keep going to avoid this.
+            // Signal an error and keep going to avoid this. Failed exports omit warnings.
             const cardExportedCommand: ExtensionToVideoCommand<CardExportedMessage> = {
                 sender: 'asbplayer-extension-to-video',
                 message: {
@@ -142,7 +147,7 @@ export class CardPublisher {
                     cardName: '',
                     isBulkExport: true,
                     skippedDuplicate: false,
-                    exportError: e instanceof Error ? e.message : 'Unknown error',
+                    exportError: errorToPayload(e),
                 },
                 src,
             };
@@ -157,6 +162,7 @@ export class CardPublisher {
                 command: 'card-exported',
                 cardName: `${cardName}`,
                 isBulkExport: true,
+                diagnostics: diagnostics.length > 0 ? diagnostics : undefined,
             },
             src,
         };
@@ -167,7 +173,7 @@ export class CardPublisher {
 
     private async _updateCard(card: CardModel, src: string | undefined, tabId: number, noteId?: number) {
         const ankiSettings = (await this._settingsProvider.get(ankiSettingsKeys)) as AnkiSettings;
-        const cardName = await exportCard(
+        const { result: cardName, diagnostics } = await exportCard(
             card,
             ankiSettings,
             noteId === undefined ? 'updateLast' : 'updateSpecific',
@@ -181,6 +187,7 @@ export class CardPublisher {
                 ...card,
                 command: 'card-updated',
                 cardName: `${cardName}`,
+                diagnostics: diagnostics.length > 0 ? diagnostics : undefined,
             },
             src,
         };
@@ -231,21 +238,11 @@ export class CardPublisher {
     }
 
     private _notifyError(e: unknown, src: string | undefined, tabId: number) {
-        let message: string;
-
-        if (e instanceof Error) {
-            message = e.message;
-        } else if (typeof e === 'string') {
-            message = e;
-        } else {
-            message = String(e);
-        }
-
         const notifyErrorCommand: ExtensionToVideoCommand<NotifyErrorMessage> = {
             sender: 'asbplayer-extension-to-video',
             message: {
                 command: 'notify-error',
-                message,
+                error: errorToPayload(e),
             },
             src,
         };

@@ -46,6 +46,10 @@ const keyBindSchema = z.strictObject({
 const ankiFieldSchema = z.strictObject({
     order: z.number(),
     display: z.boolean(),
+});
+const customAnkiFieldSchema = z.strictObject({
+    order: z.number(),
+    display: z.boolean(),
     template: z.string().optional(),
 });
 
@@ -216,7 +220,7 @@ export const settingsSchema = z
             track2: ankiFieldSchema,
             track3: ankiFieldSchema,
         }),
-        customAnkiFieldSettings: z.record(z.string(), ankiFieldSchema),
+        customAnkiFieldSettings: z.record(z.string(), customAnkiFieldSchema),
         subtitleSize: z.number(),
         subtitleColor: z.string(),
         subtitleThickness: z.number(),
@@ -505,8 +509,12 @@ export const exportSettings = (settings: AsbplayerSettings) => {
     );
 };
 
-export const validateSettings = (settings: any, fillSource: AsbplayerSettings = defaultSettings) => {
-    const copy = omitPaths(settings, [...validationIgnorePaths, ...deprecatedPaths]);
+export const validateSettings = (
+    settings: any,
+    fillSource: AsbplayerSettings = defaultSettings,
+    additionalOmitPaths: readonly IgnorePath[] = []
+) => {
+    const copy = omitPaths(settings, [...validationIgnorePaths, ...deprecatedPaths, ...additionalOmitPaths]);
 
     // ensureConsistencyOnRead migrates settings from old asbplayer versions.
     // It assumes the incoming data is valid, so it's possible for garbage data

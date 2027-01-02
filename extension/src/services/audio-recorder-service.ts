@@ -16,6 +16,7 @@ import type {
     RecordedMedia,
 } from '@project/extension/src/services/audio-recorder-delegate';
 import { v4 as uuidv4 } from 'uuid';
+import { errorToPayload } from '@project/common/util/localized-error-payload';
 import { sendToTab } from '@project/extension/src/services/messaging';
 
 interface Requester {
@@ -227,7 +228,7 @@ export default class AudioRecorderService {
             sender: 'asbplayer-extension-to-video',
             message: {
                 command: 'notify-error',
-                message: message,
+                error: errorToPayload(message),
             },
             src,
         };

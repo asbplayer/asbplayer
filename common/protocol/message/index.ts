@@ -15,6 +15,8 @@ import type {
     TokenStatus,
 } from '@project/common/settings';
 import type { GenericParseType, GlobalState, OnlineSubtitleSourceConfig } from '@project/common/global-state';
+import type { FieldDiagnostic } from '@project/common/custom-field-template/diagnostics';
+import type { LocalizedErrorPayload } from '@project/common/util/localized-error-payload';
 import type { DictionaryStatisticsSnapshot } from '@project/common/dictionary-statistics';
 import type {
     RectModel,
@@ -29,6 +31,8 @@ import type {
     CardModel,
     CardTextFieldValues,
     MobileOverlayModel,
+    NotificationStackModel,
+    NotificationStackEvent,
     VideoTabModel,
     CopyHistoryItem,
     AnkiDialogSettings,
@@ -262,6 +266,7 @@ export interface TakeScreenshotToVideoPlayerMessage extends Message {
 export interface CardUpdatedMessage extends Message, CardModel {
     readonly command: 'card-updated';
     readonly cardName: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface CardUpdatedDialogMessage extends Message {
@@ -273,7 +278,8 @@ export interface CardExportedMessage extends Message, CardModel {
     readonly cardName: string;
     readonly isBulkExport?: boolean;
     readonly skippedDuplicate?: boolean;
-    readonly exportError?: string;
+    readonly exportError?: LocalizedErrorPayload;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface CardExportedDialogMessage extends Message {
@@ -650,6 +656,7 @@ export interface AnkiUiBridgeExportedMessage extends Message {
     readonly mode: AnkiExportMode;
     /** Note id from AnkiConnect, when it returned one. */
     readonly result?: string;
+    readonly diagnostics?: readonly FieldDiagnostic[];
 }
 
 export interface VideoDataUiBridgeConfirmMessage extends Message {
@@ -830,10 +837,16 @@ export interface ExtensionVersionMessage extends Message {
     browserFeatures?: BrowserFeatures;
 }
 
+export interface AlertMessageNotification {
+    readonly severity: string;
+    readonly message: string;
+}
+
 export interface AlertMessage extends Message {
     readonly command: 'alert';
     readonly severity: string;
     readonly message: string;
+    readonly notifications?: readonly AlertMessageNotification[];
 }
 
 export interface VideoSelectModeConfirmMessage extends Message {
@@ -1003,7 +1016,7 @@ export interface DownloadAudioMessage extends Message, CardModel {
 
 export interface NotifyErrorMessage extends Message {
     readonly command: 'notify-error';
-    readonly message: string;
+    readonly error: LocalizedErrorPayload;
 }
 
 export interface RequestMobileOverlayModelMessage extends Message {
@@ -1016,14 +1029,31 @@ export interface UpdateMobileOverlayModelMessage extends Message {
     readonly model: MobileOverlayModel;
 }
 
-export interface CurrentTabMessage extends Message {
-    readonly command: 'current-tab';
+export interface RequestNotificationStackModelMessage extends Message {
+    readonly command: 'request-notification-stack-model';
+    readonly stackId: string;
 }
 
-export interface NotificationDialogMessage extends Message {
-    readonly command: 'notification-dialog';
-    readonly titleLocKey: string;
-    readonly messageLocKey: string;
+export interface UpdateNotificationStackModelMessage extends Message {
+    readonly command: 'update-notification-stack-model';
+    readonly model: NotificationStackModel;
+}
+
+export interface NotificationStackEventMessage extends Message {
+    readonly command: 'notification-stack-event';
+    readonly stackId: string;
+    readonly event: NotificationStackEvent;
+}
+
+export interface NotificationStackResizeMessage extends Message {
+    readonly command: 'notification-stack-resize';
+    readonly stackId: string;
+    readonly width: number;
+    readonly height: number;
+}
+
+export interface CurrentTabMessage extends Message {
+    readonly command: 'current-tab';
 }
 
 export interface HiddenMessage extends Message {

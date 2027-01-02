@@ -24,6 +24,7 @@ import {
 } from '@project/common/settings';
 import { isTrackAutoCopyable } from '@project/common/util/bitset';
 import { exportSettings, mergeImportedSettings, validateSettings } from '@project/common/settings/import-export';
+import type { IgnorePath } from '@project/common/settings/import-export';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SubtitleHtml } from '@project/common/model';
@@ -62,6 +63,7 @@ interface Props {
     onImportSettings?: () => void;
     extensionInstalled?: boolean;
     extensionSupportsAutoCopyableTrackSetting?: boolean;
+    extensionSupportsCustomFieldTemplates?: boolean;
     extensionOwnsWebSocketClient?: boolean;
     supportsSubtitleListCustomization: boolean;
     supportsPlaybackEngine: boolean;
@@ -77,6 +79,7 @@ const MiscSettingTab: React.FC<Props> = ({
     onImportSettings,
     extensionInstalled,
     extensionSupportsAutoCopyableTrackSetting,
+    extensionSupportsCustomFieldTemplates,
     extensionOwnsWebSocketClient,
     supportsSubtitleListCustomization,
     supportsPlaybackEngine,
@@ -170,7 +173,15 @@ const MiscSettingTab: React.FC<Props> = ({
             }
 
             const importedSettings = JSON.parse(await file.text());
-            const validatedSettings = validateSettings(mergeImportedSettings(importedSettings, settings), settings);
+            const omitPaths: IgnorePath[] =
+                extensionInstalled && !extensionSupportsCustomFieldTemplates
+                    ? [['customAnkiFieldSettings', '*', 'template']]
+                    : [];
+            const validatedSettings = validateSettings(
+                mergeImportedSettings(importedSettings, settings),
+                settings,
+                omitPaths
+            );
             onSettingsChanged(validatedSettings);
         } catch (e) {
             asbError('settings/import', e);
@@ -180,7 +191,7 @@ const MiscSettingTab: React.FC<Props> = ({
                 input.value = '';
             }
         }
-    }, [onSettingsChanged, settings]);
+    }, [extensionInstalled, extensionSupportsCustomFieldTemplates, onSettingsChanged, settings]);
 
     const handleImportSettings = useCallback(() => {
         if (onImportSettings) {

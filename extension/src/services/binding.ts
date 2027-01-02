@@ -15,6 +15,7 @@ import {
     clampMediaTimestamp,
     errorMessageFromVideo,
     extractText,
+    formatOffset,
     sourceString,
     subtitleTimestampWithDelay,
     surroundingSubtitlesAroundInterval,
@@ -26,6 +27,7 @@ import {
 } from '@project/common/playback/controllers/playback-mode-controller';
 import type {
     PlaybackModeNotificationFormatOptions,
+    PlaybackModeNotificationText,
     PlayModeTransition,
 } from '@project/common/playback/controllers/playback-mode-controller';
 import type { SubtitleOffsetOptions } from '@project/common/playback/playback-engine';
@@ -59,7 +61,6 @@ import type {
     ExtensionSyncMessage,
     LoadableSubtitleTrack,
     ImageCaptureParams,
-    NotificationDialogMessage,
     OffsetFromVideoMessage,
     NotifyErrorMessage,
     OffsetToVideoMessage,
@@ -126,7 +127,7 @@ import ControlsController from '@project/extension/src/controllers/controls-cont
 import DragController from '@project/extension/src/controllers/drag-controller';
 import { MobileGestureController } from '@project/extension/src/controllers/mobile-gesture-controller';
 import { MobileVideoOverlayController } from '@project/extension/src/controllers/mobile-video-overlay-controller';
-import NotificationController from '@project/extension/src/controllers/notification-controller';
+import NotificationDialogController from '@project/extension/src/controllers/notification-dialog-controller';
 import SubtitleController from '@project/extension/src/controllers/subtitle-controller';
 import BulkExportController from '@project/extension/src/controllers/bulk-export-controller';
 import VideoDataSyncController from '@project/extension/src/controllers/video-data-sync-controller';
@@ -137,7 +138,6 @@ import { ExtensionSettingsStorage } from '@project/extension/src/services/extens
 import { i18nInit } from '@project/extension/src/services/i18n';
 import i18n from 'i18next';
 import KeyBindings from '@project/extension/src/services/key-bindings';
-import { shouldShowUpdateAlert } from '@project/extension/src/services/update-alert';
 import { bufferToBase64 } from '@project/common/util/base64';
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import { DictionaryProvider } from '@project/common/dictionary-db/dictionary-provider';
@@ -152,6 +152,12 @@ import type { PageBindingBehavior } from '@project/extension/src/services/bindin
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
+import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-views';
+import type { NotificationInput } from '@project/extension/src/services/notification-stack-controller';
+import { fieldDiagnosticErrorNotification } from '@project/common/custom-field-template';
+import type { FieldDiagnostic } from '@project/common/custom-field-template';
+import { ankiExportNotifications } from '@project/common/integrations/anki';
+import type { AnkiExportNotificationInput } from '@project/common/integrations/anki';
 
 enum RecordingState {
     requested,
@@ -181,6 +187,7 @@ export interface BindingOptions {
     readonly frameId?: string;
     readonly videoSrcChangesIndicateNewVideo: boolean;
     readonly pageBehavior?: PageBindingBehavior;
+    readonly onSubtitlesSynced?: () => void;
 }
 
 const subtitleParsingSettingsKeys = [
@@ -239,7 +246,10 @@ export default class Binding {
     readonly controlsController: ControlsController;
     readonly dragController: DragController;
     readonly ankiUiController: AnkiUiController;
-    readonly notificationController: NotificationController;
+    readonly notificationDialogController: NotificationDialogController;
+    readonly bindingNotificationStack: BindingNotificationStack;
+    private readonly _onSubtitlesSynced?: () => void;
+    private _resumeNotificationKey?: string;
     readonly mobileVideoOverlayController: MobileVideoOverlayController;
     readonly mobileGestureController: MobileGestureController;
     readonly keyBindings: KeyBindings;
@@ -306,7 +316,9 @@ export default class Binding {
         this.dragController = new DragController(video);
         this.keyBindings = new KeyBindings();
         this.ankiUiController = new AnkiUiController();
-        this.notificationController = new NotificationController(this);
+        this.notificationDialogController = new NotificationDialogController(this);
+        this.bindingNotificationStack = new BindingNotificationStack({ video: this.video });
+        this._onSubtitlesSynced = options.onSubtitlesSynced;
         this.mobileVideoOverlayController = new MobileVideoOverlayController(this, OffsetAnchor.top);
         this.subtitleController.onOffsetChange = (offset) => {
             if (this._subtitleSource !== undefined) this._subtitleSource.offset = offset;
@@ -443,13 +455,14 @@ export default class Binding {
 
     private notifyPlaybackRate(options: ReturnType<PlaybackEngine<IndexedSubtitleModel>['playbackRateChanged']>) {
         if (!options?.notify) return;
-        this.subtitleController.notification(options.notification);
+        this.notification(options.notification);
     }
 
     cycleAutoPauseResumeMode(): void {
         const notification = this.playbackEngine.cycleAutoPauseResumeMode();
         if (notification === undefined) return;
-        this.subtitleController.notification({
+        this.notification({
+            key: notification.key,
             locKey: notification.locKey,
             replacements: { value: i18n.t(notification.valueLocKey) },
         });
@@ -458,7 +471,8 @@ export default class Binding {
     toggleSubtitleVisibility(): void {
         const notification = this.playbackEngine.toggleSubtitleVisibility();
         if (notification === undefined) return;
-        this.subtitleController.notification({
+        this.notification({
+            key: notification.key,
             locKey: notification.locKey,
             replacements: { value: i18n.t(notification.valueLocKey) },
         });
@@ -467,40 +481,82 @@ export default class Binding {
     private _handlePlaybackModesChanged(
         transition: PlayModeTransition,
         options: Omit<PlaybackModeNotificationFormatOptions, 'summarySeparator'> = {}
-    ): string | undefined {
+    ): PlaybackModeNotificationText[] {
         this._notifyPlaybackModes(transition.modes);
-        if (!transition.added.size && !transition.removed.size) return;
+        if (!transition.added.size && !transition.removed.size) return [];
         this.mobileVideoOverlayController.setPlaybackModes(transition.modes);
         void this.mobileVideoOverlayController.updateModel();
-        return formatPlaybackModeNotifications(transition, {
-            ...options,
-            summarySeparator: ':\n',
-        })
-            .map((notification) =>
-                typeof notification.text === 'string' ? notification.text : notification.text(i18n.t)
-            )
-            .join('\n');
+        return formatPlaybackModeNotifications(transition, options);
+    }
+
+    private _notifyPlaybackModeNotifications(
+        notifications: readonly PlaybackModeNotificationText[],
+        autoHideDuration?: number
+    ): void {
+        this.notifications(
+            notifications.map((notification) => ({
+                key: notification.key,
+                text: typeof notification.text === 'string' ? notification.text : notification.text(i18n.t),
+                ...(autoHideDuration === undefined ? {} : { autoHideDuration }),
+            }))
+        );
     }
 
     subtitleFileName(track: number = 0) {
         return this.subtitleController.subtitleFileNames?.[track] ?? '';
     }
 
-    notifyCardResult(command: 'card-exported' | 'card-updated' | 'card-saved', result: string) {
+    notifyAnkiExport({ mode, result, diagnostics }: AnkiExportNotificationInput) {
+        this.notifications(ankiExportNotifications({ mode, result, diagnostics }, i18n.t));
+
+        if (mode !== 'gui' && result !== undefined && result !== null && String(result) !== '') {
+            this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+        }
+    }
+
+    notifyCardResult(
+        command: 'card-exported' | 'card-updated' | 'card-saved',
+        result: string,
+        diagnostics?: readonly FieldDiagnostic[]
+    ) {
         if (command === 'card-saved') {
-            this.subtitleController.notification(
-                this.copyToClipboardOnMine
+            this.notification({
+                severity: 'success',
+                ...(this.copyToClipboardOnMine
                     ? { locKey: 'info.copiedSubtitle2', replacements: { result } }
-                    : { locKey: 'info.savedTimestamp', replacements: { timestamp: result } }
-            );
+                    : { locKey: 'info.savedTimestamp', replacements: { timestamp: result } }),
+            });
             return;
         }
 
-        this.subtitleController.notification({
-            locKey: command === 'card-updated' ? 'info.updatedCard' : 'info.exportedCard',
-            replacements: { result },
+        this.notifyAnkiExport({
+            mode: command === 'card-updated' ? 'updateLast' : 'default',
+            result,
+            diagnostics,
         });
-        this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+    }
+
+    notification(input: Omit<NotificationInput, 'evictionExempt'>): string | undefined {
+        return this.notifications([input])[0];
+    }
+
+    notifications(inputs: readonly Omit<NotificationInput, 'evictionExempt'>[]): string[] {
+        const normalized = inputs
+            .filter((input) => Boolean(input.text || input.locKey || input.updateAlert))
+            .map((input) => ({
+                ...input,
+                ...(input.text
+                    ? { locKey: undefined, replacements: undefined }
+                    : input.locKey
+                      ? { text: undefined }
+                      : {}),
+            }));
+
+        if (normalized.length === 0) {
+            return [];
+        }
+
+        return this.bindingNotificationStack.notifyAll(normalized);
     }
 
     private get _imageCaptureParams(): ImageCaptureParams {
@@ -639,25 +695,38 @@ export default class Binding {
                 },
                 playbackPositionChanged: (position, ready) => {
                     if (position === undefined) {
-                        this.notificationController.hide();
-                        this.notificationController.onAction = undefined;
-                        this.notificationController.onClose = undefined;
-                        this.notificationController.onTimeout = undefined;
+                        if (this._resumeNotificationKey !== undefined) {
+                            this.bindingNotificationStack.clearEntry(this._resumeNotificationKey);
+                            this._resumeNotificationKey = undefined;
+                        }
                         return;
                     }
-                    this.notificationController.onClose = () => this.playbackEngine.dismissPlaybackPosition();
-                    this.notificationController.onTimeout = () => {
-                        if (ready) this.playbackEngine.dismissPlaybackPosition();
-                    };
-                    this.notificationController.onAction = () => {
-                        void this.playbackEngine.resumePlaybackPosition();
-                    };
-                    void this.notificationController.showSnackbar('info.resumePlaybackPrompt', {
-                        actionLocKey: 'info.resumePlaybackButton',
+
+                    this._resumeNotificationKey = this.notification({
+                        key: 'resume-playback-position',
+                        severity: 'info',
+                        locKey: 'info.resumePlaybackPrompt',
                         replacements: {
                             time: timeDurationDisplay(position, position, false),
                         },
+                        autoHideDuration: 6000,
+                        pauseOnHover: true,
+                        action: {
+                            label: i18n.t('info.resumePlaybackButton'),
+                            onAction: () => {
+                                void this.playbackEngine.resumePlaybackPosition();
+                            },
+                        },
+                        onDismiss: () => {
+                            this.playbackEngine.dismissPlaybackPosition();
+                            this._resumeNotificationKey = undefined;
+                        },
+                        onTimeout: () => {
+                            if (ready) this.playbackEngine.dismissPlaybackPosition();
+                            this._resumeNotificationKey = undefined;
+                        },
                     });
+                    this.pause();
                 },
                 saveSettings: (settings) => {
                     void this.settings
@@ -673,20 +742,25 @@ export default class Binding {
                         })
                         .catch((error) => asbError('video/binding', error));
                 },
-                settingChangeBlocked: (settingLocKey) =>
-                    this.subtitleController.notification({
-                        text: formatRecipeSettingLockedNotification(settingLocKey).text(i18n.t),
-                    }),
+                settingChangeBlocked: (settingLocKey) => {
+                    const notification = formatRecipeSettingLockedNotification(settingLocKey);
+                    this.notification({
+                        key: notification.key,
+                        text: notification.text(i18n.t),
+                    });
+                },
                 recipeChanged: (name, transition) => {
                     this._handlePlaybackModesChanged(transition);
                     if (!this.synced || this.subtitleController.subtitles.length === 0) return;
-                    this.subtitleController.notification({
-                        text: formatRecipeNotification(name).text(i18n.t),
+                    const notification = formatRecipeNotification(name);
+                    this.notification({
+                        key: notification.key,
+                        text: notification.text(i18n.t),
                     });
                 },
                 playbackModesChanged: (transition) => {
-                    const notification = this._handlePlaybackModesChanged(transition);
-                    if (notification) this.subtitleController.notification({ text: notification });
+                    const notifications = this._handlePlaybackModesChanged(transition);
+                    this._notifyPlaybackModeNotifications(notifications);
                 },
                 initialPlaybackSettingsChanged: (settings) => {
                     asbTrace('playback/binding', 'Applying initial playback settings to media owner', {
@@ -697,24 +771,38 @@ export default class Binding {
                     if (this.subtitleController.subtitles.length > 0) {
                         this._notifySubtitleOffset(settings.subtitleOffset);
                     }
-                    const notifications = settings.notifications.offsetAndRate.map((notification) =>
+                    const notifications: Omit<NotificationInput, 'evictionExempt'>[] = [];
+                    const offsetAndRate = settings.notifications.offsetAndRate.map((notification) =>
                         notification.type === 'message'
                             ? notification.message
                             : i18n.t(notification.notification.locKey, notification.notification.replacements)
                     );
-                    const playbackMode = this._handlePlaybackModesChanged(settings.playbackModeTransition, {
-                        includeTransition: false,
-                    });
-                    if (playbackMode) notifications.push(playbackMode);
-                    if (settings.recipeName !== null) {
-                        notifications.push(formatRecipeNotification(settings.recipeName).text(i18n.t));
-                    }
-                    if (notifications.length) {
-                        this.subtitleController.notification({
-                            text: notifications.join(playbackModeNotificationJoin),
+                    if (offsetAndRate.length > 0) {
+                        notifications.push({
+                            text: offsetAndRate.join(playbackModeNotificationJoin),
                             autoHideDuration: settings.autoHideDuration,
                         });
                     }
+                    const playbackModeNotifications = this._handlePlaybackModesChanged(
+                        settings.playbackModeTransition,
+                        { includeTransition: false }
+                    );
+                    notifications.push(
+                        ...playbackModeNotifications.map((notification) => ({
+                            key: notification.key,
+                            text: typeof notification.text === 'string' ? notification.text : notification.text(i18n.t),
+                            autoHideDuration: settings.autoHideDuration,
+                        }))
+                    );
+                    if (settings.recipeName !== null) {
+                        const notification = formatRecipeNotification(settings.recipeName);
+                        notifications.push({
+                            key: notification.key,
+                            text: notification.text(i18n.t),
+                            autoHideDuration: settings.autoHideDuration,
+                        });
+                    }
+                    this.notifications(notifications);
                 },
                 onError: (error) => asbError('video/binding', 'Playback plan update failed', error),
             },
@@ -1177,7 +1265,19 @@ export default class Binding {
                             | CardExportedMessage
                             | CardSavedMessage;
 
-                        this.notifyCardResult(cardMessage.command, cardMessage.cardName);
+                        const bulk = cardMessage.command === 'card-exported' && cardMessage.isBulkExport === true;
+                        if (bulk) {
+                            // BulkExportController notifies progress already
+                            if (!cardMessage.exportError && !cardMessage.skippedDuplicate) {
+                                this.subtitleController.subtitleAnnotations.ankiCardWasModified();
+                            }
+                        } else {
+                            this.notifyCardResult(
+                                cardMessage.command,
+                                cardMessage.cardName,
+                                cardMessage.command === 'card-saved' ? undefined : cardMessage.diagnostics
+                            );
+                        }
 
                         this.ankiUiSavedState = {
                             ...cardMessage,
@@ -1224,9 +1324,10 @@ export default class Binding {
                     }
                     case 'notify-error': {
                         const notifyErrorMessage = request.message as NotifyErrorMessage;
-                        this.subtitleController.notification({
-                            locKey: 'info.error',
-                            replacements: { message: notifyErrorMessage.message },
+                        this.bindingNotificationStack.setSuppressed(false);
+                        this.notification({
+                            severity: 'error',
+                            ...fieldDiagnosticErrorNotification(notifyErrorMessage.error, i18n.t),
                         });
                         break;
                     }
@@ -1282,9 +1383,7 @@ export default class Binding {
                         break;
                     case 'screenshot-taken': {
                         const screenshotTakenMessage = request.message as ScreenshotTakenMessage;
-                        this.controlsController.show();
-                        this.subtitleController.forceHideSubtitles = false;
-                        this.mobileVideoOverlayController.forceHide = false;
+                        this.restoreAfterScreenshot();
 
                         if (!this.recordingMedia && screenshotTakenMessage.ankiUiState) {
                             void this.ankiUiController.showAfterRetakingScreenshot(
@@ -1298,18 +1397,18 @@ export default class Binding {
                         // ignore
                         break;
                     case 'request-active-tab-permission':
-                        this.notificationController.onClose = () => {
+                        this.notificationDialogController.onClose = () => {
                             this._notifyRequestingActiveTabPermission(false);
                         };
-                        void this.notificationController.show(
+                        void this.notificationDialogController.show(
                             'activeTabPermissionRequest.title',
                             'activeTabPermissionRequest.prompt'
                         );
                         this._notifyRequestingActiveTabPermission(true);
                         break;
                     case 'granted-active-tab-permission':
-                        if (this.notificationController.showing) {
-                            void this.notificationController.show(
+                        if (this.notificationDialogController.showing) {
+                            void this.notificationDialogController.show(
                                 'activeTabPermissionRequest.grantedTitle',
                                 'activeTabPermissionRequest.grantedPrompt'
                             );
@@ -1392,14 +1491,6 @@ export default class Binding {
                                 sendResponse(errorResponse);
                             });
                         return true;
-                    }
-                    case 'notification-dialog': {
-                        const notificationDialogMessage = request.message as NotificationDialogMessage;
-                        void this.notificationController.show(
-                            notificationDialogMessage.titleLocKey,
-                            notificationDialogMessage.messageLocKey
-                        );
-                        break;
                     }
                 }
 
@@ -1498,12 +1589,14 @@ export default class Binding {
             this.subtitleController.subtitleAnnotations.settingsUpdated(currentSettings, { force: false });
         }
         this.subtitleController.setSubtitleSettings(currentSettings);
+        this.bindingNotificationStack.setAnchor(currentSettings.subtitleAlignment === 'bottom' ? 'top' : 'bottom');
 
         if (convertNetflixRubyChanged || subtitleHtmlChanged) {
             this.subtitleController.cacheHtml();
         }
 
         this.subtitleController.refresh();
+        this.bindingNotificationStack.refresh();
 
         this.videoDataSyncController.updateSettings(currentSettings);
         this.ankiUiController.updateSettings(
@@ -1612,12 +1705,14 @@ export default class Binding {
 
         this.playbackEngine.unbind();
         this.subtitleController.unbind();
+        this.bindingNotificationStack.dispose();
+        this._resumeNotificationKey = undefined;
         this.dragController.unbind();
         this.keyBindings.unbind();
         this.videoDataSyncController.unbind();
         this.mobileVideoOverlayController.unbind();
         this.mobileGestureController.unbind();
-        this.notificationController.unbind();
+        this.notificationDialogController.unbind();
         this.bulkExportController.unbind();
         this.subscribed = false;
 
@@ -1689,6 +1784,7 @@ export default class Binding {
 
         if (recordMedia && this.recordingMedia) {
             // In case recording state changed during the await above
+            if (this.cleanScreenshot && !this.recordingMediaWithScreenshot) this.restoreAfterScreenshot();
             return;
         }
 
@@ -1702,15 +1798,21 @@ export default class Binding {
             this.recordingMediaStartedTimestamp = this.currentTimeMs;
             this.recordingMediaWithScreenshot = takeScreenshot;
 
-            // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
-            // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
-            if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
-                animatedWebpArmed = await this._armAnimatedWebpCapture();
-            }
+            try {
+                // Negotiate and open the tab-capture stream before seeking, so it's already flowing by the
+                // time playback resumes at the padding-adjusted start (see animated-webp-capture.ts).
+                if (takeScreenshot && this.mediaFragmentFormat === 'webp' && !isFirefoxBuild) {
+                    animatedWebpArmed = await this._armAnimatedWebpCapture();
+                }
 
-            const start = Math.max(0, subtitle.start - this.audioPaddingStart);
-            await this.seek(start);
-            await this.play();
+                const start = Math.max(0, subtitle.start - this.audioPaddingStart);
+                await this.seek(start);
+                await this.play();
+            } catch (error) {
+                this._resetRecordingState();
+                if (takeScreenshot && this.cleanScreenshot) this.restoreAfterScreenshot();
+                throw error;
+            }
         }
 
         if (this.alwaysUseSubtitleForSentence || !text || subtitle.text.includes(text.trim())) {
@@ -1791,6 +1893,12 @@ export default class Binding {
                 await this._prepareScreenshot();
             }
 
+            if (this.recordMedia && this.recordingMedia) {
+                // In case recording state changed during the await above
+                if (this.cleanScreenshot && !this.recordingMediaWithScreenshot) this.restoreAfterScreenshot();
+                return;
+            }
+
             const timestamp = this.currentTimeMs;
 
             if (this.recordMedia) {
@@ -1802,7 +1910,13 @@ export default class Binding {
                 this.recordingCardId = cardId;
 
                 if (this.video.paused) {
-                    await this.play();
+                    try {
+                        await this.play();
+                    } catch (error) {
+                        this._resetRecordingState();
+                        if (this.takeScreenshot && this.cleanScreenshot) this.restoreAfterScreenshot();
+                        throw error;
+                    }
                 }
             }
 
@@ -1837,9 +1951,24 @@ export default class Binding {
         );
     }
 
+    private _resetRecordingState() {
+        this.recordingState = RecordingState.notRecording;
+        this.recordingPostMineAction = undefined;
+        this.recordingCardId = undefined;
+        this.recordingMediaStartedTimestamp = undefined;
+        this.recordingMediaWithScreenshot = false;
+    }
+
+    restoreAfterScreenshot() {
+        this.controlsController.show();
+        this.subtitleController.forceHideSubtitles = false;
+        this.mobileVideoOverlayController.forceHide = false;
+        this.bindingNotificationStack.setSuppressed(false);
+    }
+
     async _prepareScreenshot() {
         if (this.cleanScreenshot) {
-            this.notificationController.hide();
+            this.bindingNotificationStack.setSuppressed(true);
             this.subtitleController.forceHideSubtitles = true;
             this.mobileVideoOverlayController.forceHide = true;
             await this.controlsController.hide();
@@ -2195,7 +2324,7 @@ export default class Binding {
                 loadId: update.loadId,
                 error: update.error,
             });
-            this.subtitleController.notification({ locKey: 'info.error', replacements: { message: update.error } });
+            this.notification({ severity: 'error', locKey: 'info.error', replacements: { message: update.error } });
         }
         void this.mobileVideoOverlayController.updateModel();
         return true;
@@ -2225,7 +2354,11 @@ export default class Binding {
         );
         this.subtitlesChanged();
 
-        this.subtitleController.showLoadedMessage(nonEmptyTrackIndexes);
+        this.notification({
+            key: 'subtitle-load',
+            text: this._buildSubtitlesLoadedMessage(nonEmptyTrackIndexes),
+        });
+
         this.ankiUiSavedState = undefined;
         this._synced = true;
         this._syncedTimestamp = Date.now();
@@ -2243,7 +2376,7 @@ export default class Binding {
                 .get(['streamingDisplaySubtitles', 'keyBindSet'])
                 .then(({ streamingDisplaySubtitles, keyBindSet }) => {
                     if (!streamingDisplaySubtitles && keyBindSet.toggleSubtitles.keys) {
-                        this.subtitleController.notification({
+                        this.notification({
                             locKey: 'info.toggleSubtitlesShortcut',
                             replacements: {
                                 keys: keyBindSet.toggleSubtitles.keys,
@@ -2254,13 +2387,7 @@ export default class Binding {
                 .catch((error) => asbError('video/binding', 'Failed to check subtitle display settings:', error));
         }
 
-        void shouldShowUpdateAlert()
-            .then(async (shouldShowUpdateAlert) => {
-                if (shouldShowUpdateAlert) {
-                    await this.notificationController.updateAlert(browser.runtime.getManifest().version);
-                }
-            })
-            .catch((error) => asbError('video/binding', 'Failed to show the update alert:', error));
+        this._onSubtitlesSynced?.();
     }
 
     private _playbackPositionKeys(nonEmptyTrackIndexes: number[], subtitleFileNames: string[]): string[] {
@@ -2273,6 +2400,42 @@ export default class Binding {
             if (!nonEmptyTrackIndex.includes(subtitle.track)) nonEmptyTrackIndex.push(subtitle.track);
         }
         return nonEmptyTrackIndex;
+    }
+
+    private _buildSubtitlesLoadedMessage(nonEmptyTrackIndexes: number[]) {
+        const subtitleFileNames = this.subtitleController.subtitleFileNames;
+
+        if (subtitleFileNames === undefined) {
+            return undefined;
+        }
+
+        const nonEmptySubtitleFileNames: string[] = [];
+
+        if (nonEmptyTrackIndexes.length > 0) {
+            for (let i = 0; i < nonEmptyTrackIndexes.length; i++) {
+                nonEmptySubtitleFileNames.push(subtitleFileNames[nonEmptyTrackIndexes[i]]);
+            }
+        }
+
+        const parts: string[] = [];
+
+        if (nonEmptySubtitleFileNames.length === 0) {
+            parts.push(subtitleFileNames[0]);
+        } else {
+            for (const n of nonEmptySubtitleFileNames) parts.push(n);
+        }
+
+        const subtitles = this.subtitleController.subtitles;
+
+        if (subtitles.length > 0) {
+            const offset = subtitles[0].start - subtitles[0].originalStart;
+
+            if (offset !== 0) {
+                parts.push(formatOffset(offset));
+            }
+        }
+
+        return parts.join('\n');
     }
 
     private _resetSubtitles() {

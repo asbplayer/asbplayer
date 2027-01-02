@@ -54,6 +54,7 @@ interface SelectableSettingProps extends React.DetailedHTMLProps<React.HTMLAttri
     onOpen?: () => void;
     onOpenCustomFieldTemplate?: () => void;
     extensionSupportsCustomFieldTemplates?: boolean;
+    validationError?: string;
 }
 
 const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(function SelectableSetting(
@@ -71,6 +72,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
         onOpen,
         onOpenCustomFieldTemplate,
         extensionSupportsCustomFieldTemplates,
+        validationError,
         ...props
     },
     ref
@@ -96,7 +98,11 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
     };
 
     const className = display === false ? `${classes.root} ${classes.hidden}` : classes.root;
-    const error = selections !== undefined && value !== '' && !selections.includes(value);
+    const missingFieldError =
+        selections !== undefined && value !== '' && !selections.includes(value)
+            ? t('settings.missingFieldError', { field: value })
+            : undefined;
+    const error = validationError !== undefined || missingFieldError !== undefined;
 
     return (
         <div ref={ref} className={className} {...props}>
@@ -107,7 +113,7 @@ const AnkiSelect = React.forwardRef<HTMLDivElement, SelectableSettingProps>(func
                 onChange={(e) => onValueChange(e.target.value)}
                 fullWidth
                 error={error}
-                helperText={error ? t('settings.missingFieldError', { field: value }) : ''}
+                helperText={validationError ?? missingFieldError ?? ''}
                 color="primary"
                 slotProps={{
                     input: {

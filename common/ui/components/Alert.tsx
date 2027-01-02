@@ -3,8 +3,9 @@ import { makeStyles } from '@mui/styles';
 import MuiAlert from '@mui/material/Alert';
 import type { AlertColor } from '@mui/material/Alert';
 import Grow from '@mui/material/Grow';
-import { remove, update } from '@project/common/app/ui/components/notification-stack';
-import type { Stack } from '@project/common/app/ui/components/notification-stack';
+import IconButton from '@mui/material/IconButton';
+import CloseIcon from '@mui/icons-material/Close';
+import { deduplicateByKey, NotificationStack } from '@project/common/notifications';
 import LogoIcon from '@project/common/ui/components/LogoIcon';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -48,6 +49,85 @@ export function AlertStack({ anchor, children }: AlertStackProps) {
     return <div className={`${classes.stack} ${anchorClass}`}>{children}</div>;
 }
 
+export interface AlertItemProps {
+    open: boolean;
+    severity: AlertColor | undefined;
+    useAppLogo: boolean;
+    dismissible?: boolean;
+    action?: React.ReactNode;
+    onClose?: () => void;
+    onExited?: () => void;
+    onMouseEnter?: () => void;
+    onMouseLeave?: () => void;
+    onFocus?: () => void;
+    onBlur?: () => void;
+    children: React.ReactNode;
+}
+
+export function AlertItem({
+    open,
+    severity,
+    useAppLogo,
+    dismissible = false,
+    action,
+    onClose,
+    onExited,
+    onMouseEnter,
+    onMouseLeave,
+    onFocus,
+    onBlur,
+    children,
+}: AlertItemProps) {
+    const classes = useAlertStyles();
+    const { t } = useTranslation();
+    const closeText = t('action.close');
+
+    const alertAction =
+        action != null && dismissible ? (
+            <>
+                {action}
+                <IconButton size="small" aria-label={closeText} title={closeText} color="inherit" onClick={onClose}>
+                    <CloseIcon fontSize="small" />
+                </IconButton>
+            </>
+        ) : (
+            action
+        );
+
+    const handleFocus = (event: React.FocusEvent<HTMLDivElement>) => {
+        if (onFocus === undefined || event.currentTarget.contains(event.relatedTarget)) {
+            return;
+        }
+        onFocus();
+    };
+
+    const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+        if (onBlur === undefined || event.currentTarget.contains(event.relatedTarget)) {
+            return;
+        }
+        onBlur();
+    };
+
+    return (
+        <div className={classes.root} onFocus={handleFocus} onBlur={handleBlur}>
+            <Grow in={open} onExited={onExited}>
+                <MuiAlert
+                    severity={severity}
+                    onClose={dismissible && action == null ? onClose : undefined}
+                    icon={useAppLogo ? <LogoIcon fontSize="small" /> : undefined}
+                    onMouseEnter={onMouseEnter}
+                    onMouseLeave={onMouseLeave}
+                    action={alertAction}
+                    style={{ pointerEvents: 'auto' }}
+                    sx={{ '& .MuiAlert-message': { whiteSpace: 'pre-line' } }}
+                >
+                    {children}
+                </MuiAlert>
+            </Grow>
+        </div>
+    );
+}
+
 interface Props {
     /** Render inside a shared AlertStack instead of positioning a separate stack. */
     inline?: boolean;
@@ -84,7 +164,6 @@ export interface AlertNotification {
 
 interface AlertNotificationValue {
     notificationKey?: string;
-    autoHideResetKey: number;
     children: React.ReactNode;
     severity: AlertColor | undefined;
     autoHideDuration?: number;
@@ -106,12 +185,10 @@ const messageToReactNode = (children: Message, t: TFunction): React.ReactNode =>
 function toAlertNotification(
     notification: AlertNotification,
     disableAutoHide: boolean | undefined,
-    autoHideResetKey: number,
     t: TFunction
 ): AlertNotificationValue {
     return {
         notificationKey: notification.key,
-        autoHideResetKey,
         children: messageToReactNode(notification.message, t),
         severity: notification.severity,
         autoHideDuration: notification.autoHideDuration,
@@ -120,8 +197,9 @@ function toAlertNotification(
     };
 }
 
-interface AlertItemProps extends AlertNotificationValue {
+interface TimedAlertItemProps extends AlertNotificationValue {
     id: number;
+    autoHideResetKey: number;
     open: boolean;
     autoHideDuration: number;
     useAppLogo: boolean;
@@ -132,7 +210,7 @@ interface AlertItemProps extends AlertNotificationValue {
     onMouseLeave?: () => void;
 }
 
-function AlertItem({
+function TimedAlertItem({
     id,
     open,
     autoHideDuration,
@@ -146,9 +224,7 @@ function AlertItem({
     children,
     severity,
     disableAutoHide,
-}: AlertItemProps) {
-    const classes = useAlertStyles();
-
+}: TimedAlertItemProps) {
     useEffect(() => {
         if (!open || disableAutoHide) {
             return;
@@ -159,20 +235,18 @@ function AlertItem({
     }, [id, autoHideResetKey, open, autoHideDuration, disableAutoHide, onClose]);
 
     return (
-        <div className={classes.root}>
-            <Grow in={open} onExited={() => onExitedAnimation(id)}>
-                <MuiAlert
-                    severity={severity}
-                    onClose={dismissible ? () => onClose(id) : undefined}
-                    icon={useAppLogo ? <LogoIcon fontSize="small" /> : undefined}
-                    onMouseEnter={onMouseEnter}
-                    onMouseLeave={onMouseLeave}
-                    style={{ pointerEvents: 'auto' }}
-                >
-                    {children}
-                </MuiAlert>
-            </Grow>
-        </div>
+        <AlertItem
+            open={open}
+            severity={severity}
+            useAppLogo={useAppLogo}
+            dismissible={dismissible}
+            onClose={() => onClose(id)}
+            onExited={() => onExitedAnimation(id)}
+            onMouseEnter={onMouseEnter}
+            onMouseLeave={onMouseLeave}
+        >
+            {children}
+        </AlertItem>
     );
 }
 
@@ -189,135 +263,75 @@ function alertNotificationsEqual(first: readonly AlertNotification[], second: re
     );
 }
 
-/** Keeps unkeyed notifications and retains only the latest occurrence of each keyed notification. */
-function deduplicateAlertNotifications(notifications: readonly AlertNotification[]): AlertNotification[] {
-    const deduplicated: AlertNotification[] = [];
-    const indexesByKey = new Map<string, number>();
-
-    for (const notification of notifications) {
-        if (notification.key === undefined) {
-            deduplicated.push(notification);
-            continue;
-        }
-
-        const existingIndex = indexesByKey.get(notification.key);
-        if (existingIndex === undefined) {
-            indexesByKey.set(notification.key, deduplicated.length);
-            deduplicated.push(notification);
-        } else {
-            deduplicated[existingIndex] = notification;
-        }
-    }
-
-    return deduplicated;
-}
-
-/**
- * Adds new notifications while removing older entries with matching keys. A keyed notification that remains at the
- * same position updates that stack entry in place so its position and exit animation are preserved.
- */
-function updateAlertNotificationStack(
-    current: readonly Stack<AlertNotificationValue>[],
-    newNotifications: readonly Stack<AlertNotificationValue>[]
-): Stack<AlertNotificationValue>[] {
-    const keys = new Set(
-        newNotifications
-            .map((notification) => notification.value.notificationKey)
-            .filter((key): key is string => key !== undefined)
-    );
-    const updatedNotificationIds = new Set<number>();
-    const notificationsToAdd = newNotifications.map((notification, index) => {
-        const currentNotification = current[index];
-        const notificationKey = notification.value.notificationKey;
-        if (
-            currentNotification !== undefined &&
-            notificationKey !== undefined &&
-            currentNotification.value.notificationKey === notificationKey
-        ) {
-            updatedNotificationIds.add(currentNotification.id);
-            return { id: currentNotification.id, value: notification.value };
-        }
-        return notification;
-    });
-
-    return [
-        ...notificationsToAdd,
-        ...current.filter(
-            (notification) =>
-                !updatedNotificationIds.has(notification.id) &&
-                (notification.value.notificationKey === undefined || !keys.has(notification.value.notificationKey))
-        ),
-    ];
-}
-
 export default function Alert(props: Props) {
     const defaultDuration = props.autoHideDuration ?? defaultAutoHideDuration;
-    const initialRequestedNotifications = props.open
-        ? deduplicateAlertNotifications(props.notifications ?? [{ message: props.children, severity: props.severity }])
-        : [];
     const { t } = useTranslation();
-    const initialNotifications = initialRequestedNotifications
-        .map((notification, index) => ({
-            id: index,
-            value: toAlertNotification(notification, props.disableAutoHide, index, t),
-        }))
-        .filter((notif) => !!notif.value.children);
-    const [notifications, setNotifications] = useState<Stack<AlertNotificationValue>[]>(initialNotifications);
-    const nextNotificationIdRef = useRef(initialNotifications.length);
+    const initialRequestedNotifications = props.open
+        ? deduplicateByKey(props.notifications ?? [{ message: props.children, severity: props.severity }], (n) => n.key)
+        : [];
+    const [stack, setStack] = useState<NotificationStack<AlertNotificationValue>>(() =>
+        NotificationStack.from(
+            initialRequestedNotifications
+                .map((notification) => toAlertNotification(notification, props.disableAutoHide, t))
+                .filter((notif) => !!notif.children),
+            { keyOf: (notification) => notification.notificationKey }
+        )
+    );
     const previousPropsRef = useRef<readonly AlertNotification[] | undefined>(
         props.open ? initialRequestedNotifications : undefined
     );
-    const hadNotificationsRef = useRef(initialNotifications.length > 0);
+    const hadNotificationsRef = useRef(!stack.isEmpty);
     const onCloseRef = useRef(props.onClose);
     onCloseRef.current = props.onClose;
 
     const closeNotification = useCallback((id: number) => {
-        setNotifications((current) => update(current, id, (item) => ({ ...item, open: false })));
+        setStack((current) => current.updateById(id, (item) => ({ ...item, open: false })));
     }, []);
 
-    const removeNotification = useCallback((id: number) => setNotifications((current) => remove(current, id)), []);
+    const removeNotification = useCallback((id: number) => {
+        setStack((current) => current.removeById(id).stack);
+    }, []);
 
     useEffect(() => {
-        if (props.open && notifications.length === 0 && hadNotificationsRef.current) {
+        if (props.open && stack.isEmpty && hadNotificationsRef.current) {
             onCloseRef.current();
         }
-    }, [notifications.length, props.open]);
+    }, [stack.isEmpty, props.open]);
 
     useEffect(() => {
         if (!props.open) {
             previousPropsRef.current = undefined;
             hadNotificationsRef.current = false;
-            if (notifications.length) setNotifications([]);
+            if (!stack.isEmpty) setStack((current) => current.clear());
             return;
         }
 
-        const currentNotifications = deduplicateAlertNotifications(
-            props.notifications ?? [{ message: props.children, severity: props.severity }]
+        const currentNotifications = deduplicateByKey(
+            props.notifications ?? [{ message: props.children, severity: props.severity }],
+            (n) => n.key
         );
         const previousNotifications = previousPropsRef.current;
         const changed =
             previousNotifications === undefined ||
             !alertNotificationsEqual(previousNotifications, currentNotifications) ||
-            (notifications.length > 0 && notifications[0].value.disableAutoHide !== (props.disableAutoHide ?? false));
+            (!stack.isEmpty && stack.items[0].value.disableAutoHide !== (props.disableAutoHide ?? false));
 
         if (changed && currentNotifications.length > 0) {
             hadNotificationsRef.current = true;
             const newNotifications = currentNotifications
-                .map((notification) => {
-                    const id = nextNotificationIdRef.current++;
-                    return { id, value: toAlertNotification(notification, props.disableAutoHide, id, t) };
-                })
-                .filter((notif) => !!notif.value.children);
-            setNotifications((current) => updateAlertNotificationStack(current, newNotifications));
+                .map((notification) => toAlertNotification(notification, props.disableAutoHide, t))
+                .filter((notif) => !!notif.children);
+            setStack((current) => current.pushAll(newNotifications).stack);
         }
         previousPropsRef.current = currentNotifications;
-    }, [props.open, props.notifications, props.children, props.severity, props.disableAutoHide, notifications, t]);
+    }, [props.open, props.notifications, props.children, props.severity, props.disableAutoHide, stack, t]);
 
-    const items = notifications.map((notification) => (
-        <AlertItem
+    const items = stack.items.map((notification) => (
+        <TimedAlertItem
             {...notification.value}
             key={notification.id}
             id={notification.id}
+            autoHideResetKey={notification.revision}
             autoHideDuration={notification.value.autoHideDuration ?? defaultDuration}
             useAppLogo={props.useAppLogo}
             dismissible={props.dismissible ?? false}
