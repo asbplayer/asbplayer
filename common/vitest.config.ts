@@ -7,6 +7,6 @@ export default defineConfig({
         environment: 'jsdom',
         include: ['**/*.test.{ts,tsx}'],
         exclude: ['**/node_modules/**', '**/dist/**'],
-        setupFiles: ['../ffmpeg/vitest.setup.cjs'],
+        setupFiles: ['../ffmpeg/vitest.setup.cjs', './vitest.jsdom.setup.cjs'],
     },
 });

@@ -1,4 +1,4 @@
-import type { CachingElementOverlay } from '@project/extension/src/services/element-overlay';
+import type { CachingElementOverlay, ElementOverlayAnchorMode } from '@project/extension/src/services/element-overlay';
 import { OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { OVERLAY_NATURAL_OFFSET } from '@project/extension/src/services/overlay-layout-coordinator';
 import type {
@@ -12,7 +12,10 @@ import type {
 type Overlay = Pick<
     CachingElementOverlay,
     'offsetAnchor' | 'contentPositionOffset' | 'contentHorizontalOffset' | 'anchorRect' | 'refresh'
->;
+> & {
+    readonly anchorMode?: ElementOverlayAnchorMode;
+    readonly targetElement?: HTMLElement;
+};
 
 type Registrar = Pick<OverlayLayoutCoordinator, 'register'>;
 
@@ -42,6 +45,7 @@ export class OverlayLayoutBinding {
     private readonly _onCoordinatorDisposed?: () => void;
     private _coordinator?: Registrar;
     private _handle?: OverlayRegistrationHandle;
+    private _anchorResizeObserver?: ResizeObserver;
     private _visible = false;
     private _size?: OverlaySize;
     private _transientSize?: OverlaySize;
@@ -59,6 +63,10 @@ export class OverlayLayoutBinding {
             offset: overlay.contentPositionOffset,
             horizontalOffset: overlay.contentHorizontalOffset,
         };
+        if (overlay.anchorMode === 'element' && overlay.targetElement !== undefined) {
+            this._anchorResizeObserver = new ResizeObserver(() => this.reportAnchorChanged());
+            this._anchorResizeObserver.observe(overlay.targetElement);
+        }
         if (options.coordinator !== undefined) this.setCoordinator(options.coordinator);
     }
 
@@ -174,6 +182,8 @@ export class OverlayLayoutBinding {
     dispose(): void {
         if (this._disposed) return;
         this._disposed = true;
+        this._anchorResizeObserver?.disconnect();
+        this._anchorResizeObserver = undefined;
         this._visible = false;
         this._size = undefined;
         this._transientSize = undefined;

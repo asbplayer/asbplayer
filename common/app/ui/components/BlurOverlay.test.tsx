@@ -10,7 +10,6 @@ import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
 
 let root: Root;
 let container: HTMLDivElement;
-const originalResizeObserver = globalThis.ResizeObserver;
 
 const dispatchPointer = (
     target: EventTarget,
@@ -30,11 +29,6 @@ const dispatchPointer = (
 };
 
 beforeEach(() => {
-    globalThis.ResizeObserver = class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -43,7 +37,6 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
-    globalThis.ResizeObserver = originalResizeObserver;
 });
 
 describe('BlurOverlay', () => {

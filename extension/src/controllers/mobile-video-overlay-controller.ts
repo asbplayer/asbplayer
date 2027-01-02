@@ -37,7 +37,6 @@ export class MobileVideoOverlayController {
     private _pauseListener?: () => void;
     private _playListener?: () => void;
     private _seekedListener?: () => void;
-    private _videoResizeObserver?: ResizeObserver;
     private _forceHiding: boolean = false;
     private _showing: boolean = false;
     private _uiInitialized: boolean = false;
@@ -299,10 +298,6 @@ export class MobileVideoOverlayController {
             }
         };
         browser.runtime.onMessage.addListener(this._messageListener);
-        if (typeof ResizeObserver !== 'undefined') {
-            this._videoResizeObserver = new ResizeObserver(() => this._layoutBinding.reportAnchorChanged());
-            this._videoResizeObserver.observe(this._context.video);
-        }
         this._bound = true;
 
         if (this._context.video.paused && this._enabled) {
@@ -526,8 +521,6 @@ export class MobileVideoOverlayController {
             this._messageListener = undefined;
         }
 
-        this._videoResizeObserver?.disconnect();
-        this._videoResizeObserver = undefined;
         this._layoutBinding.dispose();
         this._layoutBindingDisposed = true;
         this._overlay.dispose();

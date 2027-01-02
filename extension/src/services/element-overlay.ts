@@ -54,6 +54,7 @@ export interface ElementOverlay {
     fullscreenContentClassName: string;
     offsetAnchor: OffsetAnchor;
     anchorMode: ElementOverlayAnchorMode;
+    readonly targetElement: HTMLElement;
     contentPositionOffset: number;
     contentHorizontalOffset: number;
     contentWidth?: number;
@@ -200,7 +201,7 @@ const anchorLayouts: Record<ElementOverlayAnchorMode, AnchorLayout> = {
 };
 
 export class CachingElementOverlay implements ElementOverlay {
-    private readonly targetElement: HTMLElement;
+    readonly targetElement: HTMLElement;
 
     private readonly domCache: OffscreenDomCache = new OffscreenDomCache();
 

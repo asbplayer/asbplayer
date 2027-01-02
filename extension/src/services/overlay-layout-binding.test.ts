@@ -482,4 +482,65 @@ describe('OverlayLayoutBinding', () => {
         expect(binding.placement).toEqual({ edge: 'top', offset: 50, horizontalOffset: 0 });
         expect(onCoordinatorDisposed).not.toHaveBeenCalled();
     });
+
+    it('observes targetElement resizes only for element-anchored overlays and disconnects on dispose', async () => {
+        const observed: Element[] = [];
+        let disconnected = 0;
+        const callbacks: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class ResizeObserver {
+                constructor(callback: () => void) {
+                    callbacks.push(callback);
+                }
+                observe(element: Element) {
+                    observed.push(element);
+                }
+                disconnect() {
+                    disconnected++;
+                }
+            }
+        );
+
+        const coordinator = new OverlayLayoutCoordinator();
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
+        const { overlay: viewportOverlay, target: viewportTarget } = createRealOverlay('viewport');
+        const viewportBinding = new OverlayLayoutBinding(viewportOverlay, {
+            priority: OVERLAY_PRIORITY.statistics,
+            coordinator,
+        });
+        const { overlay: elementOverlay, target } = createRealOverlay('element');
+        let rect = { left: 10, top: 20, width: 0, height: 0 };
+        target.getBoundingClientRect = () => rect as DOMRect;
+        const elementBinding = new OverlayLayoutBinding(elementOverlay, {
+            priority: OVERLAY_PRIORITY.mobile,
+            coordinator,
+        });
+
+        try {
+            expect(observed).toEqual([target]);
+
+            elementBinding.reportSize({ width: 100, height: 40 });
+            elementBinding.reportVisible(true);
+            await flushPlacementPass();
+            expect(elementOverlay.contentPositionOffset).toBe(8);
+
+            rect = { left: 10, top: 20, width: 400, height: 200 };
+            for (const callback of callbacks) callback();
+            await flushPlacementPass();
+            expect(elementOverlay.contentPositionOffset).toBe(88);
+
+            elementBinding.dispose();
+            expect(disconnected).toBe(1);
+        } finally {
+            viewportBinding.dispose();
+            elementBinding.dispose();
+            viewportOverlay.dispose();
+            elementOverlay.dispose();
+            viewportTarget.remove();
+            target.remove();
+            coordinator.dispose();
+            vi.unstubAllGlobals();
+        }
+    });
 });

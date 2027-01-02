@@ -179,7 +179,6 @@ export class BindingNotificationStackView implements NotificationStackView {
     private suppressed = false;
     private readonly channel: NotificationStackChannel;
     private readonly layoutBinding: OverlayLayoutBinding;
-    private readonly videoResizeObserver?: ResizeObserver;
 
     constructor(
         private readonly overlay: CachingElementOverlay,
@@ -195,10 +194,6 @@ export class BindingNotificationStackView implements NotificationStackView {
             getModel: (stackId) => notificationStackModel(stackId, this.notifications, this.anchor(), this.maxWidth()),
             onResize: (width, height) => this.applyResize(width, height),
         });
-        if (typeof ResizeObserver !== 'undefined') {
-            this.videoResizeObserver = new ResizeObserver(() => this.layoutBinding.reportAnchorChanged());
-            this.videoResizeObserver.observe(video);
-        }
     }
 
     setEventHandler(handler: (event: NotificationStackEvent) => void): void {
@@ -252,7 +247,6 @@ export class BindingNotificationStackView implements NotificationStackView {
     }
 
     dispose(): void {
-        this.videoResizeObserver?.disconnect();
         this.layoutBinding.dispose();
         this.channel.dispose();
         this.notifications = [];
