@@ -153,6 +153,7 @@ import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
 import { BindingNotificationStack } from '@project/extension/src/services/notification-stack-views';
+import { OverlayLayoutCoordinator } from '@project/extension/src/services/overlay-layout-coordinator';
 import type { NotificationInput } from '@project/extension/src/services/notification-stack-controller';
 import { fieldDiagnosticErrorNotification } from '@project/common/custom-field-template';
 import type { FieldDiagnostic } from '@project/common/custom-field-template';
@@ -241,6 +242,7 @@ export default class Binding {
 
     readonly video: HTMLMediaElement;
     readonly hasPageScript: boolean;
+    readonly overlayLayoutCoordinator: OverlayLayoutCoordinator;
     readonly subtitleController: SubtitleController;
     readonly videoDataSyncController: VideoDataSyncController;
     readonly controlsController: ControlsController;
@@ -309,6 +311,7 @@ export default class Binding {
         this._pageBehavior = options.pageBehavior ?? new DefaultPageBindingBehavior();
         this.dictionary = new DictionaryProvider(new ExtensionDictionaryStorage());
         this.settings = new SettingsProvider(new ExtensionSettingsStorage());
+        this.overlayLayoutCoordinator = new OverlayLayoutCoordinator();
         this.subtitleController = new SubtitleController(this, this.dictionary, this.settings);
         this.playbackEngine = this._createPlaybackEngine();
         this.videoDataSyncController = new VideoDataSyncController(this, this.settings);
@@ -317,7 +320,10 @@ export default class Binding {
         this.keyBindings = new KeyBindings();
         this.ankiUiController = new AnkiUiController();
         this.notificationDialogController = new NotificationDialogController(this);
-        this.bindingNotificationStack = new BindingNotificationStack({ video: this.video });
+        this.bindingNotificationStack = new BindingNotificationStack({
+            video: this.video,
+            coordinator: this.overlayLayoutCoordinator,
+        });
         this._onSubtitlesSynced = options.onSubtitlesSynced;
         this.mobileVideoOverlayController = new MobileVideoOverlayController(this, OffsetAnchor.top);
         this.subtitleController.onOffsetChange = (offset) => {
@@ -1513,7 +1519,8 @@ export default class Binding {
             void this.seek(timestamp);
         });
         this.unsubscribeStatisticsSubtitleMine = this.dictionary.onRequestStatisticsMineSentences(
-            (_mediaId, references) => {
+            (mediaId, references) => {
+                if (mediaId !== this._registeredVideoSrc) return;
                 const reference = references[0];
                 if (reference === undefined) return;
                 const subtitle = resolveSubtitleReference(this.subtitleController.subtitles, reference);
@@ -1711,6 +1718,7 @@ export default class Binding {
         this.keyBindings.unbind();
         this.videoDataSyncController.unbind();
         this.mobileVideoOverlayController.unbind();
+        this.overlayLayoutCoordinator.dispose();
         this.mobileGestureController.unbind();
         this.notificationDialogController.unbind();
         this.bulkExportController.unbind();

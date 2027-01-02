@@ -22,17 +22,21 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import Tooltip from '@project/common/ui/components/Tooltip';
 import type { Recipe } from '@project/common/settings';
 
-interface Props extends PopoverProps {
-    open: boolean;
+export interface PlayModeSelectorContentProps {
     listStyle?: React.CSSProperties;
-    anchorEl?: Element;
     selectedPlayModes: Set<PlayMode>;
     onPlayMode: (playMode: PlayMode) => void;
-    onClose: () => void;
     recipes?: readonly Recipe[];
     activeRecipeId?: number | null;
     onRecipeSelect?: (index: number | null) => void;
     playModesEnabled?: boolean;
+    measure?: boolean;
+}
+
+interface Props extends PopoverProps, Omit<PlayModeSelectorContentProps, 'measure'> {
+    open: boolean;
+    anchorEl?: Element;
+    onClose: () => void;
 }
 
 const ListItem = ({ children, ...props }: ListItemProps) => {
@@ -67,93 +71,80 @@ const ListItemText = ({ children, ...props }: ListItemTextProps) => {
     );
 };
 
-export default function PlayModeSelector({
-    listStyle,
-    selectedPlayModes,
-    onPlayMode,
-    open,
-    anchorEl,
-    onClose,
-    recipes,
-    activeRecipeId,
-    onRecipeSelect,
-    playModesEnabled = true,
-    ...restOfPopoverProps
-}: Props) {
-    const { t } = useTranslation();
-    const horizontal = listStyle?.flexDirection !== 'column';
-    const hasRecipes = !!recipes?.length && !!onRecipeSelect;
-    const selectedRecipe = hasRecipes && activeRecipeId != null ? recipes[activeRecipeId] : undefined;
-    const modesLockedMessage = t('recipes.settingLocked', { setting: t('settings.playbackModes') });
-    const modeList = (
-        <List
-            aria-label={t('settings.playbackModes')}
-            disablePadding
-            dense
-            sx={{
-                ...listStyle,
-                display: 'flex',
-                flexDirection: horizontal ? 'row' : 'column',
-                flexWrap: 'nowrap',
-                width: horizontal ? 'max-content' : '100%',
-                flexShrink: 0,
-            }}
-        >
-            {(
-                [
-                    [PlayMode.normal, 'controls.normalMode'],
-                    [PlayMode.condensed, 'controls.condensedMode'],
-                    [PlayMode.fastForward, 'controls.fastForwardMode'],
-                    [PlayMode.autoPause, 'controls.autoPauseMode'],
-                    [PlayMode.repeat, 'controls.repeatMode'],
-                ] as const
-            ).map(([mode, label]) => (
-                <ListItem key={mode}>
-                    <ListItemButton
-                        disabled={!!selectedRecipe}
-                        onClick={selectedRecipe ? undefined : () => onPlayMode(mode)}
-                    >
-                        <ListItemIcon>
-                            <Checkbox
-                                edge="start"
-                                checked={selectedPlayModes.has(mode)}
-                                disabled={!!selectedRecipe}
-                                disableRipple
-                                tabIndex={-1}
-                                inputProps={{ 'aria-label': t(label) }}
-                            />
-                        </ListItemIcon>
-                        <ListItemText>{t(label)}</ListItemText>
-                    </ListItemButton>
-                </ListItem>
-            ))}
-        </List>
-    );
-    return (
-        <Popover
-            disableEnforceFocus={true}
-            open={open}
-            anchorEl={anchorEl}
-            onClose={onClose}
-            anchorOrigin={{
-                vertical: 'top',
-                horizontal: 'center',
-            }}
-            transformOrigin={{
-                vertical: 'bottom',
-                horizontal: 'center',
-            }}
-            {...restOfPopoverProps}
-        >
+export const PlayModeSelectorContent = React.forwardRef<HTMLDivElement, PlayModeSelectorContentProps>(
+    function PlayModeSelectorContent(
+        {
+            listStyle,
+            selectedPlayModes,
+            onPlayMode,
+            recipes,
+            activeRecipeId,
+            onRecipeSelect,
+            playModesEnabled = true,
+            measure = false,
+        },
+        ref
+    ) {
+        const { t } = useTranslation();
+        const horizontal = listStyle?.flexDirection !== 'column';
+        const hasRecipes = !!recipes?.length && !!onRecipeSelect;
+        const selectedRecipe = hasRecipes && activeRecipeId != null ? recipes[activeRecipeId] : undefined;
+        const modesLockedMessage = t('recipes.settingLocked', { setting: t('settings.playbackModes') });
+        const modeList = (
+            <List
+                aria-label={t('settings.playbackModes')}
+                disablePadding
+                dense
+                sx={{
+                    ...listStyle,
+                    display: 'flex',
+                    flexDirection: horizontal ? 'row' : 'column',
+                    flexWrap: 'nowrap',
+                    width: horizontal ? 'max-content' : '100%',
+                    flexShrink: 0,
+                }}
+            >
+                {(
+                    [
+                        [PlayMode.normal, 'controls.normalMode'],
+                        [PlayMode.condensed, 'controls.condensedMode'],
+                        [PlayMode.fastForward, 'controls.fastForwardMode'],
+                        [PlayMode.autoPause, 'controls.autoPauseMode'],
+                        [PlayMode.repeat, 'controls.repeatMode'],
+                    ] as const
+                ).map(([mode, label]) => (
+                    <ListItem key={mode}>
+                        <ListItemButton
+                            disabled={!!selectedRecipe}
+                            onClick={selectedRecipe ? undefined : () => onPlayMode(mode)}
+                        >
+                            <ListItemIcon>
+                                <Checkbox
+                                    edge="start"
+                                    checked={selectedPlayModes.has(mode)}
+                                    disabled={!!selectedRecipe}
+                                    disableRipple
+                                    tabIndex={-1}
+                                    inputProps={{ 'aria-label': t(label) }}
+                                />
+                            </ListItemIcon>
+                            <ListItemText>{t(label)}</ListItemText>
+                        </ListItemButton>
+                    </ListItem>
+                ))}
+            </List>
+        );
+        return (
             <Box
-                role="dialog"
-                aria-label={t('controls.playbackMode')}
+                ref={ref}
+                role={measure ? undefined : 'dialog'}
+                aria-label={measure ? undefined : t('controls.playbackMode')}
                 sx={{
                     display: 'flex',
                     flexDirection: horizontal ? 'row' : 'column',
                     width: horizontal ? 'max-content' : 280,
-                    maxWidth: 'calc(100vw - 32px)',
-                    overflowX: horizontal ? 'auto' : undefined,
+                    maxWidth: measure ? 'none' : 'calc(100vw - 32px)',
+                    overflowX: horizontal && !measure ? 'auto' : undefined,
                 }}
             >
                 {hasRecipes && (
@@ -204,7 +195,7 @@ export default function PlayModeSelector({
                                                     primaryTypographyProps={{ noWrap: horizontal }}
                                                     sx={{
                                                         minWidth: 0,
-                                                        maxWidth: horizontal ? '60vw' : undefined,
+                                                        maxWidth: horizontal && !measure ? '60vw' : undefined,
                                                         overflowWrap: 'anywhere',
                                                     }}
                                                 />
@@ -245,6 +236,48 @@ export default function PlayModeSelector({
                     </Box>
                 )}
             </Box>
+        );
+    }
+);
+
+export default function PlayModeSelector({
+    listStyle,
+    selectedPlayModes,
+    onPlayMode,
+    open,
+    anchorEl,
+    onClose,
+    recipes,
+    activeRecipeId,
+    onRecipeSelect,
+    playModesEnabled = true,
+    ...restOfPopoverProps
+}: Props) {
+    return (
+        <Popover
+            disableEnforceFocus={true}
+            open={open}
+            anchorEl={anchorEl}
+            onClose={onClose}
+            anchorOrigin={{
+                vertical: 'top',
+                horizontal: 'center',
+            }}
+            transformOrigin={{
+                vertical: 'bottom',
+                horizontal: 'center',
+            }}
+            {...restOfPopoverProps}
+        >
+            <PlayModeSelectorContent
+                listStyle={listStyle}
+                selectedPlayModes={selectedPlayModes}
+                onPlayMode={onPlayMode}
+                recipes={recipes}
+                activeRecipeId={activeRecipeId}
+                onRecipeSelect={onRecipeSelect}
+                playModesEnabled={playModesEnabled}
+            />
         </Popover>
     );
 }

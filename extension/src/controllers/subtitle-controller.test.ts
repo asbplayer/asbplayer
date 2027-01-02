@@ -17,7 +17,16 @@ import { defaultSettings, TokenStatus } from '@project/common/settings';
 import type { SettingsProvider, SubtitlesWidthUnit } from '@project/common/settings';
 import SubtitleController from '@project/extension/src/controllers/subtitle-controller';
 import type Binding from '@project/extension/src/services/binding';
+import { OffsetAnchor } from '@project/extension/src/services/element-overlay';
+import { OverlayLayoutBinding } from '@project/extension/src/services/overlay-layout-binding';
+import { OVERLAY_PRIORITY, OverlayLayoutCoordinator } from '@project/extension/src/services/overlay-layout-coordinator';
+import type { OverlayEdge, OverlayRect, OverlaySize } from '@project/extension/src/services/overlay-layout-coordinator';
 import KeyBindings from '@project/extension/src/services/key-bindings';
+
+const flushPlacementPass = () =>
+    new Promise<void>((resolve) => {
+        queueMicrotask(resolve);
+    });
 
 describe('SubtitleController appearance rendering', () => {
     const controllers: SubtitleController[] = [];
@@ -32,7 +41,7 @@ describe('SubtitleController appearance rendering', () => {
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
 
-    const controllerForVideo = () => {
+    const controllerForVideo = (overlayLayoutCoordinator = new OverlayLayoutCoordinator()) => {
         const video = document.createElement('video');
         video.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360 }) as DOMRect;
         const controller = new SubtitleController(
@@ -41,6 +50,7 @@ describe('SubtitleController appearance rendering', () => {
                 registeredVideoSrc: 'https://example.com/video.mp4',
                 currentTimeMs: 0,
                 subtitlesChanged: () => {},
+                overlayLayoutCoordinator,
             } as unknown as Binding,
             { publishStatisticsSnapshot: async () => {} } as unknown as DictionaryProvider,
             {
@@ -51,6 +61,56 @@ describe('SubtitleController appearance rendering', () => {
         );
         controllers.push(controller);
         return controller;
+    };
+
+    const subtitleRect = (top: number, height: number): DOMRect => ({
+        left: 100,
+        top,
+        width: 440,
+        height,
+        right: 540,
+        bottom: top + height,
+        x: 100,
+        y: top,
+        toJSON: () => {},
+    });
+
+    const renderSubtitleContainer = (controller: SubtitleController, alignment: 'top' | 'bottom') => {
+        controller.setSubtitleSettings({ ...defaultSettings, subtitleAlignment: alignment });
+        controller.subtitles = [makeSubtitle({ index: 0, text: 'cue' })];
+        controller.cacheHtml();
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: false });
+        const container = document.querySelector<HTMLElement>(`.asb-subtitles-container-${alignment}`);
+        expect(container).not.toBeNull();
+        return container!;
+    };
+
+    const addAutoOverlay = (
+        coordinator: OverlayLayoutCoordinator,
+        options: {
+            priority: number;
+            size: OverlaySize;
+            edge?: OverlayEdge;
+            ignoresFixedObstacles?: boolean;
+        }
+    ) => {
+        const anchorRect: OverlayRect = { left: 0, top: 0, right: 640, bottom: 360 };
+        const edge = options.edge ?? 'top';
+        const overlay = {
+            offsetAnchor: edge === 'top' ? OffsetAnchor.top : OffsetAnchor.bottom,
+            contentPositionOffset: 50,
+            contentHorizontalOffset: 0,
+            anchorRect: () => anchorRect,
+            refresh: () => {},
+        };
+        const binding = new OverlayLayoutBinding(overlay, {
+            priority: options.priority,
+            coordinator,
+            ignoresFixedObstacles: options.ignoresFixedObstacles,
+        });
+        binding.reportSize(options.size);
+        binding.reportVisible(true);
+        return { binding, overlay };
     };
 
     it('copies only current, enabled text cues and ignores page-generated clipboard shortcuts', () => {
@@ -835,5 +895,142 @@ describe('SubtitleController appearance rendering', () => {
 
         controller.unbind();
         expect(removeCopyListeners()).toBe(2);
+    });
+
+    it('pushes colliding docked auto overlays past visible subtitle obstacles with an 8px gap', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'top');
+        container.getBoundingClientRect = () => subtitleRect(75, 60);
+
+        const statistics = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.statistics,
+            size: { width: 200, height: 108 },
+        });
+        const notification = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.notification,
+            size: { width: 200, height: 40 },
+        });
+        await flushPlacementPass();
+
+        expect(statistics.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
+        expect(statistics.overlay.contentPositionOffset).toBe(143);
+        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        statistics.binding.dispose();
+        notification.binding.dispose();
+    });
+
+    it('keeps colliding mobile docked while notifications overlap subtitles', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'top');
+        container.getBoundingClientRect = () => subtitleRect(75, 60);
+
+        const mobile = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        const notification = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.notification,
+            size: { width: 200, height: 80 },
+            ignoresFixedObstacles: true,
+        });
+        await flushPlacementPass();
+
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
+        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        mobile.binding.dispose();
+        notification.binding.dispose();
+    });
+
+    it('pushes bottom-anchored docked auto overlays past visible bottom subtitle obstacles', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'bottom');
+        container.getBoundingClientRect = () => subtitleRect(200, 60);
+
+        const statistics = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.statistics,
+            edge: 'bottom',
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+
+        expect(statistics.binding.placement).toEqual({ edge: 'bottom', offset: 168, horizontalOffset: 0 });
+        expect(statistics.overlay.contentPositionOffset).toBe(168);
+        statistics.binding.dispose();
+    });
+
+    it('ignores hidden and empty subtitle container children as obstacles', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'top');
+        container.getBoundingClientRect = () => subtitleRect(75, 60);
+        const child = [...container.children].find((element) => element instanceof HTMLDivElement)!;
+        child.style.visibility = 'hidden';
+
+        const first = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+
+        first.binding.dispose();
+        container.replaceChildren();
+        const second = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        second.binding.dispose();
+    });
+
+    it('ignores subtitle containers hidden with visibility or display styles', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'top');
+        container.getBoundingClientRect = () => subtitleRect(75, 60);
+        container.style.visibility = 'hidden';
+
+        const first = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+
+        first.binding.dispose();
+        container.style.visibility = '';
+        container.style.display = 'none';
+        const second = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        second.binding.dispose();
+    });
+
+    it('disposes subtitle obstacle registrations on unbind', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = controllerForVideo(coordinator);
+        const container = renderSubtitleContainer(controller, 'top');
+        container.getBoundingClientRect = () => subtitleRect(75, 60);
+
+        const mobile = addAutoOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 108 },
+        });
+        await flushPlacementPass();
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
+
+        controller.unbind();
+        mobile.binding.reportAnchorChanged();
+        await flushPlacementPass();
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(mobile.overlay.contentPositionOffset).toBe(8);
+        mobile.binding.dispose();
     });
 });

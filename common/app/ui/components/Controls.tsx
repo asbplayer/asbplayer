@@ -917,7 +917,6 @@ export default function Controls({
         }
         const report = () => onBottomControlsHeightChange(Math.ceil(element.getBoundingClientRect().height));
         report();
-        if (typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(report);
         observer.observe(element);
         return () => observer.disconnect();

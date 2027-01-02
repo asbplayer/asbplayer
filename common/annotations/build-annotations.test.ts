@@ -115,7 +115,7 @@ const makeBuild = (
     const build = new BuildAnnotations({
         dictionaryProvider: provider,
         settingsProvider,
-        mediaId: 'media-id',
+        getMediaId: () => 'media-id',
         subtitlesAt: () => ({ showing: [] }),
         subtitleAnnotationsUpdated: updated,
         fetcher,
@@ -1199,7 +1199,7 @@ describe('BuildAnnotations public boundary', () => {
                 const build = new BuildAnnotations({
                     dictionaryProvider: provider,
                     settingsProvider,
-                    mediaId: 'media-id',
+                    getMediaId: () => 'media-id',
                     subtitlesAt: () => ({ showing: [] }),
                     subtitleAnnotationsUpdated: vi.fn(),
                     fetcher,
@@ -1341,7 +1341,7 @@ describe('BuildAnnotations public boundary', () => {
             const build = new BuildAnnotations({
                 dictionaryProvider: provider,
                 settingsProvider,
-                mediaId: 'media-id',
+                getMediaId: () => 'media-id',
                 subtitlesAt: () => ({ showing: [] }),
                 subtitleAnnotationsUpdated: vi.fn(),
                 fetcher: mecabFetcher,

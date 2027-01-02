@@ -46,11 +46,11 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
     private buildWaniKaniCacheStateChange?: (event: MessageEvent) => void;
     private ankiCardModifiedCallbacks: (() => void)[];
     private ankiCardModified?: (event: MessageEvent) => void;
-    private dictionaryStatisticsCallbacks: ((snapshot?: DictionaryStatisticsSnapshot) => void)[];
+    private dictionaryStatisticsCallbacks: ((snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void)[];
     private dictionaryStatisticsListener?: (event: MessageEvent) => void;
-    private dictionaryStatisticsSnapshotRequestCallbacks: (() => void)[];
+    private dictionaryStatisticsSnapshotRequestCallbacks: ((mediaId?: string) => void)[];
     private dictionaryStatisticsSnapshotRequestListener?: (event: MessageEvent) => void;
-    private dictionaryStatisticsGenerationRequestCallbacks: (() => void)[];
+    private dictionaryStatisticsGenerationRequestCallbacks: ((mediaId?: string) => void)[];
     private dictionaryStatisticsGenerationRequestListener?: (event: MessageEvent) => void;
     private dictionaryStatisticsSeekCallbacks: ((timestamp: number) => void)[];
     private dictionaryStatisticsSeekListener?: (event: MessageEvent) => void;
@@ -208,7 +208,7 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
         this._extension.publishStatisticsSnapshot(mediaId, snapshot);
     }
 
-    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot) => void) {
+    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void) {
         this.dictionaryStatisticsCallbacks.push(callback);
         if (!this.dictionaryStatisticsListener) {
             this.dictionaryStatisticsListener = (event: MessageEvent) => {
@@ -227,7 +227,7 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
                               })),
                           }
                         : snapshot;
-                this.dictionaryStatisticsCallbacks.forEach((listener) => listener(normalized));
+                this.dictionaryStatisticsCallbacks.forEach((listener) => listener(normalized, data.message.mediaId));
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsListener);
         }
@@ -244,7 +244,7 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
         this._extension.requestStatisticsSnapshot(mediaId);
     }
 
-    onRequestStatisticsSnapshot(callback: () => void) {
+    onRequestStatisticsSnapshot(callback: (mediaId?: string) => void) {
         this.dictionaryStatisticsSnapshotRequestCallbacks.push(callback);
         if (!this.dictionaryStatisticsSnapshotRequestListener) {
             this.dictionaryStatisticsSnapshotRequestListener = (event: MessageEvent) => {
@@ -253,7 +253,7 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
                     event.data;
                 if (!isExtensionDictionaryStatisticsSender(data.sender)) return;
                 if (data.message.command !== 'dictionary-request-statistics-snapshot') return;
-                this.dictionaryStatisticsSnapshotRequestCallbacks.forEach((listener) => listener());
+                this.dictionaryStatisticsSnapshotRequestCallbacks.forEach((listener) => listener(data.message.mediaId));
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsSnapshotRequestListener);
         }
@@ -273,7 +273,7 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
         this._extension.requestStatisticsGeneration(mediaId);
     }
 
-    onRequestStatisticsGeneration(callback: () => void) {
+    onRequestStatisticsGeneration(callback: (mediaId?: string) => void) {
         this.dictionaryStatisticsGenerationRequestCallbacks.push(callback);
         if (!this.dictionaryStatisticsGenerationRequestListener) {
             this.dictionaryStatisticsGenerationRequestListener = (event: MessageEvent) => {
@@ -282,7 +282,9 @@ export class AppExtensionDictionaryStorage implements DictionaryStorage {
                     event.data;
                 if (!isExtensionDictionaryStatisticsSender(data.sender)) return;
                 if (data.message.command !== 'dictionary-request-statistics-generation') return;
-                this.dictionaryStatisticsGenerationRequestCallbacks.forEach((listener) => listener());
+                this.dictionaryStatisticsGenerationRequestCallbacks.forEach((listener) =>
+                    listener(data.message.mediaId)
+                );
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsGenerationRequestListener);
         }

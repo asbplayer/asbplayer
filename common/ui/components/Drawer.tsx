@@ -1,7 +1,7 @@
 import React from 'react';
 import MuiDrawer from '@mui/material/Drawer';
 import type { DrawerProps } from '@mui/material/Drawer';
-import Paper from '@mui/material/Paper';
+import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Divider from '@mui/material/Divider';
@@ -44,8 +44,7 @@ const Drawer: React.FC<Props> = ({ children, showBackButton, label, onClose, dra
         >
             {showHeader && (
                 <>
-                    <Paper
-                        square
+                    <Box
                         sx={{
                             minHeight: appBarHeight === 0 ? `calc(52px + ${iosStatusBarClearanceTop})` : appBarHeight,
                             flexShrink: 0,
@@ -66,7 +65,7 @@ const Drawer: React.FC<Props> = ({ children, showBackButton, label, onClose, dra
                                 {label}
                             </Typography>
                         )}
-                    </Paper>
+                    </Box>
                     {label !== undefined && <Divider />}
                 </>
             )}

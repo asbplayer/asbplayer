@@ -619,6 +619,76 @@ describe('SubtitleAnnotations public boundary', () => {
         expect(removeGeneration).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores targeted statistics requests for other media ids and tracks updated getMediaId', async () => {
+        vi.useFakeTimers();
+        let currentMediaId = 'media-1';
+        const settings = makeSettings(
+            makeDictionaryTracks(
+                makeDictionaryTrack({
+                    dictionaryColorizeSubtitles: true,
+                    dictionaryAutoGenerateStatistics: false,
+                })
+            )
+        );
+        const { subtitleAnnotations, storage } = makeSubtitleAnnotations(settings, makeFetcher(), () => currentMediaId);
+        let onSnapshotRequest: ((mediaId?: string) => void) | undefined;
+        let onGenerationRequest: ((mediaId?: string) => void) | undefined;
+        storage.onRequestStatisticsSnapshot.mockImplementation((callback: (mediaId?: string) => void) => {
+            onSnapshotRequest = callback;
+            return () => {};
+        });
+        storage.onRequestStatisticsGeneration.mockImplementation((callback: (mediaId?: string) => void) => {
+            onGenerationRequest = callback;
+            return () => {};
+        });
+
+        const publishedSnapshots = () =>
+            storage.publishStatisticsSnapshot.mock.calls.filter(([, snapshot]) => snapshot !== undefined);
+
+        subtitleAnnotations.bind();
+        try {
+            subtitleAnnotations.setSubtitles([makeSubtitle({ text: 'word', originalText: 'word' })], []);
+            await vi.advanceTimersByTimeAsync(1000);
+            storage.publishStatisticsSnapshot.mockClear();
+
+            // Targeted requests for another mediaId are ignored.
+            onSnapshotRequest?.('other-media');
+            onGenerationRequest?.('other-media');
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(storage.publishStatisticsSnapshot).not.toHaveBeenCalled();
+
+            // Rotating getMediaId switches which targeted requests are accepted and how snapshots are tagged.
+            currentMediaId = 'media-2';
+            onSnapshotRequest?.('media-1');
+            onGenerationRequest?.('media-1');
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(storage.publishStatisticsSnapshot).not.toHaveBeenCalled();
+
+            onSnapshotRequest?.('media-2');
+            await Promise.resolve();
+            expect(storage.publishStatisticsSnapshot).toHaveBeenLastCalledWith('media-2', undefined);
+
+            onGenerationRequest?.('media-2');
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(publishedSnapshots()).toHaveLength(1);
+            expect(publishedSnapshots()[0][0]).toBe('media-2');
+            expect(publishedSnapshots()[0][1]).toMatchObject({
+                mediaId: 'media-2',
+                snapshots: [{ progress: { current: 1, total: 1 } }],
+            });
+
+            // Untargeted broadcast requests still publish with the current mediaId.
+            storage.publishStatisticsSnapshot.mockClear();
+            await vi.advanceTimersByTimeAsync(1000);
+            onSnapshotRequest?.(undefined);
+            await Promise.resolve();
+            expect(publishedSnapshots()).toHaveLength(1);
+            expect(publishedSnapshots()[0][0]).toBe('media-2');
+        } finally {
+            subtitleAnnotations.unbind();
+        }
+    });
+
     it('keeps imported ASCII and numeric readings visible when reused on a later subtitle', async () => {
         // Yomitan is an external service; keep annotation building and rendering real.
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');

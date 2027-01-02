@@ -42,23 +42,26 @@ const snapshot = (tracks: { track: number; sourceStatus?: SubtitleSourceStatus }
 describe('older extension statistics boundary', () => {
     it('adds completed source status to older snapshots before delivering them to consumers', () => {
         const storage = connect('1.23.0');
-        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
+        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void>();
         unsubscribe = storage.onStatisticsSnapshot(callback);
         const original = snapshot([{ track: 0 }, { track: 2 }]);
         receive({ command: 'dictionary-statistics', mediaId: 'video', snapshot: original });
-        expect(callback).toHaveBeenLastCalledWith({
-            ...original,
-            snapshots: original.snapshots.map((track) => ({ ...track, sourceStatus: 'complete' })),
-        });
+        expect(callback).toHaveBeenLastCalledWith(
+            {
+                ...original,
+                snapshots: original.snapshots.map((track) => ({ ...track, sourceStatus: 'complete' })),
+            },
+            'video'
+        );
         expect(original.snapshots[0]).not.toHaveProperty('sourceStatus');
 
         receive({ command: 'dictionary-statistics', mediaId: 'video', snapshot: undefined });
-        expect(callback).toHaveBeenLastCalledWith(undefined);
+        expect(callback).toHaveBeenLastCalledWith(undefined, 'video');
     });
 
     it('preserves loading, completed, and failed status from a current extension', () => {
         const storage = connect('1.24.0');
-        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot) => void>();
+        const callback = vi.fn<(snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void>();
         unsubscribe = storage.onStatisticsSnapshot(callback);
         const current = snapshot([
             { track: 0, sourceStatus: 'loading' },
@@ -66,7 +69,7 @@ describe('older extension statistics boundary', () => {
             { track: 2, sourceStatus: 'failed' },
         ]);
         receive({ command: 'dictionary-statistics', mediaId: 'video', snapshot: current });
-        expect(callback).toHaveBeenCalledWith(current);
+        expect(callback).toHaveBeenCalledWith(current, 'video');
     });
 
     it.each(['1.23.0', '1.24.0'])('receives mining requests from extension %s', (version) => {

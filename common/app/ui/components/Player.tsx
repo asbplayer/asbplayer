@@ -899,7 +899,7 @@ function PlayerComponent(
             dictionaryProvider,
             settingsProvider,
             subtitleCollectionOptions,
-            mediaId,
+            () => mediaId,
             (updatedSubtitles) => {
                 const playerSubtitles = subtitlesForPlayer(updatedSubtitles);
                 if (channel) channel.subtitlesUpdated(updatedSubtitles);

@@ -33,6 +33,7 @@ import {
 import type { PageBindingBehavior } from '@project/extension/src/services/binding-behaviors';
 import type ActualVideoDataSyncController from '@project/extension/src/controllers/video-data-sync-controller';
 import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
+import { OverlayLayoutCoordinator } from '@project/extension/src/services/overlay-layout-coordinator';
 import { uiFrameForHtml } from '@project/extension/src/services/ui-frame';
 import { subtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
 import type { InternalToken } from '@project/common/annotations/render-annotations';
@@ -1034,7 +1035,7 @@ describe('Binding playback mode integration', () => {
                 ],
             });
             const reference = subtitleReference(binding.subtitleController.subtitles[1]);
-            await binding.dictionary.requestStatisticsMineSentences('video', [reference]);
+            await binding.dictionary.requestStatisticsMineSentences(binding.registeredVideoSrc, [reference]);
             const mineRequest = (
                 sendRuntimeMessage.mock.calls as unknown as [
                     { message?: DictionaryRequestStatisticsMineSentencesMessage },
@@ -1060,7 +1061,7 @@ describe('Binding playback mode integration', () => {
                             src: binding.registeredVideoSrc,
                             message: {
                                 command: 'dictionary-request-statistics-mine-sentences',
-                                mediaId: 'video',
+                                mediaId: binding.registeredVideoSrc,
                                 indexes: [1],
                                 subtitles,
                             },
@@ -3604,6 +3605,51 @@ describe('Binding playback mode integration', () => {
             expect(binding.recordingMedia).toBe(true);
             // Winning recording still has a pending screenshot, so overlays remain suppressed
             expect(document.querySelector('.asbplayer-notification-container-top')).toBeNull();
+        } finally {
+            binding.unbind();
+        }
+    });
+
+    it('owns a per-binding overlay layout coordinator and disposes it on unbind', () => {
+        const binding = new Binding(createVideo(), bindingOptions(false, false));
+        const other = new Binding(createVideo(), bindingOptions(false, false));
+        let unbound = false;
+        try {
+            expect(binding.overlayLayoutCoordinator).toBeInstanceOf(OverlayLayoutCoordinator);
+            expect(binding.overlayLayoutCoordinator).not.toBe(other.overlayLayoutCoordinator);
+
+            const onDispose = vi.fn();
+            binding.overlayLayoutCoordinator.register({
+                priority: 0,
+                getAnchorRect: () => undefined,
+                getEdge: () => 'top',
+                getSize: () => undefined,
+                isVisible: () => false,
+                onPlacement: () => {},
+                onDispose,
+            });
+
+            binding.unbind();
+            unbound = true;
+            expect(onDispose).toHaveBeenCalledTimes(1);
+        } finally {
+            if (!unbound) binding.unbind();
+            other.unbind();
+        }
+    });
+
+    it('places binding notifications at the 8px edge inset by default', async () => {
+        const video = createVideo();
+        video.getBoundingClientRect = () =>
+            ({ left: 0, top: 20, width: 500, height: 300, right: 500, bottom: 320, x: 0, y: 20 }) as DOMRect;
+        const binding = new Binding(video, bindingOptions(false, false));
+        try {
+            binding.bind();
+            await flushPlaybackTiming();
+            binding.notification({ text: 'notice' });
+            const container = document.querySelector<HTMLElement>('.asbplayer-notification-container-top');
+            expect(container).not.toBeNull();
+            expect(container?.style.top).toBe('28px');
         } finally {
             binding.unbind();
         }

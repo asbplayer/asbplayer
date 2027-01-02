@@ -4,6 +4,7 @@ import type {
     UpdateMobileOverlayModelMessage,
     VideoToExtensionCommand,
     PlayModeMessage,
+    ResizeMobileOverlayMessage,
 } from '@project/common';
 import type Binding from '@project/extension/src/services/binding';
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
@@ -12,9 +13,12 @@ import { adjacentSubtitle } from '@project/common/util';
 import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/services/frame-color-scheme';
 import { v4 as uuidv4 } from 'uuid';
 import { PlayMode } from '@project/common';
+import { OverlayLayoutBinding } from '@project/extension/src/services/overlay-layout-binding';
+import { OVERLAY_PRIORITY } from '@project/extension/src/services/overlay-layout-coordinator';
 import { send, errorReply } from '@project/extension/src/services/messaging';
 
 const smallScreenVideoHeightThreshold = 300;
+const restingFrameHeight = 48;
 
 interface FrameParams {
     width: number;
@@ -27,6 +31,9 @@ interface FrameParams {
 export class MobileVideoOverlayController {
     private readonly _context: Binding;
     private _overlay: CachingElementOverlay;
+    private _layoutBinding: OverlayLayoutBinding;
+    private _layoutBindingDisposed = false;
+    private _expanded = false;
     private _pauseListener?: () => void;
     private _playListener?: () => void;
     private _seekedListener?: () => void;
@@ -49,16 +56,27 @@ export class MobileVideoOverlayController {
     constructor(context: Binding, offsetAnchor: OffsetAnchor) {
         this._context = context;
         this._configuredOffsetAnchor = offsetAnchor;
-        this._overlay = MobileVideoOverlayController._elementOverlay(context.video, offsetAnchor);
+        this._overlay = this._createOverlay(offsetAnchor);
+        this._layoutBinding = this._createLayout();
     }
 
-    private static _elementOverlay(video: HTMLMediaElement, offsetAnchor: OffsetAnchor) {
-        const containerClassName =
-            offsetAnchor === OffsetAnchor.top
-                ? 'asbplayer-mobile-video-overlay-container-top'
-                : 'asbplayer-mobile-video-overlay-container-bottom';
+    private _createLayout() {
+        return new OverlayLayoutBinding(this._overlay, {
+            priority: OVERLAY_PRIORITY.mobile,
+            coordinator: this._context.overlayLayoutCoordinator,
+        });
+    }
+
+    private static _containerClassName(offsetAnchor: OffsetAnchor) {
+        return offsetAnchor === OffsetAnchor.top
+            ? 'asbplayer-mobile-video-overlay-container-top'
+            : 'asbplayer-mobile-video-overlay-container-bottom';
+    }
+
+    private _createOverlay(offsetAnchor: OffsetAnchor) {
+        const containerClassName = MobileVideoOverlayController._containerClassName(offsetAnchor);
         return new CachingElementOverlay({
-            targetElement: video,
+            targetElement: this._context.video,
             nonFullscreenContainerClassName: containerClassName,
             fullscreenContainerClassName: containerClassName,
             nonFullscreenContentClassName: 'asbplayer-mobile-video-overlay',
@@ -68,7 +86,66 @@ export class MobileVideoOverlayController {
             contentWidth: -1,
             onMouseOver: () => {},
             onMouseOut: () => {},
+            onContainerStyles: (container) => {
+                if (this._expanded) container.style.setProperty('z-index', '2147483647', 'important');
+                else container.style.removeProperty('z-index');
+            },
         });
+    }
+
+    private _clampOverlaySize(width: number, height: number) {
+        const videoRect = this._context.video.getBoundingClientRect();
+        const baselineWidth = Math.min(window.innerWidth, 410);
+        const baselineHeight = restingFrameHeight;
+        const maxWidth = Math.max(
+            baselineWidth,
+            Math.min(window.innerWidth, videoRect.width > 0 ? videoRect.width : baselineWidth)
+        );
+        const maxHeight = Math.max(
+            baselineHeight,
+            Math.min(window.innerHeight, videoRect.height > 0 ? videoRect.height : baselineHeight)
+        );
+        const requestedWidth = Number.isFinite(width) ? Math.ceil(width) : baselineWidth;
+        const requestedHeight = Number.isFinite(height) ? Math.ceil(height) : baselineHeight;
+        return {
+            width: Math.max(baselineWidth, Math.min(requestedWidth, maxWidth)),
+            height: Math.max(baselineHeight, Math.min(requestedHeight, maxHeight)),
+            baselineWidth,
+            baselineHeight,
+        };
+    }
+
+    private _applyExpandedSize(
+        size: { width: number; height: number; baselineWidth: number; baselineHeight: number },
+        transient: boolean
+    ) {
+        const iframe = this._overlay.containerElement?.querySelector<HTMLIFrameElement>('iframe');
+        if (iframe) {
+            iframe.style.width = `${size.width}px`;
+            iframe.style.height = `${size.height}px`;
+        }
+        const expanded = size.width > size.baselineWidth || size.height > size.baselineHeight;
+        this._expanded = expanded;
+        this._overlay.refresh();
+        if (transient) {
+            this._playModeSelectorOpen = true;
+            this._layoutBinding.reportTransientSize({ width: size.width, height: size.height });
+        }
+    }
+
+    private _collapseExpandedPresentation() {
+        const frameParams = this._frameParams;
+        if (frameParams !== undefined) {
+            const iframe = this._overlay.containerElement?.querySelector<HTMLIFrameElement>('iframe');
+            if (iframe) {
+                iframe.style.width = `${frameParams.width}px`;
+                iframe.style.height = `${frameParams.height}px`;
+            }
+        }
+        this._playModeSelectorOpen = false;
+        this._expanded = false;
+        this._layoutBinding.reportTransientSize(undefined);
+        if (this._overlay.containerElement !== undefined) this._overlay.refresh();
     }
 
     set offsetAnchor(value: OffsetAnchor) {
@@ -76,14 +153,26 @@ export class MobileVideoOverlayController {
         this._setOverlayOffsetAnchor(value);
     }
 
+    private _setOverlayAnchor(value: OffsetAnchor) {
+        this._overlay.offsetAnchor = value;
+        const containerClassName = MobileVideoOverlayController._containerClassName(value);
+        this._overlay.nonFullscreenContainerClassName = containerClassName;
+        this._overlay.fullscreenContainerClassName = containerClassName;
+    }
+
     private _setOverlayOffsetAnchor(value: OffsetAnchor) {
         if (this._overlay.offsetAnchor === value) {
             return false;
         }
 
+        this._expanded = false;
+        this._playModeSelectorOpen = false;
+        this._layoutBinding.reportTransientSize(undefined);
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, value);
+        this._setOverlayAnchor(value);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
+        this._layoutBinding.reportAnchorChanged();
 
         if (this._showing) {
             this._doShow();
@@ -117,6 +206,10 @@ export class MobileVideoOverlayController {
         if (this._bound) {
             return;
         }
+        if (this._layoutBindingDisposed) {
+            this._layoutBinding = this._createLayout();
+            this._layoutBindingDisposed = false;
+        }
 
         this._pauseListener = () => {
             if (this._enabled) {
@@ -146,9 +239,33 @@ export class MobileVideoOverlayController {
                 return;
             }
 
+            if (message.message.command === 'resize-mobile-overlay') {
+                if (this._overlayInstanceId !== message.message.overlayInstanceId) {
+                    sendResponse?.(errorReply('Mobile overlay instance is stale'));
+                    return true;
+                }
+                if (!this._showing) {
+                    sendResponse?.(errorReply('Mobile overlay is not showing'));
+                    return true;
+                }
+                const resize = message.message as ResizeMobileOverlayMessage;
+                const transient = resize.transient === true;
+                if (!transient && this._playModeSelectorOpen) {
+                    sendResponse?.(errorReply('Mobile overlay is expanded for the playback mode selector'));
+                    return true;
+                }
+                const size = this._clampOverlaySize(resize.width, resize.height);
+                this._applyExpandedSize(size, transient);
+                sendResponse?.();
+                return true;
+            }
+
             if (message.message.command === 'request-mobile-overlay-model') {
                 if (this._overlayInstanceId !== message.message.overlayInstanceId) {
                     return;
+                }
+                if (this._expanded || this._playModeSelectorOpen) {
+                    this._collapseExpandedPresentation();
                 }
                 this._model().then(sendResponse, (error) => {
                     asbError('mobile-overlay', 'Failed to load the overlay model:', error);
@@ -160,13 +277,23 @@ export class MobileVideoOverlayController {
 
             if (message.message.command === 'playMode') {
                 const command = message as MobileOverlayToVideoCommand<PlayModeMessage>;
-                this._playModeSelectorOpen = true;
+                if (this._showing) {
+                    this._playModeSelectorOpen = true;
+                }
                 this._context.togglePlayMode(command.message.playMode);
             } else if (message.message.command === 'playback-mode-selector-opened') {
-                this._playModeSelectorOpen = true;
+                if (this._overlayInstanceId !== message.message.overlayInstanceId) {
+                    return;
+                }
+                if (this._showing) {
+                    this._playModeSelectorOpen = true;
+                }
             } else if (message.message.command === 'hidden') {
                 this._doHide();
             } else if (message.message.command === 'playback-mode-selector-closed') {
+                if (this._overlayInstanceId !== message.message.overlayInstanceId) {
+                    return;
+                }
                 this._playModeSelectorClosed();
             }
         };
@@ -243,7 +370,7 @@ export class MobileVideoOverlayController {
     }
 
     private _playModeSelectorClosed() {
-        this._playModeSelectorOpen = false;
+        this._collapseExpandedPresentation();
 
         if (!this._enabled) {
             this.unbind();
@@ -257,9 +384,14 @@ export class MobileVideoOverlayController {
     }
 
     disposeOverlay() {
+        this._expanded = false;
+        this._playModeSelectorOpen = false;
+        this._layoutBinding.reportVisible(false);
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, this._overlay.offsetAnchor);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
+        this._showing = false;
+        this._uiInitialized = false;
     }
 
     private _show() {
@@ -279,6 +411,9 @@ export class MobileVideoOverlayController {
             this._overlayInstanceId = uuidv4();
         }
 
+        this._playModeSelectorOpen = false;
+        this._expanded = false;
+        this._layoutBinding.reportTransientSize(undefined);
         const colorScheme = frameColorScheme();
         const colorSchemeClass = frameColorSchemeClass();
         this._overlay.setHtml([
@@ -292,17 +427,24 @@ export class MobileVideoOverlayController {
                     )}&overlayId=${encodeURIComponent(this._overlayInstanceId)}"/>`,
             },
         ]);
+        const iframe = this._overlay.containerElement?.querySelector<HTMLIFrameElement>('iframe');
+        if (iframe) {
+            iframe.style.width = `${width}px`;
+            iframe.style.height = `${height}px`;
+        }
+        this._overlay.refresh();
 
         this._frameParams = frameParams;
         this._showing = true;
+        this._layoutBinding.reportSize({ width, height });
+        this._layoutBinding.reportVisible(true);
     }
 
     private _getFrameParams(): FrameParams {
         const anchor = this._overlay.offsetAnchor === OffsetAnchor.bottom ? 'bottom' : 'top';
         const videoRect = this._context.video.getBoundingClientRect();
-        const smallScreen = videoRect.height < smallScreenVideoHeightThreshold;
-        const height = smallScreen ? 64 : 108;
-        const tooltips = !smallScreen;
+        const height = restingFrameHeight;
+        const tooltips = videoRect.height >= smallScreenVideoHeightThreshold;
         const width = Math.min(window.innerWidth, 410);
         const src = encodeURIComponent(this._context.registeredVideoSrc);
 
@@ -350,12 +492,15 @@ export class MobileVideoOverlayController {
     }
 
     private _doHide() {
+        this._collapseExpandedPresentation();
+        this._layoutBinding.reportVisible(false);
         this._overlay.hide();
         this._showing = false;
     }
 
     unbind() {
         this._playModeSelectorOpen = false;
+        this._expanded = false;
         if (this._pauseListener) {
             this._context.video.removeEventListener('pause', this._pauseListener);
             this._pauseListener = undefined;
@@ -376,8 +521,11 @@ export class MobileVideoOverlayController {
             this._messageListener = undefined;
         }
 
+        this._layoutBinding.dispose();
+        this._layoutBindingDisposed = true;
         this._overlay.dispose();
-        this._overlay = MobileVideoOverlayController._elementOverlay(this._context.video, this._configuredOffsetAnchor);
+        this._setOverlayAnchor(this._configuredOffsetAnchor);
+        this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
         this._showing = false;
         this._uiInitialized = false;

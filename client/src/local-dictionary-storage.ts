@@ -46,11 +46,11 @@ export class LocalDictionaryStorage implements DictionaryStorage {
     private buildWaniKaniCacheStateChange?: (event: MessageEvent) => void;
     private ankiCardModifiedCallbacks: (() => void)[];
     private ankiCardModified?: (event: MessageEvent) => void;
-    private dictionaryStatisticsCallbacks: ((snapshot?: DictionaryStatisticsSnapshot) => void)[];
+    private dictionaryStatisticsCallbacks: ((snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void)[];
     private dictionaryStatisticsListener?: (event: MessageEvent) => void;
-    private dictionaryStatisticsSnapshotRequestCallbacks: (() => void)[];
+    private dictionaryStatisticsSnapshotRequestCallbacks: ((mediaId?: string) => void)[];
     private dictionaryStatisticsSnapshotRequestListener?: (event: MessageEvent) => void;
-    private dictionaryStatisticsGenerationRequestCallbacks: (() => void)[];
+    private dictionaryStatisticsGenerationRequestCallbacks: ((mediaId?: string) => void)[];
     private dictionaryStatisticsGenerationRequestListener?: (event: MessageEvent) => void;
     private dictionaryStatisticsSeekCallbacks: ((timestamp: number) => void)[];
     private dictionaryStatisticsSeekListener?: (event: MessageEvent) => void;
@@ -224,7 +224,7 @@ export class LocalDictionaryStorage implements DictionaryStorage {
         window.parent.postMessage(message);
     }
 
-    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot) => void) {
+    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void) {
         this.dictionaryStatisticsCallbacks.push(callback);
         if (!this.dictionaryStatisticsListener) {
             this.dictionaryStatisticsListener = (event: MessageEvent) => {
@@ -232,7 +232,9 @@ export class LocalDictionaryStorage implements DictionaryStorage {
                 const data: ExtensionDictionaryStatisticsCommand<DictionaryStatisticsMessage> = event.data;
                 if (!isExtensionDictionaryStatisticsSender(data.sender)) return;
                 if (data.message.command !== 'dictionary-statistics') return;
-                this.dictionaryStatisticsCallbacks.forEach((listener) => listener(data.message.snapshot));
+                this.dictionaryStatisticsCallbacks.forEach((listener) =>
+                    listener(data.message.snapshot, data.message.mediaId)
+                );
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsListener);
         }
@@ -253,7 +255,7 @@ export class LocalDictionaryStorage implements DictionaryStorage {
         window.parent.postMessage(message);
     }
 
-    onRequestStatisticsSnapshot(callback: () => void) {
+    onRequestStatisticsSnapshot(callback: (mediaId?: string) => void) {
         this.dictionaryStatisticsSnapshotRequestCallbacks.push(callback);
         if (!this.dictionaryStatisticsSnapshotRequestListener) {
             this.dictionaryStatisticsSnapshotRequestListener = (event: MessageEvent) => {
@@ -262,7 +264,7 @@ export class LocalDictionaryStorage implements DictionaryStorage {
                     event.data;
                 if (!isExtensionDictionaryStatisticsSender(data.sender)) return;
                 if (data.message.command !== 'dictionary-request-statistics-snapshot') return;
-                this.dictionaryStatisticsSnapshotRequestCallbacks.forEach((listener) => listener());
+                this.dictionaryStatisticsSnapshotRequestCallbacks.forEach((listener) => listener(data.message.mediaId));
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsSnapshotRequestListener);
         }
@@ -286,7 +288,7 @@ export class LocalDictionaryStorage implements DictionaryStorage {
         window.parent.postMessage(message);
     }
 
-    onRequestStatisticsGeneration(callback: () => void) {
+    onRequestStatisticsGeneration(callback: (mediaId?: string) => void) {
         this.dictionaryStatisticsGenerationRequestCallbacks.push(callback);
         if (!this.dictionaryStatisticsGenerationRequestListener) {
             this.dictionaryStatisticsGenerationRequestListener = (event: MessageEvent) => {
@@ -295,7 +297,9 @@ export class LocalDictionaryStorage implements DictionaryStorage {
                     event.data;
                 if (!isExtensionDictionaryStatisticsSender(data.sender)) return;
                 if (data.message.command !== 'dictionary-request-statistics-generation') return;
-                this.dictionaryStatisticsGenerationRequestCallbacks.forEach((listener) => listener());
+                this.dictionaryStatisticsGenerationRequestCallbacks.forEach((listener) =>
+                    listener(data.message.mediaId)
+                );
             };
             window.parent.addEventListener('message', this.dictionaryStatisticsGenerationRequestListener);
         }

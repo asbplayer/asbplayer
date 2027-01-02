@@ -30,9 +30,11 @@ import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import SubtitlesOffIcon from '@project/common/ui/components/SubtitlesOffIcon';
 import HoldableIconButton from '@project/common/ui/components/HoldableIconButton';
 import PlaybackModeSelector from '@project/common/ui/components/PlaybackModeSelector';
+import type { PlaybackModeSelectorSize } from '@project/common/ui/components/PlaybackModeSelector';
 import ScrollableNumberControls from '@project/common/ui/components/ScrollableNumberControls';
 import Tooltip from '@project/common/ui/components/Tooltip';
 import { minimumPlaybackRate } from '@project/common/util';
+import { translucentSurface } from '@project/common/ui/theme';
 
 type Anchor = 'top' | 'bottom';
 
@@ -54,7 +56,6 @@ const useStyles = makeStyles<Theme, StyleProps>(() => ({
     container: {
         display: 'inline-flex',
         width: 'auto',
-        backgroundColor: 'rgba(0, 0, 0, .7)',
         borderRadius: 16,
     },
     playModePopOver: ({ flexDirection }) => ({
@@ -134,6 +135,7 @@ interface Props {
     onToggleTokenIgnored?: (token: string, track: number) => void;
     onClearSelectedToken?: () => void;
     flexDirection: React.CSSProperties['flexDirection'];
+    onPlayModeSelectorOpening?: (size: PlaybackModeSelectorSize) => Promise<void>;
     onPlayModeSelectorOpened?: () => void;
     onPlayModeSelectorClosed?: () => void;
 }
@@ -169,6 +171,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         onToggleTokenIgnored,
         onClearSelectedToken,
         flexDirection,
+        onPlayModeSelectorOpening,
         onPlayModeSelectorOpened,
         onPlayModeSelectorClosed,
     }: Props,
@@ -488,6 +491,11 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         className: classes.tooltip,
         placement: anchor,
         disabled: !tooltipsEnabled,
+        PopperProps: {
+            popperOptions: {
+                strategy: 'fixed' as const,
+            },
+        },
     };
 
     const showRecordIcon = model.emptySubtitleTrack && model.recordingEnabled;
@@ -500,7 +508,13 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
     const containerClassName = className === undefined ? classes.container : `${className} ${classes.container}`;
     return (
         <>
-            <GridContainer ref={ref} direction="row" wrap="nowrap" className={containerClassName}>
+            <GridContainer
+                ref={ref}
+                direction="row"
+                wrap="nowrap"
+                className={containerClassName}
+                sx={translucentSurface('#121212')}
+            >
                 {onLoadSubtitles && (
                     <Grid item>
                         <Tooltip {...defaultTooltipProps} title={t('action.loadSubtitles')}>
@@ -603,6 +617,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                                 <HoldableIconButton
                                     ref={subtitlesButtonRef}
                                     aria-label={toggleSubtitlesLabel}
+                                    aria-pressed={model.subtitlesAreVisible}
                                     repeat={false}
                                     holdMs={menuHoldMs}
                                     disabled={model.recording}
@@ -610,12 +625,12 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                                     onHold={hasSubtitleTrackMenu ? openTracksMenu : undefined}
                                 >
                                     {model.subtitlesAreVisible && (
-                                        <SubtitlesOffIcon
+                                        <SubtitlesIcon
                                             className={model.recording ? classes.inactiveButton : classes.button}
                                         />
                                     )}
                                     {!model.subtitlesAreVisible && (
-                                        <SubtitlesIcon
+                                        <SubtitlesOffIcon
                                             className={model.recording ? classes.inactiveButton : classes.button}
                                         />
                                     )}
@@ -647,6 +662,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                             selectedPlayModes={new Set(model.playModes)}
                             onPlayMode={onPlayModeSelected}
                             keepManualSelectorOpen
+                            onBeforeOpen={onPlayModeSelectorOpening}
                             onSelectorOpened={onPlayModeSelectorOpened}
                             onSelectorClosed={onPlayModeSelectorClosed}
                             renderButton={({ anchorRef, open, onClick, onMouseEnter, onMouseLeave }) => (

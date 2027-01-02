@@ -1,5 +1,8 @@
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/services/frame-color-scheme';
+import { OverlayLayoutBinding } from '@project/extension/src/services/overlay-layout-binding';
+import { OVERLAY_PRIORITY } from '@project/extension/src/services/overlay-layout-coordinator';
+import type { OverlayPlacement } from '@project/extension/src/services/overlay-layout-coordinator';
 import type UiFrame from '@project/extension/src/services/ui-frame';
 import { uiFrameForSrc } from '@project/extension/src/services/ui-frame';
 import type { OpenStatisticsOverlayOneUncollectedDialogMessage } from '@project/extension/src/ui/components/StatisticsOverlayUi';
@@ -18,11 +21,8 @@ import type {
 import type Binding from '@/services/binding';
 import { asbError } from '@project/common/log';
 
-type State = 'open' | 'fullscreen' | 'closed';
-
 export class StatisticsOverlayController {
-    private static readonly _mobileOverlaySelector = '.asbplayer-mobile-video-overlay-container-top';
-    private static readonly _overlayGap = 8;
+    private static readonly _overlayHeight = 68;
 
     private readonly _bindings: Binding[];
     private _messageListener?: (
@@ -31,22 +31,15 @@ export class StatisticsOverlayController {
         sendResponse: (response?: any) => void
     ) => void;
     private _overlay?: CachingElementOverlay;
+    private _layoutBinding?: OverlayLayoutBinding;
     private _overlayMeasured = false;
     private _oneUncollectedDialogFrame?: UiFrame;
-    private _height?: string;
     private _mediaId?: string;
-    private _restoreWidth?: string;
-    private _width?: string;
-    private _state: State = 'closed';
+    private _pendingMediaId?: string;
+    private _attachedBinding?: Binding;
+    private readonly _manualPlacements = new WeakMap<Binding, OverlayPlacement>();
+    private _open = false;
     private _lastClosedMediaId?: string;
-    private _xOffset = 0;
-    private _yOffset = 0;
-    private _mobileOverlayOffset = 0;
-    private _mobileOverlayManuallyMoved = false;
-    private _mobileOverlayObserver?: MutationObserver;
-    private _mobileOverlayResizeObserver?: ResizeObserver;
-    private _observedMobileOverlays = new Set<HTMLElement>();
-    private _mobileOverlayLayoutListener = () => this._updateMobileOverlayOffset();
 
     constructor(bindings: Binding[]) {
         this._bindings = bindings;
@@ -58,13 +51,11 @@ export class StatisticsOverlayController {
             this._messageListener = undefined;
         }
         this._disposeOverlay();
-        this._detachLayoutObservers();
         this._oneUncollectedDialogFrame?.unbind();
         this._oneUncollectedDialogFrame = undefined;
     }
 
     bind() {
-        this._setHeight('0px');
         this._messageListener = (
             message: any,
             sender: Browser.runtime.MessageSender,
@@ -107,22 +98,19 @@ export class StatisticsOverlayController {
                 break;
             }
             case 'move-statistics-overlay': {
-                if (this._state === 'fullscreen') {
-                    break;
-                }
-
+                const layout = this._layoutBinding;
+                if (!layout) break;
                 const moveMessage = command.message as MoveStatisticsOverlayMessage;
-                if (this._mobileOverlayOffset !== 0) {
-                    // Preserve the position the user is dragging from when the automatic offset is removed.
-                    this._yOffset += this._mobileOverlayOffset;
-                    this._mobileOverlayOffset = 0;
+                const placement = layout.placement;
+                const nextPlacement: OverlayPlacement = {
+                    edge: placement.edge,
+                    offset: Math.max(8, placement.offset + moveMessage.deltaY),
+                    horizontalOffset: placement.horizontalOffset + moveMessage.deltaX,
+                };
+                if (this._attachedBinding !== undefined) {
+                    this._manualPlacements.set(this._attachedBinding, nextPlacement);
                 }
-                if (this._visibleMobileOverlayBounds().length > 0) {
-                    this._mobileOverlayManuallyMoved = true;
-                }
-                this._xOffset += moveMessage.deltaX;
-                this._yOffset = Math.max(0, this._yOffset + moveMessage.deltaY);
-                this._applyCurrentContainerStyles();
+                layout.setManual(nextPlacement);
                 break;
             }
             case 'close-statistics-overlay': {
@@ -131,10 +119,17 @@ export class StatisticsOverlayController {
                 break;
             }
             case 'resize-statistics-overlay': {
-                if (!this._overlay) break;
+                if (!this._overlay || !this._layoutBinding) break;
                 const resizeMessage = command.message as ResizeStatisticsOverlayMessage;
+                const contentWidth = resizeMessage.width + 50;
                 this._overlayMeasured = true;
-                this._setWidth(`${resizeMessage.width + 50}px`);
+                this._overlay.contentWidth = contentWidth;
+                this._overlay.contentWidthUnit = 'px';
+                this._overlay.refresh();
+                this._layoutBinding.reportSize({
+                    width: Math.min(window.innerWidth, contentWidth),
+                    height: StatisticsOverlayController._overlayHeight,
+                });
                 break;
             }
             case 'element-exists': {
@@ -164,9 +159,12 @@ export class StatisticsOverlayController {
 
     private _handleDictionaryStatistics(message: DictionaryStatisticsMessage) {
         if (!message.snapshot) {
-            if (this._state !== 'closed' && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
+            if (this._open && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
                 this._close(message.mediaId);
-            } else if (this._state === 'closed') {
+            } else if (
+                !this._open &&
+                (this._pendingMediaId === undefined || this._pendingMediaId === message.mediaId)
+            ) {
                 this._disposeOverlay();
             }
             return;
@@ -181,184 +179,72 @@ export class StatisticsOverlayController {
                 Object.keys(trackSnapshot.stats.sentences).length > 0 &&
                 settings.dictionaryTracks[trackSnapshot.track]?.dictionaryAutoGenerateStatistics === true
         );
-        if (shouldAutoOpen) this._ensureOverlay();
+        if (shouldAutoOpen) {
+            this._pendingMediaId = message.mediaId;
+            this._ensureOverlay();
+        }
     }
 
     private _handleOpen(message: OpenStatisticsOverlayMessage) {
-        if (message.force && this._state !== 'closed' && this._mediaId === message.mediaId) {
+        if (message.force && this._open && this._mediaId === message.mediaId) {
             this._close(message.mediaId);
             return;
         }
 
-        if (this._state !== 'closed' && this._mediaId === message.mediaId) {
+        if (this._open && this._mediaId === message.mediaId) {
             return;
         }
 
-        if (!message.force && this._state === 'closed' && this._lastClosedMediaId === message.mediaId) {
+        if (!message.force && !this._open && this._lastClosedMediaId === message.mediaId) {
             return;
         }
 
-        this._state = 'open';
+        const switchingMedia = this._open && this._mediaId !== message.mediaId;
+        this._open = true;
         this._mediaId = message.mediaId;
+        this._pendingMediaId = undefined;
         this._ensureOverlay();
-        this._attachLayoutObservers();
-        this._resetPosition();
-        this._setWidth(this._width ?? '100%');
-        this._setHeight('68px');
-        this._updateMobileOverlayOffset();
+
+        if (switchingMedia) {
+            this._overlayMeasured = false;
+            this._overlay!.contentWidth = 100;
+            this._overlay!.contentWidthUnit = '%';
+            this._overlay!.refresh();
+            this._layoutBinding!.reportSize(undefined);
+        }
+
+        const attachedBinding = this._bindings.find((b) => b.registeredVideoSrc === message.mediaId);
+        this._attachedBinding = attachedBinding;
+        const layout = this._layoutBinding!;
+        // Detach first so restoring/clearing placement cannot touch the previous binding's coordinator.
+        layout.setCoordinator(undefined);
+        const savedPlacement = attachedBinding === undefined ? undefined : this._manualPlacements.get(attachedBinding);
+        if (savedPlacement !== undefined) layout.setManual(savedPlacement);
+        else layout.clearManual();
+        layout.setCoordinator(attachedBinding?.overlayLayoutCoordinator);
+        layout.reportVisible(true);
     }
 
     private _close(mediaId: string) {
-        if (this._state === 'closed') {
+        if (!this._open) {
             this._disposeOverlay();
             return;
         }
 
-        this._state = 'closed';
+        this._open = false;
         this._mediaId = undefined;
-        this._setWidth(this._restoreWidth ?? '100%');
-        this._setHeight('0px');
-        this._mobileOverlayOffset = 0;
-        this._mobileOverlayManuallyMoved = false;
         this._lastClosedMediaId = mediaId;
         this._disposeOverlay();
-        this._detachLayoutObservers();
-    }
-
-    private _attachLayoutObservers() {
-        if (this._mobileOverlayObserver) return;
-        this._mobileOverlayObserver = new MutationObserver(() => this._updateMobileOverlayOffset());
-        this._mobileOverlayObserver.observe(document.body, { childList: true, subtree: true });
-        if (typeof ResizeObserver !== 'undefined') {
-            this._mobileOverlayResizeObserver = new ResizeObserver(() => this._updateMobileOverlayOffset());
-        }
-        window.addEventListener('resize', this._mobileOverlayLayoutListener);
-        window.addEventListener('scroll', this._mobileOverlayLayoutListener);
-    }
-
-    private _detachLayoutObservers() {
-        this._mobileOverlayObserver?.disconnect();
-        this._mobileOverlayObserver = undefined;
-        this._mobileOverlayResizeObserver?.disconnect();
-        this._mobileOverlayResizeObserver = undefined;
-        this._observedMobileOverlays.clear();
-        window.removeEventListener('resize', this._mobileOverlayLayoutListener);
-        window.removeEventListener('scroll', this._mobileOverlayLayoutListener);
     }
 
     private _disposeOverlay() {
+        this._layoutBinding?.dispose();
+        this._layoutBinding = undefined;
         this._overlay?.dispose();
         this._overlay = undefined;
         this._overlayMeasured = false;
-    }
-
-    private _resetPosition() {
-        this._xOffset = 0;
-        this._yOffset = 0;
-        this._mobileOverlayOffset = 0;
-        this._mobileOverlayManuallyMoved = false;
-        this._applyCurrentContainerStyles();
-    }
-
-    private _visibleMobileOverlayBounds() {
-        return Array.from(document.querySelectorAll<HTMLElement>(StatisticsOverlayController._mobileOverlaySelector))
-            .map((container) => ({ container, bounds: container.getBoundingClientRect() }))
-            .filter(({ bounds }) => bounds.width > 0 && bounds.height > 0);
-    }
-
-    private _updateMobileOverlayOffset() {
-        if (this._state !== 'open') {
-            return;
-        }
-
-        const mobileOverlays = this._visibleMobileOverlayBounds();
-
-        for (const container of this._observedMobileOverlays) {
-            if (!mobileOverlays.some(({ container: current }) => current === container)) {
-                this._mobileOverlayResizeObserver?.unobserve(container);
-            }
-        }
-        for (const { container } of mobileOverlays) {
-            if (!this._observedMobileOverlays.has(container)) {
-                this._mobileOverlayResizeObserver?.observe(container);
-            }
-        }
-        this._observedMobileOverlays = new Set(mobileOverlays.map(({ container }) => container));
-
-        if (mobileOverlays.length === 0) {
-            this._mobileOverlayManuallyMoved = false;
-            this._setMobileOverlayOffset(0);
-            return;
-        }
-
-        if (this._mobileOverlayManuallyMoved) {
-            return;
-        }
-
-        const baseTop = 8 + this._yOffset;
-        const overlayHeight = this._overlay?.containerElement?.getBoundingClientRect().height ?? 0;
-        const height = overlayHeight || Number.parseFloat(this._height ?? '0');
-        let requiredOffset = 0;
-
-        for (const { bounds } of mobileOverlays) {
-            if (bounds.top < baseTop + height && bounds.bottom > baseTop) {
-                requiredOffset = Math.max(
-                    requiredOffset,
-                    (bounds.bottom + StatisticsOverlayController._overlayGap - baseTop) / 1.5
-                );
-            }
-        }
-
-        this._setMobileOverlayOffset(requiredOffset);
-    }
-
-    private _setMobileOverlayOffset(offset: number) {
-        if (this._mobileOverlayOffset === offset) {
-            return;
-        }
-
-        this._mobileOverlayOffset = offset;
-        this._applyCurrentContainerStyles();
-    }
-
-    private _applyCurrentContainerStyles() {
-        const container = this._overlay?.containerElement;
-
-        if (container !== undefined) {
-            this._applyOverlayContainerStyles(container);
-        }
-    }
-
-    private _applyOverlayContainerStyles(container: HTMLElement) {
-        if (this._state === 'fullscreen') {
-            container.style.setProperty('top', '0px', 'important');
-            container.style.setProperty('left', '0px', 'important');
-            container.style.setProperty('bottom', 'auto', 'important');
-            container.style.setProperty('transform', 'none', 'important');
-        } else {
-            container.style.setProperty('top', `${8 + this._yOffset + this._mobileOverlayOffset}px`, 'important');
-            container.style.setProperty('left', `calc(50% + ${this._xOffset}px)`, 'important');
-            container.style.setProperty('bottom', 'auto', 'important');
-            container.style.setProperty('transform', 'translateX(-50%)', 'important');
-        }
-
-        container.style.setProperty('height', this._height ?? null, 'important');
-        container.style.setProperty('width', this._width ?? '100%', 'important');
-        container.style.setProperty(
-            'visibility',
-            this._state !== 'closed' && this._overlayMeasured ? 'visible' : 'hidden',
-            'important'
-        );
-    }
-
-    private _setHeight(height: string) {
-        this._height = height;
-        this._overlay?.refresh();
-    }
-
-    private _setWidth(width: string) {
-        this._width = width;
-        this._overlay?.refresh();
+        this._attachedBinding = undefined;
+        this._pendingMediaId = undefined;
     }
 
     private _ensureOverlay() {
@@ -371,12 +257,25 @@ export class StatisticsOverlayController {
             nonFullscreenContentClassName: 'asbplayer-statistics-overlay-content',
             fullscreenContainerClassName: 'asbplayer-statistics-overlay-container',
             fullscreenContentClassName: 'asbplayer-statistics-overlay-content',
-            offsetAnchor: OffsetAnchor.bottom,
-            contentWidth: undefined,
+            anchorMode: 'viewport',
+            offsetAnchor: OffsetAnchor.top,
+            contentPositionOffset: 8,
+            contentWidth: 100,
+            contentWidthUnit: '%',
             onMouseOut: () => {},
             onMouseOver: () => {},
-            applyContainerStylesOverride: (container) => {
-                this._applyOverlayContainerStyles(container);
+            onContainerStyles: (container) => {
+                container.style.setProperty(
+                    'visibility',
+                    this._open && this._overlayMeasured ? 'visible' : 'hidden',
+                    'important'
+                );
+            },
+        });
+        this._layoutBinding = new OverlayLayoutBinding(this._overlay, {
+            priority: OVERLAY_PRIORITY.statistics,
+            onCoordinatorDisposed: () => {
+                this._attachedBinding = undefined;
             },
         });
         const colorScheme = frameColorScheme();

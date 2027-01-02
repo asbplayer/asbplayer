@@ -62,7 +62,7 @@ export function useWindowSize(enabled: boolean): [number, number] {
         const visualViewport = window.visualViewport;
         let resizeObserver: ResizeObserver | undefined;
 
-        if (typeof ResizeObserver !== 'undefined' && document.documentElement) {
+        if (document.documentElement) {
             resizeObserver = new ResizeObserver(updateSize);
             resizeObserver.observe(document.documentElement);
         }

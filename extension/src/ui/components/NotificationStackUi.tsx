@@ -87,7 +87,7 @@ export default function NotificationStackUi({
     useLayoutEffect(() => {
         reportSize();
         const container = containerRef.current;
-        if (!container || typeof ResizeObserver === 'undefined') return;
+        if (!container) return;
         const observer = new ResizeObserver(() => reportSize());
         observer.observe(container);
         return () => observer.disconnect();

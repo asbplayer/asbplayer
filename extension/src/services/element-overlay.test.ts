@@ -327,6 +327,8 @@ describe('CachingElementOverlay fullscreen transitions', () => {
 
             expect(document.querySelector<HTMLElement>('.top-container')?.style.top).toBe('8px');
             expect(document.querySelector<HTMLElement>('.bottom-container')?.style.top).toBe('525px');
+            expect(topOverlay.anchorRect()).toEqual({ left: 0, top: 0, right: 1000, bottom: 600 });
+            expect(bottomOverlay.anchorRect()).toEqual({ left: 0, top: 0, right: 1000, bottom: 600 });
         } finally {
             topOverlay.dispose();
             bottomOverlay.dispose();
@@ -368,6 +370,8 @@ describe('CachingElementOverlay fullscreen transitions', () => {
 
             expect(document.querySelector<HTMLElement>('.top-container')?.style.top).toBe('708px');
             expect(document.querySelector<HTMLElement>('.bottom-container')?.style.top).toBe('825px');
+            expect(topOverlay.anchorRect()).toEqual({ left: 0, top: 700, right: 1000, bottom: 900 });
+            expect(bottomOverlay.anchorRect()).toEqual({ left: 0, top: 700, right: 1000, bottom: 900 });
         } finally {
             topOverlay.dispose();
             bottomOverlay.dispose();
@@ -474,6 +478,7 @@ describe('CachingElementOverlay fullscreen transitions', () => {
         const container = document.querySelector<HTMLElement>('.non-fullscreen-container');
         expect(container?.style.getPropertyValue('visibility')).toBe('hidden');
         expect(container?.style.getPropertyPriority('visibility')).toBe('important');
+        expect(overlay.anchorRect()).toBeUndefined();
 
         rect = { left: 10, top: 20, width: 400, height: 200 };
         overlay.refresh();
@@ -687,6 +692,127 @@ describe('CachingElementOverlay fullscreen transitions', () => {
     });
 });
 
+describe('CachingElementOverlay element anchor geometry', () => {
+    it('reports element bounds matching top/bottom placement and horizontal offset', () => {
+        const targetElement = document.createElement('video');
+        targetElement.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 200 }) as DOMRect;
+        const topOverlay = new CachingElementOverlay({
+            targetElement,
+            nonFullscreenContainerClassName: 'top-container',
+            nonFullscreenContentClassName: 'top-content',
+            fullscreenContainerClassName: 'fullscreen-top-container',
+            fullscreenContentClassName: 'fullscreen-top-content',
+            offsetAnchor: OffsetAnchor.top,
+            contentPositionOffset: 8,
+            contentHorizontalOffset: 5,
+            onMouseOver: () => {},
+            onMouseOut: () => {},
+        });
+        const bottomOverlay = new CachingElementOverlay({
+            targetElement,
+            nonFullscreenContainerClassName: 'bottom-container',
+            nonFullscreenContentClassName: 'bottom-content',
+            fullscreenContainerClassName: 'fullscreen-bottom-container',
+            fullscreenContentClassName: 'fullscreen-bottom-content',
+            offsetAnchor: OffsetAnchor.bottom,
+            contentPositionOffset: 12,
+            onMouseOver: () => {},
+            onMouseOut: () => {},
+        });
+
+        try {
+            topOverlay.setHtml([{ key: 'top', html: () => '<span>top</span>' }]);
+            bottomOverlay.setHtml([{ key: 'bottom', html: () => '<span>bottom</span>' }]);
+
+            expect(topOverlay.anchorRect()).toEqual({ left: 10, top: 20, right: 410, bottom: 220 });
+            expect(bottomOverlay.anchorRect()).toEqual({ left: 10, top: 20, right: 410, bottom: 220 });
+            expect(document.querySelector<HTMLElement>('.top-container')?.style.left).toBe('215px');
+            expect(document.querySelector<HTMLElement>('.top-container')?.style.top).toBe('28px');
+            expect(document.querySelector<HTMLElement>('.bottom-container')?.style.left).toBe('210px');
+            expect(document.querySelector<HTMLElement>('.bottom-container')?.style.top).toBe('208px');
+        } finally {
+            topOverlay.dispose();
+            bottomOverlay.dispose();
+        }
+    });
+});
+
+describe('CachingElementOverlay viewport anchors', () => {
+    const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+
+    beforeEach(() => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 });
+    });
+
+    afterEach(() => {
+        document.body.replaceChildren();
+        if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+        else delete (window as unknown as { innerWidth?: number }).innerWidth;
+        if (originalInnerHeight) Object.defineProperty(window, 'innerHeight', originalInnerHeight);
+        else delete (window as unknown as { innerHeight?: number }).innerHeight;
+    });
+
+    it('positions viewport overlays via top or bottom with horizontal offset and width units', () => {
+        const topOverlay = new CachingElementOverlay({
+            targetElement: document.body,
+            nonFullscreenContainerClassName: 'viewport-top-container',
+            nonFullscreenContentClassName: 'viewport-top-content',
+            fullscreenContainerClassName: 'viewport-top-container',
+            fullscreenContentClassName: 'viewport-top-content',
+            anchorMode: 'viewport',
+            offsetAnchor: OffsetAnchor.top,
+            contentPositionOffset: 8,
+            contentHorizontalOffset: 12,
+            contentWidth: 100,
+            contentWidthUnit: '%',
+            onMouseOver: () => {},
+            onMouseOut: () => {},
+        });
+        const bottomOverlay = new CachingElementOverlay({
+            targetElement: document.body,
+            nonFullscreenContainerClassName: 'viewport-bottom-container',
+            nonFullscreenContentClassName: 'viewport-bottom-content',
+            fullscreenContainerClassName: 'viewport-bottom-container',
+            fullscreenContentClassName: 'viewport-bottom-content',
+            anchorMode: 'viewport',
+            offsetAnchor: OffsetAnchor.bottom,
+            contentPositionOffset: 12,
+            contentHorizontalOffset: -5,
+            contentWidth: 300,
+            contentWidthUnit: 'px',
+            onMouseOver: () => {},
+            onMouseOut: () => {},
+        });
+
+        try {
+            topOverlay.setHtml([{ key: 'top', html: () => '<span>top</span>' }]);
+            bottomOverlay.setHtml([{ key: 'bottom', html: () => '<span>bottom</span>' }]);
+            const topContainer = document.querySelector<HTMLElement>('.viewport-top-container')!;
+            const bottomContainer = document.querySelector<HTMLElement>('.viewport-bottom-container')!;
+
+            expect(topOverlay.anchorRect()).toEqual({ left: 0, top: 0, right: 800, bottom: 600 });
+            expect(bottomOverlay.anchorRect()).toEqual({ left: 0, top: 0, right: 800, bottom: 600 });
+            expect(topContainer.style.left).toBe('calc(50% + 12px)');
+            expect(topContainer.style.top).toBe('8px');
+            expect(topContainer.style.bottom).toBe('');
+            expect(topContainer.style.width).toBe('100%');
+            expect(bottomContainer.style.left).toBe('calc(50% - 5px)');
+            expect(bottomContainer.style.top).toBe('');
+            expect(bottomContainer.style.bottom).toBe('12px');
+            expect(bottomContainer.style.width).toBe('300px');
+
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 250 });
+            bottomOverlay.refresh();
+            expect(bottomContainer.style.width).toBe('250px');
+        } finally {
+            topOverlay.dispose();
+            bottomOverlay.dispose();
+        }
+    });
+});
+
 describe('CachingElementOverlay document focus', () => {
     let overlay: CachingElementOverlay | undefined;
     let stylesheet: HTMLStyleElement;
@@ -733,7 +859,6 @@ describe('CachingElementOverlay document focus', () => {
                 nonFullscreenContentClassName: 'asbplayer-subtitles',
                 fullscreenContentClassName: 'asbplayer-fullscreen-subtitles',
                 offsetAnchor,
-                applyContainerStylesOverride: () => {},
                 onMouseOver: () => {},
                 onMouseOut: () => {},
             });

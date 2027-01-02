@@ -163,7 +163,7 @@ div.asbplayer-fullscreen-subtitles > span {
     left: 50%;
     transform: translate(-50%, -100%);
     display: inline-block;
-    z-index: 2147483646 !important;
+    z-index: 2147483647 !important;
 }
 
 .asbplayer-notification-container-top {
@@ -171,7 +171,7 @@ div.asbplayer-fullscreen-subtitles > span {
     left: 50%;
     transform: translate(-50%);
     display: inline-block;
-    z-index: 2147483646 !important;
+    z-index: 2147483647 !important;
 }
 
 .asbplayer-notification {
@@ -430,11 +430,9 @@ div.asbplayer-fullscreen-subtitles > span {
 
 .asbplayer-statistics-overlay-container {
     position: fixed !important;
-    top: 8px !important;
     bottom: auto !important;
     transform: translateX(-50%) !important;
-    width: 100vw !important;
-    /* +1 more than mobile overlay */
+    height: 68px !important;
     z-index: 2147483647 !important;
     pointer-events: auto !important;
 }

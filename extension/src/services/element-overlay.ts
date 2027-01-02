@@ -14,6 +14,15 @@ export interface KeyedHtml {
     visible?: boolean;
 }
 
+export interface OverlayRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+export type ElementOverlayAnchorMode = 'element' | 'viewport';
+
 export interface ElementOverlayParams {
     targetElement: HTMLElement;
     nonFullscreenContainerClassName: string;
@@ -21,14 +30,13 @@ export interface ElementOverlayParams {
     fullscreenContainerClassName: string;
     fullscreenContentClassName: string;
     offsetAnchor: OffsetAnchor;
+    anchorMode?: ElementOverlayAnchorMode;
     contentPositionOffset?: number;
+    contentHorizontalOffset?: number;
     // Width of the container: -1 means 'auto' (as wide as the video), undefined means
     // 'leave the width alone'
     contentWidth?: number;
     contentWidthUnit?: SubtitlesWidthUnit;
-    // Overrides all container style behavior.
-    // If set, offsetAnchor, contentPositionOffset, contentWidth, and contentWidthUnit are ignored.
-    applyContainerStylesOverride?: (container: HTMLElement) => void;
     onContainerStyles?: (container: HTMLElement) => void;
     onMouseOver: (event: MouseEvent) => void;
     onMouseOut: (event: MouseEvent) => void;
@@ -45,9 +53,13 @@ export interface ElementOverlay {
     fullscreenContainerClassName: string;
     fullscreenContentClassName: string;
     offsetAnchor: OffsetAnchor;
+    anchorMode: ElementOverlayAnchorMode;
+    readonly targetElement: HTMLElement;
     contentPositionOffset: number;
+    contentHorizontalOffset: number;
     contentWidth?: number;
     contentWidthUnit?: SubtitlesWidthUnit;
+    anchorRect(): OverlayRect | undefined;
     displayingElements: () => Iterable<HTMLElement>;
     containerElement: HTMLElement | undefined;
 }
@@ -56,8 +68,140 @@ interface ApplyContainerStylesOptions {
     fullscreen: boolean;
 }
 
+interface AnchorLayoutProps {
+    readonly offsetAnchor: OffsetAnchor;
+    readonly contentPositionOffset: number;
+    readonly contentHorizontalOffset: number;
+    readonly contentWidth?: number;
+    readonly contentWidthUnit: SubtitlesWidthUnit;
+}
+
+interface AnchorLayout {
+    anchorRect(targetElement: HTMLElement): OverlayRect | undefined;
+    applyStyles(
+        container: HTMLElement,
+        targetElement: HTMLElement,
+        overlay: AnchorLayoutProps,
+        options: ApplyContainerStylesOptions
+    ): void;
+}
+
+const elementAnchorLayout: AnchorLayout = {
+    anchorRect(targetElement) {
+        const rect = targetElement.getBoundingClientRect();
+        if (
+            !Number.isFinite(rect.left) ||
+            !Number.isFinite(rect.top) ||
+            !Number.isFinite(rect.width) ||
+            !Number.isFinite(rect.height) ||
+            rect.width <= 0 ||
+            rect.height <= 0
+        ) {
+            return undefined;
+        }
+
+        const videoBottom = rect.top + rect.height;
+        const videoIntersectsViewport = rect.top < window.innerHeight && videoBottom > 0;
+        const videoCoversViewport = rect.top < 0 && videoBottom > window.innerHeight;
+        return {
+            left: rect.left,
+            top: videoCoversViewport ? 0 : rect.top,
+            right: rect.left + rect.width,
+            bottom: videoIntersectsViewport ? Math.min(videoBottom, window.innerHeight) : videoBottom,
+        };
+    },
+    applyStyles(container, targetElement, overlay, { fullscreen }) {
+        const anchor = this.anchorRect(targetElement);
+        if (anchor === undefined) {
+            if (container.style.left === '' || container.style.top === '') {
+                container.style.setProperty('visibility', 'hidden', 'important');
+            }
+            return;
+        }
+
+        container.style.removeProperty('visibility');
+
+        let left = anchor.left + (anchor.right - anchor.left) / 2 + overlay.contentHorizontalOffset;
+        let top =
+            overlay.offsetAnchor === OffsetAnchor.bottom
+                ? anchor.bottom - overlay.contentPositionOffset
+                : anchor.top + overlay.contentPositionOffset;
+
+        const containingBlock =
+            container.offsetParent instanceof HTMLElement
+                ? container.offsetParent
+                : fullscreen
+                  ? container.parentElement
+                  : null;
+        if (containingBlock) {
+            const containingBlockRect = containingBlock.getBoundingClientRect();
+            left += containingBlock.scrollLeft - containingBlock.clientLeft - containingBlockRect.left;
+            top += containingBlock.scrollTop - containingBlock.clientTop - containingBlockRect.top;
+        } else {
+            left += window.scrollX;
+            top += window.scrollY;
+        }
+
+        const videoWidth = anchor.right - anchor.left;
+        container.style.left = left + 'px';
+        container.style.setProperty('--asb-video-width', `${videoWidth}px`);
+
+        if (overlay.contentWidth === -1) {
+            container.style.maxWidth = videoWidth + 'px';
+            container.style.width = '';
+        } else if (overlay.contentWidth !== undefined) {
+            container.style.maxWidth = '';
+            const width =
+                overlay.contentWidthUnit === 'px' ? overlay.contentWidth : (videoWidth * overlay.contentWidth) / 100;
+            container.style.width = Math.min(window.innerWidth, width) + 'px';
+        }
+
+        container.style.top = top + 'px';
+        container.style.bottom = '';
+    },
+};
+
+const viewportAnchorLayout: AnchorLayout = {
+    anchorRect() {
+        return {
+            left: 0,
+            top: 0,
+            right: window.innerWidth,
+            bottom: window.innerHeight,
+        };
+    },
+    applyStyles(container, _targetElement, overlay) {
+        const viewportWidth = window.innerWidth;
+        container.style.removeProperty('visibility');
+        container.style.left = `calc(50% + ${overlay.contentHorizontalOffset}px)`;
+        if (overlay.offsetAnchor === OffsetAnchor.bottom) {
+            container.style.top = '';
+            container.style.bottom = overlay.contentPositionOffset + 'px';
+        } else {
+            container.style.top = overlay.contentPositionOffset + 'px';
+            container.style.bottom = '';
+        }
+
+        if (overlay.contentWidth === -1) {
+            container.style.maxWidth = viewportWidth + 'px';
+            container.style.width = '';
+        } else if (overlay.contentWidth !== undefined) {
+            container.style.maxWidth = '';
+            container.style.width =
+                overlay.contentWidthUnit === 'px'
+                    ? Math.min(viewportWidth, overlay.contentWidth) + 'px'
+                    : `${overlay.contentWidth}%`;
+        }
+    },
+};
+
+const anchorLayouts: Record<ElementOverlayAnchorMode, AnchorLayout> = {
+    element: elementAnchorLayout,
+    viewport: viewportAnchorLayout,
+};
+
 export class CachingElementOverlay implements ElementOverlay {
-    private readonly targetElement: HTMLElement;
+    readonly targetElement: HTMLElement;
 
     private readonly domCache: OffscreenDomCache = new OffscreenDomCache();
 
@@ -73,7 +217,6 @@ export class CachingElementOverlay implements ElementOverlay {
     private layoutAnimationFrame?: number;
     private onMouseOver: (event: MouseEvent) => void;
     private onMouseOut: (event: MouseEvent) => void;
-    private applyContainerStylesOverride?: (container: HTMLElement) => void;
     private readonly onContainerStyles?: (container: HTMLElement) => void;
     private documentFocusChangeListener?: () => void;
 
@@ -82,7 +225,9 @@ export class CachingElementOverlay implements ElementOverlay {
     fullscreenContainerClassName: string;
     fullscreenContentClassName: string;
     offsetAnchor: OffsetAnchor = OffsetAnchor.bottom;
+    anchorMode: ElementOverlayAnchorMode = 'element';
     contentPositionOffset: number;
+    contentHorizontalOffset: number;
     contentWidth?: number;
     contentWidthUnit: SubtitlesWidthUnit = '%';
 
@@ -93,12 +238,13 @@ export class CachingElementOverlay implements ElementOverlay {
         fullscreenContainerClassName,
         fullscreenContentClassName,
         offsetAnchor,
+        anchorMode,
         contentPositionOffset,
+        contentHorizontalOffset,
         contentWidth,
         contentWidthUnit,
         onMouseOver,
         onMouseOut,
-        applyContainerStylesOverride,
         onContainerStyles,
     }: ElementOverlayParams) {
         this.targetElement = targetElement;
@@ -107,12 +253,13 @@ export class CachingElementOverlay implements ElementOverlay {
         this.fullscreenContainerClassName = fullscreenContainerClassName;
         this.fullscreenContentClassName = fullscreenContentClassName;
         this.offsetAnchor = offsetAnchor;
+        this.anchorMode = anchorMode ?? 'element';
         this.contentPositionOffset = contentPositionOffset ?? 75;
+        this.contentHorizontalOffset = contentHorizontalOffset ?? 0;
         this.contentWidth = contentWidth;
         this.contentWidthUnit = contentWidthUnit ?? '%';
         this.onMouseOver = onMouseOver;
         this.onMouseOut = onMouseOut;
-        this.applyContainerStylesOverride = applyContainerStylesOverride;
         this.onContainerStyles = onContainerStyles;
     }
 
@@ -497,70 +644,14 @@ export class CachingElementOverlay implements ElementOverlay {
         });
     }
 
-    private _applyContainerStyles(container: HTMLElement, { fullscreen }: ApplyContainerStylesOptions) {
+    anchorRect(): OverlayRect | undefined {
+        return anchorLayouts[this.anchorMode].anchorRect(this.targetElement);
+    }
+
+    private _applyContainerStyles(container: HTMLElement, options: ApplyContainerStylesOptions) {
         this._trackDocumentFocus(container);
+        anchorLayouts[this.anchorMode].applyStyles(container, this.targetElement, this, options);
         this.onContainerStyles?.(container);
-        if (this.applyContainerStylesOverride !== undefined) {
-            this.applyContainerStylesOverride?.(container);
-            return;
-        }
-
-        const rect = this.targetElement.getBoundingClientRect();
-        if (
-            !Number.isFinite(rect.left) ||
-            !Number.isFinite(rect.top) ||
-            !Number.isFinite(rect.width) ||
-            !Number.isFinite(rect.height) ||
-            rect.width <= 0 ||
-            rect.height <= 0
-        ) {
-            if (container.style.left === '' || container.style.top === '') {
-                container.style.setProperty('visibility', 'hidden', 'important');
-            }
-            return;
-        }
-
-        container.style.removeProperty('visibility');
-
-        let left = rect.left + rect.width / 2;
-        const videoBottom = rect.top + rect.height;
-        const videoIntersectsViewport = rect.top < window.innerHeight && videoBottom > 0;
-        const videoCoversViewport = rect.top < 0 && videoBottom > window.innerHeight;
-        let top =
-            this.offsetAnchor === OffsetAnchor.bottom
-                ? (videoIntersectsViewport ? Math.min(videoBottom, window.innerHeight) : videoBottom) -
-                  this.contentPositionOffset
-                : (videoCoversViewport ? 0 : rect.top) + this.contentPositionOffset;
-
-        const containingBlock =
-            container.offsetParent instanceof HTMLElement
-                ? container.offsetParent
-                : fullscreen
-                  ? container.parentElement
-                  : null;
-        if (containingBlock) {
-            const containingBlockRect = containingBlock.getBoundingClientRect();
-            left += containingBlock.scrollLeft - containingBlock.clientLeft - containingBlockRect.left;
-            top += containingBlock.scrollTop - containingBlock.clientTop - containingBlockRect.top;
-        } else {
-            left += window.scrollX;
-            top += window.scrollY;
-        }
-
-        container.style.left = left + 'px';
-        container.style.setProperty('--asb-video-width', `${rect.width}px`);
-
-        if (this.contentWidth === -1) {
-            container.style.maxWidth = rect.width + 'px';
-            container.style.width = '';
-        } else if (this.contentWidth !== undefined) {
-            container.style.maxWidth = '';
-            const width = this.contentWidthUnit === 'px' ? this.contentWidth : (rect.width * this.contentWidth) / 100;
-            container.style.width = Math.min(window.innerWidth, width) + 'px';
-        }
-
-        container.style.top = top + 'px';
-        container.style.bottom = '';
     }
 
     private _trackDocumentFocus(container: HTMLElement) {

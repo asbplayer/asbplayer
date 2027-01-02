@@ -31,7 +31,7 @@ export default function CopyHistory(props: CopyHistoryProps) {
     if (asDialog) {
         return (
             <PanelDialog open={props.open} title={label} onClose={props.onClose}>
-                <CopyHistoryList {...copyHistoryListProps} elevation={0} />
+                <CopyHistoryList {...copyHistoryListProps} />
             </PanelDialog>
         );
     }

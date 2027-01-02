@@ -14,8 +14,10 @@ import type {
     PlaybackRateToVideoMessage,
     PlayMode,
     PlayModeMessage,
+    ResizeMobileOverlayMessage,
     ToggleSubtitlesMessage,
 } from '@project/common';
+import { asbLog } from '@project/common/log';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
 import CssBaseline from '@mui/material/CssBaseline';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -24,20 +26,25 @@ import { useMobileVideoOverlayLocation } from '@project/extension/src/ui/hooks/u
 import { defaultSettings, SettingsProvider } from '@project/common/settings';
 import { ExtensionSettingsStorage } from '@project/extension/src/services/extension-settings-storage';
 import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
+import type { PlaybackModeSelectorSize } from '@project/common/ui/components/PlaybackModeSelector';
 import { useI18n } from '@project/extension/src/ui/hooks/use-i18n';
 import { isMobile } from '@project/common/environment';
 import useLastScrollableControlType from '@project/common/ui/hooks/use-last-scrollable-control-type';
 import { createTheme } from '@project/common/ui/theme';
 import { StyledEngineProvider } from '@mui/material/styles';
-import { send } from '@project/extension/src/services/messaging';
+import { request, send } from '@project/extension/src/services/messaging';
 
 const settings = new SettingsProvider(new ExtensionSettingsStorage());
 const params = new URLSearchParams(location.search);
 const anchor = params.get('anchor') as 'top' | 'bottom';
 const tooltipsEnabled = params.get('tooltips') === 'true';
 const containerHeight = 48;
+const tooltipOverlayHeight = 108;
+const popoverHorizontalMargin = 32;
+const popoverVerticalMargin = 16;
 const scrollBufferHeight = 100;
 const lastControlTypeKey = 'lastScrollableControlType';
+const baselineOverlayWidth = () => Math.min(window.innerWidth, 410);
 
 const fetchLastControlType = async (): Promise<ControlType | undefined> => {
     const result = await browser.storage.local.get(lastControlTypeKey);
@@ -51,7 +58,10 @@ const saveLastControlType = async (controlType: ControlType): Promise<void> => {
 const MobileVideoOverlayUi = () => {
     const location = useMobileVideoOverlayLocation();
     const { settings: recipeSettings, onSettingsChanged } = useSettings();
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const overlayInstanceId = params.get('overlayId');
     const hiddenRef = useRef<boolean>(false);
+    const expansionModeRef = useRef<'none' | 'tooltip' | 'popover'>('none');
 
     const handleMineSubtitle = useCallback(async () => {
         if (!location) {
@@ -136,32 +146,121 @@ const MobileVideoOverlayUi = () => {
     );
 
     const { model, isActive } = useMobileVideoOverlayModel({ location });
+    const canOpenPlayModeSelectorRef = useRef(false);
+    canOpenPlayModeSelectorRef.current = Boolean(isActive && model && !model.emptySubtitleTrack);
+
+    useEffect(() => {
+        return () => {
+            canOpenPlayModeSelectorRef.current = false;
+        };
+    }, []);
+
+    const restoreBottomScroll = useCallback(() => {
+        if (anchor !== 'bottom') return;
+        document.documentElement.scrollTop = document.documentElement.scrollHeight;
+        document.body.scrollTop = document.body.scrollHeight;
+    }, []);
+
+    const restoreBottomScrollAfterResize = useCallback(() => {
+        restoreBottomScroll();
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restoreBottomScroll);
+    }, [restoreBottomScroll]);
+
+    const resizeCommand = useCallback(
+        (
+            width: number,
+            height: number,
+            transient: boolean
+        ): MobileOverlayToVideoCommand<ResizeMobileOverlayMessage> | undefined => {
+            if (!location || !overlayInstanceId) return undefined;
+            return {
+                sender: 'asbplayer-mobile-overlay-to-video',
+                message: {
+                    command: 'resize-mobile-overlay',
+                    overlayInstanceId,
+                    width,
+                    height,
+                    transient,
+                },
+                src: location.src,
+            };
+        },
+        [location, overlayInstanceId]
+    );
+
+    const handlePlayModeSelectorOpening = useCallback(
+        async (popoverSize: PlaybackModeSelectorSize) => {
+            if (!location || !isActive || !overlayInstanceId) return;
+            expansionModeRef.current = 'popover';
+
+            const width = Math.max(
+                baselineOverlayWidth(),
+                popoverSize.width > 0 ? popoverSize.width + popoverHorizontalMargin : 0
+            );
+            const height = containerHeight + popoverSize.height + popoverVerticalMargin;
+            const command = resizeCommand(width, height, true);
+            if (command) {
+                try {
+                    await request<void>(command);
+                } catch (e) {
+                    expansionModeRef.current = 'none';
+                    asbLog(
+                        'mobile-overlay',
+                        'Failed to resize overlay for playback mode selector: ' +
+                            (e instanceof Error ? e.message : String(e))
+                    );
+                    throw e;
+                }
+                if (!canOpenPlayModeSelectorRef.current) {
+                    expansionModeRef.current = 'none';
+                    const closeCommand: MobileOverlayToVideoCommand<PlaybackModeSelectorClosedMessage> = {
+                        sender: 'asbplayer-mobile-overlay-to-video',
+                        message: {
+                            command: 'playback-mode-selector-closed',
+                            overlayInstanceId,
+                        },
+                        src: location.src,
+                    };
+                    send(closeCommand);
+                    restoreBottomScrollAfterResize();
+                    throw new Error('Playback mode selector is no longer available');
+                }
+            }
+            restoreBottomScrollAfterResize();
+        },
+        [location, isActive, overlayInstanceId, resizeCommand, restoreBottomScrollAfterResize]
+    );
 
     const handlePlayModeSelectorOpened = useCallback(() => {
-        if (!location || !isActive) return;
+        if (!location || !isActive || !overlayInstanceId) return;
+        expansionModeRef.current = 'popover';
 
         const command: MobileOverlayToVideoCommand<PlaybackModeSelectorOpenedMessage> = {
             sender: 'asbplayer-mobile-overlay-to-video',
             message: {
                 command: 'playback-mode-selector-opened',
+                overlayInstanceId,
             },
             src: location.src,
         };
         send(command);
-    }, [isActive, location]);
+    }, [isActive, location, overlayInstanceId]);
 
     const handlePlayModeSelectorClosed = useCallback(() => {
-        if (!location || !isActive) return;
+        expansionModeRef.current = 'none';
+        if (!location || !isActive || !overlayInstanceId) return;
 
         const command: MobileOverlayToVideoCommand<PlaybackModeSelectorClosedMessage> = {
             sender: 'asbplayer-mobile-overlay-to-video',
             message: {
                 command: 'playback-mode-selector-closed',
+                overlayInstanceId,
             },
             src: location.src,
         };
         send(command);
-    }, [isActive, location]);
+        restoreBottomScrollAfterResize();
+    }, [isActive, location, overlayInstanceId, restoreBottomScrollAfterResize]);
 
     const handlePlayModeSelected = useCallback(
         (playMode: PlayMode) => {
@@ -199,7 +298,7 @@ const MobileVideoOverlayUi = () => {
 
     useEffect(() => {
         const scrollListener = () => {
-            if (!location) {
+            if (!location || expansionModeRef.current !== 'none') {
                 return;
             }
 
@@ -248,7 +347,53 @@ const MobileVideoOverlayUi = () => {
         [model?.themeType]
     );
 
-    if (!i18nInitialized || lastControlType === undefined || !theme) {
+    useEffect(() => {
+        const element = overlayRef.current;
+        if (!element || !location || !isActive || !tooltipsEnabled) return;
+        const handleMouseEnter = () => {
+            if (expansionModeRef.current !== 'none' || !overlayInstanceId) return;
+            expansionModeRef.current = 'tooltip';
+            const command = resizeCommand(baselineOverlayWidth(), tooltipOverlayHeight, false);
+            if (command) send(command);
+            restoreBottomScrollAfterResize();
+        };
+        const handleMouseLeave = () => {
+            if (expansionModeRef.current !== 'tooltip') return;
+            expansionModeRef.current = 'none';
+            const command = resizeCommand(baselineOverlayWidth(), containerHeight, false);
+            if (command) send(command);
+            restoreBottomScrollAfterResize();
+        };
+        element.addEventListener('mouseenter', handleMouseEnter);
+        element.addEventListener('mouseleave', handleMouseLeave);
+        return () => {
+            element.removeEventListener('mouseenter', handleMouseEnter);
+            element.removeEventListener('mouseleave', handleMouseLeave);
+        };
+    }, [
+        i18nInitialized,
+        lastControlType,
+        theme,
+        location,
+        isActive,
+        overlayInstanceId,
+        resizeCommand,
+        restoreBottomScrollAfterResize,
+    ]);
+
+    useEffect(() => {
+        if (!location || !isActive || !tooltipsEnabled) return;
+        return () => {
+            if (expansionModeRef.current === 'tooltip') {
+                expansionModeRef.current = 'none';
+                const command = resizeCommand(baselineOverlayWidth(), containerHeight, false);
+                if (command) send(command);
+                restoreBottomScrollAfterResize();
+            }
+        };
+    }, [location, isActive, overlayInstanceId, resizeCommand, restoreBottomScrollAfterResize]);
+
+    if (!i18nInitialized || lastControlType === undefined || !theme || !isActive) {
         return null;
     }
 
@@ -257,6 +402,7 @@ const MobileVideoOverlayUi = () => {
             <ThemeProvider theme={theme}>
                 <CssBaseline />
                 <MobileVideoOverlay
+                    ref={overlayRef}
                     model={model}
                     anchor={anchor}
                     tooltipsEnabled={tooltipsEnabled}
@@ -275,6 +421,7 @@ const MobileVideoOverlayUi = () => {
                     onRecipeSelected={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                     onPlayModeSelected={handlePlayModeSelected}
                     onToggleSubtitles={handleToggleSubtitles}
+                    onPlayModeSelectorOpening={handlePlayModeSelectorOpening}
                     onPlayModeSelectorOpened={handlePlayModeSelectorOpened}
                     onPlayModeSelectorClosed={handlePlayModeSelectorClosed}
                 />

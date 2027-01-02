@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayMode } from '@project/common/model';
 import PlaybackModeSelector from '@project/common/ui/components/PlaybackModeSelector';
+import type { PlaybackModeSelectorSize } from '@project/common/ui/components/PlaybackModeSelector';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,8 +20,13 @@ type MockSelectorProps = {
 };
 
 vi.mock('@project/common/ui/components/PlayModeSelector', () => {
+    const PlayModeSelectorContent = React.forwardRef<HTMLDivElement>(function MockPlayModeSelectorContent(_props, ref) {
+        return React.createElement('div', { ref });
+    });
+
     return {
         __esModule: true,
+        PlayModeSelectorContent,
         default: ({ open, selectedPlayModes, slotProps }: MockSelectorProps) =>
             open
                 ? React.createElement('div', {
@@ -54,10 +60,14 @@ describe('PlaybackModeSelector hover behavior', () => {
     const renderSelector = ({
         keepManualSelectorOpen,
         selectedPlayModes = new Set([PlayMode.normal]),
+        onBeforeOpen,
+        onSelectorOpened,
         onSelectorClosed,
     }: {
         keepManualSelectorOpen?: boolean;
         selectedPlayModes?: Set<PlayMode>;
+        onBeforeOpen?: (size: PlaybackModeSelectorSize) => Promise<void>;
+        onSelectorOpened?: () => void;
         onSelectorClosed?: () => void;
     } = {}) => {
         act(() => {
@@ -66,6 +76,8 @@ describe('PlaybackModeSelector hover behavior', () => {
                     selectedPlayModes={selectedPlayModes}
                     onPlayMode={() => {}}
                     keepManualSelectorOpen={keepManualSelectorOpen}
+                    onBeforeOpen={onBeforeOpen}
+                    onSelectorOpened={onSelectorOpened}
                     onSelectorClosed={onSelectorClosed}
                     renderButton={({ anchorRef, onClick, onMouseEnter, onMouseLeave }) => (
                         <button
@@ -117,6 +129,75 @@ describe('PlaybackModeSelector hover behavior', () => {
 
         act(() => root.render(null));
         expect(onSelectorClosed).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for an async before-open hook before opening and reporting opened', async () => {
+        let resolve!: () => void;
+        const pending = new Promise<void>((resolvePromise) => {
+            resolve = resolvePromise;
+        });
+        const onBeforeOpen = vi.fn(() => pending);
+        const onSelectorOpened = vi.fn();
+        renderSelector({ onBeforeOpen, onSelectorOpened });
+
+        act(() => {
+            document.querySelector('button')?.click();
+        });
+        expect(onBeforeOpen).toHaveBeenCalledTimes(1);
+        expect(selector()).toBeNull();
+        expect(onSelectorOpened).not.toHaveBeenCalled();
+
+        await act(async () => {
+            resolve();
+            await pending;
+        });
+        expect(selector()).not.toBeNull();
+        expect(onSelectorOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open or report closure after unmounting while the before-open hook is pending', async () => {
+        let resolve!: () => void;
+        const pending = new Promise<void>((resolvePromise) => {
+            resolve = resolvePromise;
+        });
+        const onSelectorOpened = vi.fn();
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onBeforeOpen: () => pending, onSelectorOpened, onSelectorClosed });
+
+        act(() => {
+            document.querySelector('button')?.click();
+        });
+        act(() => root.render(null));
+
+        await act(async () => {
+            resolve();
+            await pending;
+            await Promise.resolve();
+        });
+        expect(selector()).toBeNull();
+        expect(onSelectorOpened).not.toHaveBeenCalled();
+        expect(onSelectorClosed).not.toHaveBeenCalled();
+    });
+
+    it('does not open or report closure when the before-open hook rejects', async () => {
+        let reject!: (error: Error) => void;
+        const pending = new Promise<void>((_resolve, rejectPromise) => {
+            reject = rejectPromise;
+        });
+        const onSelectorOpened = vi.fn();
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onBeforeOpen: () => pending, onSelectorOpened, onSelectorClosed });
+
+        act(() => document.querySelector('button')?.click());
+        await act(async () => {
+            reject(new Error('resize failed'));
+            await pending.catch(() => undefined);
+            await Promise.resolve();
+        });
+
+        expect(selector()).toBeNull();
+        expect(onSelectorOpened).not.toHaveBeenCalled();
+        expect(onSelectorClosed).not.toHaveBeenCalled();
     });
 
     it('keeps a manually opened selector open when manual auto-hide is disabled', () => {

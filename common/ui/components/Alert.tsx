@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import CloseIcon from '@mui/icons-material/Close';
 import { deduplicateByKey, NotificationStack } from '@project/common/notifications';
 import LogoIcon from '@project/common/ui/components/LogoIcon';
+import { translucentSurface } from '@project/common/ui/theme';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -119,7 +120,7 @@ export function AlertItem({
                     onMouseLeave={onMouseLeave}
                     action={alertAction}
                     style={{ pointerEvents: 'auto' }}
-                    sx={{ '& .MuiAlert-message': { whiteSpace: 'pre-line' } }}
+                    sx={[translucentSurface, { '& .MuiAlert-message': { whiteSpace: 'pre-line' } }]}
                 >
                     {children}
                 </MuiAlert>

@@ -72,7 +72,7 @@ export interface InternalSubtitleModel extends TokenizedSubtitleModel {
 export interface BuildAnnotationsOptions {
     dictionaryProvider: DictionaryProvider;
     settingsProvider: SettingsProvider;
-    mediaId: string;
+    getMediaId: () => string;
     subtitlesAt: (timestamp: number) => SubtitleSlice<IndexedSubtitleModel>;
     subtitleAnnotationsUpdated: (
         updatedSubtitles: readonly IndexedSubtitleModel[],
@@ -137,7 +137,7 @@ export class BuildAnnotations {
         this.dictionaryStatistics = new DictionaryStatistics(
             options.settingsProvider,
             options.dictionaryProvider,
-            options.mediaId
+            options.getMediaId
         );
         this.ankiAnnotations = new AnkiAnnotations({
             dictionaryProvider: options.dictionaryProvider,

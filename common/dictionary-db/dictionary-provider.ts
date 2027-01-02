@@ -56,11 +56,11 @@ export interface DictionaryStorage {
     onBuildAnkiCacheStateChange: (callback: (message: DictionaryBuildAnkiCacheState) => void) => () => void;
     onBuildWaniKaniCacheStateChange: (callback: (message: DictionaryBuildWaniKaniCacheState) => void) => () => void;
     publishStatisticsSnapshot: (mediaId: string, snapshot?: DictionaryStatisticsSnapshot) => Promise<void>;
-    onStatisticsSnapshot: (callback: (snapshot?: DictionaryStatisticsSnapshot) => void) => () => void;
+    onStatisticsSnapshot: (callback: (snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void) => () => void;
     requestStatisticsSnapshot: (mediaId?: string) => Promise<void>;
-    onRequestStatisticsSnapshot: (callback: () => void) => () => void;
+    onRequestStatisticsSnapshot: (callback: (mediaId?: string) => void) => () => void;
     requestStatisticsGeneration: (mediaId?: string) => Promise<void>;
-    onRequestStatisticsGeneration: (callback: () => void) => () => void;
+    onRequestStatisticsGeneration: (callback: (mediaId?: string) => void) => () => void;
     requestStatisticsSeek: (mediaId: string, timestamp: number) => Promise<void>;
     onRequestStatisticsSeek: (callback: (timestamp: number) => void) => () => void;
     requestStatisticsMineSentences: (mediaId: string, subtitles: readonly SubtitleReference[]) => Promise<void>;
@@ -158,7 +158,7 @@ export class DictionaryProvider {
         return this._storage.publishStatisticsSnapshot(mediaId, snapshot);
     }
 
-    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot) => void) {
+    onStatisticsSnapshot(callback: (snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void) {
         return this._storage.onStatisticsSnapshot(callback);
     }
 
@@ -166,7 +166,7 @@ export class DictionaryProvider {
         return this._storage.requestStatisticsSnapshot(mediaId);
     }
 
-    onRequestStatisticsSnapshot(callback: () => void) {
+    onRequestStatisticsSnapshot(callback: (mediaId?: string) => void) {
         return this._storage.onRequestStatisticsSnapshot(callback);
     }
 
@@ -174,7 +174,7 @@ export class DictionaryProvider {
         return this._storage.requestStatisticsGeneration(mediaId);
     }
 
-    onRequestStatisticsGeneration(callback: () => void) {
+    onRequestStatisticsGeneration(callback: (mediaId?: string) => void) {
         return this._storage.onRequestStatisticsGeneration(callback);
     }
 
