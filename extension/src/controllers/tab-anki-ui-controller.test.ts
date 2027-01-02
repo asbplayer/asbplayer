@@ -1,11 +1,10 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 import type { TabAnkiUiController as TabAnkiUiControllerType } from '@project/extension/src/controllers/tab-anki-ui-controller';
 import type UiFrame from '@project/extension/src/services/ui-frame';
 import { ViewportNotificationStack } from '@project/extension/src/services/notification-stack-views';
-import { MockStorageArea } from '@project/extension/src/services/mock-storage-area';
 import type { SettingsProvider } from '@project/common/settings';
 
-const runtimeListeners = new Set<unknown>();
 let TabAnkiUiController: typeof TabAnkiUiControllerType;
 
 const locale = {
@@ -24,21 +23,14 @@ describe('TabAnkiUiController history export notifications', () => {
     const originalFetch = globalThis.fetch;
 
     beforeAll(async () => {
-        (globalThis as any).browser = {
-            runtime: {
-                getURL: (path: string) => `moz-extension://test${path}`,
-                sendMessage: async () => undefined,
-                onMessage: {
-                    addListener: (listener: unknown) => runtimeListeners.add(listener),
-                    removeListener: (listener: unknown) => runtimeListeners.delete(listener),
-                },
-            },
-            storage: {
-                local: new MockStorageArea(),
-                session: new MockStorageArea(),
-            },
-        };
+        fakeBrowser.reset();
+        vi.stubGlobal('browser', fakeBrowser);
         ({ TabAnkiUiController } = await import('@project/extension/src/controllers/tab-anki-ui-controller'));
+    });
+
+    afterAll(() => {
+        fakeBrowser.reset();
+        vi.unstubAllGlobals();
     });
 
     const settings = {
@@ -68,6 +60,7 @@ describe('TabAnkiUiController history export notifications', () => {
     };
 
     beforeEach(() => {
+        fakeBrowser.reset();
         messageListener = undefined;
         viewportNotificationStack = { notify: vi.fn(() => 'key'), notifyAll: vi.fn(() => []), dispose: vi.fn() };
         globalThis.fetch = vi.fn(async () => ({ json: async () => locale }) as Response);
@@ -76,7 +69,7 @@ describe('TabAnkiUiController history export notifications', () => {
     afterEach(() => {
         globalThis.fetch = originalFetch;
         document.body.replaceChildren();
-        runtimeListeners.clear();
+        fakeBrowser.reset();
         vi.clearAllMocks();
     });
 
@@ -249,15 +242,15 @@ describe('TabAnkiUiController history export notifications', () => {
         );
         messageListener!({ command: 'exported', mode: 'export', result: 'Note 3' });
         await vi.waitFor(() => expect(document.querySelector('.asbplayer-notification-viewport-frame')).not.toBeNull());
-        expect(runtimeListeners.size).toBe(1);
+        expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(true);
 
         controller.unbind();
         expect(ownedFrame.unbind).toHaveBeenCalledTimes(1);
         expect(document.querySelector('.asbplayer-notification-viewport-frame')).not.toBeNull();
-        expect(runtimeListeners.size).toBe(1);
+        expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(true);
 
         stack.dispose();
         expect(document.querySelector('.asbplayer-notification-viewport-frame')).toBeNull();
-        expect(runtimeListeners.size).toBe(0);
+        expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(false);
     });
 });

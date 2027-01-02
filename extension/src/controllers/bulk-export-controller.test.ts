@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeBrowser } from 'wxt/testing/fake-browser';
 import type Binding from '@project/extension/src/services/binding';
 import BulkExportController, {
     formatBulkWarningSummary,
@@ -25,24 +26,13 @@ const subtitle = (index: number, text = `cue ${index}`) => ({
 });
 
 describe('BulkExportController warning diagnostics', () => {
-    let listeners: ((request: any) => void)[];
-
     beforeEach(() => {
-        listeners = [];
-        vi.stubGlobal('browser', {
-            runtime: {
-                sendMessage: vi.fn(async () => undefined),
-                onMessage: {
-                    addListener: (listener: (request: any) => void) => listeners.push(listener),
-                    removeListener: (listener: (request: any) => void) => {
-                        listeners = listeners.filter((candidate) => candidate !== listener);
-                    },
-                },
-            },
-        });
+        fakeBrowser.reset();
+        vi.stubGlobal('browser', fakeBrowser);
     });
 
     afterEach(() => {
+        fakeBrowser.reset();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
@@ -65,22 +55,19 @@ describe('BulkExportController warning diagnostics', () => {
         return { controller, context };
     };
 
-    const emitExported = (message: Record<string, unknown>) => {
-        for (const listener of [...listeners]) {
-            listener({
-                sender: 'asbplayer-extension-to-video',
-                src: 'video-src',
-                message: { command: 'card-exported', isBulkExport: true, ...message },
-            });
-        }
-    };
+    const emitExported = (message: Record<string, unknown>) =>
+        fakeBrowser.runtime.sendMessage({
+            sender: 'asbplayer-extension-to-video',
+            src: 'video-src',
+            message: { command: 'card-exported', isBulkExport: true, ...message },
+        });
 
     it('deduplicates warnings across cards into one counted summary', async () => {
         const { controller, context } = makeController();
         await controller.start();
 
-        emitExported({ diagnostics: [warning] });
-        emitExported({ diagnostics: [warning] });
+        await emitExported({ diagnostics: [warning] });
+        await emitExported({ diagnostics: [warning] });
 
         expect(context.notification).toHaveBeenCalledWith({
             key: 'bulk-export-warnings',
@@ -93,7 +80,7 @@ describe('BulkExportController warning diagnostics', () => {
     it('surfaces collected warnings when a bulk export is cancelled', async () => {
         const { controller, context } = makeController();
         await controller.start();
-        emitExported({ diagnostics: [warning] });
+        await emitExported({ diagnostics: [warning] });
 
         await controller.cancel();
 
@@ -177,7 +164,7 @@ describe('BulkExportController warning diagnostics', () => {
         const { controller, context } = makeController();
         await controller.start();
 
-        emitExported({ exportError: { kind: 'text', message: 'Could not connect to AnkiConnect' } });
+        await emitExported({ exportError: { kind: 'text', message: 'Could not connect to AnkiConnect' } });
 
         expect(context.notification).toHaveBeenCalledWith({
             key: 'bulk-export-error',
@@ -192,7 +179,7 @@ describe('BulkExportController warning diagnostics', () => {
         const { controller, context } = makeController();
         await controller.start();
 
-        emitExported({
+        await emitExported({
             exportError: {
                 kind: 'localized',
                 locKey: 'info.error',
@@ -247,7 +234,7 @@ describe('BulkExportController warning diagnostics', () => {
         await controller.start();
 
         for (let index = 0; index < 4; ++index) {
-            emitExported({
+            await emitExported({
                 exportError: {
                     kind: 'diagnostics',
                     locKey: 'info.error',
@@ -272,7 +259,7 @@ describe('BulkExportController warning diagnostics', () => {
         const { controller, context } = makeController();
         await controller.start();
 
-        emitExported({
+        await emitExported({
             exportError: {
                 kind: 'diagnostics',
                 locKey: 'info.error',
@@ -297,8 +284,8 @@ describe('BulkExportController warning diagnostics', () => {
         const { controller, context } = makeController([subtitle(0), subtitle(1)]);
         await controller.start();
 
-        emitExported({});
-        emitExported({});
+        await emitExported({});
+        await emitExported({});
 
         expect(context.notification).toHaveBeenNthCalledWith(1, {
             key: 'bulk-export-progress',
@@ -327,6 +314,7 @@ describe('BulkExportController warning diagnostics', () => {
         expect(context.copySubtitleForBulk).toHaveBeenCalledTimes(1);
 
         controller.unbind();
+        expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(false);
         rejectCopy(new Error('video detached'));
         await Promise.resolve();
         await Promise.resolve();
