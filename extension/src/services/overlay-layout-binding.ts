@@ -1,0 +1,173 @@
+import type { CachingElementOverlay } from '@project/extension/src/services/element-overlay';
+import { OffsetAnchor } from '@project/extension/src/services/element-overlay';
+import { OVERLAY_NATURAL_OFFSET } from '@project/extension/src/services/overlay-layout-coordinator';
+import type {
+    OverlayEdge,
+    OverlayLayoutCoordinator,
+    OverlayPlacement,
+    OverlayRegistrationHandle,
+    OverlaySize,
+} from '@project/extension/src/services/overlay-layout-coordinator';
+
+type Overlay = Pick<
+    CachingElementOverlay,
+    'offsetAnchor' | 'contentPositionOffset' | 'contentCrossAxisOffset' | 'anchorRect' | 'refresh'
+>;
+
+type Registrar = Pick<OverlayLayoutCoordinator, 'register'>;
+
+type Options = {
+    priority: number;
+    coordinator?: Registrar;
+    onCoordinatorDisposed?: () => void;
+};
+
+export class OverlayLayoutBinding {
+    private readonly _overlay: Overlay;
+    private readonly _priority: number;
+    private readonly _onCoordinatorDisposed?: () => void;
+    private _coordinator?: Registrar;
+    private _handle?: OverlayRegistrationHandle;
+    private _visible = false;
+    private _size?: OverlaySize;
+    private _manual = false;
+    private _placement: OverlayPlacement;
+    private _disposed = false;
+
+    constructor(overlay: Overlay, options: Options) {
+        this._overlay = overlay;
+        this._priority = options.priority;
+        this._onCoordinatorDisposed = options.onCoordinatorDisposed;
+        this._placement = {
+            edge: this._edge(),
+            offset: overlay.contentPositionOffset,
+            crossAxisOffset: overlay.contentCrossAxisOffset,
+        };
+        if (options.coordinator !== undefined) this.setCoordinator(options.coordinator);
+    }
+
+    get placement(): OverlayPlacement {
+        return { ...this._placement };
+    }
+
+    setVisible(visible: boolean): void {
+        if (this._disposed || this._visible === visible) return;
+        this._visible = visible;
+        if (visible && this._size !== undefined) this._requestPlacement();
+    }
+
+    setSize(size: OverlaySize | undefined): void {
+        if (this._disposed) return;
+        const normalized =
+            size !== undefined &&
+            Number.isFinite(size.width) &&
+            Number.isFinite(size.height) &&
+            size.width > 0 &&
+            size.height > 0
+                ? { width: size.width, height: size.height }
+                : undefined;
+        if (normalized === undefined) {
+            this._size = undefined;
+            return;
+        }
+
+        const changed =
+            this._size === undefined ||
+            this._size.width !== normalized.width ||
+            this._size.height !== normalized.height;
+        this._size = normalized;
+        if (this._visible && changed) this._requestPlacement();
+    }
+
+    notifyAnchorChanged(): void {
+        if (this._disposed) return;
+        const edge = this._edge();
+        if (this._placement.edge !== edge) {
+            this._placement = { ...this._placement, edge };
+            if (this._manual) this._handle?.setManual(this._placement);
+        }
+        if (this._visible && this._size !== undefined) this._requestPlacement();
+    }
+
+    setManual(placement: OverlayPlacement): void {
+        if (this._disposed) return;
+        this._manual = true;
+        this._placement = { ...placement };
+        this._applyPlacementToOverlay(this._placement);
+        this._handle?.setManual(this._placement);
+    }
+
+    clearManual(): void {
+        if (this._disposed) return;
+        this._manual = false;
+        if (this._handle !== undefined && this._visible && this._size !== undefined) {
+            this._handle.clearManual();
+            return;
+        }
+        this._placement = {
+            edge: this._edge(),
+            offset: OVERLAY_NATURAL_OFFSET,
+            crossAxisOffset: 0,
+        };
+        this._applyPlacementToOverlay(this._placement);
+        this._handle?.clearManual();
+    }
+
+    setCoordinator(coordinator: Registrar | undefined): void {
+        if (this._disposed || coordinator === this._coordinator) return;
+        this._handle?.dispose();
+        this._handle = undefined;
+        this._coordinator = coordinator;
+        if (coordinator === undefined) return;
+
+        this._handle = coordinator.register({
+            priority: this._priority,
+            getAnchorRect: () => this._overlay.anchorRect(),
+            getEdge: () => this._edge(),
+            getSize: () => this._size,
+            isVisible: () => this._visible,
+            onPlacement: (placement) => {
+                if (this._disposed) return;
+                this._placement = { ...placement };
+                this._applyPlacementToOverlay(this._placement);
+            },
+            onDispose: () => {
+                this._handle = undefined;
+                this._coordinator = undefined;
+                if (!this._disposed) this._onCoordinatorDisposed?.();
+            },
+        });
+
+        if (this._manual) {
+            this._handle.setManual(this._placement);
+        } else if (this._visible && this._size !== undefined) {
+            this._handle.requestPlacement();
+        }
+    }
+
+    dispose(): void {
+        if (this._disposed) return;
+        this._disposed = true;
+        this._visible = false;
+        this._size = undefined;
+        const handle = this._handle;
+        this._handle = undefined;
+        this._coordinator = undefined;
+        handle?.dispose();
+    }
+
+    private _edge(): OverlayEdge {
+        return this._overlay.offsetAnchor === OffsetAnchor.top ? 'top' : 'bottom';
+    }
+
+    private _requestPlacement(): void {
+        if (this._manual) return;
+        this._handle?.requestPlacement();
+    }
+
+    private _applyPlacementToOverlay(placement: OverlayPlacement): void {
+        this._overlay.contentPositionOffset = placement.offset;
+        this._overlay.contentCrossAxisOffset = placement.crossAxisOffset;
+        this._overlay.refresh();
+    }
+}
