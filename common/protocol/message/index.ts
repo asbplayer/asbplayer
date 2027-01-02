@@ -7,6 +7,7 @@ import type {
     AnkiSettings,
     ApplyStrategy,
     AsbplayerSettings,
+    KeyBindName,
     MiscSettings,
     PageSettings,
     SettingsFormPageConfig,
@@ -546,6 +547,11 @@ export interface RequestPlaybackStateMessage extends Message {
     readonly command: 'request-playback-state';
 }
 
+export interface RunShortcutMessage extends Message {
+    readonly command: 'run-shortcut';
+    readonly shortcut: KeyBindName;
+}
+
 export interface SubtitlesUpdatedFromVideoMessage extends Message {
     readonly command: 'subtitlesUpdated';
     readonly updatedSubtitles: readonly IndexedSubtitleModel[];
@@ -966,6 +972,10 @@ export interface RequestPlaybackStateResponse {
     readonly playbackRate: number;
     readonly subtitlesRevision: number;
     readonly sampledAt: number;
+}
+
+export interface RunShortcutResponse {
+    readonly executed: boolean;
 }
 
 export interface RequestCurrentSubtitleResponse {

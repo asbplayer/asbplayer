@@ -422,6 +422,119 @@
             }
         },
         {
+            "name": "shortcut",
+            "summary": "Run an asbplayer shortcut by name.",
+            "description": "Does what pressing the shortcut does, whether or not it has a key assigned. Runs on the active tab's media by default. Set `mediaId` to an ID returned by `get-bound-media` to target specific media. Streaming media only.\n\nRequires extension v1.26.0+.",
+            "tags": [],
+            "paramStructure": "by-name",
+            "params": [
+                {
+                    "name": "name",
+                    "required": true,
+                    "schema": {
+                        "type": "string",
+                        "enum": [
+                            "cycleRecipesForward",
+                            "cycleRecipesBackward",
+                            "toggleRecipe1",
+                            "toggleRecipe2",
+                            "toggleRecipe3",
+                            "toggleRecipe4",
+                            "toggleRecipe5",
+                            "toggleRecipe6",
+                            "toggleRecipe7",
+                            "toggleRecipe8",
+                            "toggleRecipe9",
+                            "toggleRecipe10",
+                            "togglePlay",
+                            "toggleAutoPause",
+                            "toggleCondensedPlayback",
+                            "toggleFastForwardPlayback",
+                            "toggleSubtitles",
+                            "toggleVideoSubtitleTrack1",
+                            "toggleVideoSubtitleTrack2",
+                            "toggleVideoSubtitleTrack3",
+                            "toggleAsbplayerSubtitleTrack1",
+                            "toggleAsbplayerSubtitleTrack2",
+                            "toggleAsbplayerSubtitleTrack3",
+                            "unblurAsbplayerTrack1",
+                            "unblurAsbplayerTrack2",
+                            "unblurAsbplayerTrack3",
+                            "seekBackward",
+                            "seekForward",
+                            "seekToPreviousSubtitle",
+                            "seekToNextSubtitle",
+                            "seekToBeginningOfCurrentSubtitle",
+                            "adjustOffsetToPreviousSubtitle",
+                            "adjustOffsetToNextSubtitle",
+                            "decreaseOffset",
+                            "increaseOffset",
+                            "resetOffset",
+                            "decreasePlaybackRate",
+                            "increasePlaybackRate",
+                            "toggleRepeat",
+                            "toggleSubtitleVisibility",
+                            "cycleAutoPauseResumeMode",
+                            "moveBottomSubtitlesUp",
+                            "moveBottomSubtitlesDown",
+                            "moveTopSubtitlesUp",
+                            "moveTopSubtitlesDown",
+                            "copyCurrentSubtitle",
+                            "jumpToNextToken",
+                            "jumpToPreviousToken",
+                            "jumpToNextTokenStatus5",
+                            "jumpToPreviousTokenStatus5",
+                            "jumpToNextTokenStatus4",
+                            "jumpToPreviousTokenStatus4",
+                            "jumpToNextTokenStatus3",
+                            "jumpToPreviousTokenStatus3",
+                            "jumpToNextTokenStatus2",
+                            "jumpToPreviousTokenStatus2",
+                            "jumpToNextTokenStatus1",
+                            "jumpToPreviousTokenStatus1",
+                            "jumpToNextTokenStatus0",
+                            "jumpToPreviousTokenStatus0",
+                            "jumpToNextTokenState0",
+                            "jumpToPreviousTokenState0",
+                            "copySubtitle",
+                            "ankiExport",
+                            "updateLastCard",
+                            "exportCard",
+                            "takeScreenshot",
+                            "toggleRecording",
+                            "selectSubtitleTrack"
+                        ]
+                    },
+                    "description": "Name of the shortcut to run."
+                },
+                {
+                    "name": "mediaId",
+                    "required": false,
+                    "schema": {
+                        "type": "string"
+                    },
+                    "description": "Optional media id from `get-bound-media`. Defaults to the active tab when omitted."
+                }
+            ],
+            "result": {
+                "name": "result",
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "executed": {
+                            "type": "boolean",
+                            "description": "Whether the shortcut ran. `false` when no matching media is found, or when the shortcut has nothing to act on (e.g. no subtitles are loaded)."
+                        }
+                    },
+                    "required": [
+                        "executed"
+                    ],
+                    "additionalProperties": false
+                },
+                "description": "Whether the shortcut ran."
+            }
+        },
+        {
             "name": "get-mining-history",
             "summary": "List cards stored in asbplayer's mining history",
             "description": "Returns cards stored in asbplayer's mining history, subject to optional filtering.\n\nRequires extension v1.24.0+",

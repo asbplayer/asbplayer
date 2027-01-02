@@ -96,6 +96,8 @@ import type {
     SubtitlesToVideoMessage,
     SubtitlesUpdatedFromVideoMessage,
     RequestPlaybackStateResponse,
+    RunShortcutMessage,
+    RunShortcutResponse,
     TakeScreenshotFromExtensionMessage,
     VideoDisappearedMessage,
     VideoHeartbeatMessage,
@@ -1069,6 +1071,12 @@ export default class Binding {
                             subtitlesRevision: this._subtitlesRevision,
                             sampledAt: Date.now(),
                         };
+                        sendResponse(response);
+                        break;
+                    }
+                    case 'run-shortcut': {
+                        const { shortcut } = request.message as RunShortcutMessage;
+                        const response: RunShortcutResponse = { executed: this.keyBindings.runShortcut(shortcut) };
                         sendResponse(response);
                         break;
                     }

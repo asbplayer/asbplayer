@@ -3,6 +3,7 @@ import type {
     BoundMedia,
     Card,
     ExternalCommand,
+    ExternalShortcut,
     GetBoundMediaResponseBody,
     GetMiningHistoryCommand,
     GetMiningHistoryResponseBody,
@@ -15,6 +16,8 @@ import type {
     MineSubtitleCommand,
     MineSubtitleResponseBody,
     SeekTimestampCommand,
+    ShortcutCommand,
+    ShortcutResponseBody,
     SubtitleCue,
     SubtitleFile,
     SubtitleTrack,
@@ -301,6 +304,97 @@ export const getPlaybackStateResultSchema = z.object({
         .describe('Playback state of the media. Absent when no matching media is found.'),
 });
 
+const externalShortcuts: Record<ExternalShortcut, true> = {
+    cycleRecipesForward: true,
+    cycleRecipesBackward: true,
+    toggleRecipe1: true,
+    toggleRecipe2: true,
+    toggleRecipe3: true,
+    toggleRecipe4: true,
+    toggleRecipe5: true,
+    toggleRecipe6: true,
+    toggleRecipe7: true,
+    toggleRecipe8: true,
+    toggleRecipe9: true,
+    toggleRecipe10: true,
+    togglePlay: true,
+    toggleAutoPause: true,
+    toggleCondensedPlayback: true,
+    toggleFastForwardPlayback: true,
+    toggleSubtitles: true,
+    toggleVideoSubtitleTrack1: true,
+    toggleVideoSubtitleTrack2: true,
+    toggleVideoSubtitleTrack3: true,
+    toggleAsbplayerSubtitleTrack1: true,
+    toggleAsbplayerSubtitleTrack2: true,
+    toggleAsbplayerSubtitleTrack3: true,
+    unblurAsbplayerTrack1: true,
+    unblurAsbplayerTrack2: true,
+    unblurAsbplayerTrack3: true,
+    seekBackward: true,
+    seekForward: true,
+    seekToPreviousSubtitle: true,
+    seekToNextSubtitle: true,
+    seekToBeginningOfCurrentSubtitle: true,
+    adjustOffsetToPreviousSubtitle: true,
+    adjustOffsetToNextSubtitle: true,
+    decreaseOffset: true,
+    increaseOffset: true,
+    resetOffset: true,
+    decreasePlaybackRate: true,
+    increasePlaybackRate: true,
+    toggleRepeat: true,
+    toggleSubtitleVisibility: true,
+    cycleAutoPauseResumeMode: true,
+    moveBottomSubtitlesUp: true,
+    moveBottomSubtitlesDown: true,
+    moveTopSubtitlesUp: true,
+    moveTopSubtitlesDown: true,
+    copyCurrentSubtitle: true,
+    jumpToNextToken: true,
+    jumpToPreviousToken: true,
+    jumpToNextTokenStatus5: true,
+    jumpToPreviousTokenStatus5: true,
+    jumpToNextTokenStatus4: true,
+    jumpToPreviousTokenStatus4: true,
+    jumpToNextTokenStatus3: true,
+    jumpToPreviousTokenStatus3: true,
+    jumpToNextTokenStatus2: true,
+    jumpToPreviousTokenStatus2: true,
+    jumpToNextTokenStatus1: true,
+    jumpToPreviousTokenStatus1: true,
+    jumpToNextTokenStatus0: true,
+    jumpToPreviousTokenStatus0: true,
+    jumpToNextTokenState0: true,
+    jumpToPreviousTokenState0: true,
+    copySubtitle: true,
+    ankiExport: true,
+    updateLastCard: true,
+    exportCard: true,
+    takeScreenshot: true,
+    toggleRecording: true,
+    selectSubtitleTrack: true,
+};
+
+export const shortcutNames = Object.keys(externalShortcuts) as ExternalShortcut[];
+
+export const shortcutParamsSchema = z.object({
+    name: z.enum(shortcutNames).describe('Name of the shortcut to run.'),
+    mediaId: z
+        .string()
+        .optional()
+        .describe('Optional media id from `get-bound-media`. Defaults to the active tab when omitted.'),
+});
+
+export const shortcutResultSchema = z.object({
+    executed: z
+        .boolean()
+        .describe(
+            'Whether the shortcut ran. `false` when no matching media is found, or when the shortcut has nothing ' +
+                'to act on (e.g. no subtitles are loaded).'
+        ),
+});
+
 export const getMiningHistoryParamsSchema = z.object({
     filter: z
         .object({
@@ -482,6 +576,19 @@ export const externalApiMethods = {
         resultSchema: getPlaybackStateResultSchema,
         resultDescription: 'The playback state of the media, if found.',
     },
+    shortcut: {
+        name: 'shortcut',
+        summary: 'Run an asbplayer shortcut by name.',
+        description:
+            'Does what pressing the shortcut does, whether or not it has a key assigned. Runs on the active ' +
+            "tab's media by default. Set `mediaId` to an ID returned by `get-bound-media` to target specific " +
+            'media. Streaming media only.\n\n' +
+            'Requires extension v1.26.0+.',
+        tags: [],
+        paramsSchema: shortcutParamsSchema,
+        resultSchema: shortcutResultSchema,
+        resultDescription: 'Whether the shortcut ran.',
+    },
     'get-mining-history': {
         name: 'get-mining-history',
         summary: "List cards stored in asbplayer's mining history",
@@ -610,6 +717,8 @@ export interface ExternalApiSchemaChecks {
     getPlaybackStateResult: ExpectTrue<
         MatchesSchema<typeof getPlaybackStateResultSchema, GetPlaybackStateResponseBody>
     >;
+    shortcutParams: ExpectTrue<MatchesSchema<typeof shortcutParamsSchema, ShortcutCommand['body']>>;
+    shortcutResult: ExpectTrue<MatchesSchema<typeof shortcutResultSchema, ShortcutResponseBody>>;
     playbackState: ExpectTrue<MatchesSchema<typeof playbackStateSchema, PlaybackState>>;
     boundMedia: ExpectTrue<MatchesSchema<typeof boundMediaSchema, BoundMedia>>;
     subtitleFile: ExpectTrue<MatchesSchema<typeof subtitleFileSchema, SubtitleFile>>;

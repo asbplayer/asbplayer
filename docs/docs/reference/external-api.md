@@ -352,6 +352,46 @@ Unlike `get-bound-media`, the state is read from the video when the request is m
 }
 ```
 
+## `shortcut` {#shortcut}
+
+> Requires extension v1.26.0+
+
+Runs an asbplayer [keyboard shortcut](./settings.md#keyboard-shortcuts) by name, whether or not it has a key assigned. By default it runs on the active tab's media; pass a `mediaId` from [`get-bound-media`](#get-bound-media) to target specific media. Streaming media only.
+
+### Request {#shortcut-request}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    "id": "0c7a4d1e-52b8-4f6a-8d3e-91b5c2f7a604",
+    "method": "shortcut",
+    "params": {
+        // Name of the shortcut, e.g. `togglePlay`, `toggleSubtitles` or `seekToNextSubtitle`.
+        // The OpenRPC schema lists all of them.
+        "name": "togglePlay",
+        // Optional media id from `get-bound-media`. Defaults to the active tab when omitted.
+        "mediaId": "a1b2c3d4e5f6"
+    }
+}
+```
+
+Shortcuts that need a real key press or a hovered word are not available: `toggleSidePanel`, `openStatistics`, `toggleHoveredTokenIgnored` and `markHoveredToken0` to `markHoveredToken5`.
+
+### Response {#shortcut-response}
+
+```javascript
+{
+    "jsonrpc": "2.0",
+    // Same id received in request
+    "id": "0c7a4d1e-52b8-4f6a-8d3e-91b5c2f7a604",
+    "result": {
+        // `false` when no matching media is found, or when the shortcut has nothing to act on
+        // (e.g. no subtitles are loaded)
+        "executed": true
+    }
+}
+```
+
 ## `client-info` {#client-info}
 
 Returns asbplayer client info, such as supported protocols. The latest versions of asbplayer support JSON-RPC.

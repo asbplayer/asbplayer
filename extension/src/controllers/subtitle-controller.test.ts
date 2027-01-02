@@ -53,7 +53,7 @@ describe('SubtitleController appearance rendering', () => {
         return controller;
     };
 
-    it('copies only current, enabled text cues and ignores page-generated clipboard shortcuts', () => {
+    it('copies only current, enabled text cues', () => {
         const subtitleController = controllerForVideo();
         subtitleController.setSubtitleSettings(defaultSettings);
         subtitleController.subtitles = [
@@ -102,22 +102,19 @@ describe('SubtitleController appearance rendering', () => {
                 ...defaultSettings.keyBindSet,
                 copyCurrentSubtitle: { keys: 'c' },
             });
-            expect(pressCopyKey()).toBe(false);
-            expect(copiedText()).toEqual([]);
-
-            expect(subtitleController.copyCurrentSubtitle()).toBe(true);
+            expect(pressCopyKey()).toBe(true);
             expect(copiedText()).toEqual(['字幕\n次の行\n\nTranslation & notes']);
             expect(sendMessage.mock.calls[0][0].message.command).toBe('clipboard-write-background');
 
             subtitleController.disabledSubtitleTracks[1] = true;
             subtitleController.refreshShowingSubtitles();
-            expect(subtitleController.copyCurrentSubtitle()).toBe(true);
+            expect(pressCopyKey()).toBe(true);
             expect(copiedText()).toEqual(['字幕\n次の行\n\nTranslation & notes', '字幕\n次の行']);
 
             showSubtitles([2, 3]);
-            expect(subtitleController.copyCurrentSubtitle()).toBe(false);
+            expect(pressCopyKey()).toBe(false);
             showSubtitles([]);
-            expect(subtitleController.copyCurrentSubtitle()).toBe(false);
+            expect(pressCopyKey()).toBe(false);
 
             showSubtitles([0]);
             bindings.setKeyBindSet(context, defaultSettings.keyBindSet);

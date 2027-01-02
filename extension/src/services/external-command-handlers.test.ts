@@ -10,6 +10,7 @@ import { externalCommandHandlers } from '@project/extension/src/services/externa
 import { localMediaId, streamingMediaId } from '@project/common/external-commands/media';
 import { filterByTracks, toSubtitleCues } from '@project/common/external-commands/util';
 import { IndexedDBCopyHistoryRepository } from '@project/common/copy-history';
+import type { ShortcutCommand } from '@project/common/external-commands';
 import { ExternalCommandDispatcher } from '@project/common/external-commands/dispatcher';
 
 const subtitle = (text: string, track: number, start: number): SubtitleModel => ({
@@ -50,6 +51,7 @@ interface HarnessOptions {
     activeTabId?: number;
     videoElementSubtitles?: { [tabId: number]: SubtitleModel[] };
     videoElementPlaybackStates?: { [tabId: number]: RequestPlaybackStateResponse };
+    videoElementSrcsAcceptingShortcuts?: string[];
     asbplayerSubtitles?: { [asbplayerId: string]: SubtitleModel[] };
     asbplayerPublishes?: boolean;
     asbplayerResponds?: boolean;
@@ -62,6 +64,7 @@ const harness = ({
     activeTabId,
     videoElementSubtitles = {},
     videoElementPlaybackStates = {},
+    videoElementSrcsAcceptingShortcuts = [],
     asbplayerSubtitles = {},
     asbplayerPublishes = true,
     asbplayerResponds = true,
@@ -70,6 +73,7 @@ const harness = ({
     const videoElementCommands: any[] = [];
     const asbplayerCommands: any[] = [];
     const videoElementTabCommands: any[] = [];
+    const shortcutRequests: any[] = [];
     const tabIds = [...new Set([...videoElements.map((v) => v.id), ...asbplayers.map((a) => a.tabId!)])];
 
     (globalThis as any).browser = {
@@ -85,6 +89,11 @@ const harness = ({
 
                 if (message?.message?.command === 'request-playback-state') {
                     return videoElementPlaybackStates[tabId];
+                }
+
+                if (message?.message?.command === 'run-shortcut') {
+                    shortcutRequests.push({ src: message.src, shortcut: message.message.shortcut });
+                    return { executed: videoElementSrcsAcceptingShortcuts.includes(message.src) };
                 }
 
                 return { subtitles: videoElementSubtitles[tabId] };
@@ -151,6 +160,7 @@ const harness = ({
         videoElementCommands,
         asbplayerCommands,
         videoElementTabCommands,
+        shortcutRequests,
     };
 };
 
@@ -726,5 +736,79 @@ describe('get-playback-state', () => {
         });
 
         expect(await handlers.onGetPlaybackState(undefined)).toBeUndefined();
+    });
+});
+
+describe('shortcut', () => {
+    const shortcutCommand = (body: ShortcutCommand['body']) => ({
+        command: 'shortcut' as const,
+        messageId: 'k',
+        body,
+    });
+    const first = videoElement(1, 'https://example.com/a.mp4');
+    const second = videoElement(1, 'https://example.com/b.mp4');
+    const background = videoElement(2, 'https://example.com/c.mp4');
+    const videoElements = [first, second, background];
+
+    it('runs the shortcut on the media named by an explicit media ID', async () => {
+        const { handlers, shortcutRequests } = harness({
+            videoElements,
+            activeTabId: 1,
+            videoElementSrcsAcceptingShortcuts: [background.src],
+        });
+        const mediaId = streamingMediaId(background.id, background.src);
+
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'togglePlay', mediaId }))).toBe(true);
+        expect(shortcutRequests).toEqual([{ src: background.src, shortcut: 'togglePlay' }]);
+    });
+
+    it('stops at the first video of the active tab that accepts the shortcut', async () => {
+        const { handlers, shortcutRequests } = harness({
+            videoElements,
+            activeTabId: 1,
+            videoElementSrcsAcceptingShortcuts: [first.src, second.src],
+        });
+
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'toggleSubtitles' }))).toBe(true);
+        expect(shortcutRequests.map(({ src }) => src)).toEqual([first.src]);
+    });
+
+    it('reports that nothing ran when no video accepts the shortcut', async () => {
+        const { handlers, shortcutRequests } = harness({ videoElements, activeTabId: 1 });
+
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'toggleSubtitles' }))).toBe(false);
+        expect(shortcutRequests.map(({ src }) => src)).toEqual([first.src, second.src]);
+    });
+
+    it('reports that nothing ran when the video is unreachable or the media ID matches nothing', async () => {
+        const { handlers } = harness({ videoElements, activeTabId: 1, unreachableTabIds: [1] });
+
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'togglePlay' }))).toBe(false);
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'togglePlay', mediaId: 'gone' }))).toBe(false);
+    });
+
+    it.each([
+        ['copySubtitle', { command: 'copy-subtitle', postMineAction: PostMineAction.none }],
+        ['ankiExport', { command: 'copy-subtitle', postMineAction: PostMineAction.showAnkiDialog }],
+        ['updateLastCard', { command: 'copy-subtitle', postMineAction: PostMineAction.updateLastCard }],
+        ['exportCard', { command: 'copy-subtitle', postMineAction: PostMineAction.exportCard }],
+        ['takeScreenshot', { command: 'take-screenshot' }],
+        ['toggleRecording', { command: 'toggle-recording' }],
+        ['selectSubtitleTrack', { command: 'toggle-video-select' }],
+    ] as const)('sends the message behind the browser shortcut %s', async (name, message) => {
+        const { handlers, videoElementCommands } = harness({ videoElements: [background], activeTabId: 2 });
+
+        expect(await handlers.onShortcut(shortcutCommand({ name }))).toBe(true);
+        expect(videoElementCommands).toEqual([
+            { sender: 'asbplayer-extension-to-video', message, src: background.src },
+        ]);
+    });
+
+    it('does not run a mining shortcut on a video that is not synced', async () => {
+        const unsynced = { ...background, synced: false };
+        const { handlers, videoElementCommands } = harness({ videoElements: [unsynced], activeTabId: 2 });
+
+        expect(await handlers.onShortcut(shortcutCommand({ name: 'takeScreenshot' }))).toBe(false);
+        expect(videoElementCommands).toEqual([]);
     });
 });
