@@ -49,7 +49,8 @@
         "depName": "プロジェクト名",
         "purpose": "用途",
         "appVersion": "アプリバージョン",
-        "extensionVersion": "拡張機能バージョン"
+        "extensionVersion": "拡張機能バージョン",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "何もしない",

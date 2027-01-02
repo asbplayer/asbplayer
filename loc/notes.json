@@ -432,6 +432,7 @@
         "about.purpose": "Column header describing what a dependency is used for.",
         "about.appVersion": "Label for the asbplayer app version on the About page.",
         "about.extensionVersion": "Label for the asbplayer extension version on the About page.",
+        "about.privacyPolicy": "Link label for the asbplayer privacy policy in the app toolbar menu and About page.",
         "postMineAction.showUpdateCardDialog": "Post-mining action that opens the dialog for selecting Anki cards to update.",
         "pauseOnHoverMode.disabled": "Option for the auto-pause-when-mousing-over-subtitles setting that disables it.",
         "pauseOnHoverMode.inNotOut": "Option for the auto-pause-when-mousing-over-subtitles setting that enables it. Playback is not automatically resumed when the mouse leaves the subtitle.",

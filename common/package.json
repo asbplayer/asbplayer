@@ -8,7 +8,6 @@
         "@mui/icons-material": "^6.4.8",
         "@mui/material": "^6.4.8",
         "@mui/styles": "^6.4.8",
-        "@plausible-analytics/tracker": "^0.4.5",
         "@project/common": "workspace:^",
         "@project/external-api": "workspace:^",
         "@project/ffmpeg": "workspace:^",

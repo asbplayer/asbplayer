@@ -49,7 +49,8 @@
         "depName": "Название",
         "purpose": "Цель",
         "appVersion": "Версия",
-        "extensionVersion": "Версия расширения"
+        "extensionVersion": "Версия расширения",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "Не делать ничего",

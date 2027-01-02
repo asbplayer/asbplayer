@@ -49,7 +49,8 @@
         "depName": "Name",
         "purpose": "Purpose",
         "appVersion": "App version",
-        "extensionVersion": "Extension version"
+        "extensionVersion": "Extension version",
+        "privacyPolicy": "Privacy Policy"
     },
     "postMineAction": {
         "none": "None",
