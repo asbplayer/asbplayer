@@ -173,6 +173,7 @@ describe('external API schemas', () => {
             const schema = externalApiMethods.shortcut.paramsSchema;
             expect(schema.safeParse({ name: 'togglePlay' }).success).toBe(true);
             expect(schema.safeParse({ name: 'togglePlay', mediaId: 'a' }).success).toBe(true);
+            expect(schema.safeParse({ name: 'copyCurrentSubtitle' }).success).toBe(true);
             expect(schema.safeParse({ name: 'toggleSidePanel' }).success).toBe(false);
             expect(schema.safeParse({ name: 'openStatistics' }).success).toBe(false);
             expect(schema.safeParse({}).success).toBe(false);

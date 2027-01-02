@@ -1,6 +1,6 @@
 import type { SubtitleModel } from '@project/common/model';
 import hotkeys from 'hotkeys-js';
-import type { KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/common/settings';
+import type { KeyBindName, KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/common/settings';
 import { TokenState, TokenStatus } from '@project/common/settings';
 import { isTrackSeekable } from '@project/common/util/bitset';
 import { adjacentSubtitle } from '@project/common/util';
@@ -200,10 +200,7 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.copyCurrentSubtitle.keys;
-        if (!shortcut) return () => {};
-
-        return this._bind(shortcut, capture, (event) => {
+        return this._bind('copyCurrentSubtitle', capture, (event) => {
             if (disabledGetter() || !copyCurrentSubtitle(event)) return false;
 
             event.preventDefault();
@@ -218,14 +215,8 @@ export class DefaultKeyBinder implements KeyBinder {
         subtitleGetter: () => T | undefined,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.copySubtitle.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.copyHandler(onCopy, disabledGetter, subtitleGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('copySubtitle', capture, handler);
     }
 
     copyHandler<T extends SubtitleModel>(
@@ -250,14 +241,8 @@ export class DefaultKeyBinder implements KeyBinder {
     }
 
     bindAnkiExport(onAnkiExport: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
-        const shortcut = this.keyBindSet.ankiExport.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.ankiExportHandler(onAnkiExport, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('ankiExport', capture, handler);
     }
 
     ankiExportHandler(onAnkiExport: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -276,14 +261,8 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.updateLastCard.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.updateLastCardHandler(onUpdateLastCard, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('updateLastCard', capture, handler);
     }
 
     updateLastCardHandler(onUpdateLastCard: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -298,14 +277,8 @@ export class DefaultKeyBinder implements KeyBinder {
     }
 
     bindExportCard(onExportCard: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
-        const shortcut = this.keyBindSet.exportCard.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.exportCardHandler(onExportCard, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('exportCard', capture, handler);
     }
 
     exportCardHandler(onExportCard: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -324,14 +297,8 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.takeScreenshot.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.takeScreenshotHandler(onTakeScreenshot, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('takeScreenshot', capture, handler);
     }
 
     takeScreenshotHandler(onTakeScreenshot: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -350,14 +317,8 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleRecording.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.takeScreenshotHandler(onToggleRecording, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleRecording', capture, handler);
     }
 
     toggleRecordingHandler(onToggleRecording: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -376,14 +337,8 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.selectSubtitleTrack.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = this.selectSubtitleTrackHandler(onSelectSubtitleTrack, disabledGetter);
-        return this._bind(shortcut, capture, handler);
+        return this._bind('selectSubtitleTrack', capture, handler);
     }
 
     selectSubtitleTrackHandler(onSelectSubtitleTrack: (event: KeyboardEvent) => void, disabledGetter: () => boolean) {
@@ -425,25 +380,14 @@ export class DefaultKeyBinder implements KeyBinder {
 
             return false;
         };
-        const previousShortcut = this.keyBindSet.seekToPreviousSubtitle.keys;
-        const nextShortcut = this.keyBindSet.seekToNextSubtitle.keys;
         const previousHandler = (event: KeyboardEvent) => delegate(event, false);
         const nextHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        let unbindPrevious: (() => void) | undefined;
-        let unbindNext: (() => void) | undefined;
-
-        if (previousShortcut) {
-            unbindPrevious = this._bind(previousShortcut, capture, previousHandler);
-        }
-
-        if (nextShortcut) {
-            unbindNext = this._bind(nextShortcut, capture, nextHandler);
-        }
-
+        const unbindPrevious = this._bind('seekToPreviousSubtitle', capture, previousHandler);
+        const unbindNext = this._bind('seekToNextSubtitle', capture, nextHandler);
         return () => {
-            unbindPrevious?.();
-            unbindNext?.();
+            unbindPrevious();
+            unbindNext();
         };
     }
 
@@ -455,12 +399,6 @@ export class DefaultKeyBinder implements KeyBinder {
         seekableTracksGetter: () => SeekableTracks,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.seekToBeginningOfCurrentSubtitle.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -481,7 +419,7 @@ export class DefaultKeyBinder implements KeyBinder {
 
             return false;
         };
-        return this._bind(shortcut, capture, handler);
+        return this._bind('seekToBeginningOfCurrentSubtitle', capture, handler);
     }
 
     _currentOrPreviousSubtitle(time: number, subtitles: SubtitleModel[], seekableTracks: SeekableTracks) {
@@ -525,25 +463,14 @@ export class DefaultKeyBinder implements KeyBinder {
             onSeekBackwardOrForward(event, forward);
             return true;
         };
-        const backShortcut = this.keyBindSet.seekBackward.keys;
-        const nextShortcut = this.keyBindSet.seekForward.keys;
         const backHandler = (event: KeyboardEvent) => delegate(event, false);
         const nextHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        let unbindBack: (() => void) | undefined;
-        let unbindNext: (() => void) | undefined;
-
-        if (backShortcut) {
-            unbindBack = this._bind(backShortcut, capture, backHandler);
-        }
-
-        if (nextShortcut) {
-            unbindNext = this._bind(nextShortcut, capture, nextHandler);
-        }
-
+        const unbindBack = this._bind('seekBackward', capture, backHandler);
+        const unbindNext = this._bind('seekForward', capture, nextHandler);
         return () => {
-            unbindBack?.();
-            unbindNext?.();
+            unbindBack();
+            unbindNext();
         };
     }
 
@@ -578,25 +505,14 @@ export class DefaultKeyBinder implements KeyBinder {
 
             return false;
         };
-        const previousShortcut = this.keyBindSet.adjustOffsetToPreviousSubtitle.keys;
-        const nextShortcut = this.keyBindSet.adjustOffsetToNextSubtitle.keys;
         const previousHandler = (event: KeyboardEvent) => delegate(event, false);
         const nextHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        let unbindPrevious: (() => void) | undefined;
-        let unbindNext: (() => void) | undefined;
-
-        if (previousShortcut) {
-            unbindPrevious = this._bind(previousShortcut, capture, previousHandler);
-        }
-
-        if (nextShortcut) {
-            unbindNext = this._bind(nextShortcut, capture, nextHandler);
-        }
-
+        const unbindPrevious = this._bind('adjustOffsetToPreviousSubtitle', capture, previousHandler);
+        const unbindNext = this._bind('adjustOffsetToNextSubtitle', capture, nextHandler);
         return () => {
-            unbindPrevious?.();
-            unbindNext?.();
+            unbindPrevious();
+            unbindNext();
         };
     }
 
@@ -623,13 +539,11 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        const decreaseShortcut = this.keyBindSet.decreaseOffset.keys;
-        const increaseShortcut = this.keyBindSet.increaseOffset.keys;
         const decreaseHandler = (event: KeyboardEvent) => delegate(event, false);
         const increaseHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        const unbindDecrease = decreaseShortcut ? this._bind(decreaseShortcut, capture, decreaseHandler) : () => {};
-        const unbindIncrease = increaseShortcut ? this._bind(increaseShortcut, capture, increaseHandler) : () => {};
+        const unbindDecrease = this._bind('decreaseOffset', capture, decreaseHandler);
+        const unbindIncrease = this._bind('increaseOffset', capture, increaseHandler);
         return () => {
             unbindDecrease();
             unbindIncrease();
@@ -641,12 +555,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture?: boolean | undefined
     ) {
-        const shortcut = this.keyBindSet.resetOffset.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -656,7 +564,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture ?? false, handler);
+        return this._bind('resetOffset', capture ?? false, handler);
     }
 
     bindAdjustPlaybackRate(
@@ -672,24 +580,14 @@ export class DefaultKeyBinder implements KeyBinder {
             onAdjustPlaybackRate(event, increase);
             return true;
         };
-        const increaseShortcut = this.keyBindSet.increasePlaybackRate.keys;
-        const decreaseShortcut = this.keyBindSet.decreasePlaybackRate.keys;
         const decreaseHandler = (event: KeyboardEvent) => delegate(event, false);
         const increaseHandler = (event: KeyboardEvent) => delegate(event, true);
-        let unbindDecrease: (() => void) | undefined;
-        let unbindIncrease: (() => void) | undefined;
 
-        if (decreaseShortcut) {
-            unbindDecrease = this._bind(decreaseShortcut, capture, decreaseHandler);
-        }
-
-        if (increaseShortcut) {
-            unbindIncrease = this._bind(increaseShortcut, capture, increaseHandler);
-        }
-
+        const unbindDecrease = this._bind('decreasePlaybackRate', capture, decreaseHandler);
+        const unbindIncrease = this._bind('increasePlaybackRate', capture, increaseHandler);
         return () => {
-            unbindDecrease?.();
-            unbindIncrease?.();
+            unbindDecrease();
+            unbindIncrease();
         };
     }
 
@@ -707,14 +605,11 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        const increaseShortcut = this.keyBindSet.moveBottomSubtitlesUp.keys;
-        const decreaseShortcut = this.keyBindSet.moveBottomSubtitlesDown.keys;
-
         const decreaseHandler = (event: KeyboardEvent) => delegate(event, false);
         const increaseHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        const unbindDecrease = decreaseShortcut ? this._bind(decreaseShortcut, capture, decreaseHandler) : () => {};
-        const unbindIncrease = increaseShortcut ? this._bind(increaseShortcut, capture, increaseHandler) : () => {};
+        const unbindDecrease = this._bind('moveBottomSubtitlesDown', capture, decreaseHandler);
+        const unbindIncrease = this._bind('moveBottomSubtitlesUp', capture, increaseHandler);
 
         return () => {
             unbindDecrease();
@@ -736,14 +631,11 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        const increaseShortcut = this.keyBindSet.moveTopSubtitlesDown.keys;
-        const decreaseShortcut = this.keyBindSet.moveTopSubtitlesUp.keys;
-
         const decreaseHandler = (event: KeyboardEvent) => delegate(event, false);
         const increaseHandler = (event: KeyboardEvent) => delegate(event, true);
 
-        const unbindDecrease = decreaseShortcut ? this._bind(decreaseShortcut, capture, decreaseHandler) : () => {};
-        const unbindIncrease = increaseShortcut ? this._bind(increaseShortcut, capture, increaseHandler) : () => {};
+        const unbindDecrease = this._bind('moveTopSubtitlesUp', capture, decreaseHandler);
+        const unbindIncrease = this._bind('moveTopSubtitlesDown', capture, increaseHandler);
 
         return () => {
             unbindDecrease();
@@ -756,12 +648,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleSubtitles.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -770,7 +656,7 @@ export class DefaultKeyBinder implements KeyBinder {
             onToggleSubtitles(event);
             return true;
         };
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleSubtitles', capture, handler);
     }
 
     bindToggleSubtitleTrackInVideo(
@@ -778,16 +664,7 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcuts = [
-            this.keyBindSet.toggleVideoSubtitleTrack1.keys,
-            this.keyBindSet.toggleVideoSubtitleTrack2.keys,
-            this.keyBindSet.toggleVideoSubtitleTrack3.keys,
-        ].filter((s) => s);
-
-        if (shortcuts.length === 0) {
-            return () => {};
-        }
-
+        const names = ['toggleVideoSubtitleTrack1', 'toggleVideoSubtitleTrack2', 'toggleVideoSubtitleTrack3'] as const;
         const delegate = (event: KeyboardEvent, track: number) => {
             if (disabledGetter()) {
                 return false;
@@ -796,20 +673,9 @@ export class DefaultKeyBinder implements KeyBinder {
             onToggleSubtitleTrack(event, track);
             return true;
         };
-        const unbindHandlers: (() => void)[] = [];
+        const unbindHandlers = names.map((name, i) => this._bind(name, capture, (event) => delegate(event, i)));
 
-        for (let i = 0; i < shortcuts.length; ++i) {
-            const handler = (event: KeyboardEvent) => delegate(event, i);
-            const unbindHandler = shortcuts[i] ? this._bind(shortcuts[i], capture, handler) : () => {};
-            unbindHandlers.push(unbindHandler);
-        }
-
-        return () => {
-            for (let i = 0; i < shortcuts.length; ++i) {
-                const unbindHandler = unbindHandlers[i];
-                unbindHandler();
-            }
-        };
+        return () => unbindHandlers.forEach((unbindHandler) => unbindHandler());
     }
 
     bindToggleSubtitleTrackInList(
@@ -817,16 +683,11 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcuts = [
-            this.keyBindSet.toggleAsbplayerSubtitleTrack1.keys,
-            this.keyBindSet.toggleAsbplayerSubtitleTrack2.keys,
-            this.keyBindSet.toggleAsbplayerSubtitleTrack3.keys,
-        ].filter((s) => s);
-
-        if (shortcuts.length === 0) {
-            return () => {};
-        }
-
+        const names = [
+            'toggleAsbplayerSubtitleTrack1',
+            'toggleAsbplayerSubtitleTrack2',
+            'toggleAsbplayerSubtitleTrack3',
+        ] as const;
         const delegate = (event: KeyboardEvent, track: number) => {
             if (disabledGetter()) {
                 return false;
@@ -835,21 +696,9 @@ export class DefaultKeyBinder implements KeyBinder {
             onToggleSubtitleTrackInList(event, track);
             return true;
         };
+        const unbindHandlers = names.map((name, i) => this._bind(name, capture, (event) => delegate(event, i)));
 
-        const unbindHandlers: (() => void)[] = [];
-
-        for (let i = 0; i < 9; ++i) {
-            const handler = (event: KeyboardEvent) => delegate(event, i);
-            const unbindHandler = shortcuts[i] ? this._bind(shortcuts[i], capture, handler) : () => {};
-            unbindHandlers.push(unbindHandler);
-        }
-
-        return () => {
-            for (let i = 0; i < 9; ++i) {
-                const unbindHandler = unbindHandlers[i];
-                unbindHandler();
-            }
-        };
+        return () => unbindHandlers.forEach((unbindHandler) => unbindHandler());
     }
 
     bindUnblurTrack(
@@ -857,16 +706,7 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcuts = [
-            this.keyBindSet.unblurAsbplayerTrack1.keys,
-            this.keyBindSet.unblurAsbplayerTrack2.keys,
-            this.keyBindSet.unblurAsbplayerTrack3.keys,
-        ].filter((s) => s);
-
-        if (shortcuts.length === 0) {
-            return () => {};
-        }
-
+        const names = ['unblurAsbplayerTrack1', 'unblurAsbplayerTrack2', 'unblurAsbplayerTrack3'] as const;
         const delegate = (event: KeyboardEvent, track: number) => {
             if (disabledGetter()) {
                 return false;
@@ -875,29 +715,12 @@ export class DefaultKeyBinder implements KeyBinder {
             onUnblurTrack(event, track);
             return true;
         };
-        const unbindHandlers: (() => void)[] = [];
+        const unbindHandlers = names.map((name, i) => this._bind(name, capture, (event) => delegate(event, i)));
 
-        for (let i = 0; i < shortcuts.length; ++i) {
-            const handler = (event: KeyboardEvent) => delegate(event, i);
-            const unbindHandler = shortcuts[i] ? this._bind(shortcuts[i], capture, handler) : () => {};
-            unbindHandlers.push(unbindHandler);
-        }
-
-        return () => {
-            for (let i = 0; i < shortcuts.length; ++i) {
-                const unbindHandler = unbindHandlers[i];
-                unbindHandler();
-            }
-        };
+        return () => unbindHandlers.forEach((unbindHandler) => unbindHandler());
     }
 
     bindPlay(onPlay: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
-        const shortcut = this.keyBindSet.togglePlay.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -907,16 +730,10 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('togglePlay', capture, handler);
     }
 
     bindAutoPause(onAutoPause: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
-        const shortcut = this.keyBindSet.toggleAutoPause.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -926,7 +743,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleAutoPause', capture, handler);
     }
 
     bindCondensedPlayback(
@@ -934,12 +751,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleCondensedPlayback.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -949,7 +760,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleCondensedPlayback', capture, handler);
     }
 
     bindFastForwardPlayback(
@@ -957,12 +768,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleFastForwardPlayback.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -972,7 +777,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleFastForwardPlayback', capture, handler);
     }
 
     bindToggleSidePanel(
@@ -980,12 +785,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleSidePanel.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -995,7 +794,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleSidePanel', capture, handler);
     }
 
     bindRecipes(
@@ -1012,21 +811,17 @@ export class DefaultKeyBinder implements KeyBinder {
                 index,
             ]),
         ];
-        const unbind = bindings
-            .filter(([key]) => this.keyBindSet[key].keys)
-            .map(([key, action]) =>
-                this._bind(this.keyBindSet[key].keys, capture, (event: KeyboardEvent) => {
-                    if (disabledGetter() || !subtitlesGetter()?.length) return false;
-                    onRecipe(event, action);
-                    return true;
-                })
-            );
+        const unbind = bindings.map(([key, action]) =>
+            this._bind(key, capture, (event: KeyboardEvent) => {
+                if (disabledGetter() || !subtitlesGetter()?.length) return false;
+                onRecipe(event, action);
+                return true;
+            })
+        );
         return () => unbind.forEach((callback) => callback());
     }
 
     bindToggleRepeat(onToggleRepeat: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
-        const shortcut = this.keyBindSet.toggleRepeat.keys;
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -1036,7 +831,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleRepeat', capture, handler);
     }
 
     bindCycleAutoPauseResumeMode(
@@ -1044,8 +839,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.cycleAutoPauseResumeMode.keys;
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -1055,7 +848,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('cycleAutoPauseResumeMode', capture, handler);
     }
 
     bindToggleSubtitleVisibility(
@@ -1063,8 +856,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleSubtitleVisibility.keys;
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -1074,7 +865,7 @@ export class DefaultKeyBinder implements KeyBinder {
             return true;
         };
 
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleSubtitleVisibility', capture, handler);
     }
 
     bindOpenStatistics(
@@ -1082,12 +873,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.openStatistics.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -1096,7 +881,7 @@ export class DefaultKeyBinder implements KeyBinder {
             onOpenStatistics(event);
             return true;
         };
-        return this._bind(shortcut, capture, handler);
+        return this._bind('openStatistics', capture, handler);
     }
 
     bindMarkHoveredToken(
@@ -1104,19 +889,14 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcuts = [
-            this.keyBindSet.markHoveredToken0.keys,
-            this.keyBindSet.markHoveredToken1.keys,
-            this.keyBindSet.markHoveredToken2.keys,
-            this.keyBindSet.markHoveredToken3.keys,
-            this.keyBindSet.markHoveredToken4.keys,
-            this.keyBindSet.markHoveredToken5.keys,
-        ];
-
-        if (shortcuts.length === 0) {
-            return () => {};
-        }
-
+        const names = [
+            'markHoveredToken0',
+            'markHoveredToken1',
+            'markHoveredToken2',
+            'markHoveredToken3',
+            'markHoveredToken4',
+            'markHoveredToken5',
+        ] as const;
         const delegate = (event: KeyboardEvent, tokenStatus: TokenStatus) => {
             if (disabledGetter()) {
                 return false;
@@ -1125,20 +905,9 @@ export class DefaultKeyBinder implements KeyBinder {
             onMarkHoveredToken(event, tokenStatus);
             return true;
         };
-        const unbindHandlers: (() => void)[] = [];
+        const unbindHandlers = names.map((name, i) => this._bind(name, capture, (event) => delegate(event, i)));
 
-        for (let i = 0; i < shortcuts.length; ++i) {
-            const handler = (event: KeyboardEvent) => delegate(event, i);
-            const unbindHandler = shortcuts[i] ? this._bind(shortcuts[i], capture, handler) : () => {};
-            unbindHandlers.push(unbindHandler);
-        }
-
-        return () => {
-            for (let i = 0; i < shortcuts.length; ++i) {
-                const unbindHandler = unbindHandlers[i];
-                unbindHandler();
-            }
-        };
+        return () => unbindHandlers.forEach((unbindHandler) => unbindHandler());
     }
 
     bindToggleHoveredTokenIgnored(
@@ -1146,12 +915,6 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const shortcut = this.keyBindSet.toggleHoveredTokenIgnored.keys;
-
-        if (!shortcut) {
-            return () => {};
-        }
-
         const handler = (event: KeyboardEvent) => {
             if (disabledGetter()) {
                 return false;
@@ -1160,7 +923,7 @@ export class DefaultKeyBinder implements KeyBinder {
             onToggleHoveredTokenIgnored(event);
             return true;
         };
-        return this._bind(shortcut, capture, handler);
+        return this._bind('toggleHoveredTokenIgnored', capture, handler);
     }
 
     bindJumpToToken(
@@ -1168,71 +931,42 @@ export class DefaultKeyBinder implements KeyBinder {
         disabledGetter: () => boolean,
         capture = false
     ) {
-        const tokenKeyBinds: [TokenJumpTarget, string, string][] = [
-            [{ kind: 'any' }, this.keyBindSet.jumpToPreviousToken.keys, this.keyBindSet.jumpToNextToken.keys],
+        const tokenKeyBinds: [TokenJumpTarget, KeyBindName, KeyBindName][] = [
+            [{ kind: 'any' }, 'jumpToPreviousToken', 'jumpToNextToken'],
             [
                 { kind: 'status', value: TokenStatus.UNCOLLECTED },
-                this.keyBindSet.jumpToPreviousTokenStatus0.keys,
-                this.keyBindSet.jumpToNextTokenStatus0.keys,
+                'jumpToPreviousTokenStatus0',
+                'jumpToNextTokenStatus0',
             ],
-            [
-                { kind: 'status', value: TokenStatus.UNKNOWN },
-                this.keyBindSet.jumpToPreviousTokenStatus1.keys,
-                this.keyBindSet.jumpToNextTokenStatus1.keys,
-            ],
-            [
-                { kind: 'status', value: TokenStatus.LEARNING },
-                this.keyBindSet.jumpToPreviousTokenStatus2.keys,
-                this.keyBindSet.jumpToNextTokenStatus2.keys,
-            ],
-            [
-                { kind: 'status', value: TokenStatus.GRADUATED },
-                this.keyBindSet.jumpToPreviousTokenStatus3.keys,
-                this.keyBindSet.jumpToNextTokenStatus3.keys,
-            ],
-            [
-                { kind: 'status', value: TokenStatus.YOUNG },
-                this.keyBindSet.jumpToPreviousTokenStatus4.keys,
-                this.keyBindSet.jumpToNextTokenStatus4.keys,
-            ],
-            [
-                { kind: 'status', value: TokenStatus.MATURE },
-                this.keyBindSet.jumpToPreviousTokenStatus5.keys,
-                this.keyBindSet.jumpToNextTokenStatus5.keys,
-            ],
-            [
-                { kind: 'state', value: TokenState.IGNORED },
-                this.keyBindSet.jumpToPreviousTokenState0.keys,
-                this.keyBindSet.jumpToNextTokenState0.keys,
-            ],
+            [{ kind: 'status', value: TokenStatus.UNKNOWN }, 'jumpToPreviousTokenStatus1', 'jumpToNextTokenStatus1'],
+            [{ kind: 'status', value: TokenStatus.LEARNING }, 'jumpToPreviousTokenStatus2', 'jumpToNextTokenStatus2'],
+            [{ kind: 'status', value: TokenStatus.GRADUATED }, 'jumpToPreviousTokenStatus3', 'jumpToNextTokenStatus3'],
+            [{ kind: 'status', value: TokenStatus.YOUNG }, 'jumpToPreviousTokenStatus4', 'jumpToNextTokenStatus4'],
+            [{ kind: 'status', value: TokenStatus.MATURE }, 'jumpToPreviousTokenStatus5', 'jumpToNextTokenStatus5'],
+            [{ kind: 'state', value: TokenState.IGNORED }, 'jumpToPreviousTokenState0', 'jumpToNextTokenState0'],
         ];
-        const bindings: { shortcut: string; target: TokenJumpTarget; forward: boolean }[] = [];
-
-        for (const [target, previousShortcut, nextShortcut] of tokenKeyBinds) {
-            if (previousShortcut) {
-                bindings.push({ shortcut: previousShortcut, target, forward: false });
-            }
-            if (nextShortcut) {
-                bindings.push({ shortcut: nextShortcut, target, forward: true });
-            }
-        }
-        if (!bindings.length) return () => {};
-
         const delegate = (event: KeyboardEvent, target: TokenJumpTarget, forward: boolean) => {
             if (disabledGetter()) return false;
 
             return onJumpToToken(event, target, forward);
         };
-        const unbindHandlers = bindings.map(({ shortcut, target, forward }) =>
-            this._bind(shortcut, capture, (event) => delegate(event, target, forward))
-        );
+        const unbindHandlers = tokenKeyBinds.flatMap(([target, previousName, nextName]) => [
+            this._bind(previousName, capture, (event) => delegate(event, target, false)),
+            this._bind(nextName, capture, (event) => delegate(event, target, true)),
+        ]);
 
         return () => {
             for (const unbindHandler of unbindHandlers) unbindHandler();
         };
     }
 
-    protected _bind(shortcut: string, capture: boolean, handler: (event: KeyboardEvent) => boolean) {
+    protected _bind(name: KeyBindName, capture: boolean, handler: (event: KeyboardEvent) => boolean): () => void {
+        const shortcut = this.keyBindSet[name].keys;
+
+        if (!shortcut) {
+            return () => {};
+        }
+
         let handled: boolean | undefined = undefined;
 
         const wrappedHandler = (event: KeyboardEvent) => {

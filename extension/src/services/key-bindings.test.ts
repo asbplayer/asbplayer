@@ -52,6 +52,7 @@ describe('KeyBindings playback modes', () => {
                 subtitles: [makeSubtitle({ text: 'subtitle' })],
                 disabledSubtitleTracks: {} as Record<number, boolean>,
                 refreshShowingSubtitles: vi.fn(),
+                copyCurrentSubtitle: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
             },
         } as unknown as Binding;
         const binding = new KeyBindings();
@@ -65,12 +66,40 @@ describe('KeyBindings playback modes', () => {
         expect(context.pause).toHaveBeenCalledOnce();
         expect(binding.runShortcut('toggleVideoSubtitleTrack2')).toBe(true);
         expect(context.subtitleController.disabledSubtitleTracks).toEqual({ 1: true });
+        expect(binding.runShortcut('copyCurrentSubtitle')).toBe(true);
+        expect(binding.runShortcut('copyCurrentSubtitle')).toBe(false);
 
         context.subtitleController.subtitles = [];
         expect(binding.runShortcut('toggleVideoSubtitleTrack2')).toBe(false);
 
         binding.unbind();
         expect(binding.runShortcut('togglePlay')).toBe(false);
+    });
+
+    it('toggles the track of the pressed key when other tracks have no key', () => {
+        const disabledSubtitleTracks: Record<number, boolean> = {};
+        const context = {
+            subtitleController: {
+                subtitles: [makeSubtitle({ text: 'subtitle' })],
+                disabledSubtitleTracks,
+                refreshShowingSubtitles: vi.fn(),
+            },
+        } as unknown as Binding;
+        const binding = new KeyBindings();
+        bindings.push(binding);
+        binding.setKeyBindSet(context, {
+            ...defaultSettings.keyBindSet,
+            toggleVideoSubtitleTrack1: { keys: '' },
+            toggleVideoSubtitleTrack2: { keys: 'r' },
+        });
+
+        for (const type of ['keydown', 'keyup']) {
+            const event = new KeyboardEvent(type, { key: 'r', bubbles: true });
+            Object.defineProperty(event, 'keyCode', { value: 82 });
+            document.dispatchEvent(event);
+        }
+
+        expect(disabledSubtitleTracks).toEqual({ 1: true });
     });
 
     it('binds every exposed shortcut that the browser does not handle', () => {

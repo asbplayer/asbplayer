@@ -138,11 +138,7 @@ export interface GetPlaybackStateResponseBody {
 // Left out: shortcuts that need a real key press or a hovered word.
 export type ExternalShortcut = Exclude<
     KeyBindName,
-    | 'toggleSidePanel'
-    | 'openStatistics'
-    | 'copyCurrentSubtitle'
-    | 'toggleHoveredTokenIgnored'
-    | `markHoveredToken${number}`
+    'toggleSidePanel' | 'openStatistics' | 'toggleHoveredTokenIgnored' | `markHoveredToken${number}`
 >;
 
 export interface ShortcutCommand {

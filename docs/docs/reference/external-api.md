@@ -375,7 +375,7 @@ Runs an asbplayer [keyboard shortcut](./settings.md#keyboard-shortcuts) by name,
 }
 ```
 
-Shortcuts that need a real key press or a hovered word are not available: `toggleSidePanel`, `openStatistics`, `copyCurrentSubtitle`, `toggleHoveredTokenIgnored` and `markHoveredToken0` to `markHoveredToken5`.
+Shortcuts that need a real key press or a hovered word are not available: `toggleSidePanel`, `openStatistics`, `toggleHoveredTokenIgnored` and `markHoveredToken0` to `markHoveredToken5`.
 
 ### Response {#shortcut-response}
 
