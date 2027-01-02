@@ -1,0 +1,306 @@
+import { contextReferenceName, pathName, stringLiteralValue } from '@project/common/custom-field-template/ast';
+import { contextValues } from '@project/common/custom-field-template/context';
+import type { ContextValueName, ExprContext } from '@project/common/custom-field-template/context';
+import { expressionFunctions, functionFor, isTruthy } from '@project/common/custom-field-template/functions';
+import type { ExprValue, FunctionRegistry } from '@project/common/custom-field-template/functions';
+import { errorMessage, parse } from '@project/common/custom-field-template/handlebars';
+
+export const MAX_OUTPUT_LENGTH = 1_000_000;
+
+const OUTPUT_LIMIT_MESSAGE = `Rendered output exceeds ${MAX_OUTPUT_LENGTH} characters`;
+
+class OutputLimitError extends Error {
+    constructor() {
+        super(OUTPUT_LIMIT_MESSAGE);
+    }
+}
+
+export interface Diagnostic {
+    readonly message: string;
+}
+
+export interface RenderResult {
+    readonly value: string;
+    readonly diagnostics: readonly Diagnostic[];
+    /** Context values that were empty, so an effectful call was skipped. Sorted. */
+    readonly unresolved: readonly string[];
+}
+
+/** Handlebars literals are typed; the old template language passed numbers as strings. */
+const normalizeParam = (value: unknown): ExprValue => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string') return value;
+    if (value === undefined || value === null) return '';
+    return String(value);
+};
+
+const contextValue = (context: ExprContext, name: string): string =>
+    Object.hasOwn(context, name) ? ((context as unknown as Record<string, string>)[name] ?? '') : '';
+
+const argsKey = (name: string, args: readonly ExprValue[]): string => JSON.stringify([name, args]);
+
+const outputValue = (value: ExprValue): string => (typeof value === 'boolean' ? String(value) : value);
+
+class Renderer {
+    private suppressedEffects = false;
+
+    constructor(
+        private readonly context: ExprContext,
+        private readonly functions: FunctionRegistry,
+        private readonly cache: Map<string, ExprValue>,
+        private readonly diagnostics: Diagnostic[],
+        private readonly unresolved: Set<string>,
+        private readonly referenceScopes: Set<ContextValueName>[] = [],
+        private readonly suppressEffects = false
+    ) {}
+
+    get effectsSuppressed(): boolean {
+        return this.suppressedEffects;
+    }
+
+    private readContext(name: string): string {
+        if (Object.hasOwn(contextValues, name)) {
+            const reference = name as ContextValueName;
+
+            for (const scope of this.referenceScopes) scope.add(reference);
+        }
+
+        return contextValue(this.context, name);
+    }
+
+    async renderProgram(program: hbs.AST.Program | undefined): Promise<string> {
+        if (program === undefined) return '';
+
+        let output = '';
+        for (const statement of program.body) {
+            output += await this.renderStatement(statement);
+            if (output.length > MAX_OUTPUT_LENGTH) throw new OutputLimitError();
+        }
+        return output;
+    }
+
+    private async renderStatement(statement: hbs.AST.Statement): Promise<string> {
+        switch (statement.type) {
+            case 'ContentStatement':
+                return (statement as hbs.AST.ContentStatement).value;
+            case 'CommentStatement':
+                return '';
+            case 'MustacheStatement': {
+                const mustache = statement as hbs.AST.MustacheStatement;
+                const reference = contextReferenceName(mustache);
+                if (reference !== undefined) return this.readContext(reference);
+
+                const name = pathName(mustache.path);
+                if (name === undefined) return '';
+
+                return outputValue(await this.resolveCall(name, mustache.params));
+            }
+            case 'BlockStatement': {
+                const block = statement as hbs.AST.BlockStatement;
+                const name = pathName(block.path);
+
+                if (name === 'if') {
+                    const condition = await this.resolveCondition(block.params[0]);
+                    return this.renderProgram(isTruthy(condition) ? block.program : block.inverse);
+                }
+
+                if (name === undefined) return '';
+
+                const fn = functionFor(this.functions, name);
+                if (fn === undefined) return '';
+
+                if (fn.requiresResolvedArguments === true && !this.suppressEffects) {
+                    const previewReferences = new Set<ContextValueName>();
+                    const previewDiagnostics: Diagnostic[] = [];
+                    const preview = new Renderer(
+                        this.context,
+                        this.functions,
+                        new Map<string, ExprValue>(),
+                        previewDiagnostics,
+                        new Set<string>(),
+                        this.referenceScopes,
+                        true
+                    );
+                    this.referenceScopes.push(previewReferences);
+                    let previewBody: string;
+                    try {
+                        previewBody = await preview.renderProgram(block.program);
+                    } finally {
+                        this.referenceScopes.pop();
+                    }
+
+                    if (preview.effectsSuppressed) {
+                        if (this.markUnresolved(previewReferences)) return '';
+                    } else {
+                        this.diagnostics.push(...previewDiagnostics);
+                        return outputValue(
+                            await this.callHelper(name, [normalizeParam(previewBody)], previewReferences)
+                        );
+                    }
+                }
+
+                // A preview that suppressed effects falls through to a real render
+                // when no reference was unresolved. Pure helpers in the body run
+                // twice; preview diagnostics are discarded and the real pass owns them.
+                return outputValue(await this.renderBlockHelper(name, block));
+            }
+            default:
+                return '';
+        }
+    }
+
+    private async renderBlockHelper(name: string, block: hbs.AST.BlockStatement): Promise<ExprValue> {
+        const references = new Set<ContextValueName>();
+        this.referenceScopes.push(references);
+        let body: string;
+        try {
+            body = await this.renderProgram(block.program);
+        } finally {
+            this.referenceScopes.pop();
+        }
+
+        return this.callHelper(name, [normalizeParam(body)], references);
+    }
+
+    private markUnresolved(references: Iterable<ContextValueName>): boolean {
+        for (const dependency of references) {
+            if (this.readContext(dependency) === '') {
+                this.unresolved.add(dependency);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async resolveCondition(expression: hbs.AST.Expression | undefined): Promise<ExprValue> {
+        // Control flow does not contribute the condition's values to the body's arguments.
+        const parentScopes = this.referenceScopes.splice(0);
+        try {
+            return await this.resolveExpression(expression);
+        } finally {
+            this.referenceScopes.push(...parentScopes);
+        }
+    }
+
+    private async resolveExpression(expression: hbs.AST.Expression | undefined): Promise<ExprValue> {
+        if (expression === undefined) return '';
+
+        switch (expression.type) {
+            case 'StringLiteral':
+                return stringLiteralValue(expression as hbs.AST.StringLiteral);
+            case 'NumberLiteral':
+                return String((expression as hbs.AST.NumberLiteral).value);
+            case 'BooleanLiteral':
+                return (expression as hbs.AST.BooleanLiteral).value;
+            case 'PathExpression':
+                return this.readContext(pathName(expression) ?? '');
+            case 'SubExpression': {
+                const subExpression = expression as hbs.AST.SubExpression;
+                const name = pathName(subExpression.path);
+                return name === undefined ? '' : this.resolveCall(name, subExpression.params);
+            }
+            default:
+                return '';
+        }
+    }
+
+    private async resolveCall(name: string, params: readonly hbs.AST.Expression[]): Promise<ExprValue> {
+        const references = new Set<ContextValueName>();
+        this.referenceScopes.push(references);
+        try {
+            const args: ExprValue[] = [];
+            for (const param of params) args.push(await this.resolveExpression(param));
+
+            return await this.callHelper(name, args, references);
+        } finally {
+            this.referenceScopes.pop();
+        }
+    }
+
+    private async callHelper(
+        name: string,
+        args: readonly ExprValue[],
+        references: ReadonlySet<ContextValueName>
+    ): Promise<ExprValue> {
+        const fn = functionFor(this.functions, name);
+        if (fn === undefined) return '';
+
+        if (this.suppressEffects && fn.effectful === true) {
+            this.suppressedEffects = true;
+            return '';
+        }
+
+        // Effectful calls are memoized for the rest of the render; pure calls run every time.
+        const memoized = fn.effectful === true;
+        const key = memoized ? argsKey(name, args) : '';
+
+        if (memoized) {
+            const cached = this.cache.get(key);
+            if (cached !== undefined) return cached;
+        }
+
+        if (fn.requiresResolvedArguments === true && this.markUnresolved(references)) {
+            if (memoized) this.cache.set(key, '');
+            return '';
+        }
+
+        try {
+            const value = normalizeParam(await fn.call(args, this.context));
+            if (typeof value === 'string' && value.length > MAX_OUTPUT_LENGTH) throw new OutputLimitError();
+            if (memoized) this.cache.set(key, value);
+            return value;
+        } catch (e) {
+            if (e instanceof OutputLimitError) throw e;
+            this.diagnostics.push({ message: `Function "${name}" failed: ${errorMessage(e)}` });
+            if (memoized) this.cache.set(key, '');
+            return '';
+        }
+    }
+}
+
+export async function renderParsedTemplate(
+    program: hbs.AST.Program,
+    context: ExprContext,
+    functions: FunctionRegistry = expressionFunctions
+): Promise<RenderResult> {
+    const diagnostics: Diagnostic[] = [];
+    const unresolved = new Set<string>();
+    const cache = new Map<string, ExprValue>();
+
+    try {
+        const renderer = new Renderer(context, functions, cache, diagnostics, unresolved);
+        const rendered = await renderer.renderProgram(program);
+
+        return {
+            value: rendered.trim(),
+            diagnostics,
+            unresolved: [...unresolved].sort(),
+        };
+    } catch (e) {
+        diagnostics.push({
+            message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
+        });
+        return { value: '', diagnostics, unresolved: [...unresolved].sort() };
+    }
+}
+
+export async function renderTemplate(
+    source: string,
+    context: ExprContext,
+    functions: FunctionRegistry = expressionFunctions
+): Promise<RenderResult> {
+    try {
+        return await renderParsedTemplate(parse(source), context, functions);
+    } catch (e) {
+        return {
+            value: '',
+            diagnostics: [
+                {
+                    message: e instanceof OutputLimitError ? e.message : `Render failed: ${errorMessage(e)}`,
+                },
+            ],
+            unresolved: [],
+        };
+    }
+}

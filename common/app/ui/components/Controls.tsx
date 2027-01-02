@@ -57,7 +57,7 @@ import {
     progressBarTrackWidth,
 } from '@project/common/app/ui/components/progress-bar';
 import LoadSubtitlesIcon from '@project/common/ui/components/LoadSubtitlesIcon';
-import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
+import { iosStatusBarClearanceTop } from '@project/common/ui/util';
 
 const useControlStyles = makeStyles<Theme>((theme) => ({
     container: {

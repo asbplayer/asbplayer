@@ -105,7 +105,18 @@ export default class AnkiUiController {
 
     async show(
         context: Binding,
-        { subtitle, surroundingSubtitles, image, audio, text, definition, word, customFieldValues }: ShowAnkiUiMessage
+        {
+            subtitle,
+            surroundingSubtitles,
+            image,
+            audio,
+            text,
+            definition,
+            word,
+            customFieldValues,
+            customFieldOverrides,
+            origin,
+        }: ShowAnkiUiMessage
     ) {
         if (!this._settings) {
             throw new Error('Unable to show Anki UI because settings are missing.');
@@ -119,6 +130,7 @@ export default class AnkiUiController {
             type: 'initial',
             open: true,
             canRerecord: true,
+            origin,
             settings: this._settings,
             source: sourceString(context.subtitleFileName(), subtitle.start),
             url: url,
@@ -131,6 +143,7 @@ export default class AnkiUiController {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
             inTutorial: this._inTutorial,
             ...(await this._additionalUiState(context)),
         };
@@ -148,6 +161,7 @@ export default class AnkiUiController {
             definition,
             word,
             customFieldValues,
+            customFieldOverrides,
         }: ShowCardSelectUiMessage
     ) {
         if (!this._settings) {
@@ -173,6 +187,7 @@ export default class AnkiUiController {
             word,
             definition,
             customFieldValues,
+            customFieldOverrides,
             inTutorial: this._inTutorial,
             ...(await this._additionalUiState(context)),
         };
@@ -331,6 +346,16 @@ export default class AnkiUiController {
                             return;
                         case 'exported': {
                             const exportedMessage = message as AnkiUiBridgeExportedMessage;
+
+                            if (exportedMessage.mode !== 'gui' && exportedMessage.result) {
+                                context.notifyCardResult(
+                                    exportedMessage.mode === 'updateLast' || exportedMessage.mode === 'updateSpecific'
+                                        ? 'card-updated'
+                                        : 'card-exported',
+                                    exportedMessage.result
+                                );
+                            }
+
                             void context.settings
                                 .set({ lastSelectedAnkiExportMode: exportedMessage.mode })
                                 .then(() => {

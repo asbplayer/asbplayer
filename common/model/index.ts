@@ -103,6 +103,7 @@ export interface CardTextFieldValues {
     readonly definition?: string;
     readonly text?: string;
     readonly customFieldValues?: { [fieldName: string]: string };
+    readonly customFieldOverrides?: { [fieldName: string]: string };
 }
 
 export interface CardModel extends CardTextFieldValues {
@@ -188,6 +189,9 @@ export interface AnkiDialogSettings extends AnkiSettings {
     lastSelectedAnkiExportMode: AnkiExportMode;
 }
 
+/** Where an Anki dialog's card came from. Absent is treated as a fresh mine. */
+export type AnkiUiOrigin = 'mine' | 'history';
+
 export interface AnkiUiState extends CardTextFieldValues {
     readonly type: 'initial' | 'resume';
     readonly open: boolean;
@@ -210,6 +214,7 @@ export interface AnkiUiState extends CardTextFieldValues {
 export interface AnkiUiInitialState extends AnkiUiState {
     readonly type: 'initial';
     readonly cardSelectOpen?: boolean;
+    readonly origin?: AnkiUiOrigin;
 }
 
 export interface AnkiUiResumeState extends AnkiUiState {
@@ -237,6 +242,7 @@ export interface AnkiUiSavedState {
     source: string;
     url: string;
     customFieldValues: { [key: string]: string };
+    customFieldOverrides?: { [key: string]: string };
     timestampInterval: number[];
     initialTimestampInterval: number[];
     timestampBoundaryInterval?: number[];

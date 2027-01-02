@@ -6,7 +6,7 @@ import Badge from '@mui/material/Badge';
 import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import Dialog from '@mui/material/Dialog';
-import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
@@ -1696,13 +1696,12 @@ export default function WordBrowserDialog({
 
     return (
         <>
-            <Dialog
+            <MobileFullScreenDialog
                 open={open}
-                onClose={mutating ? undefined : onClose}
                 fullScreen={fullScreen}
+                onClose={mutating ? undefined : onClose}
                 fullWidth
                 maxWidth="xl"
-                slotProps={fullScreenDialogSlotProps(fullScreen)}
             >
                 <Toolbar>
                     <Typography variant="h6" sx={{ flexGrow: 1 }}>
@@ -2067,7 +2066,7 @@ export default function WordBrowserDialog({
                         {t('action.close')}
                     </Button>
                 </DialogActions>
-            </Dialog>
+            </MobileFullScreenDialog>
             <BulkUpdateDialog
                 open={bulkUpdateDialogOpen}
                 onClose={() => setBulkUpdateDialogOpen(false)}

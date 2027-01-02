@@ -210,7 +210,7 @@ const Popup = ({
     }
 
     return (
-        <Paper>
+        <Paper elevation={0}>
             <Stack direction="column" spacing={1.5} sx={{ p: 1.5 }}>
                 <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
                     <ToggleButtonGroup
@@ -317,6 +317,7 @@ const Popup = ({
                             extensionSupportsSubtitleListCustomization
                             extensionSupportsUpdateLastWithSameSubtitleText
                             extensionSupportsUpdateLastSentenceWithSameSubtitleText
+                            extensionSupportsCustomFieldTemplates
                             extensionSupportsAnimatedImageCapture={!isFirefoxBuild}
                             forceVerticalTabs={false}
                             anki={anki}
@@ -338,6 +339,7 @@ const Popup = ({
                             inAnnotationTutorial={inAnnotationTutorial}
                             onAnnotationTutorialSeen={handleAnnotationTutorialSeen}
                             scrollToId={scrollToId}
+                            settingsHref={browser.runtime.getURL('/options.html')}
                         />
                     )}
                     {subView === 'statistics' && (

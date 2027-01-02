@@ -18,7 +18,7 @@ const populatedSettings: AsbplayerSettings = {
     recipes: [{ name: 'Test recipe', playbackModes: [PlayMode.normal], settings: {} }],
     lastPlaybackPositions: [{ fileName: 'example.mp4', position: 1200 }],
     customAnkiFields: { myCustomField: 'MyCustomField' },
-    customAnkiFieldSettings: { MyCustomField: { order: 99, display: true } },
+    customAnkiFieldSettings: { myCustomField: { order: 99, display: true } },
     tags: ['mining'],
     streamingLastLanguagesSynced: { 'www.example.com': ['ja'] },
     dictionaryTracks: defaultSettings.dictionaryTracks.map((track) => ({
@@ -118,7 +118,11 @@ const assertKeysConform = (
         }
         for (const [key, childSchema] of Object.entries(schema.shape)) {
             if (!(key in settingsObject)) {
-                failures.push(`${describePath(path)}: schema key "${key}" is missing from the settings`);
+                // Optional keys such as `AnkiField.template` are legitimately
+                // absent; only required schema keys must be present.
+                if (!(childSchema instanceof z.ZodOptional)) {
+                    failures.push(`${describePath(path)}: schema key "${key}" is missing from the settings`);
+                }
             } else {
                 assertKeysConform(childSchema, settingsObject[key], path ? `${path}.${key}` : key, failures);
             }

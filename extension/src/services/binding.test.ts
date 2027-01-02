@@ -1973,6 +1973,7 @@ describe('Binding playback mode integration', () => {
                     word: 'word',
                     definition: 'definition',
                     customFieldValues: { Extra: 'extra' },
+                    customFieldOverrides: { Hint: 'override' },
                     noteId: 123,
                 },
             };
@@ -1987,6 +1988,7 @@ describe('Binding playback mode integration', () => {
                         word: 'word',
                         definition: 'definition',
                         customFieldValues: { Extra: 'extra' },
+                        customFieldOverrides: { Hint: 'override' },
                         noteId: 123,
                     }),
                 })

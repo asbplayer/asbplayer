@@ -137,6 +137,7 @@ export function PopupUi({ commands }: Props) {
                 <CssBaseline />
                 <Paper
                     square
+                    elevation={0}
                     style={{
                         backgroundImage:
                             settings.themeType === 'dark'

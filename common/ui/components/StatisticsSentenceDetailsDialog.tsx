@@ -35,7 +35,7 @@ import {
 import { timeDurationDisplay } from '@project/common/util';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
+import MobileFullScreenDialog from '@project/common/ui/components/MobileFullScreenDialog';
 import DialogContent from '@mui/material/DialogContent';
 import IconButton from '@mui/material/IconButton';
 import Table from '@mui/material/Table';
@@ -51,7 +51,6 @@ import { alpha, useTheme } from '@mui/material/styles';
 import Tooltip from '@project/common/ui/components/Tooltip';
 import { useTranslation } from 'react-i18next';
 import { isMobile } from 'react-device-detect';
-import { fullScreenDialogSlotProps } from '@project/common/ui/components/PanelDialog';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import ButtonGroup from '@mui/material/ButtonGroup';
 import SortIcon from '@mui/icons-material/Sort';
@@ -421,14 +420,7 @@ export default function StatisticsSentenceDetailsDialog({
     );
 
     return (
-        <Dialog
-            fullWidth
-            maxWidth="md"
-            fullScreen={isMobile}
-            slotProps={fullScreenDialogSlotProps(isMobile)}
-            open={open}
-            onClose={onClose}
-        >
+        <MobileFullScreenDialog fullWidth maxWidth="md" fullScreen={isMobile} open={open} onClose={onClose}>
             <Toolbar sx={{ flexShrink: 0 }}>
                 <div style={{ flexGrow: 1 }}>
                     <Typography variant="h6">{title}</Typography>
@@ -506,6 +498,6 @@ export default function StatisticsSentenceDetailsDialog({
                     />
                 </ButtonGroup>
             </Box>
-        </Dialog>
+        </MobileFullScreenDialog>
     );
 }

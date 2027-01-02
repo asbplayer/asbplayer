@@ -880,5 +880,16 @@
         "incomingRequest": "有外部擴充功能請求連線至 asbplayer。",
         "extensionDetailsHelper": "可在 <0>{{address}}</0> 檢視擴充功能詳情。",
         "warning": "允許後，擴充功能 <0>{{id}}</0> 將可以控制 asbplayer。請僅允許你認識的擴充功能。"
+    },
+    "customField": {
+        "title": "Custom field",
+        "template": "Template (optional)",
+        "requires": "Requires: {{values}}",
+        "rerender": "Re-render custom field template. May have side effects, such as LLM inference.",
+        "override": "Manually override rendered template",
+        "noMatches": "No matches",
+        "templateHelper": "The field will be automatically rendered using the specified template. Leave blank if you want to manually fill in the field instead.",
+        "requiresAnnotationsSettings": "Requires annotations. Open annotation settings.",
+        "nameDuplicate": "A field with this name already exists."
     }
 }

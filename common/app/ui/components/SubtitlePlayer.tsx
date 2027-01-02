@@ -87,6 +87,7 @@ import type {
     ForceCaptureKind,
 } from '@project/common/external-commands';
 import { localMediaId } from '@project/common/external-commands/media';
+import { cardTextFieldValuesFromAnkiFields } from '@project/common/external-commands/util';
 import { clampSubtitlePlayerSize } from '@project/common/app/ui/components/video-subtitle-split';
 import { useTokenSelection } from '@project/common/app/ui/hooks/use-token-selection';
 import { ASB_TOKEN_ACTION_ATTRIBUTE } from '@project/common/annotations/dom-annotations';
@@ -1317,7 +1318,16 @@ export default function SubtitlePlayer({
     ]);
 
     const copyFromExternalCommandClient = useCallback(
-        ({ postMineAction, text, word, definition, customFieldValues, cardId, forceCapture }: MineSubtitleParams) => {
+        ({
+            postMineAction,
+            text,
+            word,
+            definition,
+            customFieldValues,
+            customFieldOverrides,
+            cardId,
+            forceCapture,
+        }: MineSubtitleParams) => {
             if (!subtitles || subtitles.length === 0) {
                 return false;
             }
@@ -1341,7 +1351,7 @@ export default function SubtitlePlayer({
             if (subtitle) {
                 const surroundingSubtitles =
                     index === -1 ? calculateSurroundingSubtitles() : calculateSurroundingSubtitlesForIndex(index);
-                const cardTextFieldValues = {
+                const cardTextFieldValues: CardTextFieldValues = {
                     text:
                         settings.alwaysUseSubtitleForSentence || index !== -1
                             ? extractText(subtitle, surroundingSubtitles)
@@ -1349,6 +1359,7 @@ export default function SubtitlePlayer({
                     word,
                     definition,
                     customFieldValues,
+                    ...(customFieldOverrides === undefined ? {} : { customFieldOverrides }),
                 };
                 onCopy(subtitle, surroundingSubtitles, postMineAction, true, cardTextFieldValues, cardId, forceCapture);
                 return true;
@@ -1380,30 +1391,11 @@ export default function SubtitlePlayer({
                 return false;
             }
 
-            const fields = receivedFields ?? {};
-            const word = fields[settings.wordField] || undefined;
-            const definition = fields[settings.definitionField] || undefined;
-            const text = fields[settings.sentenceField] || undefined;
-            const customFieldValues = Object.fromEntries(
-                Object.entries(settings.customAnkiFields)
-                    .map(([asbplayerFieldName, ankiFieldName]) => {
-                        const fieldValue = fields[ankiFieldName];
-
-                        if (fieldValue === undefined) {
-                            return undefined;
-                        }
-
-                        return [asbplayerFieldName, fieldValue];
-                    })
-                    .filter((entry) => entry !== undefined)
-            );
+            const cardTextFieldValues = cardTextFieldValuesFromAnkiFields(settings, receivedFields);
             const postMineAction = receivedPostMineAction ?? PostMineAction.showAnkiDialog;
             return copyFromExternalCommandClient({
                 postMineAction,
-                text,
-                word,
-                definition,
-                customFieldValues,
+                ...cardTextFieldValues,
                 cardId: asbplayerCardId,
                 forceCapture,
             });

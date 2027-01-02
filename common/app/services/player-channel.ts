@@ -297,8 +297,21 @@ export default class PlayerChannel {
                     const copyMessage = event.data as CopyToVideoMessage;
 
                     for (const callback of this.copyCallbacks) {
-                        const { text, word, definition, customFieldValues, id: cardId } = copyMessage;
-                        const cardTextFieldValues = { text, word, definition, customFieldValues };
+                        const {
+                            text,
+                            word,
+                            definition,
+                            customFieldValues,
+                            customFieldOverrides,
+                            id: cardId,
+                        } = copyMessage;
+                        const cardTextFieldValues = {
+                            text,
+                            word,
+                            definition,
+                            customFieldValues,
+                            customFieldOverrides,
+                        };
                         callback(
                             copyMessage.postMineAction,
                             copyMessage.subtitle,

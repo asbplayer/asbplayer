@@ -274,6 +274,34 @@ describe('mine-subtitle', () => {
         ]);
     });
 
+    it('publishes explicit values for templated custom fields as overrides', async () => {
+        const targeted = videoElement(1, 'https://example.com/a.mp4');
+        const { handlers, settings, videoElementCommands } = harness({ videoElements: [targeted], activeTabId: 1 });
+        await settings.set({
+            wordField: 'Word',
+            definitionField: 'Definition',
+            sentenceField: 'Sentence',
+            customAnkiFields: { furigana: 'Reading', hint: 'Hint' },
+            customAnkiFieldSettings: {
+                furigana: { order: 0, display: true, template: '{{ card_word }}' },
+                hint: { order: 1, display: true },
+            },
+        });
+
+        await handlers.onMineSubtitle(
+            mineCommand({
+                fields: { Word: 'ねこ', Reading: 'ねこ[猫]', Hint: 'manual hint' },
+                postMineAction: PostMineAction.showAnkiDialog,
+                mediaId: streamingMediaId(targeted.id, targeted.src),
+            })
+        );
+
+        expect(videoElementCommands[0].message).toMatchObject({
+            customFieldValues: { hint: 'manual hint' },
+            customFieldOverrides: { furigana: 'ねこ[猫]' },
+        });
+    });
+
     it('forwards the command, note ID included, to a targeted local asbplayer', async () => {
         const asbplayer = asbplayerInstance('asbplayer-1', 3);
         const { handlers, asbplayerCommands, videoElementCommands } = harness({
