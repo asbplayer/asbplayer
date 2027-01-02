@@ -153,8 +153,26 @@ const resolveOffset = (
 export class OverlayLayoutCoordinator {
     private _disposed = false;
     private _scheduled = false;
+    private _viewportFrame?: number;
     private readonly _registrations = new Set<RegistrationState>();
     private readonly _obstacles = new Set<ObstacleState>();
+
+    private readonly _onViewportChange = () => {
+        if (this._disposed || this._viewportFrame !== undefined) return;
+        if (!this._hasVisiblePlacementWork()) return;
+        this._viewportFrame = requestAnimationFrame(() => {
+            this._viewportFrame = undefined;
+            if (this._disposed) return;
+            this._invalidateVisiblePlacements();
+        });
+    };
+
+    constructor() {
+        window.addEventListener('scroll', this._onViewportChange, { capture: true, passive: true });
+        window.addEventListener('resize', this._onViewportChange, { passive: true });
+        window.visualViewport?.addEventListener('scroll', this._onViewportChange, { passive: true });
+        window.visualViewport?.addEventListener('resize', this._onViewportChange, { passive: true });
+    }
 
     register(registration: OverlayRegistration): OverlayRegistrationHandle {
         if (this._disposed) {
@@ -200,12 +218,46 @@ export class OverlayLayoutCoordinator {
     dispose(): void {
         if (this._disposed) return;
         this._disposed = true;
+        if (this._viewportFrame !== undefined) {
+            cancelAnimationFrame(this._viewportFrame);
+            this._viewportFrame = undefined;
+        }
+        window.removeEventListener('scroll', this._onViewportChange, { capture: true });
+        window.removeEventListener('resize', this._onViewportChange);
+        window.visualViewport?.removeEventListener('scroll', this._onViewportChange);
+        window.visualViewport?.removeEventListener('resize', this._onViewportChange);
         this._obstacles.clear();
 
         for (const state of [...this._registrations]) {
             if (!this._registrations.delete(state)) continue;
             state.registration.onDispose?.();
         }
+    }
+
+    private _hasVisiblePlacementWork(): boolean {
+        for (const state of this._registrations) {
+            if (!state.registration.isVisible()) continue;
+            if (state.status === 'auto-placed' || state.status === 'bounds-changed' || isPendingStatus(state.status)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Viewport changes invalidate previously resolved anchor and obstacle rects. Re-solve
+    // auto placements while leaving manual placements fixed.
+    private _invalidateVisiblePlacements(): void {
+        let shouldSchedule = false;
+        for (const state of this._registrations) {
+            if (state.status === 'manual' || !state.registration.isVisible()) continue;
+            if (state.status === 'auto-placed' || state.status === 'bounds-changed') {
+                state.status = 'pending-placed';
+                shouldSchedule = true;
+            } else if (isPendingStatus(state.status) && this._boundsFor(state) !== undefined) {
+                shouldSchedule = true;
+            }
+        }
+        if (shouldSchedule) this._schedule();
     }
 
     private _requestPlacement(state: RegistrationState): void {

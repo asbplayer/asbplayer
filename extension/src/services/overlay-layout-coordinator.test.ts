@@ -16,6 +16,22 @@ const flushPlacementPass = () =>
         queueMicrotask(resolve);
     });
 
+let animationFrames = new Map<number, FrameRequestCallback>();
+let nextAnimationFrameId = 1;
+
+const flushAnimationFrame = () => {
+    const callbacks = [...animationFrames.values()];
+    animationFrames.clear();
+    for (const callback of callbacks) callback(0);
+};
+
+const coordinators: OverlayLayoutCoordinator[] = [];
+const createCoordinator = () => {
+    const coordinator = new OverlayLayoutCoordinator();
+    coordinators.push(coordinator);
+    return coordinator;
+};
+
 const targetAnchor = (top = 0, bottom = 600): OverlayRect => ({
     left: 0,
     top,
@@ -71,9 +87,23 @@ describe('OverlayLayoutCoordinator', () => {
     beforeEach(() => {
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1000 });
         Object.defineProperty(window, 'innerHeight', { configurable: true, value: 600 });
+        animationFrames = new Map();
+        nextAnimationFrameId = 1;
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            const id = nextAnimationFrameId++;
+            animationFrames.set(id, callback);
+            return id;
+        });
+        vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+            animationFrames.delete(id);
+        });
     });
 
     afterEach(() => {
+        for (const coordinator of coordinators) coordinator.dispose();
+        coordinators.length = 0;
+        animationFrames.clear();
+        vi.unstubAllGlobals();
         if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
         else delete (window as unknown as { innerWidth?: number }).innerWidth;
         if (originalInnerHeight) Object.defineProperty(window, 'innerHeight', originalInnerHeight);
@@ -82,7 +112,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('places top and bottom notifications at the natural edge inset', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const top = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         const bottom = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.notification,
@@ -98,7 +128,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('pushes a newly appearing notification past a visible top or bottom mobile overlay', async () => {
-        const topCoordinator = new OverlayLayoutCoordinator();
+        const topCoordinator = createCoordinator();
         const topMobile = addOverlay(topCoordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -114,7 +144,7 @@ describe('OverlayLayoutCoordinator', () => {
             horizontalOffset: 0,
         });
 
-        const bottomCoordinator = new OverlayLayoutCoordinator();
+        const bottomCoordinator = createCoordinator();
         const bottomMobile = addOverlay(bottomCoordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             edge: 'bottom',
@@ -136,7 +166,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('moves a newly appearing lower-priority overlay but does not reflow it when the obstacle disappears', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -159,7 +189,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('displaces a colliding lower-priority auto overlay when a higher-priority overlay appears', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const statistics = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.statistics,
             anchor: targetAnchor(),
@@ -190,7 +220,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('excludes pending registrations as obstacles until they are resolved in the same pass', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -206,7 +236,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('does not move auto overlays when a manual obstacle moves over them and makes new overlays avoid it', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const notification = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         notification.handle.requestPlacement();
         await flushPlacementPass();
@@ -243,7 +273,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('does not schedule a pass for manual updates or disposal and schedules one on clearManual', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         overlay.handle.setManual({ edge: 'top', offset: 200, horizontalOffset: 50 });
         await flushPlacementPass();
@@ -270,7 +300,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('blocks overlapping placements with fixed obstacles and stops blocking after disposal', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const obstacle = coordinator.registerObstacle(() => ({
             left: 0,
             top: 0,
@@ -294,7 +324,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('ignores fixed obstacles for registrations with ignoresFixedObstacles', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({
             left: 0,
             top: 0,
@@ -314,7 +344,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('keeps ignoring overlays below managed overlays while overlapping fixed obstacles', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -334,7 +364,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('still respects manual overlays when ignoring fixed obstacles', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         const manual = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -354,7 +384,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('ignores fixed obstacles that return undefined or invalid rects', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => undefined);
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 0, bottom: 100 }));
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
@@ -370,7 +400,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('places statistics below a top mobile overlay regardless of which appears first', async () => {
-        const mobileFirst = new OverlayLayoutCoordinator();
+        const mobileFirst = createCoordinator();
         const mobile = addOverlay(mobileFirst, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -385,7 +415,7 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         expect(stats.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
 
-        const statsFirst = new OverlayLayoutCoordinator();
+        const statsFirst = createCoordinator();
         const statsBeforeMobile = addOverlay(statsFirst, {
             priority: OVERLAY_PRIORITY.statistics,
             size: { width: 400, height: 68 },
@@ -406,7 +436,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('ignores horizontally non-overlapping obstacles and advances past overlapping obstacle edges', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 100, bottom: 100 }));
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
         overlay.handle.requestPlacement();
@@ -417,7 +447,7 @@ describe('OverlayLayoutCoordinator', () => {
             horizontalOffset: 0,
         });
 
-        const overlapping = new OverlayLayoutCoordinator();
+        const overlapping = createCoordinator();
         overlapping.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         overlapping.registerObstacle(() => ({ left: 0, top: 20, right: 1000, bottom: 105 }));
         const topOverlay = addOverlay(overlapping, { priority: OVERLAY_PRIORITY.mobile });
@@ -425,7 +455,7 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         expect(topOverlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 113, horizontalOffset: 0 });
 
-        const bottomCoordinator = new OverlayLayoutCoordinator();
+        const bottomCoordinator = createCoordinator();
         bottomCoordinator.registerObstacle(() => ({ left: 0, top: 560, right: 1000, bottom: 600 }));
         const bottomOverlay = addOverlay(bottomCoordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -442,7 +472,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('does not pin off-screen videos into the viewport', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 700, right: 1000, bottom: 760 }));
         const overlay = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -456,7 +486,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('clamps colliding placement to the viewport edge while keeping at least the natural inset', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 600 }));
         const overlay = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -466,7 +496,7 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         expect(overlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 400, horizontalOffset: 0 });
 
-        const tightCoordinator = new OverlayLayoutCoordinator();
+        const tightCoordinator = createCoordinator();
         tightCoordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 600 }));
         const tightOverlay = addOverlay(tightCoordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -482,7 +512,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('resolves equal-priority overlays in registration order', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const first = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
         const second = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
         first.handle.requestPlacement();
@@ -494,8 +524,8 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('keeps separate coordinators independent', async () => {
-        const first = new OverlayLayoutCoordinator();
-        const second = new OverlayLayoutCoordinator();
+        const first = createCoordinator();
+        const second = createCoordinator();
         const firstOverlay = addOverlay(first, { priority: OVERLAY_PRIORITY.mobile });
         const secondOverlay = addOverlay(second, { priority: OVERLAY_PRIORITY.notification });
         firstOverlay.handle.requestPlacement();
@@ -507,7 +537,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('updates derived bounds from live anchor geometry without invoking a placement event', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const moving = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             anchor: targetAnchor(0, 600),
@@ -527,7 +557,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('removes disposed registrations as obstacles without reflowing existing overlays', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -554,7 +584,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('notifies active registrations on coordinator dispose and turns later calls into no-ops', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const onDispose = vi.fn();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile, onDispose });
         overlay.handle.requestPlacement();
@@ -586,7 +616,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('expands obstacle coverage with transient bounds without re-placing the owner', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 200, height: 40 },
@@ -617,7 +647,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('does not reflow lower overlays when transient bounds shrink or clear', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 200, height: 40 },
@@ -645,7 +675,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('treats transient bounds changes for unplaced overlays as no-ops', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             transientSize: { width: 200, height: 100 },
@@ -656,7 +686,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('promotes bounds-changed to self-placement when requestPlacement is called', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 200, height: 40 },
@@ -672,7 +702,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('uses transient bounds for manual overlay occupied bounds', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const manual = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 200, height: 40 },
@@ -686,7 +716,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('keeps pending placement while ineligible and resolves it on a later pass', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         overlay.state.anchor = undefined;
@@ -702,7 +732,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('keeps pending re-placement while ineligible and resolves it on a later pass', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         overlay.handle.requestPlacement();
         await flushPlacementPass();
@@ -722,7 +752,7 @@ describe('OverlayLayoutCoordinator', () => {
     });
 
     it('does not emit duplicate placement callbacks when resolved placement is unchanged', async () => {
-        const coordinator = new OverlayLayoutCoordinator();
+        const coordinator = createCoordinator();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
         overlay.handle.requestPlacement();
         await flushPlacementPass();
@@ -731,5 +761,102 @@ describe('OverlayLayoutCoordinator', () => {
         overlay.handle.requestPlacement();
         await flushPlacementPass();
         expect(overlay.onPlacement).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-places colliding auto overlays after a scroll moves the anchor', async () => {
+        const coordinator = createCoordinator();
+        const mobile = addOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            anchor: targetAnchor(200, 800),
+            size: { width: 410, height: 108 },
+        });
+        const statistics = addOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.statistics,
+            size: { width: 400, height: 68 },
+        });
+        mobile.handle.requestPlacement();
+        statistics.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        const mobilePlacements = mobile.onPlacement.mock.calls.length;
+
+        mobile.state.anchor = targetAnchor(0, 600);
+        window.dispatchEvent(new Event('scroll'));
+        flushAnimationFrame();
+        await flushPlacementPass();
+
+        expect(mobile.onPlacement).toHaveBeenCalledTimes(mobilePlacements);
+        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
+    });
+
+    it('re-solves auto placements after a window resize changes the viewport clamp', async () => {
+        const coordinator = createCoordinator();
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 600 }));
+        const overlay = addOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 200, height: 200 },
+        });
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 400, horizontalOffset: 0 });
+
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
+        window.dispatchEvent(new Event('resize'));
+        flushAnimationFrame();
+        await flushPlacementPass();
+
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 100, horizontalOffset: 0 });
+    });
+
+    it('keeps manual placements untouched on viewport changes', async () => {
+        const coordinator = createCoordinator();
+        const manual = addOverlay(coordinator, {
+            priority: OVERLAY_PRIORITY.mobile,
+            size: { width: 400, height: 68 },
+        });
+        manual.handle.setManual({ edge: 'top', offset: 200, horizontalOffset: 10 });
+        window.dispatchEvent(new Event('scroll'));
+        flushAnimationFrame();
+        await flushPlacementPass();
+        expect(manual.onPlacement).not.toHaveBeenCalled();
+    });
+
+    it('retries visible pending placements on viewport changes', async () => {
+        const coordinator = createCoordinator();
+        const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
+        overlay.state.anchor = undefined;
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).not.toHaveBeenCalled();
+
+        overlay.state.anchor = targetAnchor();
+        window.dispatchEvent(new Event('scroll'));
+        flushAnimationFrame();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({
+            edge: 'top',
+            offset: OVERLAY_NATURAL_OFFSET,
+            horizontalOffset: 0,
+        });
+    });
+
+    it('cancels pending viewport work and ignores viewport events after dispose', async () => {
+        const coordinator = createCoordinator();
+        const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        const placements = overlay.onPlacement.mock.calls.length;
+
+        overlay.state.anchor = targetAnchor(200, 800);
+        window.dispatchEvent(new Event('scroll'));
+        coordinator.dispose();
+        flushAnimationFrame();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenCalledTimes(placements);
+
+        window.dispatchEvent(new Event('resize'));
+        flushAnimationFrame();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenCalledTimes(placements);
     });
 });

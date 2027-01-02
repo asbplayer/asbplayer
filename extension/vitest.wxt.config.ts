@@ -14,5 +14,6 @@ export default defineConfig({
         // Preserve Jest's jsdom document URL.
         environmentOptions: { jsdom: { url: 'http://localhost/' } },
         include: ['src/**/*.test.wxt.{ts,tsx}'],
+        setupFiles: ['../common/vitest.jsdom.setup.cjs'],
     },
 });
