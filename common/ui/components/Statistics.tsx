@@ -46,7 +46,6 @@ import CircularProgress from '@mui/material/CircularProgress';
 import IconButton from '@mui/material/IconButton';
 import LinearProgress from '@mui/material/LinearProgress';
 import MenuItem from '@mui/material/MenuItem';
-import Paper from '@mui/material/Paper';
 import Popover from '@mui/material/Popover';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
@@ -2010,15 +2009,13 @@ export default function Statistics({
     const trackSnapshot = trackSnapshots?.[selectedTrackSnapshotIndex];
 
     return (
-        <Paper
-            square
+        <Box
             sx={[
                 {
                     display: 'flex',
                     flexDirection: 'column',
                     flexGrow: 1,
                     gap: 2,
-                    boxShadow: 'none',
                 },
                 ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
             ]}
@@ -2146,6 +2143,6 @@ export default function Statistics({
                     onMineSentence={handleMineSentence}
                 />
             )}
-        </Paper>
+        </Box>
     );
 }

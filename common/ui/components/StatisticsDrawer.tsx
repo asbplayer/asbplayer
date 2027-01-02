@@ -35,9 +35,6 @@ const StatisticsDrawer: React.FC<Props> = ({
                             flexGrow: 1,
                             minHeight: 0,
                             overflowY: 'auto',
-                            backgroundColor: 'background.paper',
-                            backgroundImage: 'none',
-                            '--Paper-overlay': 'none',
                         },
                         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
                     ]}

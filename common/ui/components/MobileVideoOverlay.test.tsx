@@ -89,6 +89,10 @@ describe('MobileVideoOverlay arrow controls', () => {
             );
         });
 
+        expect(getComputedStyle(container.firstElementChild as HTMLElement).backgroundColor).toBe(
+            'rgba(18, 18, 18, 0.7)'
+        );
+
         tapArrow('NavigateBeforeIcon');
         tapArrow('NavigateNextIcon');
 
@@ -502,5 +506,42 @@ describe('MobileVideoOverlay arrow controls', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('displays the current subtitle visibility state on the subtitles toggle button', () => {
+        const renderWithVisibility = (subtitlesAreVisible: boolean) => {
+            act(() => {
+                root.render(
+                    <ThemeProvider theme={createTheme('dark')}>
+                        <MobileVideoOverlay
+                            model={makeModel({ emptySubtitleTrack: false, subtitlesAreVisible })}
+                            anchor="top"
+                            tooltipsEnabled={false}
+                            initialControlType={ControlType.timeDisplay}
+                            flexDirection="row"
+                            seekDuration={5}
+                            speedChangeStep={0.25}
+                            onScrollToControlType={() => {}}
+                            onMineSubtitle={() => {}}
+                            onOffset={() => {}}
+                            onPlaybackRate={() => {}}
+                            onPlayModeSelected={() => {}}
+                            onSeek={() => {}}
+                            onToggleSubtitles={() => {}}
+                        />
+                    </ThemeProvider>
+                );
+            });
+        };
+
+        renderWithVisibility(true);
+        const button = () => container.querySelector<HTMLButtonElement>('button[aria-label="binds.toggleSubtitles"]')!;
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+        expect(button().querySelector('[data-testid="SubtitlesIcon"]')).not.toBeNull();
+
+        renderWithVisibility(false);
+        expect(button().getAttribute('aria-pressed')).toBe('false');
+        expect(button().querySelector('[data-testid="SubtitlesIcon"]')).toBeNull();
+        expect(button().querySelector('svg')).not.toBeNull();
     });
 });

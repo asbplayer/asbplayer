@@ -133,7 +133,18 @@ describe('MobileVideoOverlayUi', () => {
         });
     };
 
-    it('waits for transient resize confirmation before opening the playback mode selector and sends close message', async () => {
+    it('waits for transient resize confirmation with measured popover dimensions before opening the playback mode selector and sends close message', async () => {
+        const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (
+                this.parentElement?.getAttribute('aria-hidden') === 'true' &&
+                this.parentElement.style.position === 'fixed'
+            ) {
+                return { width: 520.4, height: 44.1 } as DOMRect;
+            }
+            return originalGetBoundingClientRect.call(this);
+        });
+
         let resolveResize: (() => void) | undefined;
         const { received, overlayPill, playModeButton } = await mountUi({
             onResize: (message, sendResponse) => {
@@ -154,11 +165,13 @@ describe('MobileVideoOverlayUi', () => {
         expect(received).toContainEqual({
             sender: 'asbplayer-mobile-overlay-to-video',
             src: 'video-src',
-            message: expect.objectContaining({
+            message: {
                 command: 'resize-mobile-overlay',
                 overlayInstanceId: 'overlay-1',
+                width: 553,
+                height: 109,
                 transient: true,
-            }),
+            },
         });
 
         // Selector stays closed until resize-mobile-overlay replies, and mouseleave does not collapse it.

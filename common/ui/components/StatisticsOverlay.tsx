@@ -22,6 +22,7 @@ import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import LogoIcon from '@project/common/ui/components/LogoIcon';
 import LinearProgress from '@mui/material/LinearProgress';
+import { translucentSurface } from '@project/common/ui/theme';
 
 interface StatisticProps {
     label: string;
@@ -224,6 +225,7 @@ const StatisticsOverlay = React.forwardRef<HTMLDivElement, StatisticsOverlayProp
         dragRef.current = undefined;
         setDragging(false);
     }, []);
+    const sxLayers = sx === undefined ? [] : Array.isArray(sx) ? sx : [sx];
 
     return (
         <Fade in={bestTrackSnapshot !== undefined && open} timeout={250}>
@@ -234,16 +236,18 @@ const StatisticsOverlay = React.forwardRef<HTMLDivElement, StatisticsOverlayProp
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerCancel}
-                sx={{
-                    background: (theme) => alpha(theme.palette.background.paper, 0.7),
-                    zIndex: (theme) => theme.zIndex.modal,
-                    p: 1,
-                    position: 'relative',
-                    cursor: onMoveBy === undefined ? 'auto' : dragging ? 'grabbing' : 'grab',
-                    touchAction: onMoveBy === undefined ? 'auto' : 'none',
-                    userSelect: 'none',
-                    ...(sx ?? {}),
-                }}
+                sx={[
+                    translucentSurface,
+                    {
+                        zIndex: (theme) => theme.zIndex.modal,
+                        p: 1,
+                        position: 'relative',
+                        cursor: onMoveBy === undefined ? 'auto' : dragging ? 'grabbing' : 'grab',
+                        touchAction: onMoveBy === undefined ? 'auto' : 'none',
+                        userSelect: 'none',
+                    },
+                    ...sxLayers,
+                ]}
             >
                 <Box sx={{ display: 'flex', gap: 1 }}>
                     <LogoIcon sx={{ m: 0.5 }} />

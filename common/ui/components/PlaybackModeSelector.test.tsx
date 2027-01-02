@@ -3,9 +3,8 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayMode } from '@project/common/model';
-import PlaybackModeSelector, {
-    estimatePlaybackModeSelectorSize,
-} from '@project/common/ui/components/PlaybackModeSelector';
+import PlaybackModeSelector from '@project/common/ui/components/PlaybackModeSelector';
+import type { PlaybackModeSelectorSize } from '@project/common/ui/components/PlaybackModeSelector';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,8 +20,13 @@ type MockSelectorProps = {
 };
 
 vi.mock('@project/common/ui/components/PlayModeSelector', () => {
+    const PlayModeSelectorContent = React.forwardRef<HTMLDivElement>(function MockPlayModeSelectorContent(_props, ref) {
+        return React.createElement('div', { ref });
+    });
+
     return {
         __esModule: true,
+        PlayModeSelectorContent,
         default: ({ open, selectedPlayModes, slotProps }: MockSelectorProps) =>
             open
                 ? React.createElement('div', {
@@ -62,7 +66,7 @@ describe('PlaybackModeSelector hover behavior', () => {
     }: {
         keepManualSelectorOpen?: boolean;
         selectedPlayModes?: Set<PlayMode>;
-        onBeforeOpen?: () => void | Promise<void>;
+        onBeforeOpen?: (size: PlaybackModeSelectorSize) => void | Promise<void>;
         onSelectorOpened?: () => void;
         onSelectorClosed?: () => void;
     } = {}) => {
@@ -171,24 +175,6 @@ describe('PlaybackModeSelector hover behavior', () => {
         });
         expect(selector()).toBeNull();
         expect(onSelectorOpened).not.toHaveBeenCalled();
-    });
-
-    it('estimates popover width from labels and recipes with a fixed row height', () => {
-        const t = (key: string) => key;
-        const modesOnly = estimatePlaybackModeSelectorSize({
-            t,
-            playModesEnabled: true,
-            hasRecipeSelect: true,
-        });
-        const withRecipes = estimatePlaybackModeSelectorSize({
-            t,
-            playModesEnabled: true,
-            hasRecipeSelect: true,
-            recipes: [{ name: 'My recipe' } as never],
-        });
-        expect(modesOnly.height).toBeGreaterThan(0);
-        expect(withRecipes.height).toBe(modesOnly.height);
-        expect(withRecipes.width).toBeGreaterThan(modesOnly.width);
     });
 
     it('keeps a manually opened selector open when manual auto-hide is disabled', () => {

@@ -1,9 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PlayMode } from '@project/common';
-import type { Recipe } from '@project/common/settings';
-import PlayModeSelector from '@project/common/ui/components/PlayModeSelector';
+import PlayModeSelector, { PlayModeSelectorContent } from '@project/common/ui/components/PlayModeSelector';
 
 const playbackModeOverlayAutoHideDurationMouseLeave = 1000;
+
+export interface PlaybackModeSelectorSize {
+    width: number;
+    height: number;
+}
 
 type SelectorProps = Omit<
     React.ComponentProps<typeof PlayModeSelector>,
@@ -23,52 +27,11 @@ interface Props {
     onPlayMode: (playMode: PlayMode) => void;
     renderButton: (props: PlaybackModeSelectorButtonProps) => React.ReactNode;
     keepManualSelectorOpen?: boolean;
-    onBeforeOpen?: () => void | Promise<void>;
+    onBeforeOpen?: (size: PlaybackModeSelectorSize) => void | Promise<void>;
     onSelectorOpened?: () => void;
     onSelectorClosed?: () => void;
     selectorProps?: SelectorProps;
 }
-
-const estimateTextWidth = (text: string): number =>
-    [...text].reduce((width, character) => width + (character.charCodeAt(0) > 255 ? 12 : 7), 0);
-
-export const estimatePlaybackModeSelectorSize = (options: {
-    t: (key: string) => string;
-    playModesEnabled: boolean;
-    recipes?: readonly Recipe[];
-    hasRecipeSelect: boolean;
-}): { width: number; height: number } => {
-    const { t, playModesEnabled, recipes, hasRecipeSelect } = options;
-    const hasRecipes = Boolean(recipes?.length) && hasRecipeSelect;
-    const itemWidth = (label: string): number => estimateTextWidth(label) + 56;
-    const headerWidth = (label: string): number => estimateTextWidth(label) + 60;
-    let width = 16;
-
-    if (hasRecipes) {
-        const recipeLabels = [
-            t('pauseOnHoverMode.disabled'),
-            ...recipes!.map((recipe, index) => `${index + 1}. ${recipe.name}`),
-        ];
-        width += headerWidth(t('recipes.recipe'));
-        width += recipeLabels.reduce((sum, label) => sum + itemWidth(label), 0);
-        if (playModesEnabled) width += 1;
-    }
-
-    if (playModesEnabled) {
-        if (hasRecipes) width += headerWidth(t('settings.playbackModes'));
-        const modeLabels = [
-            t('controls.normalMode'),
-            t('controls.condensedMode'),
-            t('controls.fastForwardMode'),
-            t('controls.autoPauseMode'),
-            t('controls.repeatMode'),
-        ];
-        width += modeLabels.reduce((sum, label) => sum + itemWidth(label), 0);
-    }
-
-    const height = width > 16 ? 56 : 0;
-    return { width, height };
-};
 
 export default function PlaybackModeSelector({
     selectedPlayModes,
@@ -82,7 +45,9 @@ export default function PlaybackModeSelector({
 }: Props) {
     const [open, setOpen] = useState(false);
     const [anchorEl, setAnchorEl] = useState<HTMLElement>();
+    const [measuringAnchor, setMeasuringAnchor] = useState<HTMLElement>();
     const buttonRef = useRef<HTMLButtonElement>(null);
+    const measureContentRef = useRef<HTMLDivElement>(null);
     const mountedRef = useRef(true);
     const openingRef = useRef(false);
     const hoveredRef = useRef(false);
@@ -142,39 +107,58 @@ export default function PlaybackModeSelector({
             if (openingRef.current) return;
             cancelAutoHide();
             const anchor = event.currentTarget;
-            const openSelector = () => {
-                if (!mountedRef.current) return;
+            if (onBeforeOpenRef.current === undefined) {
                 setAnchorEl(anchor);
                 setOpen(true);
-            };
-            const beforeOpen = onBeforeOpenRef.current;
-            if (beforeOpen === undefined) {
-                openSelector();
                 return;
             }
             openingRef.current = true;
-            let result: void | Promise<void>;
-            try {
-                result = beforeOpen();
-            } catch {
-                openingRef.current = false;
-                openSelector();
-                return;
-            }
-            if (result === undefined) {
-                openingRef.current = false;
-                openSelector();
-                return;
-            }
-            void Promise.resolve(result)
-                .catch(() => undefined)
-                .then(() => {
-                    openingRef.current = false;
-                    openSelector();
-                });
+            setMeasuringAnchor(anchor);
         },
         [cancelAutoHide]
     );
+
+    useLayoutEffect(() => {
+        if (measuringAnchor === undefined) return;
+        const anchor = measuringAnchor;
+        const rect = measureContentRef.current?.getBoundingClientRect();
+        const size: PlaybackModeSelectorSize = {
+            width: Math.ceil(rect?.width ?? 0),
+            height: Math.ceil(rect?.height ?? 0),
+        };
+        setMeasuringAnchor(undefined);
+
+        const openSelector = () => {
+            if (!mountedRef.current) return;
+            setAnchorEl(anchor);
+            setOpen(true);
+        };
+        const beforeOpen = onBeforeOpenRef.current;
+        if (beforeOpen === undefined) {
+            openingRef.current = false;
+            openSelector();
+            return;
+        }
+        let result: void | Promise<void>;
+        try {
+            result = beforeOpen(size);
+        } catch {
+            openingRef.current = false;
+            openSelector();
+            return;
+        }
+        if (result === undefined) {
+            openingRef.current = false;
+            openSelector();
+            return;
+        }
+        void Promise.resolve(result)
+            .catch(() => undefined)
+            .then(() => {
+                openingRef.current = false;
+                openSelector();
+            });
+    }, [measuringAnchor]);
 
     useEffect(() => {
         mountedRef.current = true;
@@ -200,6 +184,33 @@ export default function PlaybackModeSelector({
                 onMouseEnter: handleMouseEnter,
                 onMouseLeave: handleMouseLeave,
             })}
+            {measuringAnchor !== undefined && (
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        width: 0,
+                        height: 0,
+                        overflow: 'hidden',
+                        visibility: 'hidden',
+                        pointerEvents: 'none',
+                    }}
+                >
+                    <PlayModeSelectorContent
+                        ref={measureContentRef}
+                        measure
+                        listStyle={selectorProps?.listStyle}
+                        selectedPlayModes={selectedPlayModes}
+                        onPlayMode={onPlayMode}
+                        recipes={selectorProps?.recipes}
+                        activeRecipeId={selectorProps?.activeRecipeId}
+                        onRecipeSelect={selectorProps?.onRecipeSelect}
+                        playModesEnabled={selectorProps?.playModesEnabled}
+                    />
+                </div>
+            )}
             {open && (
                 <PlayModeSelector
                     {...selectorProps}
