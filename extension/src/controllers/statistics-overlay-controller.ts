@@ -199,10 +199,19 @@ export class StatisticsOverlayController {
             return;
         }
 
+        const switchingMedia = this._open && this._mediaId !== message.mediaId;
         this._open = true;
         this._mediaId = message.mediaId;
         this._pendingMediaId = undefined;
         this._ensureOverlay();
+
+        if (switchingMedia) {
+            this._overlayMeasured = false;
+            this._overlay!.contentWidth = 100;
+            this._overlay!.contentWidthUnit = '%';
+            this._overlay!.refresh();
+            this._layoutBinding!.reportSize(undefined);
+        }
 
         const attachedBinding = this._bindings.find((b) => b.registeredVideoSrc === message.mediaId);
         this._attachedBinding = attachedBinding;

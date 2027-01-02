@@ -94,6 +94,12 @@ const StatisticsOverlayUi = () => {
         return new ResizeObserver(() => publishOverlaySize());
     }, [publishOverlaySize]);
 
+    useEffect(() => {
+        if (mediaId !== undefined) {
+            publishOverlaySize();
+        }
+    }, [mediaId, publishOverlaySize]);
+
     const handleOverlayRef = useCallback(
         (elm: HTMLDivElement | null) => {
             if (!elm) {

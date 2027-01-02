@@ -284,6 +284,40 @@ describe('StatisticsOverlayController layout coordination', () => {
         }
     });
 
+    it('resets measurement when switching media while open and places using the new media size', async () => {
+        const coordinatorA = new OverlayLayoutCoordinator();
+        const coordinatorB = new OverlayLayoutCoordinator();
+        coordinatorB.registerObstacle(() => ({ left: 300, top: 0, right: 340, bottom: 100 }));
+        const controller = new StatisticsOverlayController([
+            bindingFor('video-a', coordinatorA),
+            bindingFor('video-b', coordinatorB),
+        ]);
+        controller.bind();
+        try {
+            await openStatistics('video-a');
+            await resizeStatistics(250);
+            await flushPlacementPass();
+            expect(container()?.style.visibility).toBe('visible');
+            expect(container()?.style.width).toBe('300px');
+            expect(container()?.style.top).toBe('8px');
+
+            await openStatistics('video-b');
+            await flushPlacementPass();
+            expect(container()?.style.visibility).toBe('hidden');
+            expect(container()?.style.width).toBe('100%');
+
+            await resizeStatistics(450);
+            await flushPlacementPass();
+            expect(container()?.style.visibility).toBe('visible');
+            expect(container()?.style.width).toBe('500px');
+            expect(container()?.style.top).toBe('108px');
+        } finally {
+            controller.unbind();
+            coordinatorA.dispose();
+            coordinatorB.dispose();
+        }
+    });
+
     it('does not move the open statistics overlay when another binding appears', async () => {
         const coordinatorA = new OverlayLayoutCoordinator();
         const coordinatorNew = new OverlayLayoutCoordinator();

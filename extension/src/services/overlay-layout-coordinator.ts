@@ -17,6 +17,11 @@ export type OverlayPlacement = {
 
 export type OverlayRegistration = {
     readonly priority: number;
+    /**
+     * Fixed obstacles are page-level rectangles such as subtitles. Overlays tied to their own
+     * anchor (for example notifications) can skip fixed obstacles while still avoiding managed
+     * overlays.
+     */
     readonly ignoresFixedObstacles?: boolean;
     getAnchorRect: () => OverlayRect | undefined;
     getEdge: () => OverlayEdge;
@@ -39,7 +44,8 @@ export type OverlayObstacleHandle = {
     dispose: () => void;
 };
 
-// Lower values are placed first and take priority over higher values.
+// Lower values are placed first and take priority over higher values. Equal priorities are
+// resolved in registration order.
 export const OVERLAY_PRIORITY = {
     mobile: 0,
     statistics: 1,
@@ -49,13 +55,14 @@ export const OVERLAY_PRIORITY = {
 export const OVERLAY_NATURAL_OFFSET = 8;
 const OVERLAY_OBSTACLE_GAP = 8;
 
+// Placement lifecycle for a registration.
 type RegistrationStatus =
-    | 'auto-unplaced'
-    | 'auto-placed'
-    | 'pending-unplaced'
-    | 'pending-placed'
-    | 'bounds-changed'
-    | 'manual';
+    | 'auto-unplaced' // Never resolved; stays at natural offset until requestPlacement.
+    | 'auto-placed' // Resolved; left alone unless requested, displaced, or invalidated by viewport change.
+    | 'pending-unplaced' // Requested before any placement; survives passes with unusable inputs.
+    | 'pending-placed' // Requested after placement/displacement; keeps prior placement until resolved.
+    | 'bounds-changed' // Transient size changed; owner stays, lower-priority overlays may be displaced.
+    | 'manual'; // User-owned; never moved or scheduled, avoided by newly/re-placed auto overlays.
 
 type RegistrationState = {
     readonly registration: OverlayRegistration;
@@ -121,6 +128,9 @@ const overlaps = (a: OverlayRect, b: OverlayRect): boolean =>
 const placementEquals = (a: OverlayPlacement, b: OverlayPlacement): boolean =>
     a.edge === b.edge && a.offset === b.offset && a.horizontalOffset === b.horizontalOffset;
 
+// Resolves the first non-overlapping offset along the placement edge. Obstacles matter only
+// when the candidate overlaps one, so non-colliding fixed obstacles (for example subtitles on
+// the other side of the video) do not affect placement.
 const resolveOffset = (
     anchor: OverlayRect,
     edge: OverlayEdge,
@@ -245,7 +255,8 @@ export class OverlayLayoutCoordinator {
     }
 
     // Viewport changes invalidate previously resolved anchor and obstacle rects. Re-solve
-    // auto placements while leaving manual placements fixed.
+    // auto placements while leaving manual placements fixed. Pending placements stay pending
+    // when their inputs are still unusable, so an invalid anchor does not erase the request.
     private _invalidateVisiblePlacements(): void {
         let shouldSchedule = false;
         for (const state of this._registrations) {
@@ -272,6 +283,11 @@ export class OverlayLayoutCoordinator {
         this._schedule();
     }
 
+    /**
+     * Transient bounds (such as a tooltip or popover footprint) expand obstacle coverage without
+     * moving the owner. Growing bounds can displace lower-priority auto overlays. Shrinking or
+     * clearing them does not pull those overlays back.
+     */
     private _notifyTransientBoundsChanged(state: RegistrationState): void {
         if (
             this._disposed ||
@@ -285,6 +301,8 @@ export class OverlayLayoutCoordinator {
         this._schedule();
     }
 
+    // Manual changes do not schedule a pass and leave existing auto placements in place.
+    // Overlays placed in a later pass still treat manual overlays as obstacles.
     private _setManual(state: RegistrationState, placement: OverlayPlacement): void {
         if (this._disposed || !this._registrations.has(state)) return;
         state.status = 'manual';
@@ -315,6 +333,8 @@ export class OverlayLayoutCoordinator {
         return placementRect(anchor, state.placement, size);
     }
 
+    // Manual overlays are obstacles for every overlay that places in this pass, regardless of
+    // priority. Their bounds are read only when a pass needs to place an overlay.
     private _manualObstacles(): OverlayRect[] {
         const bounds: OverlayRect[] = [];
         for (const state of this._registrations) {
@@ -325,6 +345,18 @@ export class OverlayLayoutCoordinator {
         return bounds;
     }
 
+    /**
+     * Resolves pending and displaced auto overlays. A pass is not a full relayout:
+     * - auto-placed overlays stay put unless another auto overlay placed this pass outranks and
+     *   overlaps them, or a viewport change made them pending;
+     * - manual overlays never move and do not force existing auto overlays to move;
+     * - transient bounds only displace lower-priority auto overlays when the expanded footprint
+     *   overlaps them, and do not pull them back after shrinking;
+     * - fixed obstacles are read lazily and only avoided by overlays that do not set
+     *   `ignoresFixedObstacles`; notifications opt out so they stay attached to their anchor;
+     * - `onPlacement` fires only when the resolved placement changed, so repeated passes are
+     *   idempotent and cannot trigger a placement loop.
+     */
     private _runPass(): void {
         if (this._disposed) return;
 
@@ -335,6 +367,8 @@ export class OverlayLayoutCoordinator {
         const pendingAtStart = new Set(eligible.filter((state) => isPendingStatus(state.status)));
         const resolvedThisPass = new Set<RegistrationState>();
         const placedThisPass = new Set<RegistrationState>();
+        // Fixed obstacles are read once per pass, and only when an overlay that self-places does
+        // not ignore them.
         let fixedObstacles: OverlayRect[] | undefined;
         const getFixedObstacles = (): OverlayRect[] => {
             if (fixedObstacles === undefined) {
@@ -399,6 +433,9 @@ export class OverlayLayoutCoordinator {
         return false;
     }
 
+    // Higher-priority (lower numeric value) managed overlays and already-resolved equal-priority
+    // overlays constrain placement. A pending equal-priority overlay that has not resolved yet is
+    // skipped so it does not become an obstacle before it has been placed.
     private _autoObstaclesFor(
         state: RegistrationState,
         eligible: readonly RegistrationState[],
