@@ -61,9 +61,7 @@ const MobileVideoOverlayUi = () => {
     const overlayRef = useRef<HTMLDivElement>(null);
     const overlayInstanceId = params.get('overlayId');
     const hiddenRef = useRef<boolean>(false);
-    const popoverActiveRef = useRef(false);
-    const tooltipExpandedRef = useRef(false);
-    const expandedRef = useRef(false);
+    const expansionModeRef = useRef<'none' | 'tooltip' | 'popover'>('none');
 
     const handleMineSubtitle = useCallback(async () => {
         if (!location) {
@@ -193,9 +191,7 @@ const MobileVideoOverlayUi = () => {
     const handlePlayModeSelectorOpening = useCallback(
         async (popoverSize: PlaybackModeSelectorSize) => {
             if (!location || !isActive || !overlayInstanceId) return;
-            popoverActiveRef.current = true;
-            tooltipExpandedRef.current = false;
-            expandedRef.current = true;
+            expansionModeRef.current = 'popover';
 
             const width = Math.max(
                 baselineOverlayWidth(),
@@ -207,9 +203,7 @@ const MobileVideoOverlayUi = () => {
                 try {
                     await request<void>(command);
                 } catch (e) {
-                    popoverActiveRef.current = false;
-                    tooltipExpandedRef.current = false;
-                    expandedRef.current = false;
+                    expansionModeRef.current = 'none';
                     asbLog(
                         'mobile-overlay',
                         'Failed to resize overlay for playback mode selector: ' +
@@ -218,9 +212,7 @@ const MobileVideoOverlayUi = () => {
                     throw e;
                 }
                 if (!canOpenPlayModeSelectorRef.current) {
-                    popoverActiveRef.current = false;
-                    tooltipExpandedRef.current = false;
-                    expandedRef.current = false;
+                    expansionModeRef.current = 'none';
                     const closeCommand: MobileOverlayToVideoCommand<PlaybackModeSelectorClosedMessage> = {
                         sender: 'asbplayer-mobile-overlay-to-video',
                         message: {
@@ -241,8 +233,7 @@ const MobileVideoOverlayUi = () => {
 
     const handlePlayModeSelectorOpened = useCallback(() => {
         if (!location || !isActive || !overlayInstanceId) return;
-        popoverActiveRef.current = true;
-        expandedRef.current = true;
+        expansionModeRef.current = 'popover';
 
         const command: MobileOverlayToVideoCommand<PlaybackModeSelectorOpenedMessage> = {
             sender: 'asbplayer-mobile-overlay-to-video',
@@ -256,9 +247,7 @@ const MobileVideoOverlayUi = () => {
     }, [isActive, location, overlayInstanceId]);
 
     const handlePlayModeSelectorClosed = useCallback(() => {
-        popoverActiveRef.current = false;
-        tooltipExpandedRef.current = false;
-        expandedRef.current = false;
+        expansionModeRef.current = 'none';
         if (!location || !isActive || !overlayInstanceId) return;
 
         const command: MobileOverlayToVideoCommand<PlaybackModeSelectorClosedMessage> = {
@@ -309,7 +298,7 @@ const MobileVideoOverlayUi = () => {
 
     useEffect(() => {
         const scrollListener = () => {
-            if (!location || expandedRef.current) {
+            if (!location || expansionModeRef.current !== 'none') {
                 return;
             }
 
@@ -362,17 +351,15 @@ const MobileVideoOverlayUi = () => {
         const element = overlayRef.current;
         if (!element || !location || !isActive || !tooltipsEnabled) return;
         const handleMouseEnter = () => {
-            if (popoverActiveRef.current || tooltipExpandedRef.current || !overlayInstanceId) return;
-            tooltipExpandedRef.current = true;
-            expandedRef.current = true;
+            if (expansionModeRef.current !== 'none' || !overlayInstanceId) return;
+            expansionModeRef.current = 'tooltip';
             const command = resizeCommand(baselineOverlayWidth(), tooltipOverlayHeight, false);
             if (command) send(command);
             restoreBottomScrollAfterResize();
         };
         const handleMouseLeave = () => {
-            if (!tooltipExpandedRef.current || popoverActiveRef.current) return;
-            tooltipExpandedRef.current = false;
-            expandedRef.current = false;
+            if (expansionModeRef.current !== 'tooltip') return;
+            expansionModeRef.current = 'none';
             const command = resizeCommand(baselineOverlayWidth(), containerHeight, false);
             if (command) send(command);
             restoreBottomScrollAfterResize();
@@ -397,9 +384,8 @@ const MobileVideoOverlayUi = () => {
     useEffect(() => {
         if (!location || !isActive || !tooltipsEnabled) return;
         return () => {
-            if (tooltipExpandedRef.current && !popoverActiveRef.current) {
-                tooltipExpandedRef.current = false;
-                expandedRef.current = false;
+            if (expansionModeRef.current === 'tooltip') {
+                expansionModeRef.current = 'none';
                 const command = resizeCommand(baselineOverlayWidth(), containerHeight, false);
                 if (command) send(command);
                 restoreBottomScrollAfterResize();

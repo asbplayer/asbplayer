@@ -14,18 +14,18 @@ const makeOverlay = () => {
     return {
         offsetAnchor: OffsetAnchor.top,
         contentPositionOffset: 50,
-        contentCrossAxisOffset: 0,
+        contentHorizontalOffset: 0,
         anchorRect: () => anchorRect,
         refresh: () => {},
     };
 };
 
-const createRealOverlay = (anchorMode: 'target' | 'viewport') => {
+const createRealOverlay = (anchorMode: 'element' | 'viewport') => {
     const target = document.createElement('video');
     target.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 200 }) as DOMRect;
     const containerClassName = `binding-${anchorMode}-container`;
     const overlay = new CachingElementOverlay({
-        targetElement: anchorMode === 'target' ? target : document.body,
+        targetElement: anchorMode === 'element' ? target : document.body,
         nonFullscreenContainerClassName: containerClassName,
         nonFullscreenContentClassName: `binding-${anchorMode}-content`,
         fullscreenContainerClassName: containerClassName,
@@ -67,8 +67,8 @@ describe('OverlayLayoutBinding', () => {
             high.reportVisible(true);
             await flushPlacementPass();
 
-            expect(high.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-            expect(low.placement).toEqual({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+            expect(high.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
+            expect(low.placement).toEqual({ edge: 'top', offset: 56, horizontalOffset: 0 });
             expect(highOverlay.contentPositionOffset).toBe(8);
             expect(lowOverlay.contentPositionOffset).toBe(56);
         } finally {
@@ -99,9 +99,9 @@ describe('OverlayLayoutBinding', () => {
             docked.reportVisible(true);
             await flushPlacementPass();
 
-            expect(ignoring.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(ignoring.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
             expect(ignoringOverlay.contentPositionOffset).toBe(8);
-            expect(docked.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+            expect(docked.placement).toEqual({ edge: 'top', offset: 108, horizontalOffset: 0 });
             expect(dockedOverlay.contentPositionOffset).toBe(108);
         } finally {
             ignoring.dispose();
@@ -128,18 +128,18 @@ describe('OverlayLayoutBinding', () => {
             mobile.reportVisible(true);
             notification.reportVisible(true);
             await flushPlacementPass();
-            expect(notification.placement).toEqual({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+            expect(notification.placement).toEqual({ edge: 'top', offset: 56, horizontalOffset: 0 });
 
             mobile.reportTransientSize({ width: 200, height: 100 });
             await flushPlacementPass();
-            expect(mobile.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(mobile.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
             expect(mobileOverlay.contentPositionOffset).toBe(8);
-            expect(mobileOverlay.contentCrossAxisOffset).toBe(0);
-            expect(notification.placement).toEqual({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+            expect(mobileOverlay.contentHorizontalOffset).toBe(0);
+            expect(notification.placement).toEqual({ edge: 'top', offset: 116, horizontalOffset: 0 });
 
             mobile.reportTransientSize(undefined);
             await flushPlacementPass();
-            expect(notification.placement).toEqual({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+            expect(notification.placement).toEqual({ edge: 'top', offset: 116, horizontalOffset: 0 });
         } finally {
             mobile.dispose();
             notification.dispose();
@@ -148,7 +148,7 @@ describe('OverlayLayoutBinding', () => {
     });
 
     it('renders manual placement through a real target-anchored overlay', () => {
-        const { overlay, target } = createRealOverlay('target');
+        const { overlay, target } = createRealOverlay('element');
         const binding = new OverlayLayoutBinding(overlay, { priority: OVERLAY_PRIORITY.mobile });
         try {
             const container = overlay.containerElement!;
@@ -156,19 +156,19 @@ describe('OverlayLayoutBinding', () => {
             expect(container.style.left).toBe('210px');
             expect(container.style.width).toBe('400px');
 
-            binding.setManual({ edge: 'top', offset: 20, crossAxisOffset: 6 });
+            binding.setManual({ edge: 'top', offset: 20, horizontalOffset: 6 });
             expect(overlay.contentPositionOffset).toBe(20);
-            expect(overlay.contentCrossAxisOffset).toBe(6);
+            expect(overlay.contentHorizontalOffset).toBe(6);
             expect(container.style.top).toBe('40px');
             expect(container.style.left).toBe('216px');
-            expect(binding.placement).toEqual({ edge: 'top', offset: 20, crossAxisOffset: 6 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 20, horizontalOffset: 6 });
 
             binding.clearManual();
             expect(overlay.contentPositionOffset).toBe(8);
-            expect(overlay.contentCrossAxisOffset).toBe(0);
+            expect(overlay.contentHorizontalOffset).toBe(0);
             expect(container.style.top).toBe('28px');
             expect(container.style.left).toBe('210px');
-            expect(binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         } finally {
             binding.dispose();
             overlay.dispose();
@@ -185,20 +185,20 @@ describe('OverlayLayoutBinding', () => {
             expect(container.style.left).toBe('calc(50% + 0px)');
             expect(container.style.width).toBe('100%');
 
-            binding.setManual({ edge: 'top', offset: 20, crossAxisOffset: 6 });
+            binding.setManual({ edge: 'top', offset: 20, horizontalOffset: 6 });
             expect(overlay.contentPositionOffset).toBe(20);
-            expect(overlay.contentCrossAxisOffset).toBe(6);
+            expect(overlay.contentHorizontalOffset).toBe(6);
             expect(container.style.top).toBe('20px');
             expect(container.style.left).toBe('calc(50% + 6px)');
             expect(container.style.width).toBe('100%');
-            expect(binding.placement).toEqual({ edge: 'top', offset: 20, crossAxisOffset: 6 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 20, horizontalOffset: 6 });
 
             binding.clearManual();
             expect(overlay.contentPositionOffset).toBe(8);
-            expect(overlay.contentCrossAxisOffset).toBe(0);
+            expect(overlay.contentHorizontalOffset).toBe(0);
             expect(container.style.top).toBe('8px');
             expect(container.style.left).toBe('calc(50% + 0px)');
-            expect(binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         } finally {
             binding.dispose();
             overlay.dispose();
@@ -221,9 +221,9 @@ describe('OverlayLayoutBinding', () => {
             overlay.offsetAnchor = OffsetAnchor.bottom;
             binding.reportAnchorChanged();
 
-            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
             expect(overlay.contentPositionOffset).toBe(8);
-            expect(overlay.contentCrossAxisOffset).toBe(0);
+            expect(overlay.contentHorizontalOffset).toBe(0);
         } finally {
             binding.dispose();
             coordinator.dispose();
@@ -233,7 +233,7 @@ describe('OverlayLayoutBinding', () => {
     it('renders coordinator-resolved placement through a real overlay', async () => {
         const coordinator = new OverlayLayoutCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
-        const { overlay, target } = createRealOverlay('target');
+        const { overlay, target } = createRealOverlay('element');
         const binding = new OverlayLayoutBinding(overlay, {
             priority: OVERLAY_PRIORITY.mobile,
             coordinator,
@@ -244,7 +244,7 @@ describe('OverlayLayoutBinding', () => {
             await flushPlacementPass();
 
             expect(overlay.containerElement?.style.top).toBe('108px');
-            expect(binding.placement).toEqual({ edge: 'top', offset: 88, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 88, horizontalOffset: 0 });
         } finally {
             binding.dispose();
             overlay.dispose();
@@ -273,7 +273,7 @@ describe('OverlayLayoutBinding', () => {
             binding.reportSize({ width: 100, height: 40 });
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
-            expect(binding.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 108, horizontalOffset: 0 });
 
             binding.reportVisible(false);
             obstacle = undefined;
@@ -313,18 +313,18 @@ describe('OverlayLayoutBinding', () => {
             binding.reportVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
-            expect(binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
 
             obstacle = { left: 0, top: 0, right: 1000, bottom: 100 };
             binding.reportAnchorChanged();
             await flushPlacementPass();
-            expect(binding.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 108, horizontalOffset: 0 });
             expect(overlay.contentPositionOffset).toBe(108);
 
             overlay.offsetAnchor = OffsetAnchor.bottom;
             binding.reportAnchorChanged();
             await flushPlacementPass();
-            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
             expect(overlay.contentPositionOffset).toBe(8);
 
             binding.reportVisible(false);
@@ -332,7 +332,7 @@ describe('OverlayLayoutBinding', () => {
             obstacle = { left: 0, top: 0, right: 1000, bottom: 100 };
             binding.reportAnchorChanged();
             await flushPlacementPass();
-            expect(binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
             expect(overlay.contentPositionOffset).toBe(8);
         } finally {
             binding.dispose();
@@ -348,36 +348,36 @@ describe('OverlayLayoutBinding', () => {
             coordinator,
         });
         try {
-            const manual: OverlayPlacement = { edge: 'top', offset: 40, crossAxisOffset: 12 };
+            const manual: OverlayPlacement = { edge: 'top', offset: 40, horizontalOffset: 12 };
             binding.setManual(manual);
             expect(overlay.contentPositionOffset).toBe(40);
-            expect(overlay.contentCrossAxisOffset).toBe(12);
+            expect(overlay.contentHorizontalOffset).toBe(12);
             expect(binding.placement).toEqual(manual);
 
             binding.reportSize({ width: 100, height: 40 });
             binding.reportVisible(true);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(40);
-            expect(overlay.contentCrossAxisOffset).toBe(12);
+            expect(overlay.contentHorizontalOffset).toBe(12);
             expect(binding.placement).toEqual(manual);
 
             overlay.offsetAnchor = OffsetAnchor.bottom;
             binding.reportAnchorChanged();
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(40);
-            expect(overlay.contentCrossAxisOffset).toBe(12);
+            expect(overlay.contentHorizontalOffset).toBe(12);
             expect(binding.placement).toEqual({
                 edge: 'bottom',
                 offset: 40,
-                crossAxisOffset: 12,
+                horizontalOffset: 12,
             });
 
             binding.clearManual();
             expect(overlay.contentPositionOffset).toBe(40);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(8);
-            expect(overlay.contentCrossAxisOffset).toBe(0);
-            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+            expect(overlay.contentHorizontalOffset).toBe(0);
+            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
         } finally {
             binding.dispose();
             coordinator.dispose();
@@ -405,7 +405,7 @@ describe('OverlayLayoutBinding', () => {
             binding.setCoordinator(second);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
-            expect(binding.placement).toEqual({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+            expect(binding.placement).toEqual({ edge: 'top', offset: 108, horizontalOffset: 0 });
 
             first.dispose();
             expect(onCoordinatorDisposed).not.toHaveBeenCalled();
@@ -418,14 +418,14 @@ describe('OverlayLayoutBinding', () => {
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(108);
 
-            const manual: OverlayPlacement = { edge: 'top', offset: 30, crossAxisOffset: -4 };
+            const manual: OverlayPlacement = { edge: 'top', offset: 30, horizontalOffset: -4 };
             binding.setManual(manual);
             expect(overlay.contentPositionOffset).toBe(30);
-            expect(overlay.contentCrossAxisOffset).toBe(-4);
+            expect(overlay.contentHorizontalOffset).toBe(-4);
             binding.setCoordinator(third);
             await flushPlacementPass();
             expect(overlay.contentPositionOffset).toBe(30);
-            expect(overlay.contentCrossAxisOffset).toBe(-4);
+            expect(overlay.contentHorizontalOffset).toBe(-4);
             expect(binding.placement).toEqual(manual);
 
             binding.setCoordinator(undefined);
@@ -439,10 +439,9 @@ describe('OverlayLayoutBinding', () => {
         }
     });
 
-    it('disposes without scheduling microtasks or callbacks when no coordinator is attached', () => {
+    it('handles lifecycle and manual placement cleanly when no coordinator is attached', async () => {
         const overlay = makeOverlay();
         const onCoordinatorDisposed = vi.fn();
-        const queueSpy = vi.spyOn(globalThis, 'queueMicrotask');
         const binding = new OverlayLayoutBinding(overlay, {
             priority: OVERLAY_PRIORITY.statistics,
             onCoordinatorDisposed,
@@ -451,14 +450,14 @@ describe('OverlayLayoutBinding', () => {
         binding.reportSize({ width: 100, height: 40 });
         binding.reportVisible(true);
         binding.reportAnchorChanged();
-        binding.setManual({ edge: 'top', offset: 20, crossAxisOffset: 5 });
+        binding.setManual({ edge: 'top', offset: 20, horizontalOffset: 5 });
         binding.clearManual();
         binding.dispose();
+        await flushPlacementPass();
 
-        expect(queueSpy).not.toHaveBeenCalled();
         expect(onCoordinatorDisposed).not.toHaveBeenCalled();
         expect(overlay.contentPositionOffset).toBe(8);
-        expect(overlay.contentCrossAxisOffset).toBe(0);
+        expect(overlay.contentHorizontalOffset).toBe(0);
     });
 
     it('stops driving the overlay after disposal', () => {
@@ -474,13 +473,13 @@ describe('OverlayLayoutBinding', () => {
         binding.dispose();
         binding.reportVisible(true);
         binding.reportSize({ width: 100, height: 40 });
-        binding.setManual({ edge: 'top', offset: 50, crossAxisOffset: 0 });
+        binding.setManual({ edge: 'top', offset: 50, horizontalOffset: 0 });
         binding.clearManual();
         coordinator.dispose();
 
         expect(overlay.contentPositionOffset).toBe(50);
-        expect(overlay.contentCrossAxisOffset).toBe(0);
-        expect(binding.placement).toEqual({ edge: 'top', offset: 50, crossAxisOffset: 0 });
+        expect(overlay.contentHorizontalOffset).toBe(0);
+        expect(binding.placement).toEqual({ edge: 'top', offset: 50, horizontalOffset: 0 });
         expect(onCoordinatorDisposed).not.toHaveBeenCalled();
     });
 });

@@ -266,7 +266,6 @@ export class MobileVideoOverlayController {
                     return;
                 }
                 if (this._expanded || this._playModeSelectorOpen) {
-                    this._playModeSelectorOpen = false;
                     this._collapseExpandedPresentation();
                 }
                 this._model().then(sendResponse, (error) => {
@@ -376,7 +375,6 @@ export class MobileVideoOverlayController {
     }
 
     private _playModeSelectorClosed() {
-        this._playModeSelectorOpen = false;
         this._collapseExpandedPresentation();
 
         if (!this._enabled) {
@@ -393,7 +391,6 @@ export class MobileVideoOverlayController {
     disposeOverlay() {
         this._expanded = false;
         this._playModeSelectorOpen = false;
-        this._layoutBinding.reportTransientSize(undefined);
         this._layoutBinding.reportVisible(false);
         this._overlay.dispose();
         this._frameParams = undefined;
@@ -500,7 +497,6 @@ export class MobileVideoOverlayController {
     }
 
     private _doHide() {
-        this._playModeSelectorOpen = false;
         this._collapseExpandedPresentation();
         this._layoutBinding.reportVisible(false);
         this._overlay.hide();
@@ -532,7 +528,6 @@ export class MobileVideoOverlayController {
 
         this._videoResizeObserver?.disconnect();
         this._videoResizeObserver = undefined;
-        this._layoutBinding.reportTransientSize(undefined);
         this._layoutBinding.dispose();
         this._layoutBindingDisposed = true;
         this._overlay.dispose();

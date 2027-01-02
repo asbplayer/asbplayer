@@ -41,7 +41,7 @@ describe('SubtitleController appearance rendering', () => {
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
 
-    const controllerForVideo = (overlayLayoutCoordinator?: OverlayLayoutCoordinator) => {
+    const controllerForVideo = (overlayLayoutCoordinator = new OverlayLayoutCoordinator()) => {
         const video = document.createElement('video');
         video.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360 }) as DOMRect;
         const controller = new SubtitleController(
@@ -99,7 +99,7 @@ describe('SubtitleController appearance rendering', () => {
         const overlay = {
             offsetAnchor: edge === 'top' ? OffsetAnchor.top : OffsetAnchor.bottom,
             contentPositionOffset: 50,
-            contentCrossAxisOffset: 0,
+            contentHorizontalOffset: 0,
             anchorRect: () => anchorRect,
             refresh: () => {},
         };
@@ -913,9 +913,9 @@ describe('SubtitleController appearance rendering', () => {
         });
         await flushPlacementPass();
 
-        expect(statistics.binding.placement).toEqual({ edge: 'top', offset: 143, crossAxisOffset: 0 });
+        expect(statistics.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
         expect(statistics.overlay.contentPositionOffset).toBe(143);
-        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         statistics.binding.dispose();
         notification.binding.dispose();
     });
@@ -937,8 +937,8 @@ describe('SubtitleController appearance rendering', () => {
         });
         await flushPlacementPass();
 
-        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, crossAxisOffset: 0 });
-        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
+        expect(notification.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         mobile.binding.dispose();
         notification.binding.dispose();
     });
@@ -956,7 +956,7 @@ describe('SubtitleController appearance rendering', () => {
         });
         await flushPlacementPass();
 
-        expect(statistics.binding.placement).toEqual({ edge: 'bottom', offset: 168, crossAxisOffset: 0 });
+        expect(statistics.binding.placement).toEqual({ edge: 'bottom', offset: 168, horizontalOffset: 0 });
         expect(statistics.overlay.contentPositionOffset).toBe(168);
         statistics.binding.dispose();
     });
@@ -974,7 +974,7 @@ describe('SubtitleController appearance rendering', () => {
             size: { width: 200, height: 108 },
         });
         await flushPlacementPass();
-        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
 
         first.binding.dispose();
         container.replaceChildren();
@@ -983,7 +983,7 @@ describe('SubtitleController appearance rendering', () => {
             size: { width: 200, height: 108 },
         });
         await flushPlacementPass();
-        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         second.binding.dispose();
     });
 
@@ -999,7 +999,7 @@ describe('SubtitleController appearance rendering', () => {
             size: { width: 200, height: 108 },
         });
         await flushPlacementPass();
-        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(first.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
 
         first.binding.dispose();
         container.style.visibility = '';
@@ -1009,7 +1009,7 @@ describe('SubtitleController appearance rendering', () => {
             size: { width: 200, height: 108 },
         });
         await flushPlacementPass();
-        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(second.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         second.binding.dispose();
     });
 
@@ -1024,12 +1024,12 @@ describe('SubtitleController appearance rendering', () => {
             size: { width: 200, height: 108 },
         });
         await flushPlacementPass();
-        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, crossAxisOffset: 0 });
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 143, horizontalOffset: 0 });
 
         controller.unbind();
         mobile.binding.reportAnchorChanged();
         await flushPlacementPass();
-        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(mobile.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         expect(mobile.overlay.contentPositionOffset).toBe(8);
         mobile.binding.dispose();
     });

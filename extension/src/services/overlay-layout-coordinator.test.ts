@@ -93,8 +93,8 @@ describe('OverlayLayoutCoordinator', () => {
         bottom.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(top.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(bottom.onPlacement).toHaveBeenCalledWith({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+        expect(top.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(bottom.onPlacement).toHaveBeenCalledWith({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
     });
 
     it('pushes a newly appearing notification past a visible top or bottom mobile overlay', async () => {
@@ -111,7 +111,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(topNotification.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: 124,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
 
         const bottomCoordinator = new OverlayLayoutCoordinator();
@@ -131,7 +131,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(bottomNotification.onPlacement).toHaveBeenLastCalledWith({
             edge: 'bottom',
             offset: 124,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -150,7 +150,7 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         statistics.handle.requestPlacement();
         await flushPlacementPass();
-        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, crossAxisOffset: 0 });
+        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
 
         const calls = statistics.onPlacement.mock.calls.length;
         mobile.state.visible = false;
@@ -173,8 +173,8 @@ describe('OverlayLayoutCoordinator', () => {
         statistics.handle.requestPlacement();
         notification.handle.requestPlacement();
         await flushPlacementPass();
-        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
         const notificationCalls = notification.onPlacement.mock.calls.length;
 
         const mobile = addOverlay(coordinator, {
@@ -184,8 +184,8 @@ describe('OverlayLayoutCoordinator', () => {
         mobile.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(statistics.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
         expect(notification.onPlacement).toHaveBeenCalledTimes(notificationCalls);
     });
 
@@ -201,8 +201,8 @@ describe('OverlayLayoutCoordinator', () => {
         notification.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 124, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
     });
 
     it('does not move auto overlays when a manual obstacle moves over them and makes new overlays avoid it', async () => {
@@ -216,7 +216,7 @@ describe('OverlayLayoutCoordinator', () => {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 400, height: 68 },
         });
-        manual.handle.setManual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        manual.handle.setManual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         await flushPlacementPass();
         expect(notification.onPlacement).toHaveBeenCalledTimes(notificationCalls);
 
@@ -226,7 +226,7 @@ describe('OverlayLayoutCoordinator', () => {
         });
         mobile.handle.requestPlacement();
         await flushPlacementPass();
-        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 84, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 84, horizontalOffset: 0 });
 
         manual.state.visible = false;
         const hiddenObstacleOverlay = addOverlay(coordinator, {
@@ -238,14 +238,14 @@ describe('OverlayLayoutCoordinator', () => {
         expect(hiddenObstacleOverlay.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: 8,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
     it('does not schedule a pass for manual updates or disposal and schedules one on clearManual', async () => {
         const coordinator = new OverlayLayoutCoordinator();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
-        overlay.handle.setManual({ edge: 'top', offset: 200, crossAxisOffset: 50 });
+        overlay.handle.setManual({ edge: 'top', offset: 200, horizontalOffset: 50 });
         await flushPlacementPass();
         expect(overlay.onPlacement).not.toHaveBeenCalled();
 
@@ -255,31 +255,28 @@ describe('OverlayLayoutCoordinator', () => {
         expect(overlay.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: OVERLAY_NATURAL_OFFSET,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
 
-        overlay.handle.setManual({ edge: 'top', offset: 200, crossAxisOffset: 0 });
+        overlay.handle.setManual({ edge: 'top', offset: 200, horizontalOffset: 0 });
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         overlay.handle.clearManual();
         await flushPlacementPass();
-        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, horizontalOffset: 0 });
 
         overlay.handle.dispose();
         await flushPlacementPass();
         expect(overlay.onPlacement).toHaveBeenCalledTimes(2);
     });
 
-    it('reads fixed obstacles lazily and stops blocking after disposal', async () => {
+    it('blocks overlapping placements with fixed obstacles and stops blocking after disposal', async () => {
         const coordinator = new OverlayLayoutCoordinator();
-        const getRect = vi.fn<() => OverlayRect | undefined>(() => ({
+        const obstacle = coordinator.registerObstacle(() => ({
             left: 0,
             top: 0,
             right: 1000,
             bottom: 100,
         }));
-        const obstacle = coordinator.registerObstacle(getRect);
-        await flushPlacementPass();
-        expect(getRect).not.toHaveBeenCalled();
 
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
@@ -287,25 +284,23 @@ describe('OverlayLayoutCoordinator', () => {
         });
         mobile.handle.requestPlacement();
         await flushPlacementPass();
-        expect(getRect).toHaveBeenCalledTimes(1);
-        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 108, horizontalOffset: 0 });
 
         obstacle.dispose();
         const notification = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         notification.handle.requestPlacement();
         await flushPlacementPass();
-        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
     });
 
     it('ignores fixed obstacles for registrations with ignoresFixedObstacles', async () => {
         const coordinator = new OverlayLayoutCoordinator();
-        const getRect = vi.fn<() => OverlayRect | undefined>(() => ({
+        coordinator.registerObstacle(() => ({
             left: 0,
             top: 0,
             right: 1000,
             bottom: 100,
         }));
-        coordinator.registerObstacle(getRect);
         const mobile = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 410, height: 108 },
@@ -315,8 +310,7 @@ describe('OverlayLayoutCoordinator', () => {
         mobile.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(getRect).not.toHaveBeenCalled();
-        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
     });
 
     it('keeps ignoring overlays below managed overlays while overlapping fixed obstacles', async () => {
@@ -335,8 +329,8 @@ describe('OverlayLayoutCoordinator', () => {
         notification.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 124, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
     });
 
     it('still respects manual overlays when ignoring fixed obstacles', async () => {
@@ -346,7 +340,7 @@ describe('OverlayLayoutCoordinator', () => {
             priority: OVERLAY_PRIORITY.mobile,
             size: { width: 200, height: 40 },
         });
-        manual.handle.setManual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        manual.handle.setManual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         const ignoring = addOverlay(coordinator, {
             priority: OVERLAY_PRIORITY.notification,
             size: { width: 200, height: 40 },
@@ -356,7 +350,7 @@ describe('OverlayLayoutCoordinator', () => {
         ignoring.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(ignoring.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+        expect(ignoring.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 56, horizontalOffset: 0 });
     });
 
     it('ignores fixed obstacles that return undefined or invalid rects', async () => {
@@ -371,7 +365,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(overlay.onPlacement).toHaveBeenCalledWith({
             edge: 'top',
             offset: OVERLAY_NATURAL_OFFSET,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -389,7 +383,7 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         stats.handle.requestPlacement();
         await flushPlacementPass();
-        expect(stats.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, crossAxisOffset: 0 });
+        expect(stats.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 124, horizontalOffset: 0 });
 
         const statsFirst = new OverlayLayoutCoordinator();
         const statsBeforeMobile = addOverlay(statsFirst, {
@@ -407,7 +401,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(statsBeforeMobile.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: 124,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -420,7 +414,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(overlay.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: OVERLAY_NATURAL_OFFSET,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
 
         const overlapping = new OverlayLayoutCoordinator();
@@ -429,7 +423,7 @@ describe('OverlayLayoutCoordinator', () => {
         const topOverlay = addOverlay(overlapping, { priority: OVERLAY_PRIORITY.mobile });
         topOverlay.handle.requestPlacement();
         await flushPlacementPass();
-        expect(topOverlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 113, crossAxisOffset: 0 });
+        expect(topOverlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 113, horizontalOffset: 0 });
 
         const bottomCoordinator = new OverlayLayoutCoordinator();
         bottomCoordinator.registerObstacle(() => ({ left: 0, top: 560, right: 1000, bottom: 600 }));
@@ -443,7 +437,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(bottomOverlay.onPlacement).toHaveBeenLastCalledWith({
             edge: 'bottom',
             offset: 48,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -458,7 +452,7 @@ describe('OverlayLayoutCoordinator', () => {
         overlay.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(overlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 68, crossAxisOffset: 0 });
+        expect(overlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 68, horizontalOffset: 0 });
     });
 
     it('clamps colliding placement to the viewport edge while keeping at least the natural inset', async () => {
@@ -470,7 +464,7 @@ describe('OverlayLayoutCoordinator', () => {
         });
         overlay.handle.requestPlacement();
         await flushPlacementPass();
-        expect(overlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 400, crossAxisOffset: 0 });
+        expect(overlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 400, horizontalOffset: 0 });
 
         const tightCoordinator = new OverlayLayoutCoordinator();
         tightCoordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 600 }));
@@ -483,7 +477,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(tightOverlay.onPlacement).toHaveBeenCalledWith({
             edge: 'top',
             offset: OVERLAY_NATURAL_OFFSET,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -495,8 +489,8 @@ describe('OverlayLayoutCoordinator', () => {
         second.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(first.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(second.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+        expect(first.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(second.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 56, horizontalOffset: 0 });
     });
 
     it('keeps separate coordinators independent', async () => {
@@ -508,8 +502,8 @@ describe('OverlayLayoutCoordinator', () => {
         secondOverlay.handle.requestPlacement();
         await flushPlacementPass();
 
-        expect(firstOverlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(secondOverlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(firstOverlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(secondOverlay.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
     });
 
     it('updates derived bounds from live anchor geometry without invoking a placement event', async () => {
@@ -529,7 +523,7 @@ describe('OverlayLayoutCoordinator', () => {
         const other = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         other.handle.requestPlacement();
         await flushPlacementPass();
-        expect(other.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        expect(other.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
     });
 
     it('removes disposed registrations as obstacles without reflowing existing overlays', async () => {
@@ -555,7 +549,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(laterNotification.onPlacement).toHaveBeenCalledWith({
             edge: 'top',
             offset: 8,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -567,9 +561,9 @@ describe('OverlayLayoutCoordinator', () => {
         coordinator.dispose();
 
         expect(onDispose).toHaveBeenCalledTimes(1);
-        const queueSpy = vi.spyOn(globalThis, 'queueMicrotask');
+        const noOpOnPlacement = vi.fn();
         overlay.handle.requestPlacement();
-        overlay.handle.setManual({ edge: 'top', offset: 100, crossAxisOffset: 0 });
+        overlay.handle.setManual({ edge: 'top', offset: 100, horizontalOffset: 0 });
         overlay.handle.clearManual();
         overlay.handle.dispose();
         const noOp = coordinator.register({
@@ -578,18 +572,17 @@ describe('OverlayLayoutCoordinator', () => {
             getEdge: () => 'top',
             getSize: () => ({ width: 10, height: 10 }),
             isVisible: () => true,
-            onPlacement: vi.fn(),
+            onPlacement: noOpOnPlacement,
         });
         noOp.requestPlacement();
-        noOp.setManual({ edge: 'top', offset: 20, crossAxisOffset: 0 });
+        noOp.setManual({ edge: 'top', offset: 20, horizontalOffset: 0 });
         noOp.clearManual();
         noOp.dispose();
         coordinator.registerObstacle(() => targetAnchor()).dispose();
 
-        expect(queueSpy).not.toHaveBeenCalled();
-        queueSpy.mockRestore();
         await flushPlacementPass();
         expect(overlay.onPlacement).not.toHaveBeenCalled();
+        expect(noOpOnPlacement).not.toHaveBeenCalled();
     });
 
     it('expands obstacle coverage with transient bounds without re-placing the owner', async () => {
@@ -603,15 +596,15 @@ describe('OverlayLayoutCoordinator', () => {
         await flushPlacementPass();
         notification.handle.requestPlacement();
         await flushPlacementPass();
-        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, crossAxisOffset: 0 });
-        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 56, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenCalledWith({ edge: 'top', offset: 8, horizontalOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 56, horizontalOffset: 0 });
 
         mobile.state.transientSize = { width: 200, height: 100 };
         mobile.handle.notifyTransientBoundsChanged();
         await flushPlacementPass();
 
         expect(mobile.onPlacement).toHaveBeenCalledTimes(1);
-        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, horizontalOffset: 0 });
 
         const laterNotification = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         laterNotification.handle.requestPlacement();
@@ -619,7 +612,7 @@ describe('OverlayLayoutCoordinator', () => {
         expect(laterNotification.onPlacement).toHaveBeenLastCalledWith({
             edge: 'top',
             offset: 164,
-            crossAxisOffset: 0,
+            horizontalOffset: 0,
         });
     });
 
@@ -637,7 +630,7 @@ describe('OverlayLayoutCoordinator', () => {
         mobile.state.transientSize = { width: 200, height: 100 };
         mobile.handle.notifyTransientBoundsChanged();
         await flushPlacementPass();
-        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, horizontalOffset: 0 });
         const calls = notification.onPlacement.mock.calls.length;
 
         mobile.state.transientSize = { width: 200, height: 40 };
@@ -675,7 +668,7 @@ describe('OverlayLayoutCoordinator', () => {
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
         mobile.handle.requestPlacement();
         await flushPlacementPass();
-        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+        expect(mobile.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, horizontalOffset: 0 });
     });
 
     it('uses transient bounds for manual overlay occupied bounds', async () => {
@@ -685,11 +678,11 @@ describe('OverlayLayoutCoordinator', () => {
             size: { width: 200, height: 40 },
             transientSize: { width: 200, height: 100 },
         });
-        manual.handle.setManual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+        manual.handle.setManual({ edge: 'top', offset: 8, horizontalOffset: 0 });
         const notification = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
         notification.handle.requestPlacement();
         await flushPlacementPass();
-        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, crossAxisOffset: 0 });
+        expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, horizontalOffset: 0 });
     });
 
     it('keeps pending placement while ineligible and resolves it on a later pass', async () => {
@@ -705,7 +698,7 @@ describe('OverlayLayoutCoordinator', () => {
         const trigger = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification, visible: false });
         trigger.handle.requestPlacement();
         await flushPlacementPass();
-        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, horizontalOffset: 0 });
     });
 
     it('keeps pending re-placement while ineligible and resolves it on a later pass', async () => {
@@ -725,7 +718,7 @@ describe('OverlayLayoutCoordinator', () => {
         const trigger = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification, visible: false });
         trigger.handle.requestPlacement();
         await flushPlacementPass();
-        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, horizontalOffset: 0 });
     });
 
     it('does not emit duplicate placement callbacks when resolved placement is unchanged', async () => {

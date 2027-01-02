@@ -11,7 +11,7 @@ import type {
 
 type Overlay = Pick<
     CachingElementOverlay,
-    'offsetAnchor' | 'contentPositionOffset' | 'contentCrossAxisOffset' | 'anchorRect' | 'refresh'
+    'offsetAnchor' | 'contentPositionOffset' | 'contentHorizontalOffset' | 'anchorRect' | 'refresh'
 >;
 
 type Registrar = Pick<OverlayLayoutCoordinator, 'register'>;
@@ -22,6 +22,18 @@ type Options = {
     onCoordinatorDisposed?: () => void;
     ignoresFixedObstacles?: boolean;
 };
+
+const normalizeSize = (size: OverlaySize | undefined): OverlaySize | undefined =>
+    size !== undefined &&
+    Number.isFinite(size.width) &&
+    Number.isFinite(size.height) &&
+    size.width > 0 &&
+    size.height > 0
+        ? { width: size.width, height: size.height }
+        : undefined;
+
+const sizeEquals = (a: OverlaySize | undefined, b: OverlaySize): boolean =>
+    a !== undefined && a.width === b.width && a.height === b.height;
 
 export class OverlayLayoutBinding {
     private readonly _overlay: Overlay;
@@ -45,7 +57,7 @@ export class OverlayLayoutBinding {
         this._placement = {
             edge: this._edge(),
             offset: overlay.contentPositionOffset,
-            crossAxisOffset: overlay.contentCrossAxisOffset,
+            horizontalOffset: overlay.contentHorizontalOffset,
         };
         if (options.coordinator !== undefined) this.setCoordinator(options.coordinator);
     }
@@ -55,53 +67,33 @@ export class OverlayLayoutBinding {
     }
 
     reportVisible(visible: boolean): void {
-        if (this._disposed || this._visible === visible) return;
+        if (this._disposed) return;
+        if (!visible) this._transientSize = undefined;
+        if (this._visible === visible) return;
         this._visible = visible;
         if (visible && this._size !== undefined) this._requestPlacement();
     }
 
     reportSize(size: OverlaySize | undefined): void {
         if (this._disposed) return;
-        const normalized =
-            size !== undefined &&
-            Number.isFinite(size.width) &&
-            Number.isFinite(size.height) &&
-            size.width > 0 &&
-            size.height > 0
-                ? { width: size.width, height: size.height }
-                : undefined;
+        const normalized = normalizeSize(size);
         if (normalized === undefined) {
             this._size = undefined;
             return;
         }
-
-        const changed =
-            this._size === undefined ||
-            this._size.width !== normalized.width ||
-            this._size.height !== normalized.height;
+        const changed = !sizeEquals(this._size, normalized);
         this._size = normalized;
         if (this._visible && changed) this._requestPlacement();
     }
 
     reportTransientSize(size: OverlaySize | undefined): void {
         if (this._disposed) return;
-        const normalized =
-            size !== undefined &&
-            Number.isFinite(size.width) &&
-            Number.isFinite(size.height) &&
-            size.width > 0 &&
-            size.height > 0
-                ? { width: size.width, height: size.height }
-                : undefined;
+        const normalized = normalizeSize(size);
         if (normalized === undefined) {
             this._transientSize = undefined;
             return;
         }
-
-        const changed =
-            this._transientSize === undefined ||
-            this._transientSize.width !== normalized.width ||
-            this._transientSize.height !== normalized.height;
+        const changed = !sizeEquals(this._transientSize, normalized);
         this._transientSize = normalized;
         if (this._visible && this._size !== undefined && changed) {
             this._handle?.notifyTransientBoundsChanged();
@@ -116,7 +108,7 @@ export class OverlayLayoutBinding {
                 this._placement = { ...this._placement, edge };
                 this._handle?.setManual(this._placement);
             } else {
-                this._placement = { edge, offset: OVERLAY_NATURAL_OFFSET, crossAxisOffset: 0 };
+                this._placement = { edge, offset: OVERLAY_NATURAL_OFFSET, horizontalOffset: 0 };
                 this._applyPlacementToOverlay(this._placement);
             }
         }
@@ -134,16 +126,14 @@ export class OverlayLayoutBinding {
     clearManual(): void {
         if (this._disposed) return;
         this._manual = false;
-        if (this._handle !== undefined && this._visible && this._size !== undefined) {
-            this._handle.clearManual();
-            return;
+        if (this._handle === undefined || !this._visible || this._size === undefined) {
+            this._placement = {
+                edge: this._edge(),
+                offset: OVERLAY_NATURAL_OFFSET,
+                horizontalOffset: 0,
+            };
+            this._applyPlacementToOverlay(this._placement);
         }
-        this._placement = {
-            edge: this._edge(),
-            offset: OVERLAY_NATURAL_OFFSET,
-            crossAxisOffset: 0,
-        };
-        this._applyPlacementToOverlay(this._placement);
         this._handle?.clearManual();
     }
 
@@ -204,7 +194,7 @@ export class OverlayLayoutBinding {
 
     private _applyPlacementToOverlay(placement: OverlayPlacement): void {
         this._overlay.contentPositionOffset = placement.offset;
-        this._overlay.contentCrossAxisOffset = placement.crossAxisOffset;
+        this._overlay.contentHorizontalOffset = placement.horizontalOffset;
         this._overlay.refresh();
     }
 }

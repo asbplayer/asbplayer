@@ -213,14 +213,14 @@ export default class SubtitleController {
         const { subtitlesElementOverlay, topSubtitlesElementOverlay } = this._overlays();
         this.bottomSubtitlesElementOverlay = subtitlesElementOverlay;
         this.topSubtitlesElementOverlay = topSubtitlesElementOverlay;
-        const bottomObstacle = this.context.overlayLayoutCoordinator?.registerObstacle(() =>
-            _subtitleObstacleRect(this.bottomSubtitlesElementOverlay)
-        );
-        const topObstacle = this.context.overlayLayoutCoordinator?.registerObstacle(() =>
-            _subtitleObstacleRect(this.topSubtitlesElementOverlay)
-        );
-        if (bottomObstacle !== undefined) this.subtitleObstacleHandles.push(bottomObstacle);
-        if (topObstacle !== undefined) this.subtitleObstacleHandles.push(topObstacle);
+        this.subtitleObstacleHandles = [
+            this.context.overlayLayoutCoordinator.registerObstacle(() =>
+                _subtitleObstacleRect(this.bottomSubtitlesElementOverlay)
+            ),
+            this.context.overlayLayoutCoordinator.registerObstacle(() =>
+                _subtitleObstacleRect(this.topSubtitlesElementOverlay)
+            ),
+        ];
         const subtitleCollectionOptions: SubtitleCollectionOptions = {
             showingCheckRadiusMs: 150,
             returnLastShown: true,

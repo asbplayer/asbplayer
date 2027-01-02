@@ -34,7 +34,6 @@ const Drawer: React.FC<Props> = ({ children, showBackButton, label, onClose, dra
             }}
             slotProps={{
                 paper: {
-                    elevation: 1,
                     sx: {
                         width,
                         paddingBottom: 'env(safe-area-inset-bottom)',

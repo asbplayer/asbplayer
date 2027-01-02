@@ -81,7 +81,7 @@ describe('StatisticsOverlayController layout coordination', () => {
         const overlay = {
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 8,
-            contentCrossAxisOffset: 0,
+            contentHorizontalOffset: 0,
             anchorRect: () => anchorRect,
             refresh: () => {},
         };
@@ -91,7 +91,7 @@ describe('StatisticsOverlayController layout coordination', () => {
         });
         binding.reportSize({ width: options.width ?? 200, height: options.height ?? 48 });
         if (options.manual) {
-            binding.setManual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            binding.setManual({ edge: 'top', offset: 8, horizontalOffset: 0 });
             binding.reportVisible(true);
         } else {
             binding.reportVisible(true);
@@ -266,7 +266,7 @@ describe('StatisticsOverlayController layout coordination', () => {
                 height: 40,
             });
             await flushPlacementPass();
-            expect(detachedCheck.binding.placement).toEqual({ edge: 'top', offset: 8, crossAxisOffset: 0 });
+            expect(detachedCheck.binding.placement).toEqual({ edge: 'top', offset: 8, horizontalOffset: 0 });
             detachedCheck.binding.dispose();
 
             await moveStatistics(5, 10);
@@ -372,7 +372,7 @@ describe('StatisticsOverlayController layout coordination', () => {
             expect((controller as any)._layoutBinding.placement).toEqual({
                 edge: 'top',
                 offset: 18,
-                crossAxisOffset: 4,
+                horizontalOffset: 4,
             });
             const styled = [...document.querySelectorAll<HTMLElement>('.asbplayer-statistics-overlay-container')].find(
                 (element) => element.style.display !== 'none'

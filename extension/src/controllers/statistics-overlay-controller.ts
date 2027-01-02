@@ -19,10 +19,7 @@ import type {
     StatisticsOverlayToTabCommand,
 } from '@project/common';
 import type Binding from '@/services/binding';
-import type { SubtitlesWidthUnit } from '@project/common/settings';
 import { asbError } from '@project/common/log';
-
-type State = 'open' | 'closed';
 
 export class StatisticsOverlayController {
     private static readonly _overlayHeight = 68;
@@ -41,9 +38,7 @@ export class StatisticsOverlayController {
     private _pendingMediaId?: string;
     private _attachedBinding?: Binding;
     private readonly _manualPlacements = new WeakMap<Binding, OverlayPlacement>();
-    private _contentWidth = 100;
-    private _contentWidthUnit: SubtitlesWidthUnit = '%';
-    private _state: State = 'closed';
+    private _open = false;
     private _lastClosedMediaId?: string;
 
     constructor(bindings: Binding[]) {
@@ -110,7 +105,7 @@ export class StatisticsOverlayController {
                 const nextPlacement: OverlayPlacement = {
                     edge: placement.edge,
                     offset: Math.max(8, placement.offset + moveMessage.deltaY),
-                    crossAxisOffset: placement.crossAxisOffset + moveMessage.deltaX,
+                    horizontalOffset: placement.horizontalOffset + moveMessage.deltaX,
                 };
                 if (this._attachedBinding !== undefined) {
                     this._manualPlacements.set(this._attachedBinding, nextPlacement);
@@ -126,14 +121,13 @@ export class StatisticsOverlayController {
             case 'resize-statistics-overlay': {
                 if (!this._overlay || !this._layoutBinding) break;
                 const resizeMessage = command.message as ResizeStatisticsOverlayMessage;
+                const contentWidth = resizeMessage.width + 50;
                 this._overlayMeasured = true;
-                this._contentWidth = resizeMessage.width + 50;
-                this._contentWidthUnit = 'px';
-                this._overlay.contentWidth = this._contentWidth;
-                this._overlay.contentWidthUnit = this._contentWidthUnit;
+                this._overlay.contentWidth = contentWidth;
+                this._overlay.contentWidthUnit = 'px';
                 this._overlay.refresh();
                 this._layoutBinding.reportSize({
-                    width: Math.min(window.innerWidth, this._contentWidth),
+                    width: Math.min(window.innerWidth, contentWidth),
                     height: StatisticsOverlayController._overlayHeight,
                 });
                 break;
@@ -165,10 +159,10 @@ export class StatisticsOverlayController {
 
     private _handleDictionaryStatistics(message: DictionaryStatisticsMessage) {
         if (!message.snapshot) {
-            if (this._state !== 'closed' && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
+            if (this._open && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
                 this._close(message.mediaId);
             } else if (
-                this._state === 'closed' &&
+                !this._open &&
                 (this._pendingMediaId === undefined || this._pendingMediaId === message.mediaId)
             ) {
                 this._disposeOverlay();
@@ -192,20 +186,20 @@ export class StatisticsOverlayController {
     }
 
     private _handleOpen(message: OpenStatisticsOverlayMessage) {
-        if (message.force && this._state !== 'closed' && this._mediaId === message.mediaId) {
+        if (message.force && this._open && this._mediaId === message.mediaId) {
             this._close(message.mediaId);
             return;
         }
 
-        if (this._state !== 'closed' && this._mediaId === message.mediaId) {
+        if (this._open && this._mediaId === message.mediaId) {
             return;
         }
 
-        if (!message.force && this._state === 'closed' && this._lastClosedMediaId === message.mediaId) {
+        if (!message.force && !this._open && this._lastClosedMediaId === message.mediaId) {
             return;
         }
 
-        this._state = 'open';
+        this._open = true;
         this._mediaId = message.mediaId;
         this._pendingMediaId = undefined;
         this._ensureOverlay();
@@ -223,15 +217,13 @@ export class StatisticsOverlayController {
     }
 
     private _close(mediaId: string) {
-        if (this._state === 'closed') {
+        if (!this._open) {
             this._disposeOverlay();
             return;
         }
 
-        this._state = 'closed';
+        this._open = false;
         this._mediaId = undefined;
-        this._contentWidth = 100;
-        this._contentWidthUnit = '%';
         this._lastClosedMediaId = mediaId;
         this._disposeOverlay();
     }
@@ -259,14 +251,14 @@ export class StatisticsOverlayController {
             anchorMode: 'viewport',
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 8,
-            contentWidth: this._contentWidth,
-            contentWidthUnit: this._contentWidthUnit,
+            contentWidth: 100,
+            contentWidthUnit: '%',
             onMouseOut: () => {},
             onMouseOver: () => {},
             onContainerStyles: (container) => {
                 container.style.setProperty(
                     'visibility',
-                    this._state !== 'closed' && this._overlayMeasured ? 'visible' : 'hidden',
+                    this._open && this._overlayMeasured ? 'visible' : 'hidden',
                     'important'
                 );
             },

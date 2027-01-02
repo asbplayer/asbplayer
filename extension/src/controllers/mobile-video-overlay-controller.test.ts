@@ -63,7 +63,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         const overlay = {
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 50,
-            contentCrossAxisOffset: 0,
+            contentHorizontalOffset: 0,
             anchorRect: () => anchorRect,
             refresh: () => {},
         };
@@ -129,17 +129,17 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         try {
             await flushPlacementPass();
             expect(topMobileContainer()?.style.top).toBe('8px');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
 
             controller.hide();
             expect(topMobileContainer()).toBeNull();
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
             const hiddenMobileNotification = addNotificationOverlay(coordinator);
             await flushPlacementPass();
             expect(hiddenMobileNotification.binding.placement).toEqual({
                 edge: 'top',
                 offset: 8,
-                crossAxisOffset: 0,
+                horizontalOffset: 0,
             });
             hiddenMobileNotification.binding.dispose();
 
@@ -183,7 +183,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             const container = () =>
                 document.querySelector<HTMLElement>('.asbplayer-mobile-video-overlay-container-top')!;
             expect(container().style.top).toBe('8px');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
             const overlayId = overlayIdFrom();
             await expect(
                 sendOverlayMessage({
@@ -202,7 +202,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(container().style.top).toBe('8px');
             expect(container().style.getPropertyValue('z-index')).toBe('2147483647');
             expect(container().style.getPropertyPriority('z-index')).toBe('important');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, horizontalOffset: 0 });
 
             await expect(
                 sendOverlayMessage({
@@ -226,7 +226,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(iframe().style.width).toBe('410px');
             expect(iframe().style.height).toBe('48px');
             expect(container().style.getPropertyValue('z-index')).toBe('');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, horizontalOffset: 0 });
         } finally {
             notification.binding.dispose();
             controller.unbind();
@@ -244,7 +244,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             const container = () =>
                 document.querySelector<HTMLElement>('.asbplayer-mobile-video-overlay-container-top')!;
             expect(container().style.top).toBe('8px');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
 
             const overlayId = overlayIdFrom();
             await expect(
@@ -259,12 +259,12 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             await flushPlacementPass();
 
             expect(container().style.top).toBe('8px');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, horizontalOffset: 0 });
 
             await sendOverlayMessage({ command: 'playback-mode-selector-closed', overlayInstanceId: overlayId });
             await flushPlacementPass();
             expect(container().style.top).toBe('8px');
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, horizontalOffset: 0 });
         } finally {
             notification.binding.dispose();
             controller.unbind();
@@ -312,7 +312,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         const notification = addNotificationOverlay(coordinator);
         try {
             await flushPlacementPass();
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
             const overlayId = overlayIdFrom();
             const container = () =>
                 document.querySelector<HTMLElement>('.asbplayer-mobile-video-overlay-container-top')!;
@@ -328,7 +328,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(iframe().style.height).toBe('108px');
             expect(container().style.getPropertyValue('z-index')).toBe('2147483647');
             await flushPlacementPass();
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
 
             await sendOverlayMessage({
                 command: 'resize-mobile-overlay',
@@ -379,7 +379,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         const notification = addNotificationOverlay(coordinator);
         try {
             await flushPlacementPass();
-            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
+            expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, horizontalOffset: 0 });
 
             controller.unbind();
             const unregisteredNotification = addNotificationOverlay(coordinator);
@@ -387,7 +387,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(unregisteredNotification.binding.placement).toEqual({
                 edge: 'top',
                 offset: 8,
-                crossAxisOffset: 0,
+                horizontalOffset: 0,
             });
             notification.binding.dispose();
 
@@ -396,7 +396,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(unregisteredNotification.binding.placement).toEqual({
                 edge: 'top',
                 offset: 64,
-                crossAxisOffset: 0,
+                horizontalOffset: 0,
             });
             unregisteredNotification.binding.dispose();
         } finally {

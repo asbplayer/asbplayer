@@ -78,7 +78,7 @@ describe('notification stack iframe views', () => {
         const overlay = {
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 0,
-            contentCrossAxisOffset: 0,
+            contentHorizontalOffset: 0,
             anchorRect: () => ({ left: centerX - 1, top: 0, right: centerX + 1, bottom: 1 }),
             refresh: () => {},
         };
@@ -87,7 +87,7 @@ describe('notification stack iframe views', () => {
             coordinator,
         });
         binding.reportSize({ width, height });
-        binding.setManual({ edge: 'top', offset: rect.top, crossAxisOffset: 0 });
+        binding.setManual({ edge: 'top', offset: rect.top, horizontalOffset: 0 });
         binding.reportVisible(true);
         return binding;
     };
@@ -268,7 +268,7 @@ describe('notification stack iframe views', () => {
             expect((stack as any).view.layoutBinding.placement).toEqual({
                 edge: 'bottom',
                 offset: 8,
-                crossAxisOffset: 0,
+                horizontalOffset: 0,
             });
             expect(bottomContainer?.style.top).toBe('312px');
         } finally {
@@ -330,7 +330,7 @@ describe('notification stack iframe views', () => {
             const otherOverlay = {
                 offsetAnchor: OffsetAnchor.bottom,
                 contentPositionOffset: 50,
-                contentCrossAxisOffset: 0,
+                contentHorizontalOffset: 0,
                 anchorRect: () => ({ left: 10, top: 20, right: 510, bottom: 320 }),
                 refresh: () => {},
             };
@@ -343,7 +343,7 @@ describe('notification stack iframe views', () => {
                 otherBinding.reportSize({ width: 300, height: 80 });
                 otherBinding.reportVisible(true);
                 await flushPlacementPass();
-                expect(otherBinding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+                expect(otherBinding.placement).toEqual({ edge: 'bottom', offset: 8, horizontalOffset: 0 });
                 expect(otherOverlay.contentPositionOffset).toBe(8);
             } finally {
                 otherBinding.dispose();

@@ -4,8 +4,8 @@ import { makeStyles } from '@mui/styles';
 import { timeDurationDisplay } from '@project/common/util';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import { asbError } from '@project/common/log';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Paper from '@mui/material/Paper';
 import ListItemSecondaryAction from '@mui/material/ListItemSecondaryAction';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
@@ -29,7 +29,6 @@ import type { MediaSources } from '@project/common/media-sources';
 
 interface CopyHistoryListProps {
     open: boolean;
-    elevation?: number;
     forceShowDownloadOptions?: boolean;
     items: CopyHistoryItem[];
     sources?: MediaSources;
@@ -248,7 +247,6 @@ function Menu({
 
 export default function CopyHistoryList({
     open,
-    elevation,
     items,
     forceShowDownloadOptions,
     sources,
@@ -433,7 +431,7 @@ export default function CopyHistoryList({
         }
 
         content = (
-            <Paper square elevation={elevation} className={classes.listContainer} ref={listContainerRef}>
+            <Box className={classes.listContainer} ref={listContainerRef}>
                 <List className={classes.list}>{elements}</List>
                 <Button
                     variant="contained"
@@ -444,13 +442,13 @@ export default function CopyHistoryList({
                 >
                     {t('copyHistory.deleteAll')}
                 </Button>
-            </Paper>
+            </Box>
         );
     } else {
         content = (
-            <Paper square elevation={elevation} className={classes.emptyState}>
+            <Box className={classes.emptyState}>
                 <Typography variant="h6">{t('copyHistory.miningHistoryEmpty')}</Typography>
-            </Paper>
+            </Box>
         );
     }
 

@@ -692,8 +692,8 @@ describe('CachingElementOverlay fullscreen transitions', () => {
     });
 });
 
-describe('CachingElementOverlay target anchor geometry', () => {
-    it('reports target bounds matching top/bottom placement and cross-axis offset', () => {
+describe('CachingElementOverlay element anchor geometry', () => {
+    it('reports element bounds matching top/bottom placement and horizontal offset', () => {
         const targetElement = document.createElement('video');
         targetElement.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 200 }) as DOMRect;
         const topOverlay = new CachingElementOverlay({
@@ -704,7 +704,7 @@ describe('CachingElementOverlay target anchor geometry', () => {
             fullscreenContentClassName: 'fullscreen-top-content',
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 8,
-            contentCrossAxisOffset: 5,
+            contentHorizontalOffset: 5,
             onMouseOver: () => {},
             onMouseOut: () => {},
         });
@@ -754,7 +754,7 @@ describe('CachingElementOverlay viewport anchors', () => {
         else delete (window as unknown as { innerHeight?: number }).innerHeight;
     });
 
-    it('positions viewport overlays via top or bottom with cross-axis offset and width units', () => {
+    it('positions viewport overlays via top or bottom with horizontal offset and width units', () => {
         const topOverlay = new CachingElementOverlay({
             targetElement: document.body,
             nonFullscreenContainerClassName: 'viewport-top-container',
@@ -764,7 +764,7 @@ describe('CachingElementOverlay viewport anchors', () => {
             anchorMode: 'viewport',
             offsetAnchor: OffsetAnchor.top,
             contentPositionOffset: 8,
-            contentCrossAxisOffset: 12,
+            contentHorizontalOffset: 12,
             contentWidth: 100,
             contentWidthUnit: '%',
             onMouseOver: () => {},
@@ -779,7 +779,7 @@ describe('CachingElementOverlay viewport anchors', () => {
             anchorMode: 'viewport',
             offsetAnchor: OffsetAnchor.bottom,
             contentPositionOffset: 12,
-            contentCrossAxisOffset: -5,
+            contentHorizontalOffset: -5,
             contentWidth: 300,
             contentWidthUnit: 'px',
             onMouseOver: () => {},
