@@ -67,4 +67,30 @@ describe('resize mobile overlay background handler', () => {
         expect(requestFromTab).not.toHaveBeenCalled();
         expect(sendResponse).not.toHaveBeenCalled();
     });
+
+    it('rejects requests without a sender tab and forwards error replies when tab forwarding fails', async () => {
+        const handler = new ResizeMobileOverlayHandler();
+        const sendResponse = vi.fn();
+        const request: MobileOverlayToVideoCommand<ResizeMobileOverlayMessage> = {
+            sender: 'asbplayer-mobile-overlay-to-video',
+            src: 'video',
+            message: {
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: 'overlay',
+                width: 500,
+                height: 120,
+            },
+        };
+
+        expect(handler.handle(request, {}, sendResponse)).toBe(true);
+        expect(sendResponse).toHaveBeenCalledWith({ asbplayerError: 'Cannot resize mobile overlay without a tab' });
+        expect(requestFromTab).not.toHaveBeenCalled();
+
+        const tab = await fakeBrowser.tabs.create({ url: 'https://example.com/video' });
+        vi.mocked(requestFromTab).mockRejectedValue(new Error('tab unavailable'));
+        expect(
+            handler.handle(request, { tab: { id: tab.id } } as unknown as Browser.runtime.MessageSender, sendResponse)
+        ).toBe(true);
+        await vi.waitFor(() => expect(sendResponse).toHaveBeenCalledWith({ asbplayerError: 'tab unavailable' }));
+    });
 });

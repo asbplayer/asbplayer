@@ -135,7 +135,7 @@ interface Props {
     onToggleTokenIgnored?: (token: string, track: number) => void;
     onClearSelectedToken?: () => void;
     flexDirection: React.CSSProperties['flexDirection'];
-    onPlayModeSelectorOpening?: (size: PlaybackModeSelectorSize) => void | Promise<void>;
+    onPlayModeSelectorOpening?: (size: PlaybackModeSelectorSize) => Promise<void>;
     onPlayModeSelectorOpened?: () => void;
     onPlayModeSelectorClosed?: () => void;
 }
@@ -491,6 +491,11 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         className: classes.tooltip,
         placement: anchor,
         disabled: !tooltipsEnabled,
+        PopperProps: {
+            popperOptions: {
+                strategy: 'fixed' as const,
+            },
+        },
     };
 
     const showRecordIcon = model.emptySubtitleTrack && model.recordingEnabled;
@@ -508,7 +513,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                 direction="row"
                 wrap="nowrap"
                 className={containerClassName}
-                sx={translucentSurface}
+                sx={translucentSurface('#121212')}
             >
                 {onLoadSubtitles && (
                     <Grid item>

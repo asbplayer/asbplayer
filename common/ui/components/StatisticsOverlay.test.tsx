@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import StatisticsOverlay from '@project/common/ui/components/StatisticsOverlay';
@@ -26,7 +26,8 @@ afterEach(async () => {
 });
 
 it('finishes a failed source after processing its received cues, retaining the partial statistics', async () => {
-    let receiveSnapshot: (snapshot?: DictionaryStatisticsSnapshot) => void = () => {};
+    let receiveSnapshot: (snapshot?: DictionaryStatisticsSnapshot, mediaId?: string) => void = () => {};
+    const onSnapshotCleared = vi.fn();
     const storage = {
         onStatisticsSnapshot: (callback: typeof receiveSnapshot) => {
             receiveSnapshot = callback;
@@ -45,6 +46,7 @@ it('finishes a failed source after processing its received cues, retaining the p
                     open
                     onOpenStatistics={() => {}}
                     onReceivedSnapshot={() => {}}
+                    onSnapshotCleared={onSnapshotCleared}
                     onClose={() => {}}
                 />
             </I18nextProvider>
@@ -95,7 +97,16 @@ it('finishes a failed source after processing its received cues, retaining the p
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('50');
 
     snapshot.snapshots[0].progress.current = 2;
-    await act(async () => receiveSnapshot({ ...snapshot }));
+    await act(async () => receiveSnapshot({ ...snapshot }, 'video'));
     expect(container.querySelector('[role="progressbar"]')).toBeNull();
     expect(container.textContent).toContain('statistics.comprehension');
+
+    // Empty snapshot from another video element does not clear the displayed video's stats.
+    await act(async () => receiveSnapshot(undefined, 'other-video'));
+    expect(onSnapshotCleared).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('statistics.comprehension');
+
+    // Empty snapshot for the active video clears it.
+    await act(async () => receiveSnapshot(undefined, 'video'));
+    expect(onSnapshotCleared).toHaveBeenCalledTimes(1);
 });

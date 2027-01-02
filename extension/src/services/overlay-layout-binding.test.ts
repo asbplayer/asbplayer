@@ -206,6 +206,30 @@ describe('OverlayLayoutBinding', () => {
         }
     });
 
+    it('resets auto placement to the natural offset when switching anchor edges', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
+        const overlay = makeOverlay();
+        const binding = new OverlayLayoutBinding(overlay, { priority: OVERLAY_PRIORITY.mobile, coordinator });
+        try {
+            binding.reportSize({ width: 100, height: 40 });
+            binding.reportVisible(true);
+            await flushPlacementPass();
+            expect(overlay.contentPositionOffset).toBe(108);
+
+            binding.reportVisible(false);
+            overlay.offsetAnchor = OffsetAnchor.bottom;
+            binding.reportAnchorChanged();
+
+            expect(binding.placement).toEqual({ edge: 'bottom', offset: 8, crossAxisOffset: 0 });
+            expect(overlay.contentPositionOffset).toBe(8);
+            expect(overlay.contentCrossAxisOffset).toBe(0);
+        } finally {
+            binding.dispose();
+            coordinator.dispose();
+        }
+    });
+
     it('renders coordinator-resolved placement through a real overlay', async () => {
         const coordinator = new OverlayLayoutCoordinator();
         coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));

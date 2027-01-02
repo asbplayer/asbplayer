@@ -230,7 +230,7 @@ export default class SubtitleController {
             this.dictionary,
             this.settings,
             subtitleCollectionOptions,
-            this.context.registeredVideoSrc,
+            () => this.context.registeredVideoSrc,
             (updatedSubtitles) => this._subtitleAnnotationsUpdated(updatedSubtitles),
             () => this.context.currentTimeMs,
             new VideoFetcher(() => this.context.registeredVideoSrc)

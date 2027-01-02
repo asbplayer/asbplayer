@@ -33,6 +33,21 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             registeredVideoSrc: 'video-src',
             synced: true,
             recordingMedia: false,
+            recordMedia: false,
+            currentTimeMs: 0,
+            subtitleController: {
+                subtitles: [],
+                currentSubtitle: () => [null],
+            },
+            settings: {
+                get: async () => ({
+                    language: 'en',
+                    clickToMineDefaultAction: 0,
+                    themeType: 'dark',
+                    streamingDisplaySubtitles: true,
+                    seekableTracks: [],
+                }),
+            },
             overlayLayoutCoordinator,
         };
         const controller = new MobileVideoOverlayController(context as any, OffsetAnchor.top);
@@ -197,12 +212,16 @@ describe('MobileVideoOverlayController overlay reuse', () => {
                     height: 48,
                     transient: false,
                 })
-            ).resolves.toBeUndefined();
+            ).resolves.toEqual({ asbplayerError: 'Mobile overlay is expanded for the playback mode selector' });
             expect(iframe().style.width).toBe('500px');
             expect(iframe().style.height).toBe('120px');
             expect(container().style.getPropertyValue('z-index')).toBe('2147483647');
 
-            await sendOverlayMessage({ command: 'playback-mode-selector-closed' });
+            await sendOverlayMessage({ command: 'playback-mode-selector-closed', overlayInstanceId: 'stale-id' });
+            expect(iframe().style.width).toBe('500px');
+            expect(iframe().style.height).toBe('120px');
+
+            await sendOverlayMessage({ command: 'playback-mode-selector-closed', overlayInstanceId: overlayId });
             await flushPlacementPass();
             expect(iframe().style.width).toBe('410px');
             expect(iframe().style.height).toBe('48px');
@@ -227,10 +246,11 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(container().style.top).toBe('8px');
             expect(notification.binding.placement).toEqual({ edge: 'top', offset: 64, crossAxisOffset: 0 });
 
+            const overlayId = overlayIdFrom();
             await expect(
                 sendOverlayMessage({
                     command: 'resize-mobile-overlay',
-                    overlayInstanceId: overlayIdFrom(),
+                    overlayInstanceId: overlayId,
                     width: 500,
                     height: 120,
                     transient: true,
@@ -241,7 +261,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
             expect(container().style.top).toBe('8px');
             expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
 
-            await sendOverlayMessage({ command: 'playback-mode-selector-closed' });
+            await sendOverlayMessage({ command: 'playback-mode-selector-closed', overlayInstanceId: overlayId });
             await flushPlacementPass();
             expect(container().style.top).toBe('8px');
             expect(notification.binding.placement).toEqual({ edge: 'top', offset: 136, crossAxisOffset: 0 });
@@ -252,7 +272,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         }
     });
 
-    it('acknowledges resize requests without changing state while the overlay is hidden', async () => {
+    it('rejects resize requests without changing state while the overlay is hidden', async () => {
         const coordinator = new OverlayLayoutCoordinator();
         const controller = createController(coordinator);
         try {
@@ -267,7 +287,7 @@ describe('MobileVideoOverlayController overlay reuse', () => {
                     height: 120,
                     transient: true,
                 })
-            ).resolves.toBeUndefined();
+            ).resolves.toEqual({ asbplayerError: 'Mobile overlay is not showing' });
             expect((controller as any)._expanded).toBe(false);
             expect((controller as any)._playModeSelectorOpen).toBe(false);
 
@@ -401,5 +421,75 @@ describe('MobileVideoOverlayController overlay reuse', () => {
         expect(nextOverlayId).not.toBe(firstOverlayId);
         expect(nextOverlayId).toBe((controller as any)._overlayInstanceId);
         controller.unbind();
+    });
+
+    it('collapses expanded state when the iframe reloads and ignores stale or hidden selector messages', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const controller = createController(coordinator);
+        try {
+            await flushPlacementPass();
+            const overlayId = overlayIdFrom();
+            const iframe = () => document.querySelector<HTMLIFrameElement>('iframe')!;
+            const container = () =>
+                document.querySelector<HTMLElement>('.asbplayer-mobile-video-overlay-container-top')!;
+
+            await expect(
+                sendOverlayMessage({
+                    command: 'resize-mobile-overlay',
+                    overlayInstanceId: 'stale-overlay-id',
+                    width: 500,
+                    height: 120,
+                    transient: true,
+                })
+            ).resolves.toEqual({ asbplayerError: 'Mobile overlay instance is stale' });
+            expect(iframe().style.height).toBe('48px');
+
+            await sendOverlayMessage({
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: overlayId,
+                width: 500,
+                height: 120,
+                transient: true,
+            });
+            await sendOverlayMessage({ command: 'playback-mode-selector-opened', overlayInstanceId: overlayId });
+            expect(iframe().style.height).toBe('120px');
+            expect(container().style.getPropertyValue('z-index')).toBe('2147483647');
+
+            // Simulate iframe reload (e.g. fullscreen reparenting) requesting its model again.
+            const model = await sendOverlayMessage({
+                command: 'request-mobile-overlay-model',
+                overlayInstanceId: overlayId,
+            });
+            expect(model).toMatchObject({ overlayInstanceId: overlayId });
+            expect(iframe().style.width).toBe('410px');
+            expect(iframe().style.height).toBe('48px');
+            expect(container().style.getPropertyValue('z-index')).toBe('');
+
+            // Tooltip hover resizes work again after reload reset.
+            await sendOverlayMessage({
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: overlayId,
+                width: 410,
+                height: 108,
+                transient: false,
+            });
+            expect(iframe().style.height).toBe('108px');
+
+            // A late playback-mode-selector-opened while hidden must not block tooltip resizes after re-showing.
+            controller.hide();
+            await sendOverlayMessage({ command: 'playback-mode-selector-opened', overlayInstanceId: overlayId });
+            controller.show();
+            await sendOverlayMessage({
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: overlayId,
+                width: 410,
+                height: 108,
+                transient: false,
+            });
+            expect(iframe().style.height).toBe('108px');
+        } finally {
+            controller.unbind();
+            coordinator.dispose();
+        }
     });
 });

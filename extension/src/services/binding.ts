@@ -1519,7 +1519,8 @@ export default class Binding {
             void this.seek(timestamp);
         });
         this.unsubscribeStatisticsSubtitleMine = this.dictionary.onRequestStatisticsMineSentences(
-            (_mediaId, references) => {
+            (mediaId, references) => {
+                if (mediaId !== this._registeredVideoSrc) return;
                 const reference = references[0];
                 if (reference === undefined) return;
                 const subtitle = resolveSubtitleReference(this.subtitleController.subtitles, reference);

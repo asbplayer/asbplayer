@@ -212,6 +212,8 @@ describe('StatisticsOverlayController layout coordination', () => {
     });
 
     it('clamps reported width to the rendered viewport width', async () => {
+        const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
         const coordinator = new OverlayLayoutCoordinator();
         coordinator.registerObstacle(() => ({ left: 1030, top: 0, right: 1100, bottom: 200 }));
         const controller = new StatisticsOverlayController([bindingFor('media-id', coordinator)]);
@@ -225,6 +227,7 @@ describe('StatisticsOverlayController layout coordination', () => {
         } finally {
             controller.unbind();
             coordinator.dispose();
+            if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
         }
     });
 
@@ -463,6 +466,59 @@ describe('StatisticsOverlayController layout coordination', () => {
         expect(document.querySelector('iframe')).toBeNull();
 
         controller.unbind();
+    });
+
+    it('does not dispose a pending auto-open iframe when another video publishes an empty snapshot', async () => {
+        const controller = new StatisticsOverlayController([
+            { registeredVideoSrc: 'video-1' } as any,
+            { registeredVideoSrc: 'video-2' } as any,
+        ]);
+        controller.bind();
+        try {
+            await sendMessage({
+                sender: 'asbplayer-extension-to-video',
+                message: {
+                    command: 'dictionary-statistics',
+                    mediaId: 'video-2',
+                    snapshot: {
+                        mediaId: 'video-2',
+                        snapshots: [
+                            {
+                                track: 0,
+                                sourceStatus: 'complete',
+                                progress: { current: 1, total: 1 },
+                                statusColors: {},
+                                stats: {
+                                    dictionary: { tokens: {} },
+                                    sentences: { 0: { text: 'test', start: 0, end: 1000, track: 0, index: 0 } },
+                                },
+                            },
+                        ],
+                        settings: {
+                            dictionaryTracks: [{ dictionaryAutoGenerateStatistics: true }],
+                        },
+                    },
+                },
+            });
+            const iframe = document.querySelector('iframe');
+            expect(iframe).not.toBeNull();
+
+            // Unrelated empty video element in the same tab must not tear down video-2's pending iframe.
+            await sendMessage({
+                sender: 'asbplayer-extension-to-video',
+                message: { command: 'dictionary-statistics', mediaId: 'video-1', snapshot: undefined },
+            });
+            expect(document.querySelector('iframe')).toBe(iframe);
+
+            // Clearing video-2's own snapshot does tear down the pending iframe.
+            await sendMessage({
+                sender: 'asbplayer-extension-to-video',
+                message: { command: 'dictionary-statistics', mediaId: 'video-2', snapshot: undefined },
+            });
+            expect(document.querySelector('iframe')).toBeNull();
+        } finally {
+            controller.unbind();
+        }
     });
 
     it('keeps the overlay container hidden until the current iframe reports its measured width', async () => {

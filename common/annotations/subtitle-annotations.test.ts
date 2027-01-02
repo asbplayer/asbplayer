@@ -619,6 +619,99 @@ describe('SubtitleAnnotations public boundary', () => {
         expect(removeGeneration).toHaveBeenCalledTimes(1);
     });
 
+    it('ignores targeted statistics requests for other media ids', async () => {
+        const { subtitleAnnotations, storage } = makeSubtitleAnnotations();
+        let onSnapshotRequest: ((mediaId?: string) => void) | undefined;
+        let onGenerationRequest: ((mediaId?: string) => void) | undefined;
+        storage.onRequestStatisticsSnapshot.mockImplementation((callback: (mediaId?: string) => void) => {
+            onSnapshotRequest = callback;
+            return () => {};
+        });
+        storage.onRequestStatisticsGeneration.mockImplementation((callback: (mediaId?: string) => void) => {
+            onGenerationRequest = callback;
+            return () => {};
+        });
+        const requestGenerationSpy = vi
+            .spyOn(subtitleAnnotations, 'requestStatisticsGeneration')
+            .mockImplementation(() => {});
+
+        subtitleAnnotations.bind();
+        try {
+            onSnapshotRequest?.('other-media');
+            await Promise.resolve();
+            expect(storage.publishStatisticsSnapshot).not.toHaveBeenCalled();
+
+            onSnapshotRequest?.('media-id');
+            await Promise.resolve();
+            expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(1);
+
+            onGenerationRequest?.('other-media');
+            expect(requestGenerationSpy).not.toHaveBeenCalled();
+
+            onGenerationRequest?.('media-id');
+            expect(requestGenerationSpy).toHaveBeenCalledTimes(1);
+
+            onGenerationRequest?.(undefined);
+            expect(requestGenerationSpy).toHaveBeenCalledTimes(2);
+        } finally {
+            subtitleAnnotations.unbind();
+        }
+
+        const broadcast = makeSubtitleAnnotations();
+        let onBroadcastSnapshotRequest: ((mediaId?: string) => void) | undefined;
+        broadcast.storage.onRequestStatisticsSnapshot.mockImplementation((callback: (mediaId?: string) => void) => {
+            onBroadcastSnapshotRequest = callback;
+            return () => {};
+        });
+        broadcast.subtitleAnnotations.bind();
+        try {
+            onBroadcastSnapshotRequest?.(undefined);
+            await Promise.resolve();
+            expect(broadcast.storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(1);
+        } finally {
+            broadcast.subtitleAnnotations.unbind();
+        }
+    });
+
+    it('tracks updated mediaId from getMediaId for targeted statistics requests and publications', async () => {
+        let currentMediaId = 'media-1';
+        const { subtitleAnnotations, storage } = makeSubtitleAnnotations(undefined, undefined, () => currentMediaId);
+        let onSnapshotRequest: ((mediaId?: string) => void) | undefined;
+        let onGenerationRequest: ((mediaId?: string) => void) | undefined;
+        storage.onRequestStatisticsSnapshot.mockImplementation((callback: (mediaId?: string) => void) => {
+            onSnapshotRequest = callback;
+            return () => {};
+        });
+        storage.onRequestStatisticsGeneration.mockImplementation((callback: (mediaId?: string) => void) => {
+            onGenerationRequest = callback;
+            return () => {};
+        });
+        const requestGenerationSpy = vi
+            .spyOn(subtitleAnnotations, 'requestStatisticsGeneration')
+            .mockImplementation(() => {});
+
+        subtitleAnnotations.bind();
+        try {
+            currentMediaId = 'media-2';
+
+            onSnapshotRequest?.('media-1');
+            await Promise.resolve();
+            expect(storage.publishStatisticsSnapshot).not.toHaveBeenCalled();
+
+            onSnapshotRequest?.('media-2');
+            await Promise.resolve();
+            expect(storage.publishStatisticsSnapshot).toHaveBeenCalledWith('media-2', undefined);
+
+            onGenerationRequest?.('media-1');
+            expect(requestGenerationSpy).not.toHaveBeenCalled();
+
+            onGenerationRequest?.('media-2');
+            expect(requestGenerationSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            subtitleAnnotations.unbind();
+        }
+    });
+
     it('keeps imported ASCII and numeric readings visible when reused on a later subtitle', async () => {
         // Yomitan is an external service; keep annotation building and rendering real.
         vi.spyOn(Yomitan.prototype, 'version').mockResolvedValue('26.4.6');

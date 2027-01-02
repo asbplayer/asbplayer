@@ -37,6 +37,7 @@ export class MobileVideoOverlayController {
     private _pauseListener?: () => void;
     private _playListener?: () => void;
     private _seekedListener?: () => void;
+    private _videoResizeObserver?: ResizeObserver;
     private _forceHiding: boolean = false;
     private _showing: boolean = false;
     private _uiInitialized: boolean = false;
@@ -142,6 +143,7 @@ export class MobileVideoOverlayController {
                 iframe.style.height = `${frameParams.height}px`;
             }
         }
+        this._playModeSelectorOpen = false;
         this._expanded = false;
         this._layoutBinding.reportTransientSize(undefined);
         if (this._overlay.containerElement !== undefined) this._overlay.refresh();
@@ -240,16 +242,17 @@ export class MobileVideoOverlayController {
 
             if (message.message.command === 'resize-mobile-overlay') {
                 if (this._overlayInstanceId !== message.message.overlayInstanceId) {
-                    return;
+                    sendResponse?.(errorReply('Mobile overlay instance is stale'));
+                    return true;
                 }
                 if (!this._showing) {
-                    sendResponse?.();
+                    sendResponse?.(errorReply('Mobile overlay is not showing'));
                     return true;
                 }
                 const resize = message.message as ResizeMobileOverlayMessage;
                 const transient = resize.transient === true;
                 if (!transient && this._playModeSelectorOpen) {
-                    sendResponse?.();
+                    sendResponse?.(errorReply('Mobile overlay is expanded for the playback mode selector'));
                     return true;
                 }
                 const size = this._clampOverlaySize(resize.width, resize.height);
@@ -262,6 +265,10 @@ export class MobileVideoOverlayController {
                 if (this._overlayInstanceId !== message.message.overlayInstanceId) {
                     return;
                 }
+                if (this._expanded || this._playModeSelectorOpen) {
+                    this._playModeSelectorOpen = false;
+                    this._collapseExpandedPresentation();
+                }
                 this._model().then(sendResponse, (error) => {
                     asbError('mobile-overlay', 'Failed to load the overlay model:', error);
                     sendResponse(errorReply(error));
@@ -272,17 +279,31 @@ export class MobileVideoOverlayController {
 
             if (message.message.command === 'playMode') {
                 const command = message as MobileOverlayToVideoCommand<PlayModeMessage>;
-                this._playModeSelectorOpen = true;
+                if (this._showing) {
+                    this._playModeSelectorOpen = true;
+                }
                 this._context.togglePlayMode(command.message.playMode);
             } else if (message.message.command === 'playback-mode-selector-opened') {
-                this._playModeSelectorOpen = true;
+                if (this._overlayInstanceId !== message.message.overlayInstanceId) {
+                    return;
+                }
+                if (this._showing) {
+                    this._playModeSelectorOpen = true;
+                }
             } else if (message.message.command === 'hidden') {
                 this._doHide();
             } else if (message.message.command === 'playback-mode-selector-closed') {
+                if (this._overlayInstanceId !== message.message.overlayInstanceId) {
+                    return;
+                }
                 this._playModeSelectorClosed();
             }
         };
         browser.runtime.onMessage.addListener(this._messageListener);
+        if (typeof ResizeObserver !== 'undefined') {
+            this._videoResizeObserver = new ResizeObserver(() => this._layoutBinding.reportAnchorChanged());
+            this._videoResizeObserver.observe(this._context.video);
+        }
         this._bound = true;
 
         if (this._context.video.paused && this._enabled) {
@@ -378,6 +399,7 @@ export class MobileVideoOverlayController {
         this._frameParams = undefined;
         this._overlayInstanceId = uuidv4();
         this._showing = false;
+        this._uiInitialized = false;
     }
 
     private _show() {
@@ -397,6 +419,7 @@ export class MobileVideoOverlayController {
             this._overlayInstanceId = uuidv4();
         }
 
+        this._playModeSelectorOpen = false;
         this._expanded = false;
         this._layoutBinding.reportTransientSize(undefined);
         const colorScheme = frameColorScheme();
@@ -507,6 +530,8 @@ export class MobileVideoOverlayController {
             this._messageListener = undefined;
         }
 
+        this._videoResizeObserver?.disconnect();
+        this._videoResizeObserver = undefined;
         this._layoutBinding.reportTransientSize(undefined);
         this._layoutBinding.dispose();
         this._layoutBindingDisposed = true;

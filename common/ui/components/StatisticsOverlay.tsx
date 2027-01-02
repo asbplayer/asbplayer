@@ -112,6 +112,8 @@ const StatisticsOverlay = React.forwardRef<HTMLDivElement, StatisticsOverlayProp
     const [bestTrackSnapshot, setBestTrackSnapshot] = useState<DictionarySimplifiedStatisticsTrackSnapshot>();
     const [dragging, setDragging] = useState<boolean>(false);
     const [mediaId, setMediaId] = useState<string>();
+    const mediaIdRef = useRef<string | undefined>(undefined);
+    mediaIdRef.current = mediaId;
     const dragRef = useRef<{ pointerId: number; clientX: number; clientY: number } | undefined>(undefined);
     const onReceivedSnapshotRef = useRef<(mediaId: string, trackIndex: number) => void>(onReceivedSnapshot);
     onReceivedSnapshotRef.current = onReceivedSnapshot;
@@ -119,8 +121,15 @@ const StatisticsOverlay = React.forwardRef<HTMLDivElement, StatisticsOverlayProp
     onSnapshotClearedRef.current = onSnapshotCleared;
     useEffect(() => {
         const unsubscribeStatistics = dictionaryProvider.onStatisticsSnapshot(
-            (snapshot?: DictionaryStatisticsSnapshot) => {
+            (snapshot?: DictionaryStatisticsSnapshot, snapshotMediaId?: string) => {
                 if (!snapshot) {
+                    if (
+                        snapshotMediaId !== undefined &&
+                        mediaIdRef.current !== undefined &&
+                        snapshotMediaId !== mediaIdRef.current
+                    ) {
+                        return;
+                    }
                     setMediaId(undefined);
                     setBestTrackSnapshot(undefined);
                     onSnapshotClearedRef.current?.();

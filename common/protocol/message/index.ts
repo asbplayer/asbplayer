@@ -1062,10 +1062,12 @@ export interface HiddenMessage extends Message {
 
 export interface PlaybackModeSelectorOpenedMessage extends Message {
     readonly command: 'playback-mode-selector-opened';
+    readonly overlayInstanceId: string;
 }
 
 export interface PlaybackModeSelectorClosedMessage extends Message {
     readonly command: 'playback-mode-selector-closed';
+    readonly overlayInstanceId: string;
 }
 
 export interface ResizeMobileOverlayMessage extends Message {

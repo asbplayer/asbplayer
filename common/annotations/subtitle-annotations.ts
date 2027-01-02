@@ -112,6 +112,7 @@ export class SubtitleAnnotations {
     private _subtitles: InternalSubtitleModel[] = [];
     private readonly collection: SubtitleCollection<IndexedSubtitleModel>;
     private readonly dictionaryProvider: DictionaryProvider;
+    private readonly getMediaId: () => string;
     private readonly buildAnnotations: BuildAnnotations;
     private subtitlesInterval?: ReturnType<typeof setInterval>;
     private removeBuildAnkiCacheStateChangeCB?: () => void;
@@ -124,7 +125,7 @@ export class SubtitleAnnotations {
         dictionaryProvider: DictionaryProvider,
         settingsProvider: SettingsProvider,
         options: SubtitleCollectionOptions,
-        mediaId: string,
+        getMediaId: () => string,
         subtitleAnnotationsUpdated: (
             updatedSubtitles: readonly IndexedSubtitleModel[],
             dt: readonly DictionaryTrack[]
@@ -134,10 +135,11 @@ export class SubtitleAnnotations {
     ) {
         this.collection = new SubtitleCollection({ ...options, returnNextToShow: true });
         this.dictionaryProvider = dictionaryProvider;
+        this.getMediaId = getMediaId;
         this.buildAnnotations = new BuildAnnotations({
             dictionaryProvider,
             settingsProvider,
-            mediaId,
+            getMediaId,
             subtitlesAt: (timestamp) => this.subtitlesAt(timestamp),
             subtitleAnnotationsUpdated,
             getMediaTimeMs,
@@ -245,13 +247,15 @@ export class SubtitleAnnotations {
         if (this.removeAnkiCardModifiedCB) this.removeAnkiCardModifiedCB();
         this.removeAnkiCardModifiedCB = this.dictionaryProvider.onAnkiCardModified(() => this.ankiCardWasModified());
         if (this.removeRequestStatisticsSnapshotCB) this.removeRequestStatisticsSnapshotCB();
-        this.removeRequestStatisticsSnapshotCB = this.dictionaryProvider.onRequestStatisticsSnapshot(() =>
-            this.buildAnnotations.publishStatisticsSnapshot()
-        );
+        this.removeRequestStatisticsSnapshotCB = this.dictionaryProvider.onRequestStatisticsSnapshot((mediaId) => {
+            if (mediaId !== undefined && mediaId !== this.getMediaId()) return;
+            this.buildAnnotations.publishStatisticsSnapshot();
+        });
         if (this.removeRequestStatisticsGenerationCB) this.removeRequestStatisticsGenerationCB();
-        this.removeRequestStatisticsGenerationCB = this.dictionaryProvider.onRequestStatisticsGeneration(() =>
-            this.requestStatisticsGeneration()
-        );
+        this.removeRequestStatisticsGenerationCB = this.dictionaryProvider.onRequestStatisticsGeneration((mediaId) => {
+            if (mediaId !== undefined && mediaId !== this.getMediaId()) return;
+            this.requestStatisticsGeneration();
+        });
         this.subtitlesInterval = setInterval(() => void this.buildAnnotations.refresh(), 100);
     }
 

@@ -155,7 +155,11 @@ export const makeStorage = () => ({
     _removeCallback: vi.fn(),
 });
 
-export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fetcher) => {
+export const makeSubtitleAnnotations = (
+    settings = makeSettings(),
+    fetcher?: Fetcher,
+    getMediaId: () => string = () => 'media-id'
+) => {
     const storage = makeStorage();
     const provider = new DictionaryProvider(storage as any);
     const settingsStorage = new MockSettingsStorage();
@@ -166,7 +170,7 @@ export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fet
         provider,
         settingsProvider,
         { showingCheckRadiusMs: 150 },
-        'media-id',
+        getMediaId,
         subtitleAnnotationsUpdated,
         undefined,
         fetcher

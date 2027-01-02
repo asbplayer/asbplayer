@@ -93,13 +93,16 @@ const makeStorage = () => ({
     publishStatisticsSnapshot: vi.fn(async () => undefined),
 });
 
-const makeStatistics = (settings = makeSettings([makeDisabledDictionaryTrack()])) => {
+const makeStatistics = (
+    settings = makeSettings([makeDisabledDictionaryTrack()]),
+    getMediaId: () => string = () => 'media-id'
+) => {
     const storage = makeStorage();
     const provider = new DictionaryProvider(storage as any);
     const settingsStorage = new MockSettingsStorage();
     settingsStorage.setData(settings);
     const settingsProvider = new SettingsProvider(settingsStorage);
-    const statistics = new DictionaryStatistics(settingsProvider, provider, 'media-id');
+    const statistics = new DictionaryStatistics(settingsProvider, provider, getMediaId);
 
     return { statistics, settingsProvider, storage };
 };
@@ -438,6 +441,31 @@ describe('DictionaryStatistics', () => {
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(3);
         statistics.publishSnapshot();
         expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(4);
+    });
+
+    it('publishes snapshots with the latest mediaId from getMediaId and skips empty mediaId', async () => {
+        let currentMediaId = 'media-1';
+        const { statistics, storage } = makeStatistics(undefined, () => currentMediaId);
+        statistics.init(0, 1);
+
+        statistics.publishSnapshot();
+        expect(storage.publishStatisticsSnapshot).toHaveBeenLastCalledWith(
+            'media-1',
+            expect.objectContaining({ mediaId: 'media-1' })
+        );
+
+        currentMediaId = 'media-2';
+        await vi.advanceTimersByTimeAsync(1000);
+        statistics.publishSnapshot();
+        expect(storage.publishStatisticsSnapshot).toHaveBeenLastCalledWith(
+            'media-2',
+            expect.objectContaining({ mediaId: 'media-2' })
+        );
+
+        currentMediaId = '';
+        await vi.advanceTimersByTimeAsync(1000);
+        statistics.publishSnapshot();
+        expect(storage.publishStatisticsSnapshot).toHaveBeenCalledTimes(2);
     });
 
     it('cancels pending publication on reset without counting the reset toward the publication interval', async () => {

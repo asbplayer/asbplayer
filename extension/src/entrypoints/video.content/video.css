@@ -433,7 +433,6 @@ div.asbplayer-fullscreen-subtitles > span {
     bottom: auto !important;
     transform: translateX(-50%) !important;
     height: 68px !important;
-    /* +1 more than mobile overlay */
     z-index: 2147483647 !important;
     pointer-events: auto !important;
 }

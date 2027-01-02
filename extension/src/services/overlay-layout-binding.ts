@@ -112,8 +112,13 @@ export class OverlayLayoutBinding {
         if (this._disposed) return;
         const edge = this._edge();
         if (this._placement.edge !== edge) {
-            this._placement = { ...this._placement, edge };
-            if (this._manual) this._handle?.setManual(this._placement);
+            if (this._manual) {
+                this._placement = { ...this._placement, edge };
+                this._handle?.setManual(this._placement);
+            } else {
+                this._placement = { edge, offset: OVERLAY_NATURAL_OFFSET, crossAxisOffset: 0 };
+                this._applyPlacementToOverlay(this._placement);
+            }
         }
         if (this._visible && this._size !== undefined) this._requestPlacement();
     }

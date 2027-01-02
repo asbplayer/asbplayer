@@ -66,7 +66,7 @@ describe('PlaybackModeSelector hover behavior', () => {
     }: {
         keepManualSelectorOpen?: boolean;
         selectedPlayModes?: Set<PlayMode>;
-        onBeforeOpen?: (size: PlaybackModeSelectorSize) => void | Promise<void>;
+        onBeforeOpen?: (size: PlaybackModeSelectorSize) => Promise<void>;
         onSelectorOpened?: () => void;
         onSelectorClosed?: () => void;
     } = {}) => {
@@ -155,13 +155,14 @@ describe('PlaybackModeSelector hover behavior', () => {
         expect(onSelectorOpened).toHaveBeenCalledTimes(1);
     });
 
-    it('does not open after unmounting while the before-open hook is pending', async () => {
+    it('does not open or report closure after unmounting while the before-open hook is pending', async () => {
         let resolve!: () => void;
         const pending = new Promise<void>((resolvePromise) => {
             resolve = resolvePromise;
         });
         const onSelectorOpened = vi.fn();
-        renderSelector({ onBeforeOpen: () => pending, onSelectorOpened });
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onBeforeOpen: () => pending, onSelectorOpened, onSelectorClosed });
 
         act(() => {
             document.querySelector('button')?.click();
@@ -175,6 +176,28 @@ describe('PlaybackModeSelector hover behavior', () => {
         });
         expect(selector()).toBeNull();
         expect(onSelectorOpened).not.toHaveBeenCalled();
+        expect(onSelectorClosed).not.toHaveBeenCalled();
+    });
+
+    it('does not open or report closure when the before-open hook rejects', async () => {
+        let reject!: (error: Error) => void;
+        const pending = new Promise<void>((_resolve, rejectPromise) => {
+            reject = rejectPromise;
+        });
+        const onSelectorOpened = vi.fn();
+        const onSelectorClosed = vi.fn();
+        renderSelector({ onBeforeOpen: () => pending, onSelectorOpened, onSelectorClosed });
+
+        act(() => document.querySelector('button')?.click());
+        await act(async () => {
+            reject(new Error('resize failed'));
+            await pending.catch(() => undefined);
+            await Promise.resolve();
+        });
+
+        expect(selector()).toBeNull();
+        expect(onSelectorOpened).not.toHaveBeenCalled();
+        expect(onSelectorClosed).not.toHaveBeenCalled();
     });
 
     it('keeps a manually opened selector open when manual auto-hide is disabled', () => {

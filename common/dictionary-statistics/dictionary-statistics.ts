@@ -83,7 +83,7 @@ function statusColorsFromConfig(tokenStatusConfig: readonly TokenStatusConfig[])
 export class DictionaryStatistics {
     private readonly settingsProvider: SettingsProvider;
     private readonly dictionaryProvider: DictionaryProvider;
-    private readonly mediaId: string;
+    private readonly getMediaId: () => string;
     private readonly rawTrackSnapshots: Map<number, DictionaryStatisticsRawTrackSnapshot>;
     private settings: DictionarySettings;
     private anki: DictionaryStatisticsAnkiSnapshot;
@@ -92,10 +92,10 @@ export class DictionaryStatistics {
     private publicationTimeout?: ReturnType<typeof setTimeout>;
     private lastPublishedAt = -Infinity;
 
-    constructor(settingsProvider: SettingsProvider, dictionaryProvider: DictionaryProvider, mediaId: string) {
+    constructor(settingsProvider: SettingsProvider, dictionaryProvider: DictionaryProvider, getMediaId: () => string) {
         this.settingsProvider = settingsProvider;
         this.dictionaryProvider = dictionaryProvider;
-        this.mediaId = mediaId;
+        this.getMediaId = getMediaId;
         this.rawTrackSnapshots = new Map();
         this.settings = { dictionaryTracks: defaultSettings.dictionaryTracks };
         this.anki = { cardsInfo: {}, dueCards: {}, cardsStatus: {} };
@@ -222,9 +222,9 @@ export class DictionaryStatistics {
         ts.stats.sentences[sentence.index] = sentence;
     }
 
-    private _snapshot(): DictionaryStatisticsSnapshot {
+    private _snapshot(mediaId: string): DictionaryStatisticsSnapshot {
         return {
-            mediaId: this.mediaId,
+            mediaId,
             snapshots: Array.from(this.rawTrackSnapshots.entries())
                 .sort(([left], [right]) => left - right)
                 .map(([track, ts]) => ({
@@ -246,10 +246,12 @@ export class DictionaryStatistics {
     }
 
     private async _publish(): Promise<void> {
+        const mediaId = this.getMediaId();
+        if (!mediaId) return;
         try {
             await this.dictionaryProvider.publishStatisticsSnapshot(
-                this.mediaId,
-                this.hasStatistics() ? this._snapshot() : undefined
+                mediaId,
+                this.hasStatistics() ? this._snapshot(mediaId) : undefined
             );
         } catch (error) {
             asbError('statistics/publication', 'Failed to publish statistics snapshot:', error);

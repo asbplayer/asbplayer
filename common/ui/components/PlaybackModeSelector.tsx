@@ -27,7 +27,7 @@ interface Props {
     onPlayMode: (playMode: PlayMode) => void;
     renderButton: (props: PlaybackModeSelectorButtonProps) => React.ReactNode;
     keepManualSelectorOpen?: boolean;
-    onBeforeOpen?: (size: PlaybackModeSelectorSize) => void | Promise<void>;
+    onBeforeOpen?: (size: PlaybackModeSelectorSize) => Promise<void>;
     onSelectorOpened?: () => void;
     onSelectorClosed?: () => void;
     selectorProps?: SelectorProps;
@@ -132,6 +132,9 @@ export default function PlaybackModeSelector({
             if (!mountedRef.current) return;
             setAnchorEl(anchor);
             setOpen(true);
+            if (!keepManualSelectorOpen && !hoveredRef.current) {
+                startAutoHide(playbackModeOverlayAutoHideDurationMouseLeave);
+            }
         };
         const beforeOpen = onBeforeOpenRef.current;
         if (beforeOpen === undefined) {
@@ -139,26 +142,23 @@ export default function PlaybackModeSelector({
             openSelector();
             return;
         }
-        let result: void | Promise<void>;
+        let result: Promise<void>;
         try {
             result = beforeOpen(size);
         } catch {
             openingRef.current = false;
-            openSelector();
             return;
         }
-        if (result === undefined) {
-            openingRef.current = false;
-            openSelector();
-            return;
-        }
-        void Promise.resolve(result)
-            .catch(() => undefined)
-            .then(() => {
+        void result.then(
+            () => {
                 openingRef.current = false;
                 openSelector();
-            });
-    }, [measuringAnchor]);
+            },
+            () => {
+                openingRef.current = false;
+            }
+        );
+    }, [keepManualSelectorOpen, measuringAnchor, startAutoHide]);
 
     useEffect(() => {
         mountedRef.current = true;

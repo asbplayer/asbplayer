@@ -1905,8 +1905,9 @@ export default function Statistics({
 
     useEffect(() => {
         const unsubscribeStatistics = dictionaryProvider.onStatisticsSnapshot(
-            (snapshot?: DictionaryStatisticsSnapshot) => {
+            (snapshot?: DictionaryStatisticsSnapshot, snapshotMediaId?: string) => {
                 if (!snapshot) {
+                    if (snapshotMediaId !== undefined && snapshotMediaId !== mediaId) return;
                     setMediaInfo(undefined);
                     setStatisticsSnapshot(undefined);
                     setStatisticsSnapshotLoaded(true);
@@ -1929,7 +1930,8 @@ export default function Statistics({
                 }
             }
         );
-        const unsubscribeGeneration = dictionaryProvider.onRequestStatisticsGeneration(() => {
+        const unsubscribeGeneration = dictionaryProvider.onRequestStatisticsGeneration((requestedMediaId?: string) => {
+            if (requestedMediaId !== undefined && requestedMediaId !== mediaId) return;
             setGenerationRequested(true);
         });
         if (mediaId === undefined) {

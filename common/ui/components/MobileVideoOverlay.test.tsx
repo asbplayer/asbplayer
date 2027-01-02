@@ -89,10 +89,6 @@ describe('MobileVideoOverlay arrow controls', () => {
             );
         });
 
-        expect(getComputedStyle(container.firstElementChild as HTMLElement).backgroundColor).toBe(
-            'rgba(18, 18, 18, 0.7)'
-        );
-
         tapArrow('NavigateBeforeIcon');
         tapArrow('NavigateNextIcon');
 

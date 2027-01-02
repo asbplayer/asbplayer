@@ -2,9 +2,13 @@ import type { PaletteMode, Theme } from '@mui/material/styles';
 import { alpha, createTheme as createMuiTheme } from '@mui/material/styles';
 import { red } from '@mui/material/colors';
 
-export const translucentSurface = (theme: Theme) => ({
-    backgroundColor: alpha(theme.palette.background.paper, 0.7),
-});
+export function translucentSurface(themeOrColor: Theme | string) {
+    const color = typeof themeOrColor === 'string' ? themeOrColor : themeOrColor.palette.background.paper;
+    return {
+        backgroundColor: alpha(color, 0.7),
+        backgroundImage: 'none',
+    };
+}
 
 export const createTheme = (themeType: PaletteMode) =>
     createMuiTheme({

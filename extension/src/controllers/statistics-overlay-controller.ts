@@ -38,6 +38,7 @@ export class StatisticsOverlayController {
     private _overlayMeasured = false;
     private _oneUncollectedDialogFrame?: UiFrame;
     private _mediaId?: string;
+    private _pendingMediaId?: string;
     private _attachedBinding?: Binding;
     private readonly _manualPlacements = new WeakMap<Binding, OverlayPlacement>();
     private _contentWidth = 100;
@@ -166,7 +167,10 @@ export class StatisticsOverlayController {
         if (!message.snapshot) {
             if (this._state !== 'closed' && (this._mediaId === undefined || this._mediaId === message.mediaId)) {
                 this._close(message.mediaId);
-            } else if (this._state === 'closed') {
+            } else if (
+                this._state === 'closed' &&
+                (this._pendingMediaId === undefined || this._pendingMediaId === message.mediaId)
+            ) {
                 this._disposeOverlay();
             }
             return;
@@ -181,7 +185,10 @@ export class StatisticsOverlayController {
                 Object.keys(trackSnapshot.stats.sentences).length > 0 &&
                 settings.dictionaryTracks[trackSnapshot.track]?.dictionaryAutoGenerateStatistics === true
         );
-        if (shouldAutoOpen) this._ensureOverlay();
+        if (shouldAutoOpen) {
+            this._pendingMediaId = message.mediaId;
+            this._ensureOverlay();
+        }
     }
 
     private _handleOpen(message: OpenStatisticsOverlayMessage) {
@@ -200,6 +207,7 @@ export class StatisticsOverlayController {
 
         this._state = 'open';
         this._mediaId = message.mediaId;
+        this._pendingMediaId = undefined;
         this._ensureOverlay();
 
         const attachedBinding = this._bindings.find((b) => b.registeredVideoSrc === message.mediaId);
@@ -235,6 +243,7 @@ export class StatisticsOverlayController {
         this._overlay = undefined;
         this._overlayMeasured = false;
         this._attachedBinding = undefined;
+        this._pendingMediaId = undefined;
     }
 
     private _ensureOverlay() {

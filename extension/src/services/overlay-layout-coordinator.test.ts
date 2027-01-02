@@ -692,6 +692,42 @@ describe('OverlayLayoutCoordinator', () => {
         expect(notification.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 116, crossAxisOffset: 0 });
     });
 
+    it('keeps pending placement while ineligible and resolves it on a later pass', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
+        const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
+        overlay.state.anchor = undefined;
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).not.toHaveBeenCalled();
+
+        overlay.state.anchor = targetAnchor();
+        const trigger = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification, visible: false });
+        trigger.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+    });
+
+    it('keeps pending re-placement while ineligible and resolves it on a later pass', async () => {
+        const coordinator = new OverlayLayoutCoordinator();
+        const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification });
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenCalledTimes(1);
+
+        coordinator.registerObstacle(() => ({ left: 0, top: 0, right: 1000, bottom: 100 }));
+        overlay.state.anchor = undefined;
+        overlay.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenCalledTimes(1);
+
+        overlay.state.anchor = targetAnchor();
+        const trigger = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.notification, visible: false });
+        trigger.handle.requestPlacement();
+        await flushPlacementPass();
+        expect(overlay.onPlacement).toHaveBeenLastCalledWith({ edge: 'top', offset: 108, crossAxisOffset: 0 });
+    });
+
     it('does not emit duplicate placement callbacks when resolved placement is unchanged', async () => {
         const coordinator = new OverlayLayoutCoordinator();
         const overlay = addOverlay(coordinator, { priority: OVERLAY_PRIORITY.mobile });

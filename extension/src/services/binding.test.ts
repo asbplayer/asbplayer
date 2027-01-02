@@ -1035,7 +1035,7 @@ describe('Binding playback mode integration', () => {
                 ],
             });
             const reference = subtitleReference(binding.subtitleController.subtitles[1]);
-            await binding.dictionary.requestStatisticsMineSentences('video', [reference]);
+            await binding.dictionary.requestStatisticsMineSentences(binding.registeredVideoSrc, [reference]);
             const mineRequest = (
                 sendRuntimeMessage.mock.calls as unknown as [
                     { message?: DictionaryRequestStatisticsMineSentencesMessage },
@@ -1061,7 +1061,7 @@ describe('Binding playback mode integration', () => {
                             src: binding.registeredVideoSrc,
                             message: {
                                 command: 'dictionary-request-statistics-mine-sentences',
-                                mediaId: 'video',
+                                mediaId: binding.registeredVideoSrc,
                                 indexes: [1],
                                 subtitles,
                             },

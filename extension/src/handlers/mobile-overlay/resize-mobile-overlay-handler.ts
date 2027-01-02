@@ -12,7 +12,8 @@ export default class ResizeMobileOverlayHandler {
 
     handle(command: Command<Message>, sender: Browser.runtime.MessageSender, sendResponse: (response?: any) => void) {
         if (sender.tab?.id === undefined) {
-            return;
+            sendResponse(errorReply('Cannot resize mobile overlay without a tab'));
+            return true;
         }
 
         const tabId = sender.tab.id;

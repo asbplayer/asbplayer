@@ -177,6 +177,7 @@ describe('MobileVideoOverlayUi', () => {
         // Selector stays closed until resize-mobile-overlay replies, and mouseleave does not collapse it.
         expect(playModeButton().getAttribute('aria-expanded')).toBe('false');
         expect(received.some((r) => r.message?.command === 'playback-mode-selector-opened')).toBe(false);
+        expect(received.some((r) => r.message?.command === 'playback-mode-selector-closed')).toBe(false);
 
         await act(async () => {
             overlayPill().dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
@@ -195,7 +196,7 @@ describe('MobileVideoOverlayUi', () => {
         expect(received).toContainEqual({
             sender: 'asbplayer-mobile-overlay-to-video',
             src: 'video-src',
-            message: { command: 'playback-mode-selector-opened' },
+            message: { command: 'playback-mode-selector-opened', overlayInstanceId: 'overlay-1' },
         });
 
         const backdrop = document.querySelector<HTMLElement>('.MuiBackdrop-root');
@@ -209,8 +210,124 @@ describe('MobileVideoOverlayUi', () => {
         expect(received).toContainEqual({
             sender: 'asbplayer-mobile-overlay-to-video',
             src: 'video-src',
-            message: { command: 'playback-mode-selector-closed' },
+            message: { command: 'playback-mode-selector-closed', overlayInstanceId: 'overlay-1' },
         });
+    });
+
+    it('aborts the selector open and resets expansion when the transient resize request fails', async () => {
+        const { received, overlayPill, playModeButton } = await mountUi({
+            onResize: (_message, sendResponse) => {
+                sendResponse({ asbplayerError: 'resize failed' });
+                return true;
+            },
+        });
+
+        await act(async () => {
+            playModeButton().click();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(playModeButton().getAttribute('aria-expanded')).toBe('false');
+        expect(received.some((r) => r.message?.command === 'playback-mode-selector-opened')).toBe(false);
+        expect(received.some((r) => r.message?.command === 'playback-mode-selector-closed')).toBe(false);
+
+        act(() => void overlayPill().dispatchEvent(new MouseEvent('mouseenter', { bubbles: false })));
+        await flushReact();
+        expect(received).toContainEqual({
+            sender: 'asbplayer-mobile-overlay-to-video',
+            src: 'video-src',
+            message: {
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: 'overlay-1',
+                width: Math.min(window.innerWidth, 410),
+                height: 108,
+                transient: false,
+            },
+        });
+    });
+
+    it('collapses the overlay if the selector unmounts while its transient resize is in flight', async () => {
+        let resolveResize: (() => void) | undefined;
+        const { received, overlayPill, playModeButton } = await mountUi({
+            onResize: (message, sendResponse) => {
+                if (message.transient) {
+                    resolveResize = () => sendResponse();
+                    return true;
+                }
+                sendResponse();
+                return true;
+            },
+        });
+
+        await act(async () => {
+            playModeButton().click();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        await act(async () => {
+            await fakeBrowser.runtime.sendMessage({
+                sender: 'asbplayer-video-to-mobile-overlay',
+                src: 'video-src',
+                message: {
+                    command: 'update-mobile-overlay-model',
+                    model: { ...createModel('overlay-1'), emptySubtitleTrack: true },
+                },
+            });
+        });
+
+        await act(async () => {
+            resolveResize?.();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(received.some((r) => r.message?.command === 'playback-mode-selector-opened')).toBe(false);
+        expect(received).toContainEqual({
+            sender: 'asbplayer-mobile-overlay-to-video',
+            src: 'video-src',
+            message: { command: 'playback-mode-selector-closed', overlayInstanceId: 'overlay-1' },
+        });
+
+        act(() => void overlayPill().dispatchEvent(new MouseEvent('mouseenter', { bubbles: false })));
+        await flushReact();
+        expect(received).toContainEqual({
+            sender: 'asbplayer-mobile-overlay-to-video',
+            src: 'video-src',
+            message: {
+                command: 'resize-mobile-overlay',
+                overlayInstanceId: 'overlay-1',
+                width: Math.min(window.innerWidth, 410),
+                height: 108,
+                transient: false,
+            },
+        });
+    });
+
+    it('keeps tooltip expansion when an unrelated dependency changes', async () => {
+        const { received, overlayPill } = await mountUi({ anchor: 'top', tooltips: true });
+
+        act(() => void overlayPill().dispatchEvent(new MouseEvent('mouseenter', { bubbles: false })));
+        await flushReact();
+        await act(async () => {
+            await fakeBrowser.runtime.sendMessage({
+                sender: 'asbplayer-video-to-mobile-overlay',
+                src: 'video-src',
+                message: {
+                    command: 'update-mobile-overlay-model',
+                    model: { ...createModel('overlay-1'), themeType: 'light' },
+                },
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(
+            received.filter(
+                (r) =>
+                    r.message?.command === 'resize-mobile-overlay' &&
+                    r.message.overlayInstanceId === 'overlay-1' &&
+                    r.message.transient === false &&
+                    r.message.height === 48
+            )
+        ).toHaveLength(0);
     });
 
     it('sends visual-only tooltip hover resizes and suppresses scrollend dismissal while expanded', async () => {

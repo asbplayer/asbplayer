@@ -1,11 +1,8 @@
-export type OverlayEdge = 'top' | 'bottom';
+import type { OverlayRect } from '@project/extension/src/services/element-overlay';
 
-export type OverlayRect = {
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-};
+export type { OverlayRect };
+
+export type OverlayEdge = 'top' | 'bottom';
 
 export type OverlaySize = {
     width: number;
@@ -73,9 +70,6 @@ const isPendingStatus = (status: RegistrationStatus): boolean =>
 
 const hasPlacementStatus = (status: RegistrationStatus): boolean =>
     status === 'manual' || status === 'auto-placed' || status === 'pending-placed' || status === 'bounds-changed';
-
-const autoStatus = (status: RegistrationStatus): RegistrationStatus =>
-    hasPlacementStatus(status) ? 'auto-placed' : 'auto-unplaced';
 
 function invariant(condition: unknown, message: string): asserts condition {
     if (!condition) throw new Error(`OverlayLayoutCoordinator invariant violated: ${message}`);
@@ -276,11 +270,9 @@ export class OverlayLayoutCoordinator {
         });
         const eligible: RegistrationState[] = [];
         for (const state of autoStates) {
-            const usable = state.registration.isVisible() && this._boundsFor(state) !== undefined;
-            if (usable) {
+            // Ineligibility is a pass filter, not a state transition. Pending requests stay pending.
+            if (state.registration.isVisible() && this._boundsFor(state) !== undefined) {
                 eligible.push(state);
-            } else {
-                state.status = autoStatus(state.status);
             }
         }
 
@@ -314,20 +306,16 @@ export class OverlayLayoutCoordinator {
                 if (state.status === 'bounds-changed') {
                     state.status = 'auto-placed';
                     placedThisPass.add(state);
-                } else {
-                    state.status = autoStatus(state.status);
                 }
                 continue;
             }
 
             if (!state.registration.isVisible()) {
-                state.status = autoStatus(state.status);
                 continue;
             }
             const anchor = state.registration.getAnchorRect();
             const size = usableSize(state.registration.getSize());
             if (!isValidRect(anchor) || size === undefined) {
-                state.status = autoStatus(state.status);
                 continue;
             }
             const edge = state.registration.getEdge();

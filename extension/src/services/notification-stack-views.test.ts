@@ -251,14 +251,26 @@ describe('notification stack iframe views', () => {
         expect(fakeBrowser.runtime.onMessage.hasListeners()).toBe(false);
     });
 
-    it('starts the binding notification overlay 8px from the video edge', () => {
+    it('starts the binding notification overlay 8px from the video edge and resets offset when switching anchor', () => {
         const video = videoWithRect();
         const stack = new BindingNotificationStack({ video });
         try {
             stack.notify({ key: 'one', severity: 'info', text: 'First' });
-            const container = document.querySelector<HTMLElement>('.asbplayer-notification-container-top');
-            expect(container).not.toBeNull();
-            expect(container?.style.top).toBe('28px');
+            const topContainer = document.querySelector<HTMLElement>('.asbplayer-notification-container-top');
+            expect(topContainer).not.toBeNull();
+            expect(topContainer?.style.top).toBe('28px');
+
+            (stack as any).overlay.contentPositionOffset = 90;
+            stack.setAnchor('bottom');
+            const bottomContainer = document.querySelector<HTMLElement>('.asbplayer-notification-container-bottom');
+            expect(bottomContainer).not.toBeNull();
+            expect((stack as any).overlay.contentPositionOffset).toBe(8);
+            expect((stack as any).view.layoutBinding.placement).toEqual({
+                edge: 'bottom',
+                offset: 8,
+                crossAxisOffset: 0,
+            });
+            expect(bottomContainer?.style.top).toBe('312px');
         } finally {
             stack.dispose();
         }
@@ -338,6 +350,53 @@ describe('notification stack iframe views', () => {
             }
         } finally {
             view.dispose();
+            overlay.dispose();
+            coordinator.dispose();
+        }
+    });
+
+    it('reports video resizes so pending placement can resolve once the anchor becomes usable', async () => {
+        const resizeCallbacks: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class ResizeObserver {
+                constructor(callback: () => void) {
+                    resizeCallbacks.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            }
+        );
+        const coordinator = new OverlayLayoutCoordinator();
+        const obstacle = addManualObstacle(coordinator, { left: 0, top: 200, right: 1000, bottom: 300 });
+        let rect = { left: 10, top: 20, width: 0, height: 0 };
+        const video = document.createElement('video');
+        video.getBoundingClientRect = () => rect as DOMRect;
+        document.body.appendChild(video);
+        const overlay = overlayFor(video);
+        const view = new BindingNotificationStackView(overlay, video, coordinator);
+        try {
+            view.update([{ key: 'one', severity: 'info', text: 'First' }]);
+            const iframe = document.querySelector<HTMLIFrameElement>('.asbplayer-notification-frame');
+            const stackId = stackIdFrom(iframe);
+            await sendRuntimeMessage({
+                sender: 'asbplayer-notification-stack-to-video',
+                message: { command: 'request-notification-stack-model', stackId },
+            });
+            await sendRuntimeMessage({
+                sender: 'asbplayer-notification-stack-to-video',
+                message: { command: 'notification-stack-resize', stackId, width: 300, height: 80 },
+            });
+            await flushPlacementPass();
+            expect(overlay.contentPositionOffset).toBe(75);
+
+            rect = { left: 10, top: 20, width: 500, height: 300 };
+            for (const callback of resizeCallbacks) callback();
+            await flushPlacementPass();
+            expect(overlay.contentPositionOffset).toBe(128);
+        } finally {
+            view.dispose();
+            obstacle.dispose();
             overlay.dispose();
             coordinator.dispose();
         }
